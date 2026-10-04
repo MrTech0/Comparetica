@@ -508,11 +508,19 @@
               </div>
               <p class="text-muted" style="font-size:13px;line-height:1.5;">La retención es el porcentaje de la comisión que conserva la consultoría. El comercial recibe el resto. Sin retención, el comercial recibe el 100 %.</p>
               <div class="table-container">
-                <table class="m3-table">
+                <table class="m3-table" id="table-retentions">
                   <thead><tr><th>Retención</th><th>Comerciales asignados</th><th style="text-align:right;">Acciones</th></tr></thead>
                   <tbody id="table-retentions-body"></tbody>
                 </table>
               </div>
+              <nav id="retentions-pagination" class="flex-row-center-between" aria-label="Páginas de retenciones" style="margin-top: 16px; flex-wrap: wrap; gap: 12px; align-items: center;">
+                <div id="retentions-pagination-info" class="text-muted" style="font-size: 13px;">Mostrando 0 - 0 de 0 retenciones</div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <button type="button" id="btn-prev-page-retentions" class="m3-btn m3-btn-outlined" aria-controls="table-retentions" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>‹ Anterior</button>
+                  <span id="retentions-page-indicator" role="status" aria-atomic="true" style="font-size: 13px; font-weight: 600; min-width: 100px; text-align: center; color: var(--color-on-surface);">Página 1 de 1</span>
+                  <button type="button" id="btn-next-page-retentions" class="m3-btn m3-btn-outlined" aria-controls="table-retentions" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>Siguiente ›</button>
+                </div>
+              </nav>
             </div>
           </section>
 
