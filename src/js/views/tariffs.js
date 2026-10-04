@@ -11,6 +11,7 @@ import {
   getTarifasGas,
   addTarifaGas,
   updateTarifaGas,
+  deleteTarifaGas,
 } from '../db.js';
 import { formatPriceDecimals } from '../calculator.js';
 import { M3DateRangePicker } from '../components/date_range_picker.js';
@@ -18,15 +19,27 @@ import { showToast, showConfirm } from '../ui.js';
 
 let lightDatePicker = null;
 let gasDatePicker = null;
+const TARIFFS_PAGE_SIZE = 25;
+const tariffPagination = {
+  luz: { page: 1, totalPages: 1, loading: false },
+  gas: { page: 1, totalPages: 1, loading: false },
+  comercializadoras: { page: 1, totalPages: 1, loading: false }
+};
 
 // ==========================================
 // INICIALIZACIÓN DE LA VISTA
 // ==========================================
 export async function initTariffsView() {
+  tariffPagination.luz.page = 1;
+  tariffPagination.gas.page = 1;
+  tariffPagination.comercializadoras.page = 1;
   setupTabs();
   setupComercializadoras();
   setupTarifasLuz();
   setupTarifasGas();
+  setupTariffPagination('luz', loadTarifasLuz);
+  setupTariffPagination('gas', loadTarifasGas);
+  setupTariffPagination('comercializadoras', loadComercializadoras);
 
   // Inicializar constructores de tramos
   setupComisionTramosBuilder('dialog-light-tramos-consumo-container', 'dialog-light-add-tramo-consumo-btn', 'kWh');
@@ -37,6 +50,43 @@ export async function initTariffsView() {
   await loadComercializadoras();
   await loadTarifasLuz();
   await loadTarifasGas();
+}
+
+function setupTariffPagination(listType, loadTable) {
+  for (const [direction, offset] of [['prev', -1], ['next', 1]]) {
+    const button = document.getElementById(`btn-${direction}-page-${listType}`);
+    if (button.dataset.listenerAdded) continue;
+    button.dataset.listenerAdded = 'true';
+    button.addEventListener('click', async () => {
+      const state = tariffPagination[listType];
+      const nextPage = state.page + offset;
+      if (state.loading || nextPage < 1 || nextPage > state.totalPages) return;
+      state.page = nextPage;
+      await loadTable();
+    });
+  }
+}
+
+function setTariffPaginationLoading(listType) {
+  tariffPagination[listType].loading = true;
+  document.getElementById(`btn-prev-page-${listType}`).disabled = true;
+  document.getElementById(`btn-next-page-${listType}`).disabled = true;
+}
+
+function paginateTariffs(listType, records) {
+  const state = tariffPagination[listType];
+  state.totalPages = Math.max(1, Math.ceil(records.length / TARIFFS_PAGE_SIZE));
+  state.page = Math.min(state.page, state.totalPages);
+  state.loading = false;
+  const start = (state.page - 1) * TARIFFS_PAGE_SIZE;
+  const end = Math.min(start + TARIFFS_PAGE_SIZE, records.length);
+  const label = listType === 'comercializadoras' ? 'comercializadoras' : 'tarifas';
+  document.getElementById(`${listType}-pagination-info`).textContent =
+    `Mostrando ${records.length ? start + 1 : 0} - ${end} de ${records.length} ${label}`;
+  document.getElementById(`${listType}-page-indicator`).textContent = `Página ${state.page} de ${state.totalPages}`;
+  document.getElementById(`btn-prev-page-${listType}`).disabled = state.page <= 1;
+  document.getElementById(`btn-next-page-${listType}`).disabled = state.page >= state.totalPages;
+  return records.slice(start, end);
 }
 
 // --- Tabs Management ---
@@ -88,11 +138,13 @@ function setupComercializadoras() {
 }
 
 async function loadComercializadoras() {
+  setTariffPaginationLoading('comercializadoras');
   const tbody = document.querySelector('#table-comercializadoras tbody');
   tbody.innerHTML = '<tr><td colspan="4" class="text-muted">Cargando...</td></tr>';
 
   try {
     const list = await getComercializadoras();
+    const pageRecords = paginateTariffs('comercializadoras', list);
     tbody.innerHTML = '';
 
     if (list.length === 0) {
@@ -100,7 +152,7 @@ async function loadComercializadoras() {
       return;
     }
 
-    list.forEach(c => {
+    pageRecords.forEach(c => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${c.id}</td>
@@ -129,6 +181,7 @@ async function loadComercializadoras() {
       });
     });
   } catch (error) {
+    paginateTariffs('comercializadoras', []);
     tbody.innerHTML = '<tr><td colspan="4" class="text-error">Error al cargar comercializadoras.</td></tr>';
     console.error(error);
   }
@@ -198,11 +251,11 @@ function setupTarifasLuz() {
 
   const filterType = document.getElementById('filter-light-type');
   if (filterType) {
-    filterType.addEventListener('change', () => loadTarifasLuz());
+    filterType.addEventListener('change', () => loadTarifasLuz(true));
   }
 
   lightDatePicker = new M3DateRangePicker('filter-light-date-range-container', () => {
-    loadTarifasLuz();
+    return loadTarifasLuz(true);
   });
 
   form.addEventListener('submit', async (e) => {
@@ -262,7 +315,9 @@ function setupTarifasLuz() {
   });
 }
 
-async function loadTarifasLuz() {
+async function loadTarifasLuz(resetPage = false) {
+  if (resetPage) tariffPagination.luz.page = 1;
+  setTariffPaginationLoading('luz');
   const tbody = document.querySelector('#table-luz tbody');
   tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Cargando...</td></tr>';
 
@@ -271,6 +326,7 @@ async function loadTarifasLuz() {
     tbody.innerHTML = '';
 
     if (list.length === 0) {
+      paginateTariffs('luz', []);
       tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de luz registradas.</td></tr>';
       return;
     }
@@ -299,12 +355,13 @@ async function loadTarifasLuz() {
       });
     }
 
+    const pageRecords = paginateTariffs('luz', filteredList);
     if (filteredList.length === 0) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de luz que coincidan con los filtros.</td></tr>';
       return;
     }
 
-    filteredList.forEach(t => {
+    pageRecords.forEach(t => {
       const tr = document.createElement('tr');
 
       const dailyP1 = t.potencia_p1 / 365;
@@ -471,7 +528,8 @@ async function loadTarifasLuz() {
     });
 
   } catch (error) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-error">Error al cargar tarifas de luz.</td></tr>';
+    paginateTariffs('luz', []);
+    tbody.innerHTML = '<tr><td colspan="8" class="text-error">Error al cargar tarifas de luz.</td></tr>';
     console.error(error);
   }
 }
@@ -506,11 +564,11 @@ function setupTarifasGas() {
 
   const filterType = document.getElementById('filter-gas-type');
   if (filterType) {
-    filterType.addEventListener('change', () => loadTarifasGas());
+    filterType.addEventListener('change', () => loadTarifasGas(true));
   }
 
   gasDatePicker = new M3DateRangePicker('filter-gas-date-range-container', () => {
-    loadTarifasGas();
+    return loadTarifasGas(true);
   });
 
   form.addEventListener('submit', async (e) => {
@@ -544,7 +602,9 @@ function setupTarifasGas() {
   });
 }
 
-async function loadTarifasGas() {
+async function loadTarifasGas(resetPage = false) {
+  if (resetPage) tariffPagination.gas.page = 1;
+  setTariffPaginationLoading('gas');
   const tbody = document.querySelector('#table-gas tbody');
   tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Cargando...</td></tr>';
 
@@ -553,6 +613,7 @@ async function loadTarifasGas() {
     tbody.innerHTML = '';
 
     if (list.length === 0) {
+      paginateTariffs('gas', []);
       tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de gas registradas.</td></tr>';
       return;
     }
@@ -581,12 +642,13 @@ async function loadTarifasGas() {
       });
     }
 
+    const pageRecords = paginateTariffs('gas', filteredList);
     if (filteredList.length === 0) {
       tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de gas que coincidan con los filtros.</td></tr>';
       return;
     }
 
-    filteredList.forEach(t => {
+    pageRecords.forEach(t => {
       const tr = document.createElement('tr');
       
       let comHtmlParts = [];
@@ -679,7 +741,8 @@ async function loadTarifasGas() {
     });
 
   } catch (error) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-error">Error al cargar tarifas de gas.</td></tr>';
+    paginateTariffs('gas', []);
+    tbody.innerHTML = '<tr><td colspan="8" class="text-error">Error al cargar tarifas de gas.</td></tr>';
     console.error(error);
   }
 }
