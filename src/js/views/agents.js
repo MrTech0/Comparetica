@@ -17,24 +17,44 @@ import { initRetentionsView } from './retentions.js';
 let cachedAgents = [];
 let agentToDeleteId = null;
 let currentSortClients = null; // 'desc' | 'asc' | null
+const AGENTS_PAGE_SIZE = 25;
+let currentAgentsPage = 1;
+let currentAgentsTotalPages = 1;
+let agentsPaginationLoading = false;
 
 export async function initAgentsView() {
+  currentAgentsPage = 1;
   setupAgentsTabs();
   if (document.getElementById('tab-btn-agents-retentions')?.classList.contains('active')) await initRetentionsView();
   setupDialogs();
   setupFormSubmit();
   setupReassignForm();
   setupClientsSort();
+  setupAgentsPagination();
 
   const searchInput = document.getElementById('search-agents-input');
   if (searchInput && !searchInput.dataset.listenerAdded) {
     searchInput.addEventListener('input', () => {
-      renderAgentsTable();
+      renderAgentsTable(true);
     });
     searchInput.dataset.listenerAdded = 'true';
   }
 
   await loadAgentsTable();
+}
+
+function setupAgentsPagination() {
+  for (const [direction, offset] of [['prev', -1], ['next', 1]]) {
+    const button = document.getElementById(`btn-${direction}-page-agents`);
+    if (!button || button.dataset.listenerAdded) continue;
+    button.dataset.listenerAdded = 'true';
+    button.addEventListener('click', () => {
+      const nextPage = currentAgentsPage + offset;
+      if (agentsPaginationLoading || nextPage < 1 || nextPage > currentAgentsTotalPages) return;
+      currentAgentsPage = nextPage;
+      renderAgentsTable();
+    });
+  }
 }
 
 function setupAgentsTabs() {
@@ -186,15 +206,24 @@ function setupReassignForm() {
 }
 
 export async function loadAgentsTable() {
+  agentsPaginationLoading = true;
+  for (const direction of ['prev', 'next']) {
+    const button = document.getElementById(`btn-${direction}-page-agents`);
+    if (button) button.disabled = true;
+  }
   try {
     cachedAgents = await getAgentes();
-    renderAgentsTable();
   } catch (err) {
+    cachedAgents = [];
     console.error("Error al cargar la tabla de agentes:", err);
+  } finally {
+    agentsPaginationLoading = false;
+    renderAgentsTable();
   }
 }
 
-function renderAgentsTable() {
+function renderAgentsTable(resetPage = false) {
+  if (resetPage) currentAgentsPage = 1;
   const tbody = document.getElementById('table-agents-body');
   if (!tbody) return;
 
@@ -214,6 +243,19 @@ function renderAgentsTable() {
     filtered.sort((a, b) => (a.num_clientes || 0) - (b.num_clientes || 0));
   }
 
+  currentAgentsTotalPages = Math.max(1, Math.ceil(filtered.length / AGENTS_PAGE_SIZE));
+  currentAgentsPage = Math.min(currentAgentsPage, currentAgentsTotalPages);
+  const start = (currentAgentsPage - 1) * AGENTS_PAGE_SIZE;
+  const end = Math.min(start + AGENTS_PAGE_SIZE, filtered.length);
+  const info = document.getElementById('agents-pagination-info');
+  const indicator = document.getElementById('agents-page-indicator');
+  const previousButton = document.getElementById('btn-prev-page-agents');
+  const nextButton = document.getElementById('btn-next-page-agents');
+  if (info) info.textContent = `Mostrando ${filtered.length ? start + 1 : 0} - ${end} de ${filtered.length} agentes`;
+  if (indicator) indicator.textContent = `Página ${currentAgentsPage} de ${currentAgentsTotalPages}`;
+  if (previousButton) previousButton.disabled = agentsPaginationLoading || currentAgentsPage <= 1;
+  if (nextButton) nextButton.disabled = agentsPaginationLoading || currentAgentsPage >= currentAgentsTotalPages;
+
   tbody.innerHTML = '';
 
   if (filtered.length === 0) {
@@ -227,7 +269,7 @@ function renderAgentsTable() {
     return;
   }
 
-  filtered.forEach(agent => {
+  filtered.slice(start, end).forEach(agent => {
     const tr = document.createElement('tr');
 
     const statusChip = agent.activo === 1
@@ -444,7 +486,7 @@ function setupClientsSort() {
       currentSortClients = 'desc';
     }
     updateClientsSortIndicator();
-    renderAgentsTable();
+    renderAgentsTable(true);
   });
 }
 
