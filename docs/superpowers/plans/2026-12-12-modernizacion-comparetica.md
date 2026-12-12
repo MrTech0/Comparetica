@@ -12,9 +12,9 @@
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 2.1 · Oxlint configurado y verificado desde una instalación limpia |
-| Paso en curso | Ninguno |
-| Siguiente paso | 2.2 · Incorporar y configurar Oxfmt |
-| Autorización | Pendiente. Preguntar al usuario antes de empezar 2.2 |
+| Paso en curso | 2.2 · Ensayo superado. Guardar la configuración y aplicar el formato por separado |
+| Siguiente paso | 2.3 · Automatizar los controles en GitHub Actions |
+| Autorización | Concedida el 13 de diciembre de 2026 para 2.2. Preguntar antes de empezar 2.3 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -148,6 +148,13 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - En la rama y en una copia temporal sin `node_modules`, `pnpm lint` analizó 63 archivos con 98 reglas y cero avisos. `pnpm test` pasó 317 de 317 pruebas sin omisiones, una más por la prueba de conservación. La copia se instaló con `pnpm install --offline --frozen-lockfile` desde la caché. `pnpm audit` no encontró vulnerabilidades conocidas.
 - La copia temporal devolvió el código de salida 1 al introducir una variable sin uso, una referencia a `process` en la vista y una a `document` en un script de Node.js. El archivo de control en la carpeta de bibliotecas quedó excluido.
 - No se ejecutó la purga con datos reales ni se repitieron las pruebas nativas. Commit local con el asunto `chore: enforce Oxlint checks and preserve data retention behavior (step 2.1)`. Preguntar al usuario antes de comenzar el paso 2.2.
+
+### 2026-12-13 · Paso 2.2 en curso
+
+- Autorizado por el usuario. Rama limpia al comenzar en `bd7c0e4`.
+- En una copia temporal, Oxfmt 0.82.0 detectó 61 de 63 archivos JavaScript por formatear. Con `quoteProps` en `preserve`, los árboles de sintaxis de Acorn coincidieron en los 63 archivos. Se conservaron las claves del script de actualización. La segunda pasada produjo los mismos bytes y pasaron las 317 pruebas.
+- Hallazgo pendiente de aprobación independiente. Oxfmt rechaza `src/index.html` porque el contenedor abierto en la línea 200 queda sin cerrar al llegar a `</body>`. En `src/styles/main.css` hay cuatro selectores con una coma antes de `@media` (líneas 503, 523, 543 y 563). En memoria, añadir el cierre y retirar las cuatro líneas de selector sobrantes resolvió los errores de sintaxis. No se modificaron estos archivos ni se validó todavía el efecto visual.
+- Próxima acción. Guardar la configuración de JavaScript y TypeScript, aplicar el formato y verificarlo en la rama y desde una copia limpia.
 
 ### Plantilla para la siguiente entrada
 

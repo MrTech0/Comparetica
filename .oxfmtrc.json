@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "tabWidth": 2,
+  "useTabs": false,
+  "singleQuote": true,
+  "quoteProps": "preserve",
+  "semi": true,
+  "trailingComma": "all",
+  "arrowParens": "avoid",
+  "endOfLine": "lf",
+  "embeddedLanguageFormatting": "off",
+  "sortImports": false,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "src/assets/lib/**",
+    "test/fixtures/**",
+    "src-tauri/tests/fixtures/**",
+    "src-tauri/gen/**",
+    "src-tauri/target/**",
+    "dist/**",
+    "updates/**",
+    "pnpm-lock.yaml"
+  ]
+}

@@ -77,6 +77,12 @@ pnpm tauri dev
 
 Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el JavaScript de la aplicación, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
 
+### Formato del código
+
+Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint` y `pnpm test`.
+
+Los dos comandos de Oxfmt se aplican a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
+
 ### Ejecutar Pruebas Automatizadas
 El [informe de auditoría del 12 de diciembre de 2026](docs/auditoria-2026-12-12.md) recoge las versiones comprobadas, las correcciones y las pruebas manuales pendientes.
 

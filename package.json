@@ -9,12 +9,15 @@
     "tauri": "tauri",
     "build": "node scripts/build.js",
     "lint": "oxlint --deny-warnings .",
+    "format": "oxfmt --write \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
+    "format:check": "oxfmt --check \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
     "test": "node --test",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
     "acorn": "8.19.2",
+    "oxfmt": "0.82.0",
     "oxlint": "1.97.0"
   },
   "dependencies": {
