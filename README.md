@@ -57,14 +57,14 @@ Si prefieres configurar tu entorno manualmente o trabajas en otro sistema operat
 
 #### Requisitos del Sistema
 Para compilar y ejecutar el proyecto desde el código fuente, necesitas:
-- **Node.js** (una versión LTS soportada, 22.13 o posterior) y **pnpm**. El proyecto fija **pnpm 12.8.1** mediante `packageManager` en `package.json`, para usar la misma versión en desarrollo y en GitHub Actions.
-- **Rust 1.90 o superior** (entorno de compilación cargo) y herramientas de compilación de C++ (requerido por Tauri).
+- **Node.js LTS** (probado con 26.15.0) y **pnpm**. El proyecto fija **pnpm 12.29.0** mediante `packageManager` en `package.json` para usar la misma versión en desarrollo y en GitHub Actions.
+- **Rust estable 1.92 o superior** con Cargo y herramientas de compilación de C++. Tauri 2.13 y RFD 0.18 requieren este mínimo.
 - **Microsoft Edge WebView2 Runtime** (en Windows).
 
 #### Instalación de Dependencias
-Ejecuta el siguiente comando en la raíz del proyecto para descargar las librerías necesarias:
+Desde la raíz del proyecto, instala las versiones registradas en `pnpm-lock.yaml`.
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ### Ejecutar en Desarrollo
@@ -74,7 +74,9 @@ pnpm tauri dev
 ```
 
 ### Ejecutar Pruebas Automatizadas
-El proyecto incluye suites de pruebas unitarias y de integración tanto para el frontend como para el backend nativo:
+El [informe de auditoría del 12 de diciembre de 2026](docs/auditoria-2026-12-12.md) recoge las versiones comprobadas, las correcciones y las pruebas manuales pendientes.
+
+Para ejecutar las pruebas unitarias y de integración de la aplicación, usa estos comandos desde la raíz del proyecto.
 
 - **Pruebas de Frontend (JavaScript)**: Ejecutadas con el test runner nativo de Node.js, sin dependencias externas pesadas:
   ```bash
@@ -83,12 +85,14 @@ El proyecto incluye suites de pruebas unitarias y de integración tanto para el 
   ```
 - **Pruebas de Backend (Rust)**: Verifican la persistencia atómica, el ciclo de vida del almacén seguro (`vault`) y las operaciones criptográficas en memoria:
   ```bash
-  cargo test --manifest-path src-tauri/Cargo.toml
+  cargo test --locked --manifest-path src-tauri/Cargo.toml
   ```
 
 ---
 
 ## 📦 Compilación y Distribución
+
+GitHub Actions ejecuta las pruebas, empaqueta la aplicación y publica una versión cuando se sube una etiqueta que coincide con `v*`. Subir un commit a `main` sin etiqueta mantiene la versión publicada y los metadatos de actualización.
 
 Para generar un instalador optimizado de producción para Windows (.MSI):
 ```bash
@@ -131,6 +135,7 @@ El frontend usa módulos de JavaScript y estilos CSS; Tauri conecta la interfaz 
 │       ├── utils/validators.js        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.js         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.js              # Validación SVG y conversión única a PNG al adjuntar el logo
+│       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
 │       ├── components/date_range_picker.js
 │       └── views/                     # Controladores de cada pantalla
 │           ├── home.js                # Precios PVPC y mayoristas
@@ -188,6 +193,7 @@ El frontend usa módulos de JavaScript y estilos CSS; Tauri conecta la interfaz 
 │   ├── setup-windows.ps1              # Preparación del entorno en Windows
 │   └── update-latest-json.js          # Metadatos de actualización
 │
+├── docs/auditoria-2026-12-12.md      # Versiones, pruebas y límites de la revisión
 ├── docs/superpowers/                 # Diseños y planes de desarrollo
 ├── updates/                          # Metadatos de versiones publicadas
 ├── .githooks/pre-push                # Comprobaciones antes de subir cambios

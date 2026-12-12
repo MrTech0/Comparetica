@@ -1,5 +1,6 @@
 /* src/js/app.js */
 
+import { initCustomSelects } from './components/custom_select.js';
 import { getDb, purgeOldData } from './db.js';
 import { initAuthGuard } from './auth.js';
 import { invoke } from './ipc.js';
@@ -12,7 +13,7 @@ import { initBackupView } from './views/backup.js';
 import { initWizard } from './views/wizard.js';
 import { initSettingsView, refreshCompanySettings } from './views/settings.js';
 import { initAgentsView, loadAgentsTable, ensureInitialAgentFlow } from './views/agents.js';
-import { showToast, showActionToast, showConfirm } from './ui.js';
+import { showToast } from './ui.js';
 import { emitAppEvent, APP_EVENTS } from './events.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -30,6 +31,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 5. Inicializar desplegables personalizados
   initCustomSelects();
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.m3-custom-select, .m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
+      cs.classList.remove('open');
+    });
+  });
 
   // 6. Comprobar actualizaciones en segundo plano al iniciar
   initStartupUpdateCheck();
@@ -50,7 +56,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // Cargar datos en las vistas una vez desbloqueada la app
-    await initHomeView();
+    // La conexión con REE no debe retrasar las vistas que funcionan sin red.
+    void initHomeView().catch(error => console.error("Error en el panel de precios:", error));
     const { initRenewalsView } = await import('./views/renewals.js');
     await initAgentsView();
     await initClientsView();
@@ -69,7 +76,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Comprobar requerimiento del Comercial Principal (migración asistida)
     await ensureInitialAgentFlow();
   });
-});
+}, { once: true });
 
 // --- PREVISUALIZACIÓN DE PDF GLOBAL ---
 function initPdfPreviewDialog() {
@@ -77,6 +84,7 @@ function initPdfPreviewDialog() {
   const previewDialog = document.getElementById('dialog-pdf-preview');
   const iframe = document.getElementById('pdf-preview-iframe');
   if (closeBtn && previewDialog && iframe) {
+    iframe.parentElement.addEventListener('contextmenu', event => event.preventDefault());
     closeBtn.addEventListener('click', () => {
       if (iframe.src.startsWith('blob:')) {
         URL.revokeObjectURL(iframe.src);
@@ -229,131 +237,6 @@ function initPrivateMode() {
   });
 }
 
-// --- MATERIAL 3 CUSTOM STYLED SELECT DROPDOWNS ---
-export function initCustomSelects() {
-  window.initCustomSelects = initCustomSelects;
-
-  const nativeSelects = document.querySelectorAll('select.m3-select');
-  nativeSelects.forEach(select => {
-    if (select.dataset.customized) return;
-    select.dataset.customized = 'true';
-    
-    select.style.display = 'none';
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'm3-custom-select';
-    if (select.classList.contains('m3-select-sm')) {
-      wrapper.classList.add('m3-select-sm');
-    }
-    if (select.id) {
-      wrapper.id = 'custom-select-for-' + select.id;
-    }
-    
-    const trigger = document.createElement('div');
-    trigger.className = 'm3-custom-select-trigger';
-    
-    const triggerText = document.createElement('span');
-    const selectedOption = select.options[select.selectedIndex];
-    triggerText.textContent = selectedOption ? selectedOption.textContent : '-- Seleccionar --';
-    
-    const arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    arrowSvg.setAttribute('class', 'm3-custom-select-arrow');
-    arrowSvg.setAttribute('viewBox', '0 0 24 24');
-    const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    arrowPath.setAttribute('d', 'M7 10l5 5 5-5z');
-    arrowSvg.appendChild(arrowPath);
-    
-    trigger.appendChild(triggerText);
-    trigger.appendChild(arrowSvg);
-    wrapper.appendChild(trigger);
-
-    const optionsContainer = document.createElement('div');
-    optionsContainer.className = 'm3-custom-select-options';
-    wrapper.appendChild(optionsContainer);
-
-    const populateOptions = () => {
-      optionsContainer.innerHTML = '';
-      Array.from(select.options).forEach(opt => {
-        const optEl = document.createElement('div');
-        optEl.className = 'm3-custom-select-option';
-        if (opt.value === select.value) {
-          optEl.classList.add('active');
-        }
-        optEl.textContent = opt.textContent;
-        optEl.dataset.value = opt.value;
-
-        optEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          select.value = opt.value;
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-          select.dispatchEvent(new Event('input', { bubbles: true }));
-          wrapper.classList.remove('open');
-        });
-
-        optionsContainer.appendChild(optEl);
-      });
-      
-      const currentSelected = select.options[select.selectedIndex];
-      triggerText.textContent = currentSelected ? currentSelected.textContent : '-- Seleccionar --';
-    };
-
-    populateOptions();
-
-    const protoDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-    if (protoDescriptor) {
-      Object.defineProperty(select, 'value', {
-        get() {
-          return protoDescriptor.get.call(this);
-        },
-        set(val) {
-          protoDescriptor.set.call(this, val);
-          populateOptions();
-        },
-        configurable: true
-      });
-    }
-
-    select.parentNode.insertBefore(wrapper, select.nextSibling);
-
-    trigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (select.disabled) return;
-      document.querySelectorAll('.m3-custom-select').forEach(cs => {
-        if (cs !== wrapper) cs.classList.remove('open');
-      });
-      wrapper.classList.toggle('open');
-    });
-
-    select.addEventListener('change', () => {
-      populateOptions();
-    });
-
-    const form = select.form;
-    if (form) {
-      form.addEventListener('reset', () => {
-        setTimeout(() => {
-          populateOptions();
-        }, 0);
-      });
-    }
-
-    const observer = new MutationObserver(() => {
-      populateOptions();
-    });
-    observer.observe(select, { childList: true, subtree: true });
-  });
-}
-
-// Global click handler to close dropdowns when clicking outside
-if (!window._customSelectGlobalInitialized) {
-  document.addEventListener('click', () => {
-    document.querySelectorAll('.m3-custom-select, .m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
-      cs.classList.remove('open');
-    });
-  });
-  window._customSelectGlobalInitialized = true;
-}
-
 // --- COLLAPSIBLE SIDEBAR ---
 function initSidebarCollapse() {
   const logoToggle = document.getElementById('sidebar-logo-toggle');
@@ -381,7 +264,7 @@ function initSidebarCollapse() {
 
 // --- COMPROBACIÓN DE ACTUALIZACIONES AL INICIAR ---
 async function initStartupUpdateCheck() {
-  const updater = window.__TAURI__ ? (window.__TAURI__.updater || window.__TAURI__.plugin?.updater || window.__TAURI__.pluginUpdater) : null;
+  const updater = window.__TAURI__?.updater;
   if (!updater) {
     return; // Solo funciona dentro de Tauri
   }

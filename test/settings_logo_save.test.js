@@ -53,12 +53,13 @@ test('the picker clears an invalid logo immediately and accepts a later valid se
   assert.equal(settings.get('company_logo'), newLogo);
 });
 
-test('saving company text without a new logo preserves the existing logo', async t => {
-  const { get, settings, submit } = await setup(t);
+test('saving company text keeps it in SQLite and preserves the existing logo', async t => {
+  const { get, settings, local, submit } = await setup(t);
   get('settings-company-logo').files = [];
   get('settings-company-name').value = 'Consultora Actualizada';
   await submit();
   assert.equal(JSON.parse(settings.get('company_config')).consultora_nombre, 'Consultora Actualizada');
+  assert.equal(local.has('company_config'), false);
   assert.equal(settings.get('company_logo'), previousLogo);
   assert.equal(get('settings-company-logo-preview').children[0].src, previousLogo);
 });

@@ -2,7 +2,6 @@
 import {
   getDb,
   getClientes,
-  getClientesForSelect,
   searchClientes,
   getComercializadoras,
   getTarifasLuz,
@@ -233,7 +232,7 @@ function renderRenewalsTable(thresholds = currentThresholds) {
     const diffDays = Math.ceil((vto - now) / (1000 * 60 * 60 * 24));
     const isDone = ren.estado_renovacion === 'Renovado' || diffDays > thresholds.radar;
 
-    let statusBadge = '';
+    let statusBadge;
     if (isDone) {
       statusBadge = `<span class="m3-badge" style="background-color: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 12px; padding: 4px 10px; font-weight: 600; font-size: 12px;">✅ Renovado</span>`;
     } else if (diffDays <= thresholds.critical) {
@@ -426,7 +425,7 @@ function openCalendarDayModal(dateStr, day, monthName, year, dayEvents, threshol
 
     const isDone = ren.estado_renovacion === 'Renovado' || diffDays > thresholds.radar;
 
-    let statusBadge = '';
+    let statusBadge;
     if (isDone) {
       statusBadge = `<span class="m3-badge" style="background-color: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; border-radius: 12px; padding: 4px 10px; font-weight: 600; font-size: 12px;">✅ Renovado</span>`;
     } else if (diffDays <= thresholds.critical) {
@@ -639,21 +638,6 @@ function setupRenewalEventListeners() {
       await saveManualRenewal();
     };
   }
-
-  // Soporte para botón rápido de + Nuevo Cliente dentro del modal de renovaciones
-  const btnQuickClient = document.getElementById('btn-quick-add-client');
-  if (btnQuickClient) {
-    btnQuickClient.onclick = (e) => {
-      e.preventDefault();
-      const dialogClient = document.getElementById('dialog-client');
-      if (dialogClient) {
-        document.getElementById('dialog-client-title').textContent = 'Registrar Cliente para Renovación';
-        document.getElementById('dialog-client-form')?.reset();
-        document.getElementById('dialog-client-id').value = '';
-        dialogClient.classList.add('active');
-      }
-    };
-  }
 }
 
 let historyRenewalCallbacks = null;
@@ -826,8 +810,8 @@ export async function openNewRenewalDialogFromHistory(comp, callbacks = null) {
     if (renewalSupplyContext !== context) return;
     const matchedClient = Array.isArray(clients) ? clients.find(c => (c.nombre_empresa || '').trim().toLowerCase() === (comp.cliente_nombre || '').trim().toLowerCase()) : null;
 
-    const retailerInput = document.getElementById('manual-ren-comercializadora') || document.getElementById('manual-ren-retailer');
-    const tariffInput = document.getElementById('manual-ren-tarifa') || document.getElementById('manual-ren-tariff');
+    const retailerInput = document.getElementById('manual-ren-comercializadora');
+    const tariffInput = document.getElementById('manual-ren-tarifa');
     const durationInput = document.getElementById('manual-ren-duration');
 
     if (!matchedClient) {

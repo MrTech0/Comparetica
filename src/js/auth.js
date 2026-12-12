@@ -1,5 +1,5 @@
 // src/js/auth.js
-import { checkDbStatus, setupMasterPassword, loginDb, logoutDb, recoverDbAccess, changeMasterPassword } from './db.js';
+import { checkDbStatus, setupMasterPassword, loginDb, logoutDb, recoverDbAccess } from './db.js';
 import { invoke } from './ipc.js';
 import { showToast, showConfirm, showBackupPasswordPrompt } from './ui.js';
 

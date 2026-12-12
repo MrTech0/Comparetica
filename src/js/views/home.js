@@ -23,7 +23,7 @@ async function fetchDayData(date) {
   // Añadimos un parámetro de marca de tiempo para evitar respuestas cacheadas de la CDN de REE
   const url = `https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real?start_date=${dateStr}T00:00&end_date=${dateStr}T23:59&time_trunc=hour&_=${Date.now()}`;
 
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Network response was not OK");
   const json = await response.json();
 
@@ -32,7 +32,7 @@ async function fetchDayData(date) {
   }
 
   const pvpcIndicator = json.included.find(i => i.id === '1001' || i.type === 'PVPC');
-  const spotIndicator = json.included.find(i => i.id === '600' || i.type.includes('spot'));
+  const spotIndicator = json.included.find(i => i.id === '600' || i.type?.toLowerCase().includes('spot'));
 
   if (!pvpcIndicator || !pvpcIndicator.attributes.values || pvpcIndicator.attributes.values.length === 0) {
     throw new Error("PVPC data not found in REE response");
@@ -147,9 +147,8 @@ function renderHourlyGrid(values) {
     const hourLabel = `${hour}:00 - ${nextHour}:00`;
 
     // Determinar tramo dinámico
-    let tramoClass = '';
-    let tramoText = '';
-    let badgeStyle = '';
+    let tramoText;
+    let badgeStyle;
 
     if (priceKwh <= tValley) {
       tramoText = 'Valle';

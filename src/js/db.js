@@ -927,15 +927,6 @@ export async function getPuntosSuministroByCliente(clienteId) {
 }
 
 /**
- * Obtiene todos los puntos de suministro registrados en el sistema.
- * @returns {Promise<Array<Object>>} Listado completo de puntos de suministro.
- */
-export async function getPuntosSuministroAll() {
-  const db = await getDb();
-  return await db.select("SELECT ps.*, c.nombre_empresa as cliente_nombre FROM puntos_suministro ps JOIN clientes c ON ps.cliente_id = c.id ORDER BY ps.id ASC;");
-}
-
-/**
  * Registra o sincroniza la lista completa de puntos de suministro para un cliente.
  * @param {number} clienteId - ID del cliente.
  * @param {Array<Object>} puntosArray - Lista de objetos { cups, direccionAlias, tipoEnergia, notas }.
@@ -1041,22 +1032,6 @@ export async function getClientesSchemaColumns() {
     { name: 'fecha_vencimiento', type: 'TEXT', notnull: false, label: 'Fecha Vencimiento Contrato (Opcional - Renovación)' }
   ];
   return baseCols;
-}
-
-function getHumanLabelForColumn(columnName) {
-  const labels = {
-    nombre_empresa: 'Nombre / Empresa *',
-    cif: 'CIF / DNI / NIF *',
-    agente_nombre: 'Agente / Comercial',
-    representante: 'Representante',
-    cups: 'CUPS',
-    email: 'Email de Contacto'
-  };
-  if (labels[columnName]) return labels[columnName];
-
-  return columnName
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, l => l.toUpperCase());
 }
 
 /**
@@ -1184,20 +1159,11 @@ export async function getCompanyConfig() {
 }
 
 /**
- * Guarda la configuración de empresa en SQLite cifrada y sincroniza con Rust.
+ * Guarda los datos de la consultora únicamente en SQLite cifrada.
  */
 export async function saveCompanyConfig(configData) {
   await preserveComparisonCompanySnapshots();
   await setAjuste('company_config', configData);
-  try {
-    await invoke('save_company_config', { config: configData });
-  } catch (err) {
-    console.warn("No se pudo invocar save_company_config en backend:", err);
-  }
-  // Mantener sincronizado localStorage para compatibilidad
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('company_config', JSON.stringify(configData));
-  }
 }
 
 /**
@@ -1277,22 +1243,6 @@ async function preserveComparisonCompanySnapshots() {
 }
 
 /**
- * Exporta una copia de seguridad de la base de datos cifrada.
- * @returns {Promise<string>} Ruta del archivo de respaldo generado.
- */
-export async function exportDbBackup() {
-  return await invoke('export_backup');
-}
-
-/**
- * Importa y restaura una copia de seguridad en la base de datos cifrada.
- * @returns {Promise<string>} Mensaje descriptivo o 'DEV_MODE'.
- */
-export async function importDbBackup() {
-  return await invoke('import_backup');
-}
-
-/**
  * Obtiene los umbrales de alerta de renovaciones.
  */
 export async function getRenewalThresholds() {
@@ -1312,9 +1262,6 @@ export async function getRenewalThresholds() {
  */
 export async function saveRenewalThresholds(thresholds = {}) {
   await setAjuste('renewal_thresholds', thresholds);
-  localStorage.setItem('renewal_critical_days', String(thresholds.critical ?? 30));
-  localStorage.setItem('renewal_warning_days', String(thresholds.warning ?? 60));
-  localStorage.setItem('renewal_radar_days', String(thresholds.radar ?? 90));
 }
 
 /**

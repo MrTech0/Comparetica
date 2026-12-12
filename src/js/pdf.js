@@ -73,7 +73,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     password = result.password;
   }
 
-  const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+  const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showToast("Error: No se ha cargado la librería jsPDF. No se puede generar el reporte.", "error");
     return;
@@ -694,7 +694,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
     return;
   }
 
-  const jsPDFClass = (typeof window !== 'undefined' && ((window.jspdf && window.jspdf.jsPDF) || window.jsPDF)) || null;
+  const jsPDFClass = globalThis.window?.jspdf?.jsPDF;
   if (!jsPDFClass) {
     showToast("Error: No se ha cargado la librería jsPDF. No se puede generar el certificado.", "error");
     return;
@@ -711,7 +711,9 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   }
   try {
     logoDataUri = await getCompanyLogo();
-  } catch (e) {}
+  } catch {
+    // Un logo no disponible no impide emitir el certificado.
+  }
 
   const doc = new jsPDFClass({
     orientation: 'portrait',

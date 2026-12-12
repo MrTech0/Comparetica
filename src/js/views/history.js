@@ -609,7 +609,7 @@ function applyHistoryFilter() {
       : 'title="Eliminar del historial"';
 
     const isCobrado = (c.estado_cobro === 'Cobrado');
-    let cobroCellHtml = '';
+    let cobroCellHtml;
     if (isAceptada) {
       const collectionDisabled = !canManageCommissionCollection(c) || pendingHistoryChanges.has(c.id);
       cobroCellHtml = `<td>
@@ -630,7 +630,7 @@ function applyHistoryFilter() {
     else if (currentContract === 'Firmado y Activado') contractClass = 'contrato-firmado';
     else if (currentContract === 'Rechazado por Scoring') contractClass = 'contrato-scoring';
 
-    let contractCellHtml = '';
+    let contractCellHtml;
     if (!isAceptada) {
       // 1. Si la comparativa no está aceptada, el contrato no debe ser clicable
       contractCellHtml = `
@@ -1071,9 +1071,9 @@ function getReportDataForRecord(record) {
   // Configurar tarifa para simulación
   let tariffDetails = datosCliente.proposedTariffSnapshot || null;
   let costDetail = datosCliente.proposedCostDetail || null;
-  let currentCost = 0;
-  let proposedCost = 0;
-  let ahorro = 0;
+  let currentCost;
+  let proposedCost;
+  let ahorro;
 
   if (tariffDetails && costDetail) {
     proposedCost = costDetail.annual.total;
@@ -1173,125 +1173,6 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-// Cerrar todos los selectores de estado personalizados si se hace click fuera
-document.addEventListener('click', () => {
-  document.querySelectorAll('.m3-custom-status-select').forEach(cs => {
-    cs.classList.remove('open');
-  });
-});
-
-export function promptRenewalFromHistory(comparativa) {
-  const dialog = document.getElementById('dialog-create-renewal-from-history');
-  if (!dialog) return;
-
-  const clientNameEl = document.getElementById('hist-ren-client-name');
-  const cupsEl = document.getElementById('hist-ren-cups');
-  const offerEl = document.getElementById('hist-ren-offer');
-
-  if (clientNameEl) clientNameEl.textContent = comparativa.cliente_nombre || 'Cliente';
-  if (cupsEl) cupsEl.textContent = comparativa.cliente_cups || 'No especificado';
-  if (offerEl) offerEl.textContent = `${comparativa.tipo_energia} - Ahorro estimado: ${(comparativa.ahorro_luz_anual + comparativa.ahorro_gas_anual).toFixed(2)} €/año`;
-
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const dateStartInput = document.getElementById('hist-ren-date-start');
-  const durationSelect = document.getElementById('hist-ren-duration');
-  const dateEndInput = document.getElementById('hist-ren-date-end');
-
-  if (dateStartInput) dateStartInput.value = todayStr;
-  
-  function updateEndDate() {
-    if (!dateStartInput || !durationSelect || !dateEndInput) return;
-    const val = dateStartInput.value || todayStr;
-    const parts = val.split('-');
-    if (parts.length !== 3) return;
-
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10) - 1;
-    const d = parseInt(parts[2], 10);
-
-    if (isNaN(y) || isNaN(m) || isNaN(d) || y < 1900 || y > 2100) return;
-
-    const months = parseInt(durationSelect.value || '12', 10);
-    const targetDate = new Date(y, m + months, d);
-
-    const resY = targetDate.getFullYear();
-    const resM = String(targetDate.getMonth() + 1).padStart(2, '0');
-    const resD = String(targetDate.getDate()).padStart(2, '0');
-
-    dateEndInput.value = `${resY}-${resM}-${resD}`;
-  }
-
-  updateEndDate();
-
-  if (dateStartInput) {
-    dateStartInput.oninput = updateEndDate;
-    dateStartInput.onchange = updateEndDate;
-  }
-  if (durationSelect) {
-    durationSelect.onchange = updateEndDate;
-  }
-
-  dialog.classList.add('active');
-
-  const btnCancel = document.getElementById('btn-cancel-renewal-from-history');
-  const form = document.getElementById('form-renewal-from-history');
-
-  dialog.onclick = (e) => {
-    if (e.target === dialog) dialog.classList.remove('active');
-  };
-
-  if (btnCancel) {
-    btnCancel.onclick = () => {
-      dialog.classList.remove('active');
-    };
-  }
-
-  if (form) {
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      try {
-        const { getDb, getClientes } = await import('../db.js');
-        const db = await getDb();
-        const clients = await getClientes();
-        
-        let client = clients.find(cl => cl.nombre_empresa === comparativa.cliente_nombre || cl.cups === comparativa.cliente_cups);
-        let clientId = client ? client.id : null;
-
-        if (!clientId && clients.length > 0) {
-          clientId = clients[0].id;
-        }
-
-        if (!clientId) {
-          showToast("No se encontró la ficha del cliente en la base de datos.", "error");
-          dialog.classList.remove('active');
-          return;
-        }
-
-        const fecha_firma = dateStartInput.value;
-        const duracion_meses = parseInt(durationSelect.value, 10);
-        const fecha_vencimiento = dateEndInput.value;
-        const notas = document.getElementById('hist-ren-notes')?.value?.trim() || '';
-
-        if (window.__TAURI__) {
-          await db.execute(`
-            INSERT INTO renovaciones (cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma, duracion_meses, fecha_vencimiento, notas)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
-          `, [clientId, comparativa.tipo_energia, comparativa.cliente_cups || '', 'Tarifa Contratada', 'Estudio Aceptado', fecha_firma, duracion_meses, fecha_vencimiento, notas]);
-        }
-
-        dialog.classList.remove('active');
-        showToast("✅ Renovación programada con éxito en el calendario.", "success");
-
-        const { refreshRenewals } = await import('./renewals.js');
-        await refreshRenewals();
-      } catch (err) {
-        console.error("Error al guardar renovación desde el historial:", err);
-      }
-    };
-  }
 }
 
 function openCobroDialog(c) {

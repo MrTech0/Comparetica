@@ -106,28 +106,20 @@ export function initBackupView() {
         return;
       }
 
+      const originalText = exportBtn.innerHTML;
       try {
         exportBtn.disabled = true;
-        const originalText = exportBtn.innerHTML;
         exportBtn.innerText = "Exportando...";
 
         const resultPath = await invoke('export_backup');
         showToast(`Copia de seguridad guardada con éxito en: ${resultPath}`, "success");
-        
-        exportBtn.innerHTML = originalText;
       } catch (error) {
         if (error !== "Cancelado por el usuario") {
           showToast(`Error al exportar la copia de seguridad: ${error}`, "error");
         }
       } finally {
         exportBtn.disabled = false;
-        const currentText = exportBtn.innerText;
-        if (currentText === "Exportando...") {
-          exportBtn.innerHTML = `
-            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-            Crear Copia...
-          `;
-        }
+        exportBtn.innerHTML = originalText;
       }
     });
   }
@@ -152,9 +144,9 @@ export function initBackupView() {
       const password = await showBackupPasswordPrompt();
       if (password === null) return;
 
+      const originalText = importBtn.innerHTML;
       try {
         importBtn.disabled = true;
-        const originalText = importBtn.innerHTML;
         importBtn.innerText = "Restaurando...";
 
         const msg = await invoke('import_backup', { password });
@@ -179,13 +171,7 @@ export function initBackupView() {
         }
       } finally {
         importBtn.disabled = false;
-        const currentText = importBtn.innerText;
-        if (currentText === "Restaurando...") {
-          importBtn.innerHTML = `
-            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-4v3H8l4 4 4-4h-2z"/></svg>
-            Restaurar Copia...
-          `;
-        }
+        importBtn.innerHTML = originalText;
       }
     });
   }

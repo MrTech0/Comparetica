@@ -32,7 +32,6 @@ function setup(t, logo = logoA) {
     if (command === 'get_company_logo') return nativeLogo;
     if (command === 'delete_company_logo') { nativeLogo = null; return; }
     if (command === 'save_company_logo') { nativeLogo = base64Data; return; }
-    if (command === 'save_company_config') return;
     assert.ok(['db_select', 'db_execute'].includes(command), `unexpected command: ${command}`);
     if (failPreserving && /UPDATE comparativas/.test(query)) throw new Error('No se puede conservar el historial');
     const statement = sql.prepare(query);

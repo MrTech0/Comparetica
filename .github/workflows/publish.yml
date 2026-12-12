@@ -18,11 +18,17 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Setup Node.js, pnpm and dependencies
-        uses: pnpm/setup@v3.0.0
+        uses: pnpm/setup@v3.2.0
         with:
           runtime: node@lts
           cache: true
           require-lockfile: true
+
+      - name: Test before packaging
+        run: |
+          pnpm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Prepare Release Notes
         shell: bash
@@ -49,10 +55,10 @@ jobs:
       - name: Create Release and Upload Assets
         shell: bash
         run: |
-          gh release create "${{ github.ref_name }}" \
+          gh release create "$GITHUB_REF_NAME" \
             src-tauri/target/release/bundle/msi/Comparetica_*_x64.msi \
             src-tauri/target/release/bundle/msi/Comparetica_*_x64.msi.sig \
-            --title "Comparetica ${{ github.ref_name }}" \
+            --title "Comparetica $GITHUB_REF_NAME" \
             --notes-file ./RELEASE_NOTES.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -67,7 +73,7 @@ jobs:
           git pull origin main
           node scripts/update-latest-json.js
           git add updates/latest.json
-          git commit -m "Update updates/latest.json metadata for ${{ github.ref_name }} release [skip ci]" || echo "No hay cambios en latest.json"
+          git commit -m "Update updates/latest.json metadata for $GITHUB_REF_NAME release [skip ci]" || echo "No hay cambios en latest.json"
           git push origin main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

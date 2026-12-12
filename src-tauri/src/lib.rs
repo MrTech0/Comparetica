@@ -8,11 +8,6 @@ mod dropped_files;
 mod auth_command_tests;
 
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
-#[tauri::command]
 fn save_pdf(filename: String, base64_data: String) -> Result<String, String> {
     use base64::{Engine as _, engine::general_purpose};
     use std::fs::File;
@@ -128,35 +123,19 @@ fn db_execute(state: tauri::State<'_, db::SharedDbState>, query: String, params:
 }
 
 #[tauri::command]
-fn export_backup(app_handle: tauri::AppHandle, _state: tauri::State<'_, db::SharedDbState>) -> Result<String, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
-    let enc_db_path = app_data_dir.join("comparetica.db.enc");
-    let vault_path = app_data_dir.join("vault.json");
-
-    if !enc_db_path.exists() || !vault_path.exists() {
-        return Err("No hay una base de datos cifrada activa para respaldar.".to_string());
-    }
-
-    let now = chrono::Local::now();
-    let timestamp = now.format("%d_%m_%H_%M_%S").to_string();
+fn export_backup(state: tauri::State<'_, db::SharedDbState>) -> Result<String, String> {
+    let now = jiff::ZonedDateTime::now();
+    let timestamp = now.strftime("%d_%m_%H_%M_%S").to_string();
     let default_filename = format!("comparetica_backup_{}.bak", timestamp);
 
     let save_path = rfd::FileDialog::new()
         .set_file_name(&default_filename)
-        .add_filter("Copia de seguridad cifrada (*.bak)", &["bak", "zip"])
+        .add_filter("Copia de seguridad cifrada (*.bak)", &["bak"])
         .save_file();
 
     if let Some(save_path) = save_path {
-        let db_bytes = std::fs::read(&enc_db_path).map_err(|e| e.to_string())?;
-        let vault_bytes = std::fs::read(&vault_path).map_err(|e| e.to_string())?;
-        
-        let mut bundle = serde_json::Map::new();
-        bundle.insert("db_enc".to_string(), serde_json::Value::String(base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &db_bytes)));
-        bundle.insert("vault".to_string(), serde_json::from_slice(&vault_bytes).unwrap_or(serde_json::Value::Null));
-
-        let bundle_str = serde_json::to_string_pretty(&bundle).map_err(|e| e.to_string())?;
-        std::fs::write(&save_path, bundle_str).map_err(|e| e.to_string())?;
+        let bundle = state.lock().map_err(|e| e.to_string())?.backup_bundle()?;
+        std::fs::write(&save_path, bundle).map_err(|e| e.to_string())?;
 
         Ok(save_path.to_string_lossy().to_string())
     } else {
@@ -247,11 +226,10 @@ pub fn run() {
                 app.manage(std::sync::Arc::new(std::sync::Mutex::new(db_state)));
 
                 // Migrar copias de seguridad de usuarios existentes a Comparetica_backups si es necesario
-                migrate_existing_backups_if_needed(&app.handle());
+                migrate_existing_backups_if_needed(app.handle());
             }
             Ok(())
         })
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             use tauri::Manager;
@@ -273,7 +251,6 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            greet, 
             read_text_file,
             read_dropped_logo_file,
             save_pdf, 
@@ -282,7 +259,6 @@ pub fn run() {
             db_import_clientes_batch,
             db_import_renovaciones_batch,
             get_backup_directory,
-            set_backup_directory,
             select_backup_directory,
             setup_backup_directory,
             get_default_backup_path,
@@ -291,7 +267,6 @@ pub fn run() {
             save_company_logo,
             get_company_logo,
             get_company_config,
-            save_company_config,
             delete_company_logo,
             factory_reset,
             restart_app,
@@ -351,18 +326,18 @@ fn perform_auto_backup(app_handle: &tauri::AppHandle) {
         let _ = std::fs::create_dir_all(&backup_dir);
     }
 
-    let now = chrono::Local::now();
-    let timestamp = now.format("%d_%m_%H_%M_%S").to_string();
+    let now = jiff::ZonedDateTime::now();
+    let timestamp = now.strftime("%d_%m_%H_%M_%S").to_string();
     let backup_path = backup_dir.join(format!("comparetica_auto_backup_{}.bak", timestamp));
     
-    if let (Ok(db_bytes), Ok(vault_bytes)) = (std::fs::read(&enc_db_path), std::fs::read(&vault_path)) {
-        let mut bundle = serde_json::Map::new();
-        bundle.insert("db_enc".to_string(), serde_json::Value::String(base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &db_bytes)));
-        bundle.insert("vault".to_string(), serde_json::from_slice(&vault_bytes).unwrap_or(serde_json::Value::Null));
-
-        if let Ok(bundle_str) = serde_json::to_string_pretty(&bundle) {
-            let _ = std::fs::write(&backup_path, bundle_str);
-        }
+    // No ejecutar la retención si no se ha podido crear una copia completa.
+    let state = app_handle.state::<db::SharedDbState>();
+    let result = state.lock().map_err(|e| e.to_string())
+        .and_then(|db| db.backup_bundle())
+        .and_then(|bundle| std::fs::write(&backup_path, bundle).map_err(|e| e.to_string()));
+    if let Err(error) = result {
+        eprintln!("No se ha podido crear la copia automática: {error}");
+        return;
     }
 
     // Limpieza de copias automáticas antiguas
@@ -393,8 +368,8 @@ fn perform_auto_backup(app_handle: &tauri::AppHandle) {
 fn ensure_backup_folder_setup(parent_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
     let target_dir = parent_dir.join("Comparetica_backups");
     if target_dir.exists() {
-        let now = chrono::Local::now();
-        let timestamp = now.format("%Y_%m_%d_%H_%M_%S").to_string();
+        let now = jiff::ZonedDateTime::now();
+        let timestamp = now.strftime("%Y_%m_%d_%H_%M_%S").to_string();
         let old_folder_name = format!("old_{}_Comparetica_backups", timestamp);
         let old_path = parent_dir.join(&old_folder_name);
         if let Err(e) = std::fs::rename(&target_dir, &old_path) {
@@ -554,47 +529,6 @@ fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<String, String> 
         let _ = std::fs::create_dir_all(&default_dir);
     }
     Ok(default_dir.to_string_lossy().to_string())
-}
-
-#[tauri::command]
-fn set_backup_directory(app_handle: tauri::AppHandle, path: String) -> Result<String, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
-
-    if !app_data_dir.exists() {
-        std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
-    }
-
-    let config_path = app_data_dir.join("config.json");
-    
-    let mut config = if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str).unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
-    } else {
-        serde_json::Value::Object(serde_json::Map::new())
-    };
-
-    if let Some(obj) = config.as_object_mut() {
-        if path.is_empty() {
-            obj.remove("backup_dir");
-        } else {
-            let p = std::path::Path::new(&path);
-            if !p.exists() || !p.is_dir() {
-                return Err("La ruta seleccionada no existe o no es un directorio válido.".to_string());
-            }
-            obj.insert("backup_dir".to_string(), serde_json::Value::String(path.clone()));
-        }
-    }
-
-    let config_str = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    std::fs::write(&config_path, config_str).map_err(|e| e.to_string())?;
-
-    if path.is_empty() {
-        let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-        Ok(home_dir.to_string_lossy().to_string())
-    } else {
-        Ok(path)
-    }
 }
 
 #[tauri::command]
@@ -763,43 +697,14 @@ fn get_company_config(app_handle: tauri::AppHandle) -> Result<serde_json::Value,
 
     if config_path.exists() {
         let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        let config: serde_json::Value = serde_json::from_str(&config_str).unwrap_or(serde_json::Value::Object(serde_json::Map::new()));
-        Ok(config)
+        let mut config: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&config_str).map_err(|e| e.to_string())?;
+        // Migración de instalaciones anteriores. La ruta de copias es local al equipo.
+        config.retain(|key, _| key.starts_with("consultora_"));
+        Ok(serde_json::Value::Object(config))
     } else {
         Ok(serde_json::Value::Object(serde_json::Map::new()))
     }
-}
-
-#[tauri::command]
-fn save_company_config(app_handle: tauri::AppHandle, config: serde_json::Value) -> Result<(), String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
-
-    if !app_data_dir.exists() {
-        std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
-    }
-
-    let config_path = app_data_dir.join("config.json");
-    
-    let mut current_config = if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str).unwrap_or(serde_json::Value::Object(serde_json::Map::new()))
-    } else {
-        serde_json::Value::Object(serde_json::Map::new())
-    };
-
-    if let (Some(current_obj), Some(new_obj)) = (current_config.as_object_mut(), config.as_object()) {
-        for (k, v) in new_obj {
-            current_obj.insert(k.clone(), v.clone());
-        }
-    } else {
-        current_config = config;
-    }
-
-    let config_str = serde_json::to_string_pretty(&current_config).map_err(|e| e.to_string())?;
-    std::fs::write(&config_path, config_str).map_err(|e| e.to_string())?;
-
-    Ok(())
 }
 
 #[tauri::command]
@@ -915,11 +820,13 @@ fn open_email_with_attachment(
     recipient: String,
     pdf_filename: String,
     pdf_base64: String,
-    app_handle: tauri::AppHandle,
 ) -> Result<String, String> {
     use std::fs::File;
     use std::io::Write;
-    use tauri_plugin_opener::OpenerExt;
+
+    if recipient.contains(['\r', '\n']) || pdf_filename.contains(['\r', '\n', '"']) {
+        return Err("El destinatario o el nombre del archivo no son válidos.".to_string());
+    }
 
     // Wrap base64 string to 76 chars per line for MIME spec compliance
     let mut wrapped_base64 = String::new();
@@ -955,19 +862,15 @@ fn open_email_with_attachment(
 
     // Save EML to temporary file
     let temp_dir = std::env::temp_dir();
-    let random_id = chrono::Local::now().timestamp_millis();
+    let random_id = rand::random::<u128>();
     let eml_filename = format!("comparativa_correo_{}.eml", random_id);
     let eml_path = temp_dir.join(&eml_filename);
     
-    let mut file = File::create(&eml_path).map_err(|e| e.to_string())?;
+    let mut file = File::create_new(&eml_path).map_err(|e| e.to_string())?;
     file.write_all(eml_content.as_bytes()).map_err(|e| e.to_string())?;
 
-    // Open using system opener
-    let path_str = eml_path.to_string_lossy().to_string();
-    app_handle
-        .opener()
-        .open_path(&path_str, None::<&str>)
-        .map_err(|e| e.to_string())?;
+    drop(file);
+    open::that_detached(&eml_path).map_err(|e| e.to_string())?;
 
     Ok("Correo abierto correctamente".to_string())
 }
@@ -976,30 +879,8 @@ fn open_email_with_attachment(
 fn get_about_info(app_handle: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let app_version = app_handle.package_info().version.to_string();
     
-    // Get Node version by running `node -v`
-    let node_version = match std::process::Command::new("node").arg("-v").output() {
-        Ok(output) => {
-            if output.status.success() {
-                String::from_utf8_lossy(&output.stdout).trim().to_string()
-            } else {
-                "No instalado".to_string()
-            }
-        }
-        Err(_) => "No instalado".to_string(),
-    };
-    
-    // Get Rust version by running `rustc -V`
-    let rust_version = match std::process::Command::new("rustc").arg("-V").output() {
-        Ok(output) => {
-            if output.status.success() {
-                String::from_utf8_lossy(&output.stdout).trim().to_string()
-            } else {
-                "No instalado".to_string()
-            }
-        }
-        Err(_) => "No instalado".to_string(),
-    };
-    
+    let node_version = option_env!("BUILD_NODE");
+    let rust_version = option_env!("BUILD_RUSTC");
     let tauri_version = tauri::VERSION.to_string();
 
     Ok(serde_json::json!({

@@ -16,7 +16,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://apidatos.ree.es https://raw.githubusercontent.com https://github.com; img-src 'self' data: asset: blob:; frame-src 'self' blob:;"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' ipc: http://ipc.localhost https://apidatos.ree.es; img-src 'self' data: asset: blob:; frame-src 'self' blob:;"
     }
   },
   "bundle": {
@@ -33,7 +33,6 @@
   },
   "plugins": {
     "updater": {
-      "active": true,
       "endpoints": [
         "https://raw.githubusercontent.com/MrTech0/Comparetica/main/updates/latest.json"
       ],

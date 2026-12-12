@@ -10,6 +10,7 @@ import {
   syncClientesEstadoAutomatico
 } from '../db.js';
 import { generateLopdCertificatePdf } from '../pdf.js';
+import { initCustomSelects } from '../components/custom_select.js';
 import { showToast, showConfirm } from '../ui.js';
 import { isValidSpanishCups, normalizeCups, isValidSpanishId } from '../utils/validators.js';
 
@@ -103,9 +104,7 @@ function addCupsRow(cups = '', alias = '', energy = 'LUZ') {
   container.appendChild(row);
 
   // Inicializar componentes m3-custom-select dinámicos
-  if (typeof window.initCustomSelects === 'function') {
-    window.initCustomSelects();
-  }
+  initCustomSelects();
 }
 
 function getCupsRowsData() {
@@ -454,7 +453,7 @@ function renderClientsTableRows(clients, query) {
       : `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #fef08a !important; color: #854d0e !important; border: 1px solid #facc15 !important; font-weight: 600;">Potencial</span>`;
 
     const clientEstado = client.estado || 'activo';
-    let statusBadgeHtml = '';
+    let statusBadgeHtml;
     if (clientEstado === 'bloqueado') {
       const bloqTitle = client.bloqueado_hasta ? `Bloqueado LOPD hasta ${client.bloqueado_hasta}` : 'Bloqueado conforme a Art. 32 LOPDGDD';
       statusBadgeHtml = `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #fee2e2 !important; color: #991b1b !important; border: 1px solid #fca5a5 !important; font-weight: 600;" title="${bloqTitle}">Bloqueado LOPD</span>`;
@@ -877,24 +876,6 @@ async function openEditDialog(client) {
   await populateClientDialogAgentSelector(client.agente_id);
 
   dialog.classList.add('active');
-}
-
-/**
- * Regenera las opciones del datalist para el autocompletado del comparador de tarifas.
- * @param {Array<Object>} clients - Lista de clientes.
- */
-function updateClientsDatalist(clients) {
-  const datalist = document.getElementById('clients-datalist');
-  if (!datalist) return;
-
-  datalist.innerHTML = '';
-  clients.forEach(c => {
-    const option = document.createElement('option');
-    option.value = c.nombre_empresa;
-    // Guardamos metadatos en atributos data para poder recuperarlos después
-    option.setAttribute('data-cups', c.cups || '');
-    datalist.appendChild(option);
-  });
 }
 
 function escapeHtml(str) {

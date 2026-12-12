@@ -66,24 +66,9 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
       assert.deepStrictEqual(result, { success: true, count: 42 });
     });
 
-    test('delega a window.__TAURI__.invoke cuando core no está presente (fallback)', async () => {
-      let calledCmd = null;
-      let calledArgs = null;
-
-      globalThis.window = {
-        __TAURI__: {
-          invoke: async (cmd, args) => {
-            calledCmd = cmd;
-            calledArgs = args;
-            return 'legacy-result';
-          }
-        }
-      };
-
-      const result = await invoke('legacy_ping');
-      assert.strictEqual(calledCmd, 'legacy_ping');
-      assert.deepStrictEqual(calledArgs, {});
-      assert.strictEqual(result, 'legacy-result');
+    test('no usa el puente retirado de Tauri 1', async () => {
+      globalThis.window = { __TAURI__: { invoke: () => 'obsoleto' } };
+      await assert.rejects(invoke('ping'), /no disponible/);
     });
   });
 
@@ -443,19 +428,17 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     return elements;
   }
 
-  describe('Exportaciones y puente de compatibilidad global (window)', () => {
+  describe('Exportaciones del módulo de interfaz', () => {
     test('exporta las funciones canónicas showToast, showActionToast y showConfirm', () => {
       assert.strictEqual(typeof showToast, 'function');
       assert.strictEqual(typeof showActionToast, 'function');
       assert.strictEqual(typeof showConfirm, 'function');
     });
 
-    test('asigna showToast, showActionToast y showConfirm en window al evaluar el módulo', async () => {
+    test('el módulo no añade funciones globales', async () => {
       globalThis.window = {};
-      await import(`../src/js/ui.js?bridgeTest=${Date.now()}`);
-      assert.strictEqual(typeof globalThis.window.showToast, 'function');
-      assert.strictEqual(typeof globalThis.window.showActionToast, 'function');
-      assert.strictEqual(typeof globalThis.window.showConfirm, 'function');
+      await import('../src/js/ui.js?moduleOnly');
+      assert.deepEqual(globalThis.window, {});
     });
   });
 
@@ -608,12 +591,12 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
   });
 
   describe('showConfirm()', () => {
-    test('en entorno headless sin document y sin confirm() global, resuelve a true', async () => {
+    test('en entorno headless sin document y sin confirm() global, no acepta la acción', async () => {
       delete globalThis.document;
       delete globalThis.confirm;
 
       const result = await showConfirm('¿Continuar sin confirm ni DOM?');
-      assert.strictEqual(result, true);
+      assert.strictEqual(result, false);
     });
 
     test('en entorno headless sin document pero con confirm() global disponible, delega en confirm()', async () => {

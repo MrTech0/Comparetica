@@ -1,10 +1,9 @@
 [package]
 name = "comparetica"
 version = "0.3.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Comparador de tarifas energéticas y gestión de clientes"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 license = "AGPL-3.0-or-later"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -17,21 +16,21 @@ name = "comparetica_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.1", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
-tauri = { version = "2.12.1", features = [] }
-tauri-plugin-opener = "2.7.0"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-tauri-plugin-updater = "2.13.1"
-rfd = "0.17.2"
+tauri = { version = "2.13.0", features = [] }
+open = "5.4.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri-plugin-updater = "2.14.1"
+rfd = "0.18.0"
 base64 = "0.23.1"
-chrono = "0.4"
-rusqlite = { version = "0.40.2", features = ["bundled", "backup", "serialize"] }
+jiff = "1.1.1"
+rusqlite = { version = "0.44.0", features = ["bundled", "backup", "serialize"] }
 argon2 = "0.6.0"
 aes-gcm = "0.11.1"
-rand = "0.10.3"
+rand = "0.10.5"
 
 [dev-dependencies]
-tauri = { version = "2.12.1", features = ["test"] }
+tauri = { version = "2.13.0", features = ["test"] }

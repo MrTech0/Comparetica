@@ -666,7 +666,6 @@ function setupCalcFormSubmit() {
     };
 
     // 3. Procesar propuestas de Luz
-    let bestLightOption = null;
     if (energyType === 'LUZ' || energyType === 'DUAL') {
       document.getElementById('results-light-container').style.display = 'block';
       const is30td = document.getElementById('calc-light-tariff-type').value === '3.0TD';
@@ -699,8 +698,7 @@ function setupCalcFormSubmit() {
       });
 
       if (lightResults.length > 0) {
-        bestLightOption = lightResults[0];
-        lastComparisonData.bestLightTariff = bestLightOption;
+        lastComparisonData.bestLightTariff = lightResults[0];
         renderResultsList('results-light-list', lightResults, 'LUZ');
       } else {
         document.getElementById('results-light-list').innerHTML = '<p class="text-muted">No hay tarifas de luz de este tipo registradas en la base de datos.</p>';
@@ -708,7 +706,6 @@ function setupCalcFormSubmit() {
     }
 
     // 4. Procesar propuestas de Gas
-    let bestGasOption = null;
     if (energyType === 'GAS' || energyType === 'DUAL') {
       document.getElementById('results-gas-container').style.display = 'block';
       const gasTariffType = document.getElementById('calc-gas-tariff-type').value;
@@ -739,8 +736,7 @@ function setupCalcFormSubmit() {
       });
 
       if (gasResults.length > 0) {
-        bestGasOption = gasResults[0];
-        lastComparisonData.bestGasTariff = bestGasOption;
+        lastComparisonData.bestGasTariff = gasResults[0];
         renderResultsList('results-gas-list', gasResults, 'GAS');
       } else {
         document.getElementById('results-gas-list').innerHTML = '<p class="text-muted">No hay tarifas de gas registradas en la base de datos.</p>';

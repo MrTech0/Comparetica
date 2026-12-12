@@ -608,7 +608,7 @@ async function executeImport() {
       }
     }
 
-    showToast(`Importación completada: ${totalAdded.toLocaleString('es-ES')} creados, ${totalUpdated.toLocaleString('es-ES')} actualizados.`, "success");
+    showToast(`Importación completada: ${totalAdded.toLocaleString('es-ES')} creados, ${totalUpdated.toLocaleString('es-ES')} actualizados, ${totalSkipped.toLocaleString('es-ES')} omitidos.`, "success");
     resetImporter();
   } catch (err) {
     console.error("Error durante la importación CSV:", err);

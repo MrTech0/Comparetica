@@ -88,11 +88,7 @@ export function showActionToast(message, actions = []) {
 export function showConfirm(mensaje, titulo = "Confirmación") {
   return new Promise((resolve) => {
     if (typeof document === 'undefined') {
-      if (typeof confirm === 'function') {
-        resolve(confirm(mensaje));
-      } else {
-        resolve(true);
-      }
+      resolve(typeof confirm === 'function' && confirm(mensaje));
       return;
     }
 
@@ -103,11 +99,7 @@ export function showConfirm(mensaje, titulo = "Confirmación") {
     const btnAccept = document.getElementById('dialog-confirm-accept');
 
     if (!overlay || !titleEl || !msgEl || !btnCancel || !btnAccept) {
-      if (typeof confirm === 'function') {
-        resolve(confirm(mensaje));
-      } else {
-        resolve(true);
-      }
+      resolve(typeof confirm === 'function' && confirm(mensaje));
       return;
     }
 
@@ -178,11 +170,4 @@ export function showBackupPasswordPrompt() {
     overlay.classList.add('active');
     input.focus?.();
   });
-}
-
-// Puente de retrocompatibilidad global
-if (typeof window !== 'undefined') {
-  window.showToast = showToast;
-  window.showActionToast = showActionToast;
-  window.showConfirm = showConfirm;
 }

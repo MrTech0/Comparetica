@@ -7,11 +7,6 @@ use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
 
-// Tauri enlaza su manifiesto de Windows con la app; estas pruebas también lo necesitan.
-#[cfg(all(target_os = "windows", target_env = "msvc"))]
-#[link(name = "resource", kind = "static")]
-unsafe extern "C" {}
-
 const PASSWORD: &str = "FixturePassword032!";
 
 struct LoginFixture {

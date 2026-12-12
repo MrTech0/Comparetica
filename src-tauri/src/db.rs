@@ -138,22 +138,17 @@ fn copy_synced(source: &std::path::Path, destination: &std::path::Path) -> Resul
 }
 
 fn deserialize_into_conn(conn: &mut Connection, bytes: &[u8]) -> Result<(), String> {
-    let sz = bytes.len();
-    let ptr = unsafe { rusqlite::ffi::sqlite3_malloc64(sz as u64) as *mut u8 };
-    if ptr.is_null() && sz > 0 {
-        return Err("Error de memoria al deserializar SQLite".to_string());
-    }
-    if !ptr.is_null() {
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, sz);
-        }
-    }
-    let non_null = std::ptr::NonNull::new(ptr)
-        .ok_or_else(|| "Puntero nulo al deserializar SQLite".to_string())?;
-    let owned_data = unsafe { rusqlite::serialize::OwnedData::from_raw_nonnull(non_null, sz) };
-
-    conn.deserialize("main", owned_data, false)
+    conn.deserialize_read_exact("main", bytes, bytes.len(), false)
         .map_err(|e| format!("Error al deserializar base de datos en memoria: {}", e))
+}
+
+fn check_integrity(conn: &Connection) -> Result<(), String> {
+    let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |row| row.get(0))
+        .map_err(|e| format!("No se pudo comprobar la integridad de la copia: {e}"))?;
+    if integrity != "ok" {
+        return Err(format!("La base de la copia no supera la comprobación de integridad: {integrity}"));
+    }
+    Ok(())
 }
 
 impl DbState {
@@ -163,11 +158,6 @@ impl DbState {
             mdk: None,
             app_data_dir,
         }
-    }
-
-    #[allow(dead_code)]
-    pub fn new_with_dir(app_data_dir: PathBuf) -> Self {
-        Self::new(app_data_dir)
     }
 
     pub fn vault_path(&self) -> PathBuf {
@@ -231,7 +221,9 @@ impl DbState {
 
         let mut conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
 
-        if enc_path.exists() {
+        let encrypted = enc_path.exists();
+        let migrating = !encrypted && legacy_path.exists();
+        if encrypted {
             let meta = fs::metadata(&enc_path).map_err(|e| e.to_string())?;
             if meta.len() == 0 {
                 return Err("El archivo de base de datos cifrada existe pero está vacío (0 bytes).".to_string());
@@ -245,27 +237,36 @@ impl DbState {
             }
             
             deserialize_into_conn(&mut conn, &db_bytes)?;
-        } else if legacy_path.exists() {
+        } else if migrating {
             // Migrar base de datos legacy en texto plano
             let disk_conn = Connection::open(&legacy_path).map_err(|e| e.to_string())?;
             {
                 let backup = rusqlite::backup::Backup::new(&disk_conn, &mut conn).map_err(|e| e.to_string())?;
                 backup.run_to_completion(5, std::time::Duration::from_millis(10), None).map_err(|e| e.to_string())?;
             }
-            drop(disk_conn);
-            let _ = fs::remove_file(&legacy_path);
         }
 
-        self.conn = Some(conn);
-        self.mdk = Some(mdk);
-
-        self.init_schema()?;
-        self.persist_db()?;
+        self.install_connection(conn, mdk)?;
+        if migrating {
+            fs::remove_file(&legacy_path)
+                .map_err(|e| format!("Datos cifrados. No se pudo retirar el original sin cifrar: {e}"))?;
+        }
         Ok(())
     }
 
-    pub fn persist_db(&self) -> Result<(), String> {
-        let conn = match &self.conn {
+    // No publicar una sesión nueva hasta validar su esquema y guardar la copia cifrada.
+    fn install_connection(&mut self, conn: Connection, mdk: [u8; 32]) -> Result<(), String> {
+        let mut candidate = Self::new(self.app_data_dir.clone());
+        candidate.conn = Some(conn);
+        candidate.mdk = Some(mdk);
+        candidate.init_schema()?;
+        candidate.persist_db()?;
+        *self = candidate;
+        Ok(())
+    }
+
+    pub fn persist_db(&mut self) -> Result<(), String> {
+        let conn = match &mut self.conn {
             Some(c) => c,
             None => return Ok(()),
         };
@@ -298,32 +299,41 @@ impl DbState {
         Ok(())
     }
 
+    pub fn backup_bundle(&self) -> Result<Vec<u8>, String> {
+        let vault = self.load_vault()?.filter(|v| v.is_initialized)
+            .ok_or_else(|| "No existe una bóveda inicializada para la copia.".to_string())?;
+        let encrypted = fs::read(self.enc_db_path()).map_err(|e| e.to_string())?;
+        if encrypted.is_empty() {
+            return Err("La base de datos cifrada está vacía.".to_string());
+        }
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "db_enc": general_purpose::STANDARD.encode(encrypted),
+            "vault": vault,
+        })).map_err(|e| e.to_string())
+    }
+
     pub fn import_legacy_sqlite(&mut self, bytes: &[u8]) -> Result<String, String> {
         let is_initialized = self.load_vault()?.map(|v| v.is_initialized).unwrap_or(false);
 
-        if self.conn.is_some() && self.mdk.is_some() {
-            // Caso 1: Bóveda desbloqueada -> Importar 100% en memoria, cifrar a comparetica.db.enc sin tocar disco
-            let mut temp_mem_conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
-            deserialize_into_conn(&mut temp_mem_conn, bytes)?;
+        if is_initialized && self.conn.is_none() {
+            return Err("Debes desbloquear la aplicación con tu Contraseña Maestra antes de importar una copia de seguridad sin cifrar.".to_string());
+        }
+        let mut candidate = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        deserialize_into_conn(&mut candidate, bytes)?;
+        check_integrity(&candidate)?;
 
-            if let Some(ref mut in_mem_conn) = self.conn {
-                let backup = rusqlite::backup::Backup::new(&temp_mem_conn, in_mem_conn).map_err(|e| e.to_string())?;
-                backup.run_to_completion(5, std::time::Duration::from_millis(10), None).map_err(|e| e.to_string())?;
-            }
-            drop(temp_mem_conn);
-
-            self.init_schema()?;
-            self.persist_db()?;
+        if let Some(mdk) = self.mdk {
+            self.install_connection(candidate, mdk)?;
 
             Ok("Base de datos antigua (sin cifrar) importada y cifrada correctamente con tu Contraseña Maestra activa.".to_string())
-        } else if !is_initialized {
-            // Caso 2: Primer uso antes de configurar contraseña
-            let legacy_path = self.legacy_db_path();
-            fs::write(&legacy_path, bytes).map_err(|e| e.to_string())?;
-            Ok("Copia de seguridad antigua importada. Al configurar tu Contraseña Maestra, la base de datos se cifrará automáticamente.".to_string())
         } else {
-            // Caso 3: Bóveda configurada pero aplicación bloqueada
-            Err("Debes desbloquear la aplicación con tu Contraseña Maestra antes de importar una copia de seguridad sin cifrar.".to_string())
+            // Primer uso. El original anterior se mantiene si falla la escritura.
+            let legacy_path = self.legacy_db_path();
+            let tmp = legacy_path.with_extension("db.tmp");
+            write_synced(&tmp, bytes).and_then(|_| {
+                fs::rename(&tmp, &legacy_path).map_err(|e| e.to_string())
+            }).inspect_err(|_| { let _ = fs::remove_file(&tmp); })?;
+            Ok("Copia de seguridad antigua importada. Al configurar tu Contraseña Maestra, la base de datos se cifrará automáticamente.".to_string())
         }
     }
 
@@ -354,12 +364,7 @@ impl DbState {
         }
         let mut conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
         deserialize_into_conn(&mut conn, &plaintext)?;
-        let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |row| row.get(0))
-            .map_err(|e| format!("No se pudo comprobar la integridad de la copia: {}", e))?;
-        if integrity != "ok" {
-            return Err(format!("La base de la copia no supera la comprobación de integridad: {}", integrity));
-        }
-        Ok(())
+        check_integrity(&conn)
     }
 
     pub fn recover_interrupted_restore(&self) -> Result<(), String> {
@@ -470,6 +475,10 @@ impl DbState {
     pub fn setup_master_password(&mut self, password: &str) -> Result<String, String> {
         if password.trim().len() < 6 {
             return Err("La contraseña debe tener al menos 6 caracteres".to_string());
+        }
+
+        if self.enc_db_path().exists() || self.get_status()?.is_initialized {
+            return Err("Ya hay una bóveda configurada. Inicia sesión o recupera el acceso.".to_string());
         }
 
         let mut salt_p = [0u8; 32];
@@ -832,7 +841,7 @@ impl DbState {
         let conn = self.conn.as_ref().ok_or_else(|| "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string())?;
         
         let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
-        let col_names: Vec<String> = stmt.column_names().into_iter().map(|s| s.to_string()).collect();
+        let col_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
 
         let rusqlite_params = params_to_rusqlite(&params);
         let param_refs: Vec<&dyn rusqlite::ToSql> = rusqlite_params.iter().map(|p| p.as_ref()).collect();
@@ -946,9 +955,7 @@ impl DbState {
 
         tx.commit().map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
 
-        if let Err(e) = self.persist_db() {
-            eprintln!("Advertencia al guardar base de datos cifrada tras la importación: {}", e);
-        }
+        self.persist_db().map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
 
         Ok((added, updated, skipped))
     }
@@ -990,9 +997,7 @@ impl DbState {
 
         tx.commit().map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
 
-        if let Err(e) = self.persist_db() {
-            eprintln!("Advertencia al guardar base de datos cifrada tras importar renovaciones: {}", e);
-        }
+        self.persist_db().map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
 
         Ok(count)
     }
@@ -1051,6 +1056,57 @@ mod tests {
     const SQLITE_032_PASSWORD: &str = "FixturePassword032!";
     const SQLITE_032_DATABASE: &[u8] = include_bytes!("../tests/fixtures/rusqlite-0.32.1/database.enc");
     const SQLITE_032_VAULT: &[u8] = include_bytes!("../tests/fixtures/rusqlite-0.32.1/vault.json");
+
+    #[test]
+    fn backup_preserves_the_vault_and_rejects_missing_or_corrupt_data() {
+        let dir = setup_test_dir("backup_bundle");
+        let state = DbState::new(dir.clone());
+        fs::write(state.vault_path(), SQLITE_032_VAULT).unwrap();
+        assert!(state.backup_bundle().is_err());
+        fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
+        let bundle: Value = serde_json::from_slice(&state.backup_bundle().unwrap()).unwrap();
+        assert_eq!(bundle["vault"], serde_json::from_slice::<Value>(SQLITE_032_VAULT).unwrap());
+        assert_eq!(bundle["db_enc"], general_purpose::STANDARD.encode(SQLITE_032_DATABASE));
+        fs::write(state.vault_path(), b"{").unwrap();
+        assert!(state.backup_bundle().is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_migration_preserves_plaintext_until_encrypted_write_succeeds() {
+        let dir = setup_test_dir("migration_retry");
+        let mut state = DbState::new(dir.clone());
+        let original = include_bytes!("../tests/fixtures/rusqlite-0.32.1/legacy.sqlite");
+        fs::write(state.legacy_db_path(), original).unwrap();
+        let blocker = state.enc_db_path().with_extension("enc.tmp");
+        fs::create_dir(&blocker).unwrap();
+        assert!(state.open_db([4; 32]).is_err());
+        assert_eq!(fs::read(state.legacy_db_path()).unwrap(), original);
+        assert!(state.conn.is_none() && state.mdk.is_none());
+        fs::remove_dir(blocker).unwrap();
+        state.open_db([4; 32]).unwrap();
+        assert!(!state.legacy_db_path().exists());
+        assert!(state.enc_db_path().is_file());
+        state.logout().unwrap();
+        state.open_db([4; 32]).unwrap();
+        assert_eq!(state.select("SELECT id FROM clientes", vec![]).unwrap()[0]["id"], 73);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_plaintext_import_does_not_replace_the_active_session() {
+        let dir = setup_test_dir("import_retry");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        let original = fs::read(state.enc_db_path()).unwrap();
+        let blocker = state.enc_db_path().with_extension("enc.tmp");
+        fs::create_dir(&blocker).unwrap();
+        let bytes = include_bytes!("../tests/fixtures/rusqlite-0.32.1/legacy.sqlite");
+        assert!(state.import_legacy_sqlite(bytes).is_err());
+        assert!(state.select("SELECT id FROM clientes", vec![]).unwrap().is_empty());
+        assert_eq!(fs::read(state.enc_db_path()).unwrap(), original);
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn test_logout_blocks_access_and_preserves_data_for_next_login() {
@@ -1298,6 +1354,9 @@ mod tests {
 
         let mut db = DbState::new(dir.clone());
         let recovery_key = db.setup_master_password("PasswordSegura123").expect("Setup master password failed");
+        let original = fs::read(db.vault_path()).unwrap();
+        assert!(db.setup_master_password("OtraClave456").is_err());
+        assert_eq!(fs::read(db.vault_path()).unwrap(), original);
 
         // Verifies recovery key starts with "RC-"
         assert!(recovery_key.starts_with("RC-"), "Recovery key must start with RC-");
@@ -1422,7 +1481,7 @@ mod tests {
         let test_dir = std::env::temp_dir().join(format!("comparetica_test_atomic_{}", test_id));
         let _ = fs::create_dir_all(&test_dir);
 
-        let mut state = DbState::new_with_dir(test_dir.clone());
+        let mut state = DbState::new(test_dir.clone());
         let pwd = "Password123!";
         let _rec = state.setup_master_password(pwd).unwrap();
 
@@ -1450,7 +1509,7 @@ mod tests {
         let mut mdk = [0u8; 32];
         mdk.copy_from_slice(&mdk_bytes);
 
-        let mut fresh_state = DbState::new_with_dir(test_dir.clone());
+        let mut fresh_state = DbState::new(test_dir.clone());
         fresh_state.open_db(mdk).unwrap();
         assert!(!tmp_file.exists(), "open_db debe limpiar cualquier .enc.tmp huérfano existente");
 
@@ -1460,7 +1519,7 @@ mod tests {
         let empty_enc = empty_test_dir.join("comparetica.db.enc");
         fs::write(&empty_enc, b"").unwrap();
 
-        let mut empty_state = DbState::new_with_dir(empty_test_dir.clone());
+        let mut empty_state = DbState::new(empty_test_dir.clone());
         let fake_mdk = [7u8; 32];
         let open_res = empty_state.open_db(fake_mdk);
 
@@ -1478,7 +1537,7 @@ mod tests {
         let test_dir = std::env::temp_dir().join(format!("comparetica_test_ajustes_{}", test_id));
         let _ = fs::create_dir_all(&test_dir);
 
-        let mut state = DbState::new_with_dir(test_dir.clone());
+        let mut state = DbState::new(test_dir.clone());
         let pwd = "Password123!";
         let _rec = state.setup_master_password(pwd).unwrap();
 
@@ -1503,7 +1562,7 @@ mod tests {
 
         drop(state);
 
-        let mut restarted_state = DbState::new_with_dir(test_dir.clone());
+        let mut restarted_state = DbState::new(test_dir.clone());
         restarted_state.open_db(mdk).unwrap();
 
         let recovered_rows = restarted_state.select("SELECT valor FROM ajustes WHERE clave = 'company_config';", vec![]).unwrap();
@@ -1537,12 +1596,12 @@ mod tests {
         let test_dir = std::env::temp_dir().join(format!("comparetica_test_legacy_import_{}", test_id));
         let _ = fs::create_dir_all(&test_dir);
 
-        let mut state = DbState::new_with_dir(test_dir.clone());
+        let mut state = DbState::new(test_dir.clone());
         let pwd = "MasterPassword2026!";
         let _ = state.setup_master_password(pwd).unwrap();
 
         // Crear una base de datos SQLite legacy en memoria y serializarla a bytes
-        let legacy_conn = Connection::open_in_memory().unwrap();
+        let mut legacy_conn = Connection::open_in_memory().unwrap();
         legacy_conn.execute("CREATE TABLE legacy_clientes (id INTEGER PRIMARY KEY, nombre TEXT);", []).unwrap();
         legacy_conn.execute("INSERT INTO legacy_clientes (nombre) VALUES ('Cliente Migrado SL');", []).unwrap();
         let legacy_bytes = legacy_conn.serialize("main").unwrap().to_vec();
@@ -1572,7 +1631,7 @@ mod tests {
         drop(state);
 
         // Reabrir estado con open_db (usando decrypt_bytes directo)
-        let mut reopened_state = DbState::new_with_dir(test_dir.clone());
+        let mut reopened_state = DbState::new(test_dir.clone());
         reopened_state.open_db(mdk).unwrap();
 
         let reopened_rows = reopened_state.select("SELECT nombre FROM legacy_clientes;", vec![]).unwrap();
@@ -1588,7 +1647,7 @@ mod tests {
         let test_dir = std::env::temp_dir().join(format!("comparetica_test_estado_{}", test_id));
         let _ = fs::create_dir_all(&test_dir);
 
-        let mut state = DbState::new_with_dir(test_dir.clone());
+        let mut state = DbState::new(test_dir.clone());
         let pwd = "Password123!";
         let _ = state.setup_master_password(pwd).unwrap();
 

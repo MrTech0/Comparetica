@@ -876,7 +876,7 @@
 
                 <div class="margin-top-lg" style="display: flex; gap: 12px; justify-content: flex-end;">
                   <button type="reset" class="m3-btn m3-btn-outlined">Limpiar Datos</button>
-                  <button type="submit" class="m3-btn">Calcular Comparativa</button>
+                  <button type="submit" id="calc-submit-btn" class="m3-btn">Calcular Comparativa</button>
                 </div>
               </form>
             </div>
@@ -1685,7 +1685,7 @@
                 <div class="m3-card m3-card-outlined" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 16px; border-left: 5px solid var(--color-primary); flex-wrap: wrap; gap: 16px;">
                   <div>
                     <h4 style="font-weight: 600; font-size: 14px;">Versión Actual Instalada</h4>
-                    <p class="text-muted" style="font-size: 12.5px; margin-top: 4px;">Comparetica v<span id="update-current-version">0.1.5</span></p>
+                    <p class="text-muted" style="font-size: 12.5px; margin-top: 4px;">Comparetica v<span id="update-current-version">—</span></p>
                   </div>
                   <button id="settings-check-update-btn" class="m3-btn" style="display: flex; align-items: center; gap: 8px;">
                     <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor;"><path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L5.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z"/></svg>
@@ -1867,7 +1867,7 @@
                   <li><strong>jsPDF:</strong> Licencia MIT. Utilizado para la generación de reportes ejecutivos en PDF.</li>
                   <li><strong>SQLite:</strong> Dominio público. Motor de base de datos local de la aplicación.</li>
                   <li><strong>rusqlite:</strong> Licencia MIT. Biblioteca Rust utilizada para acceder a SQLite.</li>
-                  <li><strong>Chrono & RFD (Rust Crates):</strong> Licencia MIT. Utilizados para el control de copias de seguridad nativas y ventanas de diálogo del sistema.</li>
+                  <li><strong>Jiff, open y RFD:</strong> Licencia MIT. Se usan para las fechas, la apertura de borradores y los diálogos del sistema.</li>
                 </ul>
               </div>
             </div>
@@ -1886,11 +1886,11 @@
                     <span id="about-app-version" class="text-muted">Cargando...</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 8px;">
-                    <span style="font-weight: 500;">Versión de Node.js:</span>
+                    <span style="font-weight: 500;">Node.js de compilación:</span>
                     <span id="about-node-version" class="text-muted">Cargando...</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 8px;">
-                    <span style="font-weight: 500;">Versión de Rust:</span>
+                    <span style="font-weight: 500;">Rust de compilación:</span>
                     <span id="about-rust-version" class="text-muted">Cargando...</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 8px;">
@@ -2537,7 +2537,7 @@
               <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
           </div>
-          <div style="flex-grow: 1; position: relative; border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); overflow-y: auto; background-color: #525659;" oncontextmenu="return false;">
+          <div style="flex-grow: 1; position: relative; border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); overflow-y: auto; background-color: #525659;">
             <iframe id="pdf-preview-iframe" style="width: 100%; height: 1250px; border: none; pointer-events: none; display: block;" src=""></iframe>
           </div>
         </div>
@@ -2808,59 +2808,6 @@
             <button type="button" id="btn-csv-encoding-invalid-close" class="m3-btn">Entendido</button>
           </div>
         </div>
-      <!-- DIÁLOGO: POP-UP DE PROGRAMACIÓN DE RENOVACIÓN DESDE EL HISTORIAL (AL ACEPTAR ESTUDIO) -->
-      <div id="dialog-create-renewal-from-history" class="m3-dialog-overlay">
-        <div class="m3-dialog" style="max-width: 540px; border-left: 6px solid var(--color-primary);">
-          <h3 class="m3-dialog-title" style="color: var(--color-primary); display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-            <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zm-7 5h5v5h-5z"/></svg>
-            Programar Renovación en Calendario
-          </h3>
-          <p style="font-size: 13px; color: var(--color-on-surface-variant); margin-top: 0; margin-bottom: 16px; line-height: 1.4;">
-            Al marcar esta comparativa como <strong>Aceptada</strong>, se da por sentado la firma del contrato. Configura la renovación para recibir un aviso antes de que caduque.
-          </p>
-
-          <form id="form-renewal-from-history">
-            <div class="dialog-form-content">
-              <div style="background-color: var(--color-surface-variant); padding: 12px 14px; border-radius: var(--radius-sm); margin-bottom: 16px; font-size: 13px; line-height: 1.5;">
-                <div><strong>Cliente:</strong> <span id="hist-ren-client-name">-</span></div>
-                <div><strong>CUPS / Suministro:</strong> <span id="hist-ren-cups">-</span></div>
-                <div><strong>Contratado:</strong> <span id="hist-ren-offer">-</span></div>
-              </div>
-
-              <div class="m3-field-row">
-                <div class="m3-field">
-                  <label class="m3-label" for="hist-ren-date-start">Fecha de Firma / Inicio *</label>
-                  <input type="date" id="hist-ren-date-start" class="m3-input" required />
-                </div>
-                <div class="m3-field">
-                  <label class="m3-label" for="hist-ren-duration">Duración del Contrato</label>
-                  <select id="hist-ren-duration" class="m3-input m3-select">
-                    <option value="12" selected>12 meses (1 Año)</option>
-                    <option value="24">24 meses (2 Años)</option>
-                    <option value="36">36 meses (3 Años)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="m3-field">
-                <label class="m3-label" for="hist-ren-date-end">Fecha de Vencimiento Calculada *</label>
-                <input type="date" id="hist-ren-date-end" class="m3-input" required />
-              </div>
-
-              <div class="m3-field">
-                <label class="m3-label" for="hist-ren-notes">Notas / Observaciones de la Renovación (Opcional)</label>
-                <input type="text" id="hist-ren-notes" class="m3-input" placeholder="Ej. Revisar permanencia en octubre..." />
-              </div>
-            </div>
-
-            <div class="m3-dialog-actions" style="margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end;">
-              <button type="button" id="btn-cancel-renewal-from-history" class="m3-btn m3-btn-text">Omitir</button>
-              <button type="submit" id="btn-save-renewal-from-history" class="m3-btn">Guardar Renovación</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
     </div>
 
     <!-- DIÁLOGO: FORMULARIO DE RENOVACIÓN MANUAL (CREAR / EDITAR) -->
@@ -2917,7 +2864,7 @@
               </div>
               <div class="m3-field">
                 <label class="m3-label" for="manual-ren-duration">Duración del Contrato (meses) *</label>
-                <input type="number" id="manual-ren-duration" class="m3-input" value="12" min="1" max="99" step="1" placeholder="12" oninput="if(this.value.length > 2) this.value = this.value.slice(0, 2);" required />
+                <input type="number" id="manual-ren-duration" class="m3-input" value="12" min="1" max="99" step="1" placeholder="12" required />
               </div>
             </div>
 

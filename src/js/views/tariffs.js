@@ -11,9 +11,11 @@ import {
   getTarifasGas,
   addTarifaGas,
   updateTarifaGas,
+  deleteTarifaGas,
 } from '../db.js';
 import { formatPriceDecimals } from '../calculator.js';
 import { M3DateRangePicker } from '../components/date_range_picker.js';
+import { initCustomSelects } from '../components/custom_select.js';
 import { showToast, showConfirm } from '../ui.js';
 
 let lightDatePicker = null;
@@ -833,7 +835,5 @@ function addTramoRow(containerId, tr = null, defaultUnidad = 'kWh') {
 
   container.appendChild(row);
 
-  if (window.initCustomSelects) {
-    window.initCustomSelects();
-  }
+  initCustomSelects();
 }

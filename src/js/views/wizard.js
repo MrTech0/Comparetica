@@ -3,6 +3,7 @@ import { loadBackupConfig } from './backup.js';
 import { saveCompanyConfig, saveCompanyLogo, addAgente, reassignAgenteClientes } from '../db.js';
 import { createLogoSelection } from '../utils/logo.js';
 import { showToast } from '../ui.js';
+import { invoke } from '../ipc.js';
 
 export async function initWizard() {
   const wizardOverlay = document.getElementById('dialog-welcome-wizard');
@@ -31,14 +32,14 @@ export async function initWizard() {
   let defaultBackupPath = '';
   let customSelectedParent = '';
 
-  if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+  if (window.__TAURI__?.core?.invoke) {
     try {
-      defaultBackupPath = await window.__TAURI__.core.invoke('get_default_backup_path');
+      defaultBackupPath = await invoke('get_default_backup_path');
     } catch (err) {
       console.error("Error al obtener ruta por defecto:", err);
     }
   } else {
-    defaultBackupPath = "C:\\Users\\Usuario\\Comparetica_backups";
+    defaultBackupPath = "Sin ruta local";
   }
 
   if (pathInput) pathInput.value = defaultBackupPath;
@@ -46,20 +47,20 @@ export async function initWizard() {
   // Evento "Examinar..." para opción personalizada
   if (browseBtn) {
     browseBtn.addEventListener('click', async () => {
-      if (!window.__TAURI__ || !window.__TAURI__.core || !window.__TAURI__.core.invoke) {
-        window.showToast("La selección de carpetas solo está disponible en la versión de escritorio.", "info");
+      if (!window.__TAURI__?.core?.invoke) {
+        showToast("La selección de carpetas solo está disponible en la versión de escritorio.", "info");
         return;
       }
 
       try {
-        const selectedParent = await window.__TAURI__.core.invoke('select_backup_directory');
+        const selectedParent = await invoke('select_backup_directory');
         if (selectedParent) {
           customSelectedParent = selectedParent;
           if (pathInput) pathInput.value = `${selectedParent}\\Comparetica_backups`;
         }
       } catch (err) {
         if (err !== "Cancelado por el usuario") {
-          window.showToast(`Error al seleccionar carpeta: ${err}`, "error");
+          showToast(`Error al seleccionar carpeta: ${err}`, "error");
         }
       }
     });
@@ -72,7 +73,7 @@ export async function initWizard() {
     const phone = document.getElementById('wizard-company-phone')?.value.trim();
 
     if (!name) {
-      window.showToast("El Nombre de la Consultora es obligatorio.", "error");
+      showToast("El Nombre de la Consultora es obligatorio.", "error");
       document.getElementById('wizard-company-name')?.focus();
       return false;
     }
@@ -80,16 +81,16 @@ export async function initWizard() {
     if (email) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        window.showToast("El formato del correo electrónico no es válido.", "error");
+        showToast("El formato del correo electrónico no es válido.", "error");
         document.getElementById('wizard-company-email')?.focus();
         return false;
       }
     }
 
     if (phone) {
-      const phoneRegex = /^\+?[0-9\s\-]{9,15}$/;
+      const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(phone)) {
-        window.showToast("El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).", "error");
+        showToast("El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).", "error");
         document.getElementById('wizard-company-phone')?.focus();
         return false;
       }
@@ -105,7 +106,7 @@ export async function initWizard() {
     const agentEmail = document.getElementById('wizard-agent-email')?.value.trim() || null;
 
     if (!agentName) {
-      window.showToast("El Nombre y Apellidos del Comercial Principal es obligatorio.", "error");
+      showToast("El Nombre y Apellidos del Comercial Principal es obligatorio.", "error");
       document.getElementById('wizard-agent-name')?.focus();
       return false;
     }
@@ -113,16 +114,16 @@ export async function initWizard() {
     if (agentEmail) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(agentEmail)) {
-        window.showToast("El formato del correo electrónico del comercial no es válido.", "error");
+        showToast("El formato del correo electrónico del comercial no es válido.", "error");
         document.getElementById('wizard-agent-email')?.focus();
         return false;
       }
     }
 
     if (agentPhone) {
-      const phoneRegex = /^\+?[0-9\s\-]{9,15}$/;
+      const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(agentPhone)) {
-        window.showToast("El formato del teléfono del comercial no es válido (debe tener entre 9 y 15 dígitos).", "error");
+        showToast("El formato del teléfono del comercial no es válido (debe tener entre 9 y 15 dígitos).", "error");
         document.getElementById('wizard-agent-phone')?.focus();
         return false;
       }
@@ -268,16 +269,16 @@ export async function initWizard() {
         await saveCompanyConfig(configData);
 
         // 2. Configurar directorio de copias de seguridad
-        if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
+        if (window.__TAURI__?.core?.invoke) {
           const parentArg = customSelectedParent ? customSelectedParent : null;
-          await window.__TAURI__.core.invoke('setup_backup_directory', { parentPath: parentArg });
+          await invoke('setup_backup_directory', { parentPath: parentArg });
           await loadBackupConfig();
         }
 
         // 3. Guardar Logotipo si se ha subido
         if (logo) {
-          if (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) {
-            await window.__TAURI__.core.invoke('save_company_logo', { base64Data: logo.base64Data, extension: logo.extension });
+          if (window.__TAURI__?.core?.invoke) {
+            await invoke('save_company_logo', { base64Data: logo.base64Data, extension: logo.extension });
           }
           await saveCompanyLogo(logo.dataUri);
         }
@@ -297,11 +298,11 @@ export async function initWizard() {
         // 5. Finalizar primer inicio
         localStorage.setItem('first_run_completed', 'true');
         wizardOverlay.classList.remove('active');
-        window.showToast("Configuración inicial completada correctamente.", "success");
+        showToast("Configuración inicial completada correctamente.", "success");
 
       } catch (error) {
         console.error("Error al guardar la configuración inicial:", error);
-        window.showToast(`Error al guardar la configuración: ${error}`, "error");
+        showToast(`Error al guardar la configuración: ${error}`, "error");
       } finally {
         const submitBtn = document.getElementById('wizard-submit-btn');
         if (submitBtn) {

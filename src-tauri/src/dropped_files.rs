@@ -90,7 +90,7 @@ mod tests {
             "fixture must require conversion"
         );
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert_eq!(files.read_csv("main", &path).unwrap(), bytes);
     }
 
@@ -100,7 +100,7 @@ mod tests {
         let bytes = std::fs::read(&path).unwrap();
         assert!(std::str::from_utf8(&bytes).is_ok());
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert_eq!(files.read_csv("main", &path).unwrap(), bytes);
     }
 
@@ -117,7 +117,7 @@ mod tests {
     fn a_drop_only_authorizes_the_receiving_window() {
         let path = fixture("clientes-utf8.csv");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert!(files.read_csv("other", &path).is_err());
         assert!(files.read_csv("main", &path).is_ok());
     }
@@ -126,7 +126,7 @@ mod tests {
     fn dropping_an_unsupported_file_does_not_authorize_it() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert!(files.read_csv("main", &path).is_err());
     }
 
@@ -135,8 +135,8 @@ mod tests {
         let first = fixture("clientes-utf8.csv");
         let next = fixture("clientes-windows1252.csv");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[first.clone()]);
-        files.register_drop("main", &[next.clone()]);
+        files.register_drop("main", std::slice::from_ref(&first));
+        files.register_drop("main", std::slice::from_ref(&next));
         assert!(files.read_csv("main", &first).is_err());
         assert!(files.read_csv("main", &next).is_ok());
         files.register_drop("main", &[]);
@@ -147,7 +147,7 @@ mod tests {
     fn clearing_a_window_revokes_its_permissions() {
         let path = fixture("clientes-utf8.csv");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         files.clear_window("main");
         assert!(files.read_csv("main", &path).is_err());
     }
@@ -161,7 +161,7 @@ mod tests {
         let bytes = b"Nombre;CIF\nEmpresa;B12345674";
         std::fs::write(&path, bytes).unwrap();
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         let result = files.read_csv("main", &path);
         std::fs::remove_file(&path).unwrap();
         assert_eq!(result.unwrap(), bytes);
@@ -174,7 +174,7 @@ mod tests {
             let bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
             std::fs::write(&path, bytes).unwrap();
             let mut files = DroppedFiles::default();
-            files.register_drop("main", &[path.clone()]);
+            files.register_drop("main", std::slice::from_ref(&path));
             let result = files.read_logo("main", &path);
             std::fs::remove_file(&path).unwrap();
             assert_eq!(result.unwrap(), bytes);
@@ -187,7 +187,7 @@ mod tests {
             let path = std::env::temp_dir().join(format!("comparetica_rejected_logo_{}.{}", rand::random::<u64>(), extension));
             std::fs::write(&path, b"raster logo").unwrap();
             let mut files = DroppedFiles::default();
-            files.register_drop("main", &[path.clone()]);
+            files.register_drop("main", std::slice::from_ref(&path));
             let result = files.read_logo("main", &path);
             std::fs::remove_file(&path).unwrap();
             assert!(result.is_err(), "{} must not be readable as a new logo", extension);
@@ -198,7 +198,7 @@ mod tests {
     fn dropped_logos_are_only_readable_from_the_receiving_window() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/light-bulb.svg");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert!(files.read_logo("other", &path).is_err());
         assert!(files.read_logo("main", &path).is_ok());
     }
@@ -207,7 +207,7 @@ mod tests {
     fn the_logo_reader_rejects_dropped_csv_files() {
         let path = fixture("clientes-utf8.csv");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert!(files.read_logo("main", &path).is_err());
     }
 
@@ -215,7 +215,7 @@ mod tests {
     fn the_csv_reader_rejects_dropped_logos() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/light-bulb.svg");
         let mut files = DroppedFiles::default();
-        files.register_drop("main", &[path.clone()]);
+        files.register_drop("main", std::slice::from_ref(&path));
         assert!(files.read_csv("main", &path).is_err());
     }
 }

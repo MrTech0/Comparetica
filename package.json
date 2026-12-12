@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.3.0",
   "license": "AGPL-3.0-or-later",
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
     "tauri": "tauri",
@@ -12,7 +12,7 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.1"
+    "@tauri-apps/cli": "^2.13.0"
   },
   "dependencies": {
     "jspdf": "^4.2.1"

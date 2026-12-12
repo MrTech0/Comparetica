@@ -12,7 +12,6 @@ import {
 import { showToast, showConfirm } from '../ui.js';
 
 let cachedAgents = [];
-let agentToDeleteId = null;
 let currentSortClients = null; // 'desc' | 'asc' | null
 
 export async function initAgentsView() {
@@ -111,7 +110,6 @@ function setupReassignForm() {
 
   cancelBtn.addEventListener('click', () => {
     dialog.classList.remove('active');
-    agentToDeleteId = null;
   });
 
   form.addEventListener('submit', async (e) => {
@@ -135,7 +133,6 @@ function setupReassignForm() {
       showToast("Clientes transferidos y agente eliminado correctamente.", "success");
 
       dialog.classList.remove('active');
-      agentToDeleteId = null;
       await loadAgentsTable();
     } catch (err) {
       console.error("Error al reasignar y eliminar agente:", err);
@@ -298,7 +295,6 @@ function openReassignDialog(oldAgentId, oldAgentName, count) {
   if (!dialog || !select || !desc || !hiddenId) return;
 
   hiddenId.value = oldAgentId;
-  agentToDeleteId = oldAgentId;
 
   desc.innerHTML = `El agente <strong>${escapeHtml(oldAgentName)}</strong> tiene <strong>${count} clientes</strong> asignados. Para poder eliminarlo, debes seleccionar a qué otro comercial deseas transferir sus clientes:`;
 

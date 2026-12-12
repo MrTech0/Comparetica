@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 
 try {
   const tauriConfig = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));

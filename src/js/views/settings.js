@@ -363,7 +363,7 @@ async function setupCompanySettings() {
   };
 
   // Cargar datos actuales
-  await loadCurrentCompanyData();
+  await loadSettings();
 
   const logoSelection = createLogoSelection(logoInput, showToast);
   logoInput?.addEventListener('change', () => !logoInput.disabled && logoSelection.select());
@@ -405,7 +405,7 @@ async function setupCompanySettings() {
     }
 
     if (phone) {
-      const phoneRegex = /^\+?[0-9\s\-]{9,15}$/;
+      const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(phone)) {
         showToast("El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).", "error");
         return;
@@ -574,11 +574,6 @@ export async function loadSettings() {
   return { config, logo: logoDataUri, thresholds, inactivityParams };
 }
 
-// Helper para compatibilidad interna
-async function loadCurrentCompanyData() {
-  await loadSettings();
-}
-
 // --- Control de Actualizaciones ---
 function setupUpdates() {
   const versionSpan = document.getElementById('update-current-version');
@@ -598,10 +593,10 @@ function setupUpdates() {
         versionSpan.textContent = v;
       }).catch(e => {
         console.error(e);
-        versionSpan.textContent = '0.1.5';
+        versionSpan.textContent = '—';
       });
     } else {
-      versionSpan.textContent = '0.1.5';
+      versionSpan.textContent = '—';
     }
   }
 
@@ -620,7 +615,7 @@ function setupUpdates() {
   }
 
   async function runCheckUpdate(manual = false) {
-    const updater = window.__TAURI__ ? (window.__TAURI__.updater || window.__TAURI__.plugin?.updater || window.__TAURI__.pluginUpdater) : null;
+    const updater = window.__TAURI__?.updater;
     if (!updater) {
       if (manual) {
         showToast("El servicio de actualizaciones solo está disponible dentro de la aplicación instalada.", "info");
@@ -727,7 +722,7 @@ async function loadAboutInfo() {
   const jspdfVersionEl = document.getElementById('about-jspdf-version');
 
   // Obtener versión de jsPDF de forma dinámica
-  const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+  const jsPDFClass = window.jspdf?.jsPDF;
   const jspdfVersion = jsPDFClass ? (jsPDFClass.version || 'Desconocida') : 'No cargado';
   if (jspdfVersionEl) jspdfVersionEl.textContent = jspdfVersion;
 
@@ -739,8 +734,8 @@ async function loadAboutInfo() {
     try {
       const info = await invoke('get_about_info');
       if (appVersionEl) appVersionEl.textContent = info.app_version || 'Desconocida';
-      if (nodeVersionEl) nodeVersionEl.textContent = info.node_version || 'No instalado';
-      if (rustVersionEl) rustVersionEl.textContent = info.rust_version || 'No instalado';
+      if (nodeVersionEl) nodeVersionEl.textContent = info.node_version || 'No disponible';
+      if (rustVersionEl) rustVersionEl.textContent = info.rust_version || 'No disponible';
       if (tauriVersionEl) tauriVersionEl.textContent = info.tauri_version || 'Desconocida';
     } catch (err) {
       console.error("Error al obtener información de Acerca de:", err);
@@ -750,11 +745,9 @@ async function loadAboutInfo() {
       if (tauriVersionEl) tauriVersionEl.textContent = 'Error';
     }
   } else {
-    // Fallback de navegador/desarrollo sin Tauri
-    if (appVersionEl) appVersionEl.textContent = '0.2.1 (Navegador)';
-    if (nodeVersionEl) nodeVersionEl.textContent = 'v18.16.0 (Simulado)';
-    if (rustVersionEl) rustVersionEl.textContent = 'rustc 1.75.0 (Simulado)';
-    if (tauriVersionEl) tauriVersionEl.textContent = '2.0.0 (Simulado)';
+    for (const element of [appVersionEl, nodeVersionEl, rustVersionEl, tauriVersionEl]) {
+      if (element) element.textContent = 'No disponible';
+    }
   }
 }
 

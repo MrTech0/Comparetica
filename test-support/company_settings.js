@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { initSettingsView } from '../src/js/views/settings.js';
-import { showToast } from '../src/js/ui.js';
 
 export const previousLogo = 'data:image/png;base64,bG9nbyBhbnRlcmlvcg==';
 export const newLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC';
@@ -21,7 +20,7 @@ function element() {
 }
 
 export async function setup(t, { failNative = false, extension = 'svg', includeCsv = false, includeWizard = false, readLogo = null, saveConfig = null, deleteLogo = null, imageDimensions = { width: 128, height: 128 } } = {}) {
-  const original = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage, FileReader: globalThis.FileReader, DataTransfer: globalThis.DataTransfer, Image: globalThis.Image };
+  const original = { confirm: globalThis.confirm, document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage, FileReader: globalThis.FileReader, DataTransfer: globalThis.DataTransfer, Image: globalThis.Image };
   t.after(() => {
     for (const [key, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[key];
@@ -31,6 +30,7 @@ export async function setup(t, { failNative = false, extension = 'svg', includeC
   t.mock.method(console, 'error', () => {});
   t.mock.method(console, 'warn', () => {});
 
+  globalThis.confirm = () => true;
   const nodes = new Map();
   for (const id of ['settings-company-form', 'settings-company-logo', 'settings-company-logo-preview', 'settings-company-logo-dropzone', 'settings-company-logo-clear-btn', 'toast-container',
     ...(includeWizard ? ['dialog-welcome-wizard', 'wizard-company-logo', 'wizard-form', 'wizard-submit-btn',
@@ -82,7 +82,6 @@ export async function setup(t, { failNative = false, extension = 'svg', includeC
   const nativeEvents = new Map();
   const reads = [];
   globalThis.window = {
-    showToast,
     devicePixelRatio: 2,
     __TAURI__: { core: { invoke: async (command, args = {}) => {
       if (command === 'read_dropped_logo_file') {
@@ -108,10 +107,10 @@ export async function setup(t, { failNative = false, extension = 'svg', includeC
           return { rows_affected: 1 };
         }
         assert.match(args.query, /INSERT INTO ajustes/);
+        if (args.params[0] === 'company_config' && saveConfig) await saveConfig();
         settings.set(args.params[0], args.params[1]);
         return { rows_affected: 1, last_insert_id: 0 };
       }
-      if (command === 'save_company_config') return saveConfig ? await saveConfig() : undefined;
       if (command === 'delete_company_logo') return;
       if (command === 'get_company_logo') return null;
       if (command === 'get_default_backup_path') return 'C:\\Temp\\Comparetica_backups';
