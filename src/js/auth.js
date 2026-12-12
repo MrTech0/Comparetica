@@ -329,7 +329,7 @@ function setupAuthEventListeners(onUnlockedCallback) {
         await loginDb(password);
         hideAuthOverlay();
         if (typeof onUnlockedCallback === 'function') onUnlockedCallback();
-      } catch (err) {
+      } catch {
         showAlert("Contraseña incorrecta. Por favor, vuelve a intentarlo.");
         const input = document.getElementById('login-password');
         if (input) {
@@ -380,7 +380,7 @@ function setupAuthEventListeners(onUnlockedCallback) {
 
         const newRecoveryKey = await recoverDbAccess(key, newPassword);
         showRecoveryDisplayMode(newRecoveryKey);
-      } catch (err) {
+      } catch {
         showAlert("Clave de recuperación incorrecta o inválida.");
       } finally {
         if (btn) {

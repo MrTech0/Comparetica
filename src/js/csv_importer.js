@@ -174,7 +174,7 @@ async function inspectAndProcessArrayBuffer(buffer, fileName) {
     const text = utf8Decoder.decode(buffer);
     await processCsvContent(text, fileName);
     return;
-  } catch (errUtf8) {
+  } catch {
     console.log("No es UTF-8 estricto. Probando codificación Windows-1252 / Latin-1...");
   }
 
@@ -193,7 +193,7 @@ async function inspectAndProcessArrayBuffer(buffer, fileName) {
     const dialogConv = document.getElementById('dialog-csv-encoding');
     if (dialogConv) dialogConv.classList.add('active');
     return;
-  } catch (errLatin) {
+  } catch {
     console.warn("Tampoco es Windows-1252/Latin-1 válido.");
   }
 

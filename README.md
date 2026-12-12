@@ -73,6 +73,10 @@ Para iniciar la aplicación de escritorio en modo de desarrollo local:
 pnpm tauri dev
 ```
 
+### Análisis estático
+
+Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el JavaScript de la aplicación, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
+
 ### Ejecutar Pruebas Automatizadas
 El [informe de auditoría del 12 de diciembre de 2026](docs/auditoria-2026-12-12.md) recoge las versiones comprobadas, las correcciones y las pruebas manuales pendientes.
 

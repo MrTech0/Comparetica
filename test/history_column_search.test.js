@@ -55,7 +55,7 @@ async function mount(t) {
     addEventListener() {}, removeEventListener() {},
     __TAURI__: { core: { invoke: async (command, args) => {
       assert.equal(command, 'db_select');
-      if (/^SELECT id FROM comparativas/.test(args.query)) return [];
+      if (args.query.startsWith('SELECT id FROM comparativas')) return [];
       assert.match(args.query, /FROM comparativas c/);
       return comparisons;
     } } }

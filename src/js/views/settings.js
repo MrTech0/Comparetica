@@ -161,7 +161,7 @@ function setupSecuritySettings() {
       if (dialog) dialog.classList.add('active');
 
       showToast("¡Contraseña Maestra actualizada y nueva clave generada!", "success");
-    } catch (err) {
+    } catch {
       showToast("Error al cambiar la contraseña. Verifica tu contraseña actual.", "error");
     } finally {
       if (btn) {

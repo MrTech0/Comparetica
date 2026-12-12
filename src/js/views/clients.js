@@ -869,7 +869,7 @@ async function openEditDialog(client) {
     } else {
       addCupsRow(client.cups || '', 'Principal', 'LUZ');
     }
-  } catch (e) {
+  } catch {
     addCupsRow(client.cups || '', 'Principal', 'LUZ');
   }
 

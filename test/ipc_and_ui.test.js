@@ -217,7 +217,7 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
         }
       };
 
-      const handler = (e) => {};
+      const handler = () => {};
       const unsubscribe = onAppEvent(APP_EVENTS.TARIFFS_UPDATED, handler);
 
       assert.strictEqual(addedEvent, 'tariffs-updated');
@@ -680,20 +680,21 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('reemplaza los botones con clones (replaceWith) para prevenir acumulación de listeners', async () => {
       const { btnCancel, btnAccept } = setupModalDOM();
 
-      const origCancel = btnCancel;
-      const origAccept = btnAccept;
-
       const p1 = showConfirm('Pregunta 1');
-      const clone1Accept = origAccept._replacedWith;
-      assert.notStrictEqual(clone1Accept, origAccept);
-      clone1Accept.click();
-      await p1;
+      const firstAccept = btnAccept._replacedWith;
+      const firstCancel = btnCancel._replacedWith;
+      assert.notStrictEqual(firstAccept, btnAccept);
+      assert.notStrictEqual(firstCancel, btnCancel);
+      firstAccept.click();
+      assert.equal(await p1, true);
 
       const p2 = showConfirm('Pregunta 2');
-      const clone2Accept = clone1Accept._replacedWith;
-      assert.notStrictEqual(clone2Accept, clone1Accept);
-      clone2Accept.click();
-      await p2;
+      const secondAccept = firstAccept._replacedWith;
+      const secondCancel = firstCancel._replacedWith;
+      assert.notStrictEqual(secondAccept, firstAccept);
+      assert.notStrictEqual(secondCancel, firstCancel);
+      secondCancel.click();
+      assert.equal(await p2, false);
     });
   });
 

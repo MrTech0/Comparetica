@@ -705,7 +705,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   if (!config) {
     try {
       config = await getCompanyConfig();
-    } catch (e) {
+    } catch {
       config = {};
     }
   }

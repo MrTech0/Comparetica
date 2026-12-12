@@ -6,8 +6,7 @@ import {
   updateClienteEstado,
   syncClientesEstadoAutomatico,
   getClientesForSelect,
-  searchClientes,
-  getClientes
+  searchClientes
 } from '../src/js/db.js';
 import { generateLopdCertificatePdf } from '../src/js/pdf.js';
 
@@ -336,11 +335,11 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         splitTextToSize: (txt) => [txt],
         addImage: () => {},
         output: () => 'data:application/pdf;base64,JVBERi0xLjQK...',
-        save: (fn) => { savedFilename = fn; }
+        save: () => assert.fail('En Tauri el certificado debe guardarse mediante save_pdf')
       };
 
       globalThis.window = {
-        ...(globalThis.window || {}),
+        ...globalThis.window,
         __TAURI__: {
           core: {
             invoke: async (cmd, args) => {
@@ -374,7 +373,9 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       };
 
       const path = await generateLopdCertificatePdf(cliente, companyConfig);
-      assert.ok(path.includes('certificado_bloqueo_lopd_cliente_bloqueado_s_l__b99887766.pdf'));
+      const expectedFilename = 'certificado_bloqueo_lopd_cliente_bloqueado_s_l__b99887766.pdf';
+      assert.strictEqual(savedFilename, expectedFilename);
+      assert.strictEqual(path, '/fake/path/' + expectedFilename);
       assert.strictEqual(savedBase64, 'JVBERi0xLjQK...');
     });
   });

@@ -968,10 +968,9 @@ export async function updateComparativaCobro(id, estadoCobro, fechaCobro = null)
 }
 
 /**
- * Ejecuta una autopurga de comparaciones y clientes antiguos conforme a la ley de retención.
- * @param {number} days - Número máximo de días de conservación de los datos.
+ * Elimina comparativas y clientes antiguos según los plazos fijos de cada consulta.
  */
-export async function purgeOldData(days) {
+export async function purgeOldData() {
   const db = await getDb();
   try {
     // 1. Eliminar comparativas pendientes o rechazadas antiguas (más de 365 días)

@@ -431,7 +431,7 @@ function setupCalcFormSubmit() {
     let registeredPoints;
     try {
       registeredPoints = await getPuntosSuministroByCliente(matchedClient.id);
-    } catch (error) {
+    } catch {
       if (!selectionIsCurrent()) return;
       showToast('No se pudieron verificar los suministros del cliente. Vuelve a intentarlo.', 'error');
       return;
@@ -500,7 +500,7 @@ function setupCalcFormSubmit() {
     let companySnapshot;
     try {
       companySnapshot = await getCompanySnapshot();
-    } catch (error) {
+    } catch {
       if (selectionIsCurrent()) showToast('No se pudieron guardar los datos de la consultora para esta comparativa. Vuelve a intentarlo.', 'error');
       return;
     }
@@ -1228,7 +1228,7 @@ export async function prefillCalculatorForRenewal(ren) {
       cups: ren.cups, tipo_energia: String(ren.tipo_energia || '').toUpperCase().includes('GAS') ? 'GAS' : 'LUZ'
     });
     if (!selected) return false;
-  } catch (error) {
+  } catch {
     showToast('No se pudieron cargar los datos del cliente en el comparador.', 'error');
     return false;
   }

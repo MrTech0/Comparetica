@@ -31,7 +31,7 @@ function element(tag = 'div') {
         ['status', ['Pendiente de aceptación', 'Aceptada', 'Rechazada']],
         ['contract', ['Pendiente', 'En trámite', 'Firmado y Activado', 'Rechazado por Scoring']]
       ]) {
-        const match = html.match(new RegExp(`class="(m3-custom-${kind}-select[^\"]*)"`));
+        const match = html.match(new RegExp(`class="(m3-custom-${kind}-select[^"]*)"`));
         if (!match) { queries.set(`.m3-custom-${kind}-select`, null); continue; }
         const select = element(); match[1].split(/\s+/).forEach(name => select.classList.add(name));
         const options = values.map(value => { const option = element(); option.setAttribute('data-value', value); return option; });

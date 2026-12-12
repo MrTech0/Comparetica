@@ -81,9 +81,8 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
     assert.strictEqual(res.period.energiaTotal.toFixed(2), '30.00');
     assert.strictEqual(res.period.excedenteDiscount.toFixed(2), '8.00');
 
-    // Base IEE debe calcularse sobre potencia (16.14) + energía neta (22.00) = 38.14 €
-    const expectedIee = (16.144109589041098 + 22.00) * 0.0511269;
-    assert.strictEqual(res.period.iee.toFixed(2), expectedIee.toFixed(2));
+    // El 5,11269 % sobre 16,1441 € de potencia y 22 € de energía neta da 1,95 €.
+    assert.strictEqual(res.period.iee.toFixed(2), '1.95');
   });
 
   test('Tope legal de excedentes: nunca hace negativo el término de energía', () => {

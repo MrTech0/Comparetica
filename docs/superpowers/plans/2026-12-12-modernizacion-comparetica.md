@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 1.2 · Comportamiento del historial verificado con ambos formatos |
+| Último paso completado | 2.1 · Oxlint configurado y verificado desde una instalación limpia |
 | Paso en curso | Ninguno |
-| Siguiente paso | 2.1 · Incorporar Oxlint y revisar los avisos |
-| Autorización | Pendiente. Preguntar al usuario antes de empezar 2.1 |
+| Siguiente paso | 2.2 · Incorporar y configurar Oxfmt |
+| Autorización | Pendiente. Preguntar al usuario antes de empezar 2.2 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -48,7 +48,7 @@
 
 ### 2 · Calidad automatizada
 
-- [ ] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
+- [x] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
 - [ ] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
 - [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para cambios de rama y solicitudes de integración. Ejecutar controles de JavaScript y Rust, incluyendo pruebas, Clippy y rustfmt. Verificar que no publica versiones ni modifica `updates/`.
 
@@ -97,6 +97,7 @@ Usar los comandos aplicables a cada paso desde la raíz de la rama. Actualizar e
 
 ```powershell
 pnpm install --frozen-lockfile
+pnpm lint
 node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
 pnpm test
 cargo test --locked --manifest-path src-tauri/Cargo.toml
@@ -135,6 +136,18 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - `pnpm test` pasó 316 de 316 pruebas en la rama. En otra copia temporal, `node --test` pasó 316 de 316 antes y después de ejecutar `oxfmt --write src/js` con los valores predeterminados de Oxfmt 0.82.0. El total se mantiene porque dos pruebas de comportamiento sustituyen a dos pruebas de texto.
 - Las pruebas usan la vista de historial con un DOM simulado y almacenamiento en memoria. No se modificaron la aplicación ni las dependencias. No se repitieron pruebas de Rust ni de la ventana nativa.
 - Commit local con el asunto `test: verify history contract transitions through the UI (step 1.2)`. La fase 1 queda completada. El paso 2.1, que incorpora Oxlint, sigue pendiente de autorización.
+
+### 2026-12-13 · Paso 2.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `69e1a9d`.
+- Oxlint 1.97.0 detectó 21 avisos en 62 archivos propios antes de añadir la prueba de conservación. Los 12 de la aplicación señalan parámetros sin uso. Las pruebas y sus utilidades suman otros 4 identificadores sin uso, 2 comprobaciones de prefijos, un escape innecesario, un valor de respaldo redundante y un literal que pierde precisión.
+- Se añadió `test/data_retention.test.js`. Pasó con las consultas originales sobre SQLite en memoria y detectó cuatro cambios provocados en copias temporales, uno por cada plazo de comparativas y clientes y otro sobre la protección de clientes con historial vigente.
+- `package.json` y `pnpm-lock.yaml` fijan Oxlint 1.97.0 como dependencia de desarrollo. `.oxlintrc.json` activa las reglas de corrección, referencias sin declarar e importaciones duplicadas. Distingue navegador y Node.js y excluye las bibliotecas distribuidas y las carpetas de compilación. `README.md` documenta `pnpm lint`.
+- En `src/js/` se retiraron parámetros de captura y de evento sin uso. En `db.js` se eliminó el argumento ignorado `days` y se corrigió la documentación. La comparación con `69e1a9d` confirmó que el cuerpo de `purgeOldData` es idéntico. Se conservan los plazos de 365 días y seis años.
+- En `test/` y `test-support/` se simplificaron las comprobaciones de prefijos y se corrigieron los demás avisos, sin desactivar reglas. Las pruebas comprueban también el importe redondeado, el nombre del PDF y los dos botones de confirmación.
+- En la rama y en una copia temporal sin `node_modules`, `pnpm lint` analizó 63 archivos con 98 reglas y cero avisos. `pnpm test` pasó 317 de 317 pruebas sin omisiones, una más por la prueba de conservación. La copia se instaló con `pnpm install --offline --frozen-lockfile` desde la caché. `pnpm audit` no encontró vulnerabilidades conocidas.
+- La copia temporal devolvió el código de salida 1 al introducir una variable sin uso, una referencia a `process` en la vista y una a `document` en un script de Node.js. El archivo de control en la carpeta de bibliotecas quedó excluido.
+- No se ejecutó la purga con datos reales ni se repitieron las pruebas nativas. Commit local con el asunto `chore: enforce Oxlint checks and preserve data retention behavior (step 2.1)`. Preguntar al usuario antes de comenzar el paso 2.2.
 
 ### Plantilla para la siguiente entrada
 

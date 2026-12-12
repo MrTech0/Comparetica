@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-undef": "error",
+    "no-duplicate-imports": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/js/**"],
+      "env": { "browser": true }
+    },
+    {
+      "files": ["scripts/**", "test/**", "test-support/**"],
+      "env": { "node": true }
+    }
+  ],
+  "ignorePatterns": ["src/assets/lib/**", "dist/**", "src-tauri/target/**"]
+}

@@ -772,7 +772,7 @@ function applyHistoryFilter() {
     });
 
     // Evento de borrado
-    tr.querySelector('.btn-delete-history').addEventListener('click', async (e) => {
+    tr.querySelector('.btn-delete-history').addEventListener('click', async () => {
       const customSelectEl = tr.querySelector('.m3-custom-status-select');
       const estadoActual = customSelectEl ? customSelectEl.querySelector('.status-select-trigger span').textContent.trim() : c.estado;
       if (estadoActual === 'Aceptada') {
