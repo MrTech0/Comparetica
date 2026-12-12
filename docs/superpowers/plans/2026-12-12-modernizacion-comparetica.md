@@ -1,0 +1,122 @@
+# Modernización de Comparetica · Checklist de implementación
+
+**Objetivo** — Poder modificar una regla de negocio o una pantalla sin romper cálculos, datos guardados ni otras vistas.
+
+**Enfoque** — Mantener Rust, Tauri, SQLite y la interfaz actual. Incorporar controles de calidad y migrar el frontend a TypeScript por módulos. Se puede revisar el orden de los pasos con el usuario conforme aparezcan resultados.
+
+**Referencia** — [Auditoría del 12 de diciembre de 2026](../../auditoria-2026-12-12.md). La base es el commit `395a6088e270989dcb3bfcb4e4f67c44e9e3ce1c` de `main`, versión `0.3.0`.
+
+## Punto de reanudación
+
+| Campo | Estado |
+|---|---|
+| Rama de trabajo | `codex/modernizacion-comparetica` |
+| Último paso completado | 0 · Rama aislada, comprobación inicial y checklist |
+| Paso en curso | Ninguno |
+| Siguiente paso | 1.1 · Evitar que las importaciones multilínea rompan las pruebas de historial y cálculo |
+| Autorización | Pendiente. Preguntar al usuario antes de empezar 1.1 |
+| Cambios de aplicación pendientes de verificar | Ninguno |
+
+**Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
+
+### Cómo continuar tras una interrupción
+
+1. Ejecutar `git worktree list` y abrir la carpeta asignada a `codex/modernizacion-comparetica`. La carpeta original de `main` contiene cambios locales previos de preparación de Windows que deben quedar intactos.
+2. En la carpeta de la rama, revisar el estado real antes de editar.
+
+   ```powershell
+   git status --short --branch
+   git log -3 --oneline
+   git diff --stat
+   git diff --cached --stat
+   git log -1 --oneline -- docs/superpowers/plans/2026-12-12-modernizacion-comparetica.md
+   ```
+
+3. Contrastar el historial y los cambios sin confirmar con el punto de reanudación. Si una tarea quedó a medias, revisar el último resultado, conservar los cambios y continuar solo la mejora ya autorizada. Si la autorización no consta, preguntar.
+4. Al recibir permiso, anotar aquí el paso en curso, la fecha y la acción inmediata antes de editar código. Tras cada prueba importante, anotar el resultado o el bloqueo para poder recuperar incluso un paso incompleto.
+5. Marcar una casilla al cumplir su criterio de aceptación. Registrar archivos, pruebas, limitaciones y próxima acción. Guardar la mejora y este documento juntos en un commit local identificable por el número de paso. Si se interrumpe antes del commit, comprobar el diff y repetir la verificación pendiente.
+6. Detenerse y pedir permiso para la siguiente casilla, aunque sea de la misma fase. Si el usuario decide parar, mantener aquí el punto de reanudación.
+
+## Lista de trabajo
+
+- [x] **0** Crear la rama aislada desde `395a608`, verificar la base de JavaScript y registrar el plan.
+
+### 1 · Pruebas independientes del formato
+
+- [ ] **1.1** Corregir la carga de las vistas en `test/calculator_supplies.test.js`, `test/history_email.test.js` y `test/history_status_lock.test.js`. Reproducir con importaciones multilínea, verificar el fallo antes del cambio y comprobar ambos formatos después. Mantener las aserciones de negocio.
+- [ ] **1.2** Sustituir en `test/settings_dom.test.js` las dos comprobaciones de texto de `history.js` por pruebas de comportamiento. Comprobar el bloqueo de contratos, la cancelación que vuelve a «En trámite» y la actualización de la fila. Repetir la suite con el frontend reformateado en una copia temporal.
+
+### 2 · Calidad automatizada
+
+- [ ] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
+- [ ] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
+- [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para cambios de rama y solicitudes de integración. Ejecutar controles de JavaScript y Rust, incluyendo pruebas, Clippy y rustfmt. Verificar que no publica versiones ni modifica `updates/`.
+
+### 3 · Compilación del frontend
+
+- [ ] **3.1** Integrar Vite en `package.json` y `src-tauri/tauri.conf.json`. Separar la compilación web de `scripts/build.js`, que ya invoca Tauri. Verificar el arranque en desarrollo y la compilación de escritorio sin recursión.
+- [ ] **3.2** Verificar en la aplicación compilada las rutas de imágenes, los estilos, la navegación sin red, los precios cuando haya conexión y la creación de PDF sin conexión.
+
+### 4 · TypeScript gradual
+
+- [ ] **4.1** Configurar la convivencia de JavaScript y TypeScript. Añadir comprobación de tipos sin emisión y comprobar que detecta un error deliberado en una copia de prueba. Integrar el control en la automatización.
+
+### 5 · Tipos y reglas de negocio
+
+- [ ] **5.1** Tipar clientes, puntos de suministro, tarifas y validadores. Verificar identificadores válidos, vacíos e inválidos y la distinción entre luz y gas.
+- [ ] **5.2** Migrar el motor de `src/js/calculator.js`. Comparar resultados antes y después con casos de luz 2.0TD, 3.0TD y gas, incluidos excedentes, impuestos y redondeos.
+- [ ] **5.3** Tipar estados de comparativas, contratos y cobros. Probar los bloqueos temporales, los cambios irreversibles y la persistencia tras recargar.
+
+### 6 · Comunicación y almacenamiento
+
+- [ ] **6.1** Tipar los comandos y eventos de `src/js/ipc.js` y contrastarlos con los comandos registrados en Rust. Verificar parámetros y respuestas, incluidos errores y valores ausentes.
+- [ ] **6.2** Separar el acceso a datos de `src/js/db.js` por entidad y extraer las consultas SQL de las vistas. Verificar la lectura de bases antiguas y la recuperación tras escrituras fallidas con datos ficticios.
+
+### 7 · Vistas y servicios
+
+- [ ] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
+- [ ] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
+- [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro.
+- [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
+- [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
+- [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
+
+### 8 · Organización interna
+
+- [ ] **8.1** Dividir `src/index.html` y los estilos por componentes. Comprobar identificadores, foco, teclado, temas y tamaños de ventana.
+- [ ] **8.2** Organizar los módulos de Rust por responsabilidad conservando comandos y formatos de datos. Ejecutar las pruebas nativas y las de integración con el frontend.
+
+### 9 · Cierre técnico
+
+- [ ] **9.1** Activar el tipado estricto en todo el frontend migrado. Retirar configuraciones transitorias, revisar excepciones y repetir todos los controles desde una instalación limpia.
+- [ ] **9.2** Validar en un perfil aislado el instalador local, datos anteriores, copias, PDF, arrastre y correo. Distinguir las pruebas realizadas de las pendientes, incluido el actualizador si requiere una versión firmada. Entregar el resumen al usuario sin fusionar ni publicar.
+
+## Verificación y registro
+
+Usar los comandos aplicables a cada paso desde la raíz de la rama. Actualizar esta lista al incorporar nuevas herramientas.
+
+```powershell
+pnpm install --frozen-lockfile
+node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js
+pnpm test
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+git diff --check
+git diff --cached --check
+```
+
+El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añadidas, sustituidas o retiradas. Registrar cualquier comprobación que requiera intervención manual.
+
+### 2026-12-12 · Paso 0 completado
+
+- Se creó un directorio de trabajo de Git independiente y se vinculó al chat. La rama parte de la misma revisión que `main`. El único archivo añadido en este paso es esta checklist.
+- `pnpm install --offline --frozen-lockfile --ignore-scripts` reutilizó 25 paquetes. `pnpm test` superó 314 de 314 pruebas, sin omisiones. Las 53 pruebas de Rust pasaron en la auditoría de la revisión base. No se repitieron para este cambio documental.
+- El ensayo previo de Oxfmt en una copia temporal dejó 62 fallos. Al admitir importaciones multilínea quedaron dos comprobaciones de texto. Con comillas simples y paréntesis opcionales se recuperaron las 314 pruebas. Esos ensayos no modificaron la rama.
+- Próxima acción pendiente de permiso del usuario para el paso 1.1. No se ha iniciado la migración.
+
+### Plantilla para la siguiente entrada
+
+- Fecha, número de paso, autorización y estado.
+- Archivos modificados y motivo.
+- Comandos ejecutados, resultados y pruebas manuales pendientes.
+- Si se interrumpe, último cambio guardado, bloqueo y acción exacta para reanudar.
+- Al cerrar, referencia del commit o asunto identificable y siguiente paso pendiente de permiso.
