@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { loadViewScript } from '../test-support/view_script.js';
 import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.js';
 import { isValidSpanishCups, normalizeCups } from '../src/js/utils/validators.js';
 
@@ -19,8 +20,7 @@ const points = [
   { id: 5, cliente_id: 2, tipo_energia: 'LUZ', cups: 'ES0021000000000002EF', direccion_alias: 'Oficina' },
   { id: 6, cliente_id: 3, tipo_energia: 'GAS', cups: 'ES0031000000000002EF', direccion_alias: 'Oficina' }
 ];
-const source = fs.readFileSync(new URL('../src/js/views/calculator_view.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
+const viewScript = loadViewScript('calculator_view.js');
 const html = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
 function element(tagName = 'div') {
@@ -73,7 +73,7 @@ function mount(overrides = {}) {
     calculateLightBill, calculateGasBill, formatPriceDecimals, normalizeCups, isValidSpanishCups,
     showToast: (message, type) => toasts.push({ message, type }), emitAppEvent() {}, APP_EVENTS: {}, ...overrides
   });
-  new vm.Script(source, { filename: 'calculator_view.js' }).runInContext(browser);
+  viewScript.runInContext(browser);
   for (const type of ['light', 'gas']) {
     const block = html.slice(html.indexOf(`id="calc-${type}-block"`)).split(type === 'light' ? '<!-- Bloque de Gas -->' : '<!-- Consentimiento')[0];
     const fields = [...block.matchAll(/<(input|select)\b[^>]*id="(calc-(?:light|gas)-[^"]+)"[^>]*>/g)]

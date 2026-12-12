@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { loadViewScript } from '../test-support/view_script.js';
 import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.js';
 
+const viewScript = loadViewScript('history.js');
 const backend = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
 const registeredCommands = backend.match(/generate_handler!\[([\s\S]*?)\]/)[1].split(',').map(name => name.trim());
 const emailArguments = backend.match(/fn open_email_with_attachment\(([\s\S]*?)\) ->/)[1]
@@ -60,9 +62,7 @@ async function mount({ email = 'cliente@example.invalid', cancel = false, failOp
       return 'Correo abierto correctamente';
     }
   });
-  const source = fs.readFileSync(new URL('../src/js/views/history.js', import.meta.url), 'utf8')
-    .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
-  new vm.Script(source, { filename: 'history.js' }).runInContext(browser);
+  viewScript.runInContext(browser);
   await browser.initHistoryView();
   assert.equal(tbody.children.length, 1);
   return { calls, reports, toasts, click: () => tbody.children[0].querySelector('.btn-email-history').onclick(),

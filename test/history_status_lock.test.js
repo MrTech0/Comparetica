@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { loadViewScript } from '../test-support/view_script.js';
 import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.js';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
-const source = fs.readFileSync(new URL('../src/js/views/history.js', import.meta.url), 'utf8')
-  .replace(/^import .*;\r?$/gm, '').replace(/^export /gm, '');
+const viewScript = loadViewScript('history.js');
 
 function element(tag = 'div') {
   const classes = new Set(), queries = new Map();
@@ -83,7 +83,7 @@ async function mount(t, overrides = {}, updateContract) {
     relaunchComparisonForScoring: async data => recomparisons.push(data.id),
     showToast: (message, type) => toasts.push({ message, type })
   });
-  new vm.Script(source, { filename: 'history.js' }).runInContext(browser);
+  viewScript.runInContext(browser);
   await browser.initHistoryView();
   const row = () => tbody.children[0];
   const select = kind => row().querySelector(`.m3-custom-${kind}-select`);

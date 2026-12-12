@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 0 · Rama aislada, comprobación inicial y checklist |
+| Último paso completado | 1.1 · Carga de vistas con importaciones multilínea verificada |
 | Paso en curso | Ninguno |
-| Siguiente paso | 1.1 · Evitar que las importaciones multilínea rompan las pruebas de historial y cálculo |
-| Autorización | Pendiente. Preguntar al usuario antes de empezar 1.1 |
+| Siguiente paso | 1.2 · Comprobar el comportamiento del historial sin buscar texto en el código |
+| Autorización | Pendiente. Preguntar al usuario antes de empezar 1.2 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -43,7 +43,7 @@
 
 ### 1 · Pruebas independientes del formato
 
-- [ ] **1.1** Corregir la carga de las vistas en `test/calculator_supplies.test.js`, `test/history_email.test.js` y `test/history_status_lock.test.js`. Reproducir con importaciones multilínea, verificar el fallo antes del cambio y comprobar ambos formatos después. Mantener las aserciones de negocio.
+- [x] **1.1** Corregir la carga de las vistas en `test/calculator_supplies.test.js`, `test/history_email.test.js` y `test/history_status_lock.test.js`. Reproducir con importaciones multilínea, verificar el fallo antes del cambio y comprobar ambos formatos después. Mantener las aserciones de negocio.
 - [ ] **1.2** Sustituir en `test/settings_dom.test.js` las dos comprobaciones de texto de `history.js` por pruebas de comportamiento. Comprobar el bloqueo de contratos, la cancelación que vuelve a «En trámite» y la actualización de la fila. Repetir la suite con el frontend reformateado en una copia temporal.
 
 ### 2 · Calidad automatizada
@@ -97,7 +97,7 @@ Usar los comandos aplicables a cada paso desde la raíz de la rama. Actualizar e
 
 ```powershell
 pnpm install --frozen-lockfile
-node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js
+node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
 pnpm test
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 git diff --check
@@ -112,6 +112,18 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - `pnpm install --offline --frozen-lockfile --ignore-scripts` reutilizó 25 paquetes. `pnpm test` superó 314 de 314 pruebas, sin omisiones. Las 53 pruebas de Rust pasaron en la auditoría de la revisión base. No se repitieron para este cambio documental.
 - El ensayo previo de Oxfmt en una copia temporal dejó 62 fallos. Al admitir importaciones multilínea quedaron dos comprobaciones de texto. Con comillas simples y paréntesis opcionales se recuperaron las 314 pruebas. Esos ensayos no modificaron la rama.
 - Próxima acción pendiente de permiso del usuario para el paso 1.1. No se ha iniciado la migración.
+
+### 2026-12-13 · Paso 1.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `f670f1e`.
+- Fallo reproducido antes de los cambios. Las tres suites pasaron 60 de 60 pruebas con una línea. Al dividir únicamente la importación de `db.js` en las dos vistas de una copia temporal, las 60 fallaron con `Cannot use import statement outside a module`.
+- Las dos pruebas de regresión fallaron con el cargador anterior y pasan con el nuevo. Las tres suites pasan 60 de 60 con las vistas originales y 60 de 60 con importaciones multilínea y saltos CRLF en la copia temporal.
+- `test-support/view_script.js` prepara las vistas a partir de las declaraciones del módulo. `test/calculator_supplies.test.js`, `test/history_email.test.js` y `test/history_status_lock.test.js` reutilizan el cargador sin modificar las aserciones de negocio.
+- `package.json` y `pnpm-lock.yaml` incorporan Acorn 8.19.2 solo para desarrollo. `test/view_script.test.js` cubre las importaciones multilínea con saltos de Windows y la conservación de texto similar a código dentro de plantillas.
+- Oxfmt 0.82.0 reformateó `calculator_view.js` e `history.js` en otra copia temporal. Las 60 pruebas afectadas pasaron. No se formateó el código de la rama.
+- `pnpm install --offline --frozen-lockfile --ignore-scripts` verificó el bloqueo. `pnpm test` superó 316 de 316 pruebas (314 anteriores y 2 nuevas), sin omisiones. `pnpm audit` no encontró vulnerabilidades conocidas.
+- Alcance limitado a las pruebas de JavaScript. No se modificaron `src/` ni `src-tauri/`. No se repitieron las pruebas nativas. Al migrar las vistas a TypeScript habrá que revisar cómo se carga el código compilado en estas pruebas.
+- Commit local previsto con el asunto `test: load calculator and history views with multiline imports (step 1.1)`. Al reanudar, verificarlo con `git log` y consultar al usuario antes del paso 1.2, que se centra en `test/settings_dom.test.js`.
 
 ### Plantilla para la siguiente entrada
 

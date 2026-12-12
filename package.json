@@ -12,7 +12,8 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.0",
+    "acorn": "8.19.2"
   },
   "dependencies": {
     "jspdf": "^4.2.1"
