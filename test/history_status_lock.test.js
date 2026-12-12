@@ -56,7 +56,7 @@ async function mount(t, overrides = {}, updateContract) {
     estado_cambiado_en: null, ahorro_luz_anual: 0, ahorro_gas_anual: 100, comision_total: 10, ...overrides };
   const tbody = element(), nodes = new Map(), changes = [], collectionChanges = [], toasts = [], renewals = [], recomparisons = [];
   const dialogIds = ['dialog-scoring-rejection', 'dialog-scoring-client', 'dialog-scoring-id', 'dialog-scoring-reason',
-    'btn-close-scoring-dialog-x', 'btn-scoring-save-only', 'btn-scoring-recompare', 'history-kpi-pendientes',
+    'btn-close-scoring-dialog-x', 'btn-scoring-save-only', 'btn-scoring-recompare', 'history-kpi-aceptadas', 'history-kpi-pendientes',
     'dialog-mark-cobro', 'dialog-cobro-id', 'dialog-cobro-client', 'dialog-cobro-amount', 'dialog-cobro-status-badge',
     'dialog-cobro-date', 'btn-close-cobro-dialog-x', 'form-mark-cobro', 'btn-cobro-mark-pending'];
   for (const id of dialogIds) nodes.set(id, element());
@@ -169,6 +169,49 @@ test('a failed signature does not enable commission collection', async t => {
   assert.equal(control.disabled, true);
   control.onclick();
   assert.equal(f.nodes.get('dialog-mark-cobro').classList.contains('active'), false);
+});
+
+test('only acceptance enables contract editing and updates the row without starting a renewal', async t => {
+  const f = await mount(t);
+  const accepted = f.nodes.get('history-kpi-aceptadas');
+  assert.equal(accepted.textContent, '0');
+  assert.equal(f.select('contract'), null);
+  assert.match(f.row().innerHTML, /title=["'][^"']*comparativa[^"']*aceptada/i);
+
+  await f.choose('status', 'Aceptada');
+  assert.equal(f.record.estado, 'Aceptada');
+  assert.equal(accepted.textContent, '1');
+  assert.equal(f.renewals.length, 0);
+  const contract = f.select('contract');
+  assert.ok(contract, 'acceptance must enable editing without a manual refresh');
+  contract.querySelector('.status-select-trigger').onclick(f.event);
+  assert.equal(contract.classList.contains('open'), true);
+
+  await f.choose('status', 'Rechazada');
+  assert.equal(f.record.estado, 'Rechazada');
+  assert.equal(accepted.textContent, '0');
+  assert.equal(f.select('contract'), null);
+  assert.equal(f.renewals.length, 0);
+});
+
+test('cancelling a renewal after reloading the signed row restores the editable contract', async t => {
+  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
+  await f.choose('contract', 'Firmado y Activado');
+  assert.equal(f.renewals.length, 1);
+  assert.equal(f.select('contract').getAttribute('aria-disabled'), 'true');
+
+  // La fila puede reconstruirse mientras el diálogo de renovación permanece abierto.
+  await f.reload();
+  assert.equal(f.select('contract'), null);
+  assert.match(f.row().innerHTML, /title=["'][^"']*firmado[^"']*bloqueado/i);
+
+  await f.renewals[0].onCancelled();
+  assert.equal(f.record.estado_contrato, 'En trámite');
+  assert.equal(f.locked(), true, 'the comparison status must stay locked');
+  const contract = f.select('contract');
+  assert.ok(contract, 'the current row must become editable again');
+  contract.querySelector('.status-select-trigger').onclick(f.event);
+  assert.equal(contract.classList.contains('open'), true);
 });
 
 test('changing an accepted contract to En trámite keeps the row in place without showing a loading placeholder', async t => {

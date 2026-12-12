@@ -150,43 +150,4 @@ describe('Integridad del DOM y Prototipos', () => {
     assert.ok(html.includes('id="th-history-cobro"'), 'Debe existir la cabecera filtrable th-history-cobro');
     assert.ok(html.includes('id="dropdown-history-cobro-filter"'), 'Debe existir el desplegable dropdown-history-cobro-filter');
   });
-
-  test('la columna Contrato en Historial solo es editable cuando la comparativa está aceptada y bloquea edición en Firmado y Activado', () => {
-    const historyJs = fs.readFileSync(path.resolve('src/js/views/history.js'), 'utf8');
-
-    // Debe comprobar que la comparativa esté aceptada para permitir editar contrato
-    assert.ok(historyJs.includes('if (!isAceptada)'), 'Debe existir condición que verifique si la comparativa no está aceptada');
-    assert.ok(historyJs.includes('El contrato solo es editable cuando la comparativa está aceptada'), 'Debe mostrar mensaje explicativo de bloqueo si no está aceptada');
-
-    // Debe bloquear edición si el contrato ya está Firmado y Activado
-    assert.ok(historyJs.includes('isContractSignedAndActive'), 'Debe existir bandera isContractSignedAndActive');
-    assert.ok(historyJs.includes('Contrato firmado y activado (bloqueado)'), 'Debe indicar que el contrato firmado y activado está bloqueado');
-
-    // Al cancelar la renovación tras seleccionar Firmado y Activado, debe retornar a "En trámite"
-    assert.ok(historyJs.includes("updateComparativaContrato(c.id, 'En trámite', '')"), 'Debe revertir a En trámite si se cancela la renovación');
-  });
-
-  test('el cambio de estado de una comparativa actualiza cachedHistory y recarga la tabla automáticamente para reflejar el estado del contrato', () => {
-    const historyJs = fs.readFileSync(path.resolve('src/js/views/history.js'), 'utf8');
-
-    // Debe extraer la sección donde se procesa el clic en opciones de estado
-    const statusOptionMatch = historyJs.match(/options\.forEach\(option =>\s*\{[\s\S]*?updateComparativaEstado\(c\.id,\s*nuevoEstado\);([\s\S]*?)\}\);/);
-    assert.ok(statusOptionMatch, 'Debe existir el manejador de click en las opciones de estado');
-
-    const handlerBody = statusOptionMatch[1];
-
-    // 1. Debe sincronizar c.estado y cachedHistory
-    assert.ok(handlerBody.includes('c.estado = nuevoEstado'), 'Debe actualizar c.estado con nuevoEstado');
-    assert.ok(handlerBody.includes('cachedHistory'), 'Debe sincronizar cachedHistory con el nuevo estado');
-
-    // 2. Debe recargar la tabla para reactivar reactivamente la columna de Contrato
-    assert.ok(handlerBody.includes('await loadHistoryTable()'), 'Debe llamar a loadHistoryTable() para re-renderizar la fila y desbloquear la columna Contrato');
-
-    // 3. No debe abrir el diálogo legacy de programación de renovación de calendario directamente al pasar a Aceptada
-    assert.ok(!handlerBody.includes('promptRenewalFromHistory'), 'No debe invocar promptRenewalFromHistory en el cambio de estado; las renovaciones se gestionan con Contrato Firmado y Activado');
-  });
 });
-
-
-
-

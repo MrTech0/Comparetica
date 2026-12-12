@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 1.1 · Carga de vistas con importaciones multilínea verificada |
+| Último paso completado | 1.2 · Comportamiento del historial verificado con ambos formatos |
 | Paso en curso | Ninguno |
-| Siguiente paso | 1.2 · Comprobar el comportamiento del historial sin buscar texto en el código |
-| Autorización | Pendiente. Preguntar al usuario antes de empezar 1.2 |
+| Siguiente paso | 2.1 · Incorporar Oxlint y revisar los avisos |
+| Autorización | Pendiente. Preguntar al usuario antes de empezar 2.1 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -44,7 +44,7 @@
 ### 1 · Pruebas independientes del formato
 
 - [x] **1.1** Corregir la carga de las vistas en `test/calculator_supplies.test.js`, `test/history_email.test.js` y `test/history_status_lock.test.js`. Reproducir con importaciones multilínea, verificar el fallo antes del cambio y comprobar ambos formatos después. Mantener las aserciones de negocio.
-- [ ] **1.2** Sustituir en `test/settings_dom.test.js` las dos comprobaciones de texto de `history.js` por pruebas de comportamiento. Comprobar el bloqueo de contratos, la cancelación que vuelve a «En trámite» y la actualización de la fila. Repetir la suite con el frontend reformateado en una copia temporal.
+- [x] **1.2** Sustituir en `test/settings_dom.test.js` las dos comprobaciones de texto de `history.js` por pruebas de comportamiento. Comprobar el bloqueo de contratos, la cancelación que vuelve a «En trámite» y la actualización de la fila. Repetir la suite con el frontend reformateado en una copia temporal.
 
 ### 2 · Calidad automatizada
 
@@ -124,6 +124,17 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - `pnpm install --offline --frozen-lockfile --ignore-scripts` verificó el bloqueo. `pnpm test` superó 316 de 316 pruebas (314 anteriores y 2 nuevas), sin omisiones. `pnpm audit` no encontró vulnerabilidades conocidas.
 - Alcance limitado a las pruebas de JavaScript. No se modificaron `src/` ni `src-tauri/`. No se repitieron las pruebas nativas. Al migrar las vistas a TypeScript habrá que revisar cómo se carga el código compilado en estas pruebas.
 - Commit local previsto con el asunto `test: load calculator and history views with multiline imports (step 1.1)`. Al reanudar, verificarlo con `git log` y consultar al usuario antes del paso 1.2, que se centra en `test/settings_dom.test.js`.
+
+### 2026-12-13 · Paso 1.2 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `1eb1520`.
+- Reproducción inicial en una copia temporal. La suite pasó 316 de 316 antes de formatear. Tras aplicar Oxfmt 0.82.0 a los 25 archivos de `src/js`, fallaron solo las dos comprobaciones de código en `test/settings_dom.test.js`.
+- En `test/history_status_lock.test.js` se añadieron dos pruebas que ejecutan la vista del historial. Comprueban el contador de aceptadas, cuándo se puede editar un contrato y cuándo se abre la renovación. También verifican que cancelar tras recargar devuelve el contrato a «En trámite», mantiene bloqueado el estado de la comparativa y permite volver a editar el contrato.
+- Las pruebas detectaron seis errores provocados por separado en copias temporales. Se probó habilitar la edición antes de aceptar, omitir la actualización de la fila, abrir una renovación al aceptar, habilitar la edición tras firmar, guardar «Pendiente» al cancelar y dejar desactualizada la fila recargada.
+- Se retiraron las dos comprobaciones del código fuente de `test/settings_dom.test.js`. Las dos suites juntas pasaron 48 de 48 pruebas con `node --test test/history_status_lock.test.js test/settings_dom.test.js`.
+- `pnpm test` pasó 316 de 316 pruebas en la rama. En otra copia temporal, `node --test` pasó 316 de 316 antes y después de ejecutar `oxfmt --write src/js` con los valores predeterminados de Oxfmt 0.82.0. El total se mantiene porque dos pruebas de comportamiento sustituyen a dos pruebas de texto.
+- Las pruebas usan la vista de historial con un DOM simulado y almacenamiento en memoria. No se modificaron la aplicación ni las dependencias. No se repitieron pruebas de Rust ni de la ventana nativa.
+- Commit local con el asunto `test: verify history contract transitions through the UI (step 1.2)`. La fase 1 queda completada. El paso 2.1, que incorpora Oxlint, sigue pendiente de autorización.
 
 ### Plantilla para la siguiente entrada
 
