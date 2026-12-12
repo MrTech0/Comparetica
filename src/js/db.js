@@ -59,7 +59,7 @@ export async function getDb() {
     },
     async execute(query, params = []) {
       return await invoke('db_execute', { query, params });
-    }
+    },
   };
 
   return dbInstance;
@@ -77,7 +77,7 @@ export async function getDb() {
  */
 export async function getComercializadoras() {
   const db = await getDb();
-  return await db.select("SELECT * FROM comercializadoras ORDER BY nombre ASC;");
+  return await db.select('SELECT * FROM comercializadoras ORDER BY nombre ASC;');
 }
 
 /**
@@ -87,7 +87,7 @@ export async function getComercializadoras() {
  */
 export async function addComercializadora(nombre) {
   const db = await getDb();
-  return await db.execute("INSERT INTO comercializadoras (nombre) VALUES ($1);", [nombre]);
+  return await db.execute('INSERT INTO comercializadoras (nombre) VALUES ($1);', [nombre]);
 }
 
 /**
@@ -97,7 +97,7 @@ export async function addComercializadora(nombre) {
  */
 export async function deleteComercializadora(id) {
   const db = await getDb();
-  return await db.execute("DELETE FROM comercializadoras WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM comercializadoras WHERE id = $1;', [id]);
 }
 
 // --- Tarifas de Luz ---
@@ -111,12 +111,12 @@ export async function getTarifasLuz(comercializadoraId = null) {
   const db = await getDb();
   if (comercializadoraId) {
     return await db.select(
-      "SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_luz t JOIN comercializadoras c ON t.comercializadora_id = c.id WHERE t.comercializadora_id = $1 ORDER BY t.nombre ASC;",
-      [comercializadoraId]
+      'SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_luz t JOIN comercializadoras c ON t.comercializadora_id = c.id WHERE t.comercializadora_id = $1 ORDER BY t.nombre ASC;',
+      [comercializadoraId],
     );
   }
   return await db.select(
-    "SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_luz t JOIN comercializadoras c ON t.comercializadora_id = c.id ORDER BY c.nombre ASC, t.nombre ASC;"
+    'SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_luz t JOIN comercializadoras c ON t.comercializadora_id = c.id ORDER BY c.nombre ASC, t.nombre ASC;',
   );
 }
 
@@ -144,10 +144,25 @@ export async function getTarifasLuz(comercializadoraId = null) {
  * @returns {Promise<Object>} Resultado de la inserción.
  */
 export async function addTarifaLuz(
-  comercializadoraId, nombre, tipoTarifa,
-  potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-  energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-  excedente, comisionTramosConsumo, comisionTramosPotencia, notas
+  comercializadoraId,
+  nombre,
+  tipoTarifa,
+  potenciaP1,
+  potenciaP2,
+  potenciaP3,
+  potenciaP4,
+  potenciaP5,
+  potenciaP6,
+  energiaP1,
+  energiaP2,
+  energiaP3,
+  energiaP4,
+  energiaP5,
+  energiaP6,
+  excedente,
+  comisionTramosConsumo,
+  comisionTramosPotencia,
+  notas,
 ) {
   const db = await getDb();
   return await db.execute(
@@ -158,11 +173,26 @@ export async function addTarifaLuz(
       excedente, comision_tramos_consumo, comision_tramos_potencia, notas
      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19);`,
     [
-      comercializadoraId, nombre, tipoTarifa,
-      potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-      energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-      excedente, comisionTramosConsumo, comisionTramosPotencia, notas
-    ]
+      comercializadoraId,
+      nombre,
+      tipoTarifa,
+      potenciaP1,
+      potenciaP2,
+      potenciaP3,
+      potenciaP4,
+      potenciaP5,
+      potenciaP6,
+      energiaP1,
+      energiaP2,
+      energiaP3,
+      energiaP4,
+      energiaP5,
+      energiaP6,
+      excedente,
+      comisionTramosConsumo,
+      comisionTramosPotencia,
+      notas,
+    ],
   );
 }
 
@@ -190,10 +220,25 @@ export async function addTarifaLuz(
  * @returns {Promise<Object>} Resultado de la actualización.
  */
 export async function updateTarifaLuz(
-  id, nombre, tipoTarifa,
-  potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-  energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-  excedente, comisionTramosConsumo, comisionTramosPotencia, notas
+  id,
+  nombre,
+  tipoTarifa,
+  potenciaP1,
+  potenciaP2,
+  potenciaP3,
+  potenciaP4,
+  potenciaP5,
+  potenciaP6,
+  energiaP1,
+  energiaP2,
+  energiaP3,
+  energiaP4,
+  energiaP5,
+  energiaP6,
+  excedente,
+  comisionTramosConsumo,
+  comisionTramosPotencia,
+  notas,
 ) {
   const db = await getDb();
   return await db.execute(
@@ -204,11 +249,26 @@ export async function updateTarifaLuz(
       excedente = $15, comision_tramos_consumo = $16, comision_tramos_potencia = $17, notas = $18 
      WHERE id = $19;`,
     [
-      nombre, tipoTarifa,
-      potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-      energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-      excedente, comisionTramosConsumo, comisionTramosPotencia, notas, id
-    ]
+      nombre,
+      tipoTarifa,
+      potenciaP1,
+      potenciaP2,
+      potenciaP3,
+      potenciaP4,
+      potenciaP5,
+      potenciaP6,
+      energiaP1,
+      energiaP2,
+      energiaP3,
+      energiaP4,
+      energiaP5,
+      energiaP6,
+      excedente,
+      comisionTramosConsumo,
+      comisionTramosPotencia,
+      notas,
+      id,
+    ],
   );
 }
 
@@ -219,7 +279,7 @@ export async function updateTarifaLuz(
  */
 export async function deleteTarifaLuz(id) {
   const db = await getDb();
-  return await db.execute("DELETE FROM tarifas_luz WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM tarifas_luz WHERE id = $1;', [id]);
 }
 
 // --- Tarifas de Gas ---
@@ -233,12 +293,12 @@ export async function getTarifasGas(comercializadoraId = null) {
   const db = await getDb();
   if (comercializadoraId) {
     return await db.select(
-      "SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_gas t JOIN comercializadoras c ON t.comercializadora_id = c.id WHERE t.comercializadora_id = $1 ORDER BY t.nombre ASC;",
-      [comercializadoraId]
+      'SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_gas t JOIN comercializadoras c ON t.comercializadora_id = c.id WHERE t.comercializadora_id = $1 ORDER BY t.nombre ASC;',
+      [comercializadoraId],
     );
   }
   return await db.select(
-    "SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_gas t JOIN comercializadoras c ON t.comercializadora_id = c.id ORDER BY c.nombre ASC, t.nombre ASC;"
+    'SELECT t.*, c.nombre as comercializadora_nombre FROM tarifas_gas t JOIN comercializadoras c ON t.comercializadora_id = c.id ORDER BY c.nombre ASC, t.nombre ASC;',
   );
 }
 
@@ -253,12 +313,20 @@ export async function getTarifasGas(comercializadoraId = null) {
  * @param {string} notas - Notas o aclaraciones.
  * @returns {Promise<Object>} Resultado de la inserción.
  */
-export async function addTarifaGas(comercializadoraId, nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas) {
+export async function addTarifaGas(
+  comercializadoraId,
+  nombre,
+  tipoTarifa,
+  terminoFijo,
+  terminoVariable,
+  comisionTramosConsumo,
+  notas,
+) {
   const db = await getDb();
   return await db.execute(
     `INSERT INTO tarifas_gas (comercializadora_id, nombre, tipo_tarifa, termino_fijo, termino_variable, comision_tramos_consumo, notas) 
      VALUES ($1, $2, $3, $4, $5, $6, $7);`,
-    [comercializadoraId, nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas]
+    [comercializadoraId, nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas],
   );
 }
 
@@ -274,12 +342,20 @@ export async function addTarifaGas(comercializadoraId, nombre, tipoTarifa, termi
  * @param {string} notas - Notas.
  * @returns {Promise<Object>} Resultado de la actualización.
  */
-export async function updateTarifaGas(id, nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas) {
+export async function updateTarifaGas(
+  id,
+  nombre,
+  tipoTarifa,
+  terminoFijo,
+  terminoVariable,
+  comisionTramosConsumo,
+  notas,
+) {
   const db = await getDb();
   return await db.execute(
     `UPDATE tarifas_gas SET nombre = $1, tipo_tarifa = $2, termino_fijo = $3, termino_variable = $4, comision_tramos_consumo = $5, notas = $6 
      WHERE id = $7;`,
-    [nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas, id]
+    [nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas, id],
   );
 }
 
@@ -290,7 +366,7 @@ export async function updateTarifaGas(id, nombre, tipoTarifa, terminoFijo, termi
  */
 export async function deleteTarifaGas(id) {
   const db = await getDb();
-  return await db.execute("DELETE FROM tarifas_gas WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM tarifas_gas WHERE id = $1;', [id]);
 }
 
 // --- Historial de Comparativas ---
@@ -308,11 +384,21 @@ export async function deleteTarifaGas(id) {
  * @param {number} comisionTotal - Comisión total ganada por el consultor (€).
  * @returns {Promise<Object>} Resultado del registro de la comparativa.
  */
-export async function addComparativa(clienteNombre, clienteCups, tipoEnergia, datosClienteJson, tarifaLuzPropuestaId, ahorroLuzAnual, tarifaGasPropuestaId, ahorroGasAnual, comisionTotal) {
+export async function addComparativa(
+  clienteNombre,
+  clienteCups,
+  tipoEnergia,
+  datosClienteJson,
+  tarifaLuzPropuestaId,
+  ahorroLuzAnual,
+  tarifaGasPropuestaId,
+  ahorroGasAnual,
+  comisionTotal,
+) {
   const db = await getDb();
   const savedData = {
     ...datosClienteJson,
-    companySnapshot: datosClienteJson.companySnapshot || await getCompanySnapshot()
+    companySnapshot: datosClienteJson.companySnapshot || (await getCompanySnapshot()),
   };
   return await db.execute(
     `INSERT INTO comparativas (
@@ -322,11 +408,16 @@ export async function addComparativa(clienteNombre, clienteCups, tipoEnergia, da
       comision_total
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);`,
     [
-      clienteNombre, clienteCups, tipoEnergia, JSON.stringify(savedData),
-      tarifaLuzPropuestaId, ahorroLuzAnual, 
-      tarifaGasPropuestaId, ahorroGasAnual, 
-      comisionTotal
-    ]
+      clienteNombre,
+      clienteCups,
+      tipoEnergia,
+      JSON.stringify(savedData),
+      tarifaLuzPropuestaId,
+      ahorroLuzAnual,
+      tarifaGasPropuestaId,
+      ahorroGasAnual,
+      comisionTotal,
+    ],
   );
 }
 
@@ -359,7 +450,7 @@ export async function getComparativas() {
  */
 export async function deleteComparativa(id) {
   const db = await getDb();
-  return await db.execute("DELETE FROM comparativas WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM comparativas WHERE id = $1;', [id]);
 }
 
 /**
@@ -368,19 +459,19 @@ export async function deleteComparativa(id) {
 export async function clearAllTables() {
   const db = await getDb();
   try {
-    await db.execute("DELETE FROM comparativas;");
-    await db.execute("DELETE FROM clientes;");
-    await db.execute("DELETE FROM tarifas_luz;");
-    await db.execute("DELETE FROM tarifas_gas;");
-    await db.execute("DELETE FROM comercializadoras;");
+    await db.execute('DELETE FROM comparativas;');
+    await db.execute('DELETE FROM clientes;');
+    await db.execute('DELETE FROM tarifas_luz;');
+    await db.execute('DELETE FROM tarifas_gas;');
+    await db.execute('DELETE FROM comercializadoras;');
     // Restablecer los contadores de incremento automático (AUTOINCREMENT) en SQLite
     try {
-      await db.execute("DELETE FROM sqlite_sequence;");
+      await db.execute('DELETE FROM sqlite_sequence;');
     } catch (seqError) {
-      console.log("No se pudo limpiar sqlite_sequence, probablemente no existe aún:", seqError);
+      console.log('No se pudo limpiar sqlite_sequence, probablemente no existe aún:', seqError);
     }
   } catch (e) {
-    console.error("Error al vaciar tablas SQLite:", e);
+    console.error('Error al vaciar tablas SQLite:', e);
     throw e;
   }
 }
@@ -400,7 +491,7 @@ export async function clearAllTables() {
 export async function getClientes(options = {}) {
   const db = await getDb();
   const { soloActivos = false } = options;
-  const whereSql = soloActivos ? "WHERE (c.estado = 'activo' OR c.estado IS NULL)" : "";
+  const whereSql = soloActivos ? "WHERE (c.estado = 'activo' OR c.estado IS NULL)" : '';
   try {
     const clients = await db.select(`
       SELECT c.*, 
@@ -414,7 +505,7 @@ export async function getClientes(options = {}) {
     `);
     return Array.isArray(clients) ? clients : [];
   } catch (err) {
-    console.error("Error al obtener lista de clientes:", err);
+    console.error('Error al obtener lista de clientes:', err);
     return [];
   }
 }
@@ -492,16 +583,16 @@ export async function getClientesPaginated(page = 1, pageSize = 25, search = '',
       totalCount,
       page: validPage,
       pageSize: validPageSize,
-      totalPages
+      totalPages,
     };
   } catch (err) {
-    console.error("Error al obtener clientes paginados:", err);
+    console.error('Error al obtener clientes paginados:', err);
     return {
       clients: [],
       totalCount: 0,
       page: validPage,
       pageSize: validPageSize,
-      totalPages: 1
+      totalPages: 1,
     };
   }
 }
@@ -514,17 +605,20 @@ export async function getClientesPaginated(page = 1, pageSize = 25, search = '',
 export async function getClientesForSelect(limit = 100, soloActivos = true) {
   const db = await getDb();
   try {
-    const whereSql = soloActivos ? "WHERE (estado = 'activo' OR estado IS NULL)" : "";
-    const clients = await db.select(`
+    const whereSql = soloActivos ? "WHERE (estado = 'activo' OR estado IS NULL)" : '';
+    const clients = await db.select(
+      `
       SELECT id, nombre_empresa, cif, cups, estado
       FROM clientes
       ${whereSql}
       ORDER BY nombre_empresa ASC
       LIMIT ?;
-    `, [limit]);
+    `,
+      [limit],
+    );
     return Array.isArray(clients) ? clients : [];
   } catch (err) {
-    console.error("Error al obtener clientes para selector:", err);
+    console.error('Error al obtener clientes para selector:', err);
     return [];
   }
 }
@@ -542,18 +636,21 @@ export async function searchClientes(term, limit = 50, soloActivos = true) {
   }
   try {
     const pattern = `%${term.trim()}%`;
-    const statusClause = soloActivos ? "AND (estado = 'activo' OR estado IS NULL)" : "";
-    const clients = await db.select(`
+    const statusClause = soloActivos ? "AND (estado = 'activo' OR estado IS NULL)" : '';
+    const clients = await db.select(
+      `
       SELECT id, nombre_empresa, cif, cups, estado
       FROM clientes
       WHERE (nombre_empresa LIKE ? OR cif LIKE ? OR cups LIKE ?)
       ${statusClause}
       ORDER BY nombre_empresa ASC
       LIMIT ?;
-    `, [pattern, pattern, pattern, limit]);
+    `,
+      [pattern, pattern, pattern, limit],
+    );
     return Array.isArray(clients) ? clients : [];
   } catch (err) {
-    console.error("Error al buscar clientes:", err);
+    console.error('Error al buscar clientes:', err);
     return [];
   }
 }
@@ -581,14 +678,16 @@ export async function updateClienteEstado(id, nuevoEstado, { bloqueado_en = null
       d.setFullYear(d.getFullYear() + 6);
       bHasta = d.toISOString().split('T')[0];
     }
-    return await db.execute(
-      "UPDATE clientes SET estado = ?, bloqueado_en = ?, bloqueado_hasta = ? WHERE id = ?;",
-      [nuevoEstado, bEn, bHasta, id]
-    );
+    return await db.execute('UPDATE clientes SET estado = ?, bloqueado_en = ?, bloqueado_hasta = ? WHERE id = ?;', [
+      nuevoEstado,
+      bEn,
+      bHasta,
+      id,
+    ]);
   } else {
     return await db.execute(
-      "UPDATE clientes SET estado = ?, bloqueado_en = NULL, bloqueado_hasta = NULL WHERE id = ?;",
-      [nuevoEstado, id]
+      'UPDATE clientes SET estado = ?, bloqueado_en = NULL, bloqueado_hasta = NULL WHERE id = ?;',
+      [nuevoEstado, id],
     );
   }
 }
@@ -625,8 +724,8 @@ export async function syncClientesEstadoAutomatico() {
       if (client.estado === 'bloqueado') continue;
 
       const renewals = await db.select(
-        "SELECT id, fecha_vencimiento, estado_renovacion FROM renovaciones WHERE cliente_id = ? ORDER BY fecha_vencimiento DESC;",
-        [client.id]
+        'SELECT id, fecha_vencimiento, estado_renovacion FROM renovaciones WHERE cliente_id = ? ORDER BY fecha_vencimiento DESC;',
+        [client.id],
       );
 
       let shouldBeInactive = false;
@@ -641,10 +740,13 @@ export async function syncClientesEstadoAutomatico() {
         });
 
         if (!hasAnyActiveContract) {
-          const recentComps = await db.select(`
+          const recentComps = await db.select(
+            `
             SELECT COUNT(*) as count FROM comparativas 
             WHERE cliente_nombre = ? AND fecha >= datetime('now', '-${diasVencimiento} days');
-          `, [client.nombre_empresa]);
+          `,
+            [client.nombre_empresa],
+          );
           const recentCount = (recentComps && (recentComps[0]?.count || recentComps[0]?.['COUNT(*)'])) || 0;
           if (recentCount === 0) {
             shouldBeInactive = true;
@@ -653,10 +755,13 @@ export async function syncClientesEstadoAutomatico() {
       } else {
         // Sin renovaciones registradas
         if (client.tiene_aceptada) {
-          const lastAccepted = await db.select(`
+          const lastAccepted = await db.select(
+            `
             SELECT MAX(fecha) as ultima_fecha FROM comparativas 
             WHERE cliente_nombre = ? AND estado = 'Aceptada';
-          `, [client.nombre_empresa]);
+          `,
+            [client.nombre_empresa],
+          );
           const lastDateStr = lastAccepted && lastAccepted[0]?.ultima_fecha;
           if (lastDateStr) {
             const lastDate = new Date(lastDateStr);
@@ -687,7 +792,7 @@ export async function syncClientesEstadoAutomatico() {
 
     return { transitionedCount };
   } catch (err) {
-    console.error("Error en syncClientesEstadoAutomatico:", err);
+    console.error('Error en syncClientesEstadoAutomatico:', err);
     return { transitionedCount: 0, error: err.message };
   }
 }
@@ -705,8 +810,8 @@ export async function syncClientesEstadoAutomatico() {
 export async function addCliente(nombre, cif, representante, cups, email = null, agenteId = null) {
   const db = await getDb();
   return await db.execute(
-    "INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id) VALUES ($1, $2, $3, $4, $5, $6);",
-    [nombre, cif, representante, cups, email, agenteId]
+    'INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id) VALUES ($1, $2, $3, $4, $5, $6);',
+    [nombre, cif, representante, cups, email, agenteId],
   );
 }
 
@@ -724,8 +829,8 @@ export async function addCliente(nombre, cif, representante, cups, email = null,
 export async function updateCliente(id, nombre, cif, representante, cups, email = null, agenteId = null) {
   const db = await getDb();
   return await db.execute(
-    "UPDATE clientes SET nombre_empresa = $1, cif = $2, representante = $3, cups = $4, email = $5, agente_id = $6 WHERE id = $7;",
-    [nombre, cif, representante, cups, email, agenteId, id]
+    'UPDATE clientes SET nombre_empresa = $1, cif = $2, representante = $3, cups = $4, email = $5, agente_id = $6 WHERE id = $7;',
+    [nombre, cif, representante, cups, email, agenteId, id],
   );
 }
 
@@ -739,7 +844,7 @@ export async function updateCliente(id, nombre, cif, representante, cups, email 
 export async function getAgentes(onlyActive = false) {
   const db = await getDb();
   try {
-    const where = onlyActive ? "WHERE a.activo = 1" : "";
+    const where = onlyActive ? 'WHERE a.activo = 1' : '';
     const agents = await db.select(`
       SELECT a.*, 
              (SELECT COUNT(*) FROM clientes c WHERE c.agente_id = a.id) AS num_clientes
@@ -749,7 +854,7 @@ export async function getAgentes(onlyActive = false) {
     `);
     return Array.isArray(agents) ? agents : [];
   } catch (err) {
-    console.error("Error al obtener lista de agentes:", err);
+    console.error('Error al obtener lista de agentes:', err);
     return [];
   }
 }
@@ -762,10 +867,11 @@ export async function getAgentes(onlyActive = false) {
  */
 export async function addAgente(nombre, telefono = null, email = null) {
   const db = await getDb();
-  return await db.execute(
-    "INSERT INTO agentes (nombre, telefono, email, activo) VALUES ($1, $2, $3, 1);",
-    [nombre, telefono, email]
-  );
+  return await db.execute('INSERT INTO agentes (nombre, telefono, email, activo) VALUES ($1, $2, $3, 1);', [
+    nombre,
+    telefono,
+    email,
+  ]);
 }
 
 /**
@@ -773,10 +879,12 @@ export async function addAgente(nombre, telefono = null, email = null) {
  */
 export async function updateAgente(id, nombre, telefono = null, email = null) {
   const db = await getDb();
-  return await db.execute(
-    "UPDATE agentes SET nombre = $1, telefono = $2, email = $3 WHERE id = $4;",
-    [nombre, telefono, email, id]
-  );
+  return await db.execute('UPDATE agentes SET nombre = $1, telefono = $2, email = $3 WHERE id = $4;', [
+    nombre,
+    telefono,
+    email,
+    id,
+  ]);
 }
 
 /**
@@ -784,10 +892,7 @@ export async function updateAgente(id, nombre, telefono = null, email = null) {
  */
 export async function toggleAgenteEstado(id, activo) {
   const db = await getDb();
-  return await db.execute(
-    "UPDATE agentes SET activo = $1 WHERE id = $2;",
-    [activo ? 1 : 0, id]
-  );
+  return await db.execute('UPDATE agentes SET activo = $1 WHERE id = $2;', [activo ? 1 : 0, id]);
 }
 
 /**
@@ -796,15 +901,12 @@ export async function toggleAgenteEstado(id, activo) {
 export async function reassignAgenteClientes(oldAgentId, newAgentId) {
   const db = await getDb();
   if (oldAgentId === null || oldAgentId === undefined || oldAgentId === '') {
-    return await db.execute(
-      "UPDATE clientes SET agente_id = $1 WHERE agente_id IS NULL;",
-      [newAgentId]
-    );
+    return await db.execute('UPDATE clientes SET agente_id = $1 WHERE agente_id IS NULL;', [newAgentId]);
   }
-  return await db.execute(
-    "UPDATE clientes SET agente_id = $1 WHERE agente_id = $2 OR agente_id IS NULL;",
-    [newAgentId, oldAgentId]
-  );
+  return await db.execute('UPDATE clientes SET agente_id = $1 WHERE agente_id = $2 OR agente_id IS NULL;', [
+    newAgentId,
+    oldAgentId,
+  ]);
 }
 
 /**
@@ -812,12 +914,12 @@ export async function reassignAgenteClientes(oldAgentId, newAgentId) {
  */
 export async function deleteAgente(id) {
   const db = await getDb();
-  const countRes = await db.select("SELECT COUNT(*) AS total FROM clientes WHERE agente_id = $1;", [id]);
-  const total = countRes && countRes[0] ? (countRes[0].total || countRes[0]['COUNT(*)'] || 0) : 0;
+  const countRes = await db.select('SELECT COUNT(*) AS total FROM clientes WHERE agente_id = $1;', [id]);
+  const total = countRes && countRes[0] ? countRes[0].total || countRes[0]['COUNT(*)'] || 0 : 0;
   if (total > 0) {
     throw new Error(`TIENE_CLIENTES_ASIGNADOS:${total}`);
   }
-  return await db.execute("DELETE FROM agentes WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM agentes WHERE id = $1;', [id]);
 }
 
 /**
@@ -826,19 +928,20 @@ export async function deleteAgente(id) {
 export async function checkAgenteSetupStatus() {
   const db = await getDb();
   try {
-    const agents = await db.select("SELECT id, nombre FROM agentes WHERE activo = 1 ORDER BY id ASC;");
+    const agents = await db.select('SELECT id, nombre FROM agentes WHERE activo = 1 ORDER BY id ASC;');
     const countAgents = Array.isArray(agents) ? agents.length : 0;
-    
-    const unassignedRes = await db.select("SELECT COUNT(*) AS total FROM clientes WHERE agente_id IS NULL;");
-    const unassignedCount = unassignedRes && unassignedRes[0] ? (unassignedRes[0].total || unassignedRes[0]['COUNT(*)'] || 0) : 0;
+
+    const unassignedRes = await db.select('SELECT COUNT(*) AS total FROM clientes WHERE agente_id IS NULL;');
+    const unassignedCount =
+      unassignedRes && unassignedRes[0] ? unassignedRes[0].total || unassignedRes[0]['COUNT(*)'] || 0 : 0;
 
     return {
       hasAgents: countAgents > 0,
       agents: Array.isArray(agents) ? agents : [],
-      unassignedCount
+      unassignedCount,
     };
   } catch (err) {
-    console.error("Error al comprobar estado de agentes:", err);
+    console.error('Error al comprobar estado de agentes:', err);
     return { hasAgents: false, agents: [], unassignedCount: 0 };
   }
 }
@@ -846,32 +949,38 @@ export async function checkAgenteSetupStatus() {
 export async function deleteCliente(id) {
   const db = await getDb();
   // 1. Obtener el nombre del cliente
-  const clientRows = await db.select("SELECT nombre_empresa FROM clientes WHERE id = $1;", [id]);
+  const clientRows = await db.select('SELECT nombre_empresa FROM clientes WHERE id = $1;', [id]);
   if (clientRows.length === 0) {
-    throw new Error("Cliente no encontrado.");
+    throw new Error('Cliente no encontrado.');
   }
   const nombre = clientRows[0].nombre_empresa;
 
   // 2. Comprobar si tiene comparativas aceptadas (menos de 6 años)
-  const comps = await db.select(`
+  const comps = await db.select(
+    `
     SELECT COUNT(*) as count FROM comparativas 
     WHERE cliente_nombre = $1 AND estado = 'Aceptada' 
       AND fecha >= datetime('now', '-6 years');
-  `, [nombre]);
-  
-  const count = comps.length > 0 ? (comps[0].count || 0) : 0;
+  `,
+    [nombre],
+  );
+
+  const count = comps.length > 0 ? comps[0].count || 0 : 0;
   if (count > 0) {
-    throw new Error("OBLIGACION_LEGAL_RETENCION");
+    throw new Error('OBLIGACION_LEGAL_RETENCION');
   }
 
   // 3. Eliminar comparativas pendientes o rechazadas asociadas
-  await db.execute(`
+  await db.execute(
+    `
     DELETE FROM comparativas 
     WHERE cliente_nombre = $1 AND (estado != 'Aceptada' OR estado IS NULL);
-  `, [nombre]);
+  `,
+    [nombre],
+  );
 
   // 4. Eliminar el cliente
-  return await db.execute("DELETE FROM clientes WHERE id = $1;", [id]);
+  return await db.execute('DELETE FROM clientes WHERE id = $1;', [id]);
 }
 
 /**
@@ -883,7 +992,7 @@ export async function deleteCliente(id) {
 export async function updateComparativaEstado(id, nuevoEstado) {
   const db = await getDb();
   const now = Date.now();
-  const cambiadoEn = (nuevoEstado === 'Pendiente de aceptación') ? null : new Date(now).toISOString();
+  const cambiadoEn = nuevoEstado === 'Pendiente de aceptación' ? null : new Date(now).toISOString();
   // Validar también al guardar: una opción abierta o una vista antigua no puede saltarse el bloqueo.
   const result = await db.execute(
     `UPDATE comparativas SET estado = $1, estado_cambiado_en = $2
@@ -891,8 +1000,13 @@ export async function updateComparativaEstado(id, nuevoEstado) {
        AND (COALESCE(estado, 'Pendiente de aceptación') NOT IN ('Aceptada', 'Rechazada')
          OR julianday(estado_cambiado_en) > julianday($4))
        AND COALESCE(estado_contrato, 'Pendiente') NOT IN ($5, $6, $7);`,
-    [nuevoEstado, cambiadoEn, id, new Date(now - COMPARISON_STATUS_GRACE_MS).toISOString(),
-      ...CONTRACT_STATUSES_LOCKING_COMPARISON]
+    [
+      nuevoEstado,
+      cambiadoEn,
+      id,
+      new Date(now - COMPARISON_STATUS_GRACE_MS).toISOString(),
+      ...CONTRACT_STATUSES_LOCKING_COMPARISON,
+    ],
   );
   if (result.rowsAffected === 0) throw new Error('COMPARISON_STATUS_LOCKED');
   return result;
@@ -907,10 +1021,11 @@ export async function updateComparativaEstado(id, nuevoEstado) {
  */
 export async function updateComparativaContrato(id, estadoContrato, motivoRechazoScoring = '') {
   const db = await getDb();
-  return await db.execute(
-    "UPDATE comparativas SET estado_contrato = $1, motivo_rechazo_scoring = $2 WHERE id = $3;",
-    [estadoContrato, motivoRechazoScoring || '', id]
-  );
+  return await db.execute('UPDATE comparativas SET estado_contrato = $1, motivo_rechazo_scoring = $2 WHERE id = $3;', [
+    estadoContrato,
+    motivoRechazoScoring || '',
+    id,
+  ]);
 }
 
 /**
@@ -920,10 +1035,7 @@ export async function updateComparativaContrato(id, estadoContrato, motivoRechaz
  */
 export async function getPuntosSuministroByCliente(clienteId) {
   const db = await getDb();
-  return await db.select(
-    "SELECT * FROM puntos_suministro WHERE cliente_id = $1 ORDER BY id ASC;",
-    [clienteId]
-  );
+  return await db.select('SELECT * FROM puntos_suministro WHERE cliente_id = $1 ORDER BY id ASC;', [clienteId]);
 }
 
 /**
@@ -934,7 +1046,7 @@ export async function getPuntosSuministroByCliente(clienteId) {
 export async function syncPuntosSuministroCliente(clienteId, puntosArray) {
   const db = await getDb();
   // 1. Eliminar puntos actuales del cliente
-  await db.execute("DELETE FROM puntos_suministro WHERE cliente_id = $1;", [clienteId]);
+  await db.execute('DELETE FROM puntos_suministro WHERE cliente_id = $1;', [clienteId]);
 
   // 2. Insertar los puntos actualizados
   for (const p of puntosArray) {
@@ -942,7 +1054,13 @@ export async function syncPuntosSuministroCliente(clienteId, puntosArray) {
       await db.execute(
         `INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia, notas)
          VALUES ($1, $2, $3, $4, $5);`,
-        [clienteId, p.cups.trim().toUpperCase(), p.direccionAlias || 'Principal', p.tipoEnergia || 'LUZ', p.notas || '']
+        [
+          clienteId,
+          p.cups.trim().toUpperCase(),
+          p.direccionAlias || 'Principal',
+          p.tipoEnergia || 'LUZ',
+          p.notas || '',
+        ],
       );
     }
   }
@@ -961,7 +1079,7 @@ export async function updateComparativaCobro(id, estadoCobro, fechaCobro = null)
     `UPDATE comparativas SET estado_cobro = $1, fecha_cobro = $2
      WHERE id = $3 AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
        AND $1 = 'Cobrado' AND COALESCE(estado_cobro, 'Pendiente') != 'Cobrado';`,
-    [estadoCobro, fechaCobro, id]
+    [estadoCobro, fechaCobro, id],
   );
   if (result.rowsAffected === 0) throw new Error('COMMISSION_COLLECTION_LOCKED');
   return result;
@@ -979,24 +1097,24 @@ export async function purgeOldData() {
       WHERE (estado = 'Pendiente de aceptación' OR estado = 'Rechazada' OR estado IS NULL) 
         AND fecha < datetime('now', '-365 days');
     `);
-    
+
     // 2. Eliminar comparativas aceptadas antiguas (más de 6 años)
     await db.execute(`
       DELETE FROM comparativas 
       WHERE estado = 'Aceptada' 
         AND fecha < datetime('now', '-6 years');
     `);
-    
+
     // 3. Eliminar clientes antiguos (más de 365 días) que no posean ninguna comparativa en el sistema
     await db.execute(`
       DELETE FROM clientes 
       WHERE creado_en < datetime('now', '-365 days') 
         AND nombre_empresa NOT IN (SELECT DISTINCT cliente_nombre FROM comparativas);
     `);
-    
-    console.log("Purga automática de datos completada (plazos legales fijos aplicados).");
+
+    console.log('Purga automática de datos completada (plazos legales fijos aplicados).');
   } catch (e) {
-    console.error("Error al ejecutar purga automática SQLite:", e);
+    console.error('Error al ejecutar purga automática SQLite:', e);
   }
 }
 
@@ -1007,11 +1125,11 @@ export async function purgeOldData() {
 export async function getSqliteVersion() {
   const db = await getDb();
   try {
-    const res = await db.select("SELECT sqlite_version() as version;");
+    const res = await db.select('SELECT sqlite_version() as version;');
     return res[0].version;
   } catch (err) {
     console.error(err);
-    return "Desconocida";
+    return 'Desconocida';
   }
 }
 
@@ -1028,7 +1146,12 @@ export async function getClientesSchemaColumns() {
     { name: 'cups', type: 'TEXT', notnull: false, label: 'CUPS' },
     { name: 'email', type: 'TEXT', notnull: false, label: 'Email de Contacto' },
     { name: 'fecha_firma', type: 'TEXT', notnull: false, label: 'Fecha Firma Contrato (Opcional - Renovación)' },
-    { name: 'fecha_vencimiento', type: 'TEXT', notnull: false, label: 'Fecha Vencimiento Contrato (Opcional - Renovación)' }
+    {
+      name: 'fecha_vencimiento',
+      type: 'TEXT',
+      notnull: false,
+      label: 'Fecha Vencimiento Contrato (Opcional - Renovación)',
+    },
   ];
   return baseCols;
 }
@@ -1063,11 +1186,11 @@ export async function importClientesBatch(rows, updateExisting = false) {
             if (!defaultAgentId) defaultAgentId = newId;
           }
         } catch (e) {
-          console.error("Error al crear agente automático durante importación:", e);
+          console.error('Error al crear agente automático durante importación:', e);
         }
       }
     }
-    
+
     if (!row.agente_id && defaultAgentId) {
       row.agente_id = defaultAgentId;
     }
@@ -1092,13 +1215,13 @@ export async function importRenovacionesBatch(rows) {
 
 /**
  * Obtiene un valor de la tabla ajustes en SQLite cifrada.
- * @param {string} clave 
- * @param {any} defaultValue 
+ * @param {string} clave
+ * @param {any} defaultValue
  * @returns {Promise<any>}
  */
 export async function getAjuste(clave, defaultValue = null) {
   const db = await getDb();
-  const rows = await db.select("SELECT valor FROM ajustes WHERE clave = $1 LIMIT 1;", [clave]);
+  const rows = await db.select('SELECT valor FROM ajustes WHERE clave = $1 LIMIT 1;', [clave]);
   if (rows && rows.length > 0) {
     try {
       return JSON.parse(rows[0].valor);
@@ -1111,20 +1234,23 @@ export async function getAjuste(clave, defaultValue = null) {
 
 /**
  * Guarda o actualiza un valor en la tabla ajustes en SQLite cifrada.
- * @param {string} clave 
- * @param {any} valor 
+ * @param {string} clave
+ * @param {any} valor
  * @returns {Promise<void>}
  */
 export async function setAjuste(clave, valor) {
   const db = await getDb();
   const serialized = typeof valor === 'string' ? valor : JSON.stringify(valor);
-  await db.execute(`
+  await db.execute(
+    `
     INSERT INTO ajustes (clave, valor, actualizado_en)
     VALUES ($1, $2, CURRENT_TIMESTAMP)
     ON CONFLICT(clave) DO UPDATE SET
       valor = excluded.valor,
       actualizado_en = CURRENT_TIMESTAMP;
-  `, [clave, serialized]);
+  `,
+    [clave, serialized],
+  );
 }
 
 /**
@@ -1140,7 +1266,7 @@ export async function getCompanyConfig() {
         config = JSON.parse(localStr);
         await setAjuste('company_config', config);
       } catch (e) {
-        console.error("Error al migrar company_config desde localStorage:", e);
+        console.error('Error al migrar company_config desde localStorage:', e);
       }
     } else {
       try {
@@ -1150,7 +1276,7 @@ export async function getCompanyConfig() {
           await setAjuste('company_config', config);
         }
       } catch (err) {
-        console.warn("Error al obtener company_config desde backend:", err);
+        console.warn('Error al obtener company_config desde backend:', err);
       }
     }
   }
@@ -1180,7 +1306,7 @@ export async function getCompanyLogo() {
         logo = await invoke('get_company_logo');
         if (logo) await setAjuste('company_logo', logo);
       } catch (err) {
-        console.warn("Error al obtener logo desde backend:", err);
+        console.warn('Error al obtener logo desde backend:', err);
       }
     }
   }
@@ -1211,7 +1337,7 @@ export async function deleteCompanyLogo() {
   try {
     await invoke('delete_company_logo');
   } catch (err) {
-    console.warn("Error al borrar logo en backend:", err);
+    console.warn('Error al borrar logo en backend:', err);
   }
 }
 
@@ -1236,9 +1362,12 @@ async function preserveComparisonCompanySnapshots() {
   if (!pending.length) return;
   const snapshot = await getCompanySnapshot();
   // Una única escritura conserva los cálculos y nunca reemplaza una identidad ya fijada.
-  await db.execute(`UPDATE comparativas
+  await db.execute(
+    `UPDATE comparativas
     SET datos_cliente_json = json_set(datos_cliente_json, '$.companySnapshot', json($1))
-    WHERE ${missingSnapshot};`, [JSON.stringify(snapshot)]);
+    WHERE ${missingSnapshot};`,
+    [JSON.stringify(snapshot)],
+  );
 }
 
 /**
@@ -1270,18 +1399,24 @@ export async function saveRenewalThresholds(thresholds = {}) {
 export async function getClientInactivityParams() {
   const params = await getAjuste('client_inactivity_params', null);
   if (params) {
-    const meses = typeof params.mesesNuevo === 'number'
-      ? params.mesesNuevo
-      : (typeof params.cliente_inactivo_meses_nuevo === 'number' ? params.cliente_inactivo_meses_nuevo : null);
-    const dias = typeof params.diasVencimiento === 'number'
-      ? params.diasVencimiento
-      : (typeof params.cliente_inactivo_dias_vencimiento === 'number' ? params.cliente_inactivo_dias_vencimiento : null);
+    const meses =
+      typeof params.mesesNuevo === 'number'
+        ? params.mesesNuevo
+        : typeof params.cliente_inactivo_meses_nuevo === 'number'
+          ? params.cliente_inactivo_meses_nuevo
+          : null;
+    const dias =
+      typeof params.diasVencimiento === 'number'
+        ? params.diasVencimiento
+        : typeof params.cliente_inactivo_dias_vencimiento === 'number'
+          ? params.cliente_inactivo_dias_vencimiento
+          : null;
     if (meses !== null && dias !== null) {
       return {
         mesesNuevo: meses,
         diasVencimiento: dias,
         cliente_inactivo_meses_nuevo: meses,
-        cliente_inactivo_dias_vencimiento: dias
+        cliente_inactivo_dias_vencimiento: dias,
       };
     }
   }
@@ -1289,7 +1424,7 @@ export async function getClientInactivityParams() {
     mesesNuevo: 3,
     diasVencimiento: 30,
     cliente_inactivo_meses_nuevo: 3,
-    cliente_inactivo_dias_vencimiento: 30
+    cliente_inactivo_dias_vencimiento: 30,
   };
   await setAjuste('client_inactivity_params', { mesesNuevo: 3, diasVencimiento: 30 });
   return defaultParams;
@@ -1313,9 +1448,8 @@ export async function saveClientInactivityParams(params = {}) {
     mesesNuevo,
     diasVencimiento,
     cliente_inactivo_meses_nuevo: mesesNuevo,
-    cliente_inactivo_dias_vencimiento: diasVencimiento
+    cliente_inactivo_dias_vencimiento: diasVencimiento,
   };
   await setAjuste('client_inactivity_params', { mesesNuevo, diasVencimiento });
   return cleanParams;
 }
-

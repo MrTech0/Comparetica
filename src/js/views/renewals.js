@@ -7,7 +7,7 @@ import {
   getTarifasLuz,
   getTarifasGas,
   getPuntosSuministroByCliente,
-  getRenewalThresholds
+  getRenewalThresholds,
 } from '../db.js';
 import { showToast, showConfirm } from '../ui.js';
 import { normalizeCups, isValidSpanishCups } from '../utils/validators.js';
@@ -46,7 +46,7 @@ export async function loadRenewals() {
     const clients = await getClientes();
     clientsMap = {};
     if (Array.isArray(clients)) {
-      clients.forEach(c => clientsMap[c.id] = c);
+      clients.forEach(c => (clientsMap[c.id] = c));
     }
 
     try {
@@ -59,7 +59,7 @@ export async function loadRenewals() {
       `);
       renewalsData = Array.isArray(res) ? res : [];
     } catch (eSelect) {
-      console.warn("No se pudieron consultar las renovaciones:", eSelect);
+      console.warn('No se pudieron consultar las renovaciones:', eSelect);
       renewalsData = [];
     }
 
@@ -71,7 +71,7 @@ export async function loadRenewals() {
       renderRenewalsCalendar(thresholds);
     }
   } catch (err) {
-    console.error("Error al cargar renovaciones:", err);
+    console.error('Error al cargar renovaciones:', err);
     renewalsData = [];
   }
 }
@@ -198,7 +198,8 @@ function renderRenewalsTable(thresholds = currentThresholds) {
       if (statusFilter === 'DONE') return isDone;
       if (isDone) return false;
       if (statusFilter === 'CRITICAL' && diffDays > thresholds.critical) return false;
-      if (statusFilter === 'WARNING' && (diffDays <= thresholds.critical || diffDays > thresholds.warning)) return false;
+      if (statusFilter === 'WARNING' && (diffDays <= thresholds.critical || diffDays > thresholds.warning))
+        return false;
       if (statusFilter === 'RADAR' && (diffDays <= thresholds.warning || diffDays > thresholds.radar)) return false;
     }
 
@@ -278,14 +279,14 @@ function renderRenewalsTable(thresholds = currentThresholds) {
 
   // Attach table actions
   tbody.querySelectorAll('.btn-action-compare').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', e => {
       const renId = parseInt(e.currentTarget.getAttribute('data-ren-id'), 10);
       launchRenewalComparison(renId);
     });
   });
 
   tbody.querySelectorAll('.btn-action-mark-done').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', async e => {
       const renId = parseInt(e.currentTarget.getAttribute('data-ren-id'), 10);
       await markRenewalDone(renId);
     });
@@ -302,10 +303,23 @@ function renderRenewalsCalendar(thresholds = currentThresholds) {
   const year = currentCalendarDate.getFullYear();
   const month = currentCalendarDate.getMonth();
 
-  const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const monthNames = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
   titleEl.textContent = `${monthNames[month]} ${year}`;
 
-  const dayHeaders = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const dayHeaders = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   dayHeaders.forEach(dh => {
     const div = document.createElement('div');
     div.className = 'calendar-day-header';
@@ -464,7 +478,7 @@ function openCalendarDayModal(dateStr, day, monthName, year, dayEvents, threshol
 
   // Attach event handlers inside modal
   tbody.querySelectorAll('.btn-day-compare').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', e => {
       const renId = parseInt(e.currentTarget.getAttribute('data-ren-id'), 10);
       dialog.classList.remove('active');
       launchRenewalComparison(renId);
@@ -472,7 +486,7 @@ function openCalendarDayModal(dateStr, day, monthName, year, dayEvents, threshol
   });
 
   tbody.querySelectorAll('.btn-day-mark-done').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', async e => {
       const renId = parseInt(e.currentTarget.getAttribute('data-ren-id'), 10);
       dialog.classList.remove('active');
       await markRenewalDone(renId);
@@ -586,7 +600,7 @@ function setupRenewalEventListeners() {
     if (btnCloseDayDialogX) {
       btnCloseDayDialogX.onclick = () => dayDialog.classList.remove('active');
     }
-    dayDialog.onclick = (e) => {
+    dayDialog.onclick = e => {
       if (e.target === dayDialog) dayDialog.classList.remove('active');
     };
   }
@@ -598,7 +612,7 @@ function setupRenewalEventListeners() {
   const formManual = document.getElementById('form-renewal-manual');
 
   if (btnAddManual && dialogManual) {
-    btnAddManual.onclick = (e) => {
+    btnAddManual.onclick = e => {
       e.preventDefault();
       historyRenewalCallbacks = null;
       openManualAddModal();
@@ -606,14 +620,14 @@ function setupRenewalEventListeners() {
   }
 
   if (btnCancelManual && dialogManual) {
-    btnCancelManual.onclick = (e) => {
+    btnCancelManual.onclick = e => {
       e.preventDefault();
       handleRenewalModalCancel();
     };
   }
 
   if (dialogManual) {
-    dialogManual.onclick = (e) => {
+    dialogManual.onclick = e => {
       if (e.target === dialogManual) {
         handleRenewalModalCancel();
       }
@@ -621,7 +635,7 @@ function setupRenewalEventListeners() {
   }
 
   if (!window._renewalEscapeListenerAdded) {
-    document.addEventListener('keydown', (e) => {
+    document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         const dialog = document.getElementById('dialog-renewal-form');
         if (dialog && dialog.classList.contains('active')) {
@@ -633,7 +647,7 @@ function setupRenewalEventListeners() {
   }
 
   if (formManual) {
-    formManual.onsubmit = async (e) => {
+    formManual.onsubmit = async e => {
       e.preventDefault();
       await saveManualRenewal();
     };
@@ -644,7 +658,9 @@ let historyRenewalCallbacks = null;
 let renewalSupplyContext = null;
 
 function renewalEnergy(value) {
-  const energy = String(value || '').trim().toUpperCase();
+  const energy = String(value || '')
+    .trim()
+    .toUpperCase();
   return energy === 'GAS' ? 'Gas' : energy === 'LUZ' ? 'Luz' : null;
 }
 
@@ -678,19 +694,33 @@ function renderRenewalSupplyOptions() {
   const cupsSelect = document.getElementById('manual-ren-cups');
   const help = document.getElementById('manual-ren-supply-help');
   if (!context || !energySelect || !cupsSelect) return;
-  const compatible = context.points.filter(point => renewalEnergy(point.tipo_energia) === energySelect.value
-    && (!context.locked || point.cups === context.fixedCups));
-  setRenewalOptions(cupsSelect, compatible.map(point => [point.cups, `${point.direccion_alias || 'Principal'} — ${point.cups}`]),
-    context.ready ? (compatible.length ? 'Selecciona un punto de suministro' : 'Sin puntos de suministro compatibles') : 'Selecciona primero un cliente');
+  const compatible = context.points.filter(
+    point =>
+      renewalEnergy(point.tipo_energia) === energySelect.value && (!context.locked || point.cups === context.fixedCups),
+  );
+  setRenewalOptions(
+    cupsSelect,
+    compatible.map(point => [point.cups, `${point.direccion_alias || 'Principal'} — ${point.cups}`]),
+    context.ready
+      ? compatible.length
+        ? 'Selecciona un punto de suministro'
+        : 'Sin puntos de suministro compatibles'
+      : 'Selecciona primero un cliente',
+  );
   if (compatible.length === 1) cupsSelect.value = compatible[0].cups;
   cupsSelect.title = compatible.find(point => point.cups === cupsSelect.value)?.cups || '';
-  cupsSelect.onchange = () => { cupsSelect.title = cupsSelect.value; };
+  cupsSelect.onchange = () => {
+    cupsSelect.title = cupsSelect.value;
+  };
   setRenewalSelectDisabled(cupsSelect, context.locked || !context.ready || compatible.length === 0);
   if (help) {
-    help.textContent = !context.ready ? 'Selecciona un cliente para ver sus puntos de suministro registrados.'
-      : compatible.length === 0 ? 'No hay puntos de suministro compatibles. Añádelos o actualízalos en la ficha de Clientes.'
-      : context.locked ? 'Cliente, tipo y CUPS fijados según el suministro de la comparativa.'
-      : 'Elige un punto registrado de este cliente. Para añadir otro CUPS, actualiza su ficha en Clientes.';
+    help.textContent = !context.ready
+      ? 'Selecciona un cliente para ver sus puntos de suministro registrados.'
+      : compatible.length === 0
+        ? 'No hay puntos de suministro compatibles. Añádelos o actualízalos en la ficha de Clientes.'
+        : context.locked
+          ? 'Cliente, tipo y CUPS fijados según el suministro de la comparativa.'
+          : 'Elige un punto registrado de este cliente. Para añadir otro CUPS, actualiza su ficha en Clientes.';
   }
 }
 
@@ -699,7 +729,10 @@ function resetRenewalSupplySelection() {
   const searchInput = document.getElementById('manual-ren-client-search');
   if (searchInput) searchInput.readOnly = false;
   const energySelect = document.getElementById('manual-ren-tipo');
-  setRenewalOptions(energySelect, [['Luz', 'Luz'], ['Gas', 'Gas']]);
+  setRenewalOptions(energySelect, [
+    ['Luz', 'Luz'],
+    ['Gas', 'Gas'],
+  ]);
   if (energySelect) {
     energySelect.value = 'Luz';
     energySelect.onchange = () => {
@@ -728,7 +761,13 @@ function setRenewalOfferLocked(locked) {
 }
 
 async function selectRenewalClient(client, fixedSupply = null) {
-  const context = { clientId: Number(client.id), points: [], ready: false, locked: Boolean(fixedSupply), fixedCups: normalizeCups(fixedSupply?.cups) };
+  const context = {
+    clientId: Number(client.id),
+    points: [],
+    ready: false,
+    locked: Boolean(fixedSupply),
+    fixedCups: normalizeCups(fixedSupply?.cups),
+  };
   renewalSupplyContext = context;
   const searchInput = document.getElementById('manual-ren-client-search');
   const energySelect = document.getElementById('manual-ren-tipo');
@@ -742,18 +781,24 @@ async function selectRenewalClient(client, fixedSupply = null) {
   try {
     const points = await getPuntosSuministroByCliente(client.id);
     if (renewalSupplyContext !== context) return;
-    context.points = (Array.isArray(points) ? points : []).map(point => ({ ...point, cups: normalizeCups(point.cups) }))
+    context.points = (Array.isArray(points) ? points : [])
+      .map(point => ({ ...point, cups: normalizeCups(point.cups) }))
       .filter(point => point.cups && renewalEnergy(point.tipo_energia));
     context.ready = true;
-    const energies = ['Luz', 'Gas'].filter(energy => context.points.some(point => renewalEnergy(point.tipo_energia) === energy));
+    const energies = ['Luz', 'Gas'].filter(energy =>
+      context.points.some(point => renewalEnergy(point.tipo_energia) === energy),
+    );
     const previousEnergy = energySelect.value;
-    setRenewalOptions(energySelect, energies.map(energy => [energy, energy]));
+    setRenewalOptions(
+      energySelect,
+      energies.map(energy => [energy, energy]),
+    );
     if (context.locked) {
       const point = context.points.find(point => point.cups === context.fixedCups);
       context.fixedEnergy = renewalEnergy(fixedSupply.energy) || renewalEnergy(point?.tipo_energia);
       energySelect.value = context.fixedEnergy || '';
     } else {
-      energySelect.value = energies.includes(previousEnergy) ? previousEnergy : (energies[0] || '');
+      energySelect.value = energies.includes(previousEnergy) ? previousEnergy : energies[0] || '';
     }
     setRenewalSelectDisabled(energySelect, context.locked || energies.length === 0);
     renderRenewalSupplyOptions();
@@ -808,18 +853,28 @@ export async function openNewRenewalDialogFromHistory(comp, callbacks = null) {
   try {
     const clients = await getClientes({ soloActivos: true });
     if (renewalSupplyContext !== context) return;
-    const matchedClient = Array.isArray(clients) ? clients.find(c => (c.nombre_empresa || '').trim().toLowerCase() === (comp.cliente_nombre || '').trim().toLowerCase()) : null;
+    const matchedClient = Array.isArray(clients)
+      ? clients.find(
+          c => (c.nombre_empresa || '').trim().toLowerCase() === (comp.cliente_nombre || '').trim().toLowerCase(),
+        )
+      : null;
 
     const retailerInput = document.getElementById('manual-ren-comercializadora');
     const tariffInput = document.getElementById('manual-ren-tarifa');
     const durationInput = document.getElementById('manual-ren-duration');
 
     if (!matchedClient) {
-      if (searchInput) { searchInput.value = comp.cliente_nombre || ''; searchInput.readOnly = true; }
+      if (searchInput) {
+        searchInput.value = comp.cliente_nombre || '';
+        searchInput.readOnly = true;
+      }
       showToast('No se encontró un cliente activo para esta comparativa. Revisa su ficha en Clientes.', 'error');
       return;
     }
-    const selectedContext = await selectRenewalClient(matchedClient, { cups: comp.cliente_cups, energy: comp.tipo_energia });
+    const selectedContext = await selectRenewalClient(matchedClient, {
+      cups: comp.cliente_cups,
+      energy: comp.tipo_energia,
+    });
     if (!selectedContext || renewalSupplyContext !== selectedContext) return;
 
     const retailerName = comp.comercializadora_luz_nombre || comp.comercializadora_gas_nombre || '';
@@ -833,7 +888,7 @@ export async function openNewRenewalDialogFromHistory(comp, callbacks = null) {
       durationInput.select();
     }
   } catch (err) {
-    console.error("Error al precargar datos de la comparativa en la nueva renovación:", err);
+    console.error('Error al precargar datos de la comparativa en la nueva renovación:', err);
   }
 }
 
@@ -951,8 +1006,12 @@ export async function openManualAddModal() {
               label.textContent = c.nombre_empresa;
               item.appendChild(label);
 
-              item.onmouseenter = () => { item.style.backgroundColor = 'var(--color-surface-variant)'; };
-              item.onmouseleave = () => { item.style.backgroundColor = 'transparent'; };
+              item.onmouseenter = () => {
+                item.style.backgroundColor = 'var(--color-surface-variant)';
+              };
+              item.onmouseleave = () => {
+                item.style.backgroundColor = 'transparent';
+              };
 
               item.onclick = async () => {
                 suggestionsBox.style.display = 'none';
@@ -964,13 +1023,13 @@ export async function openManualAddModal() {
           }
           suggestionsBox.style.display = 'block';
         } catch (err) {
-          console.error("Error al buscar sugerencias de clientes:", err);
+          console.error('Error al buscar sugerencias de clientes:', err);
         }
       }, 150);
     };
 
     // Ocultar sugerencias al hacer clic fuera
-    document.addEventListener('click', (evt) => {
+    document.addEventListener('click', evt => {
       if (!searchInput.contains(evt.target) && !suggestionsBox.contains(evt.target)) {
         suggestionsBox.style.display = 'none';
       }
@@ -994,7 +1053,12 @@ export async function openManualAddModal() {
         }
 
         const coms = await getComercializadoras();
-        if (comInput.readOnly || renewalSupplyContext !== suggestionContext || comInput.value.trim().toLowerCase() !== term) return;
+        if (
+          comInput.readOnly ||
+          renewalSupplyContext !== suggestionContext ||
+          comInput.value.trim().toLowerCase() !== term
+        )
+          return;
         const filtered = coms.filter(c => c.nombre.toLowerCase().includes(term));
         comSuggestionsBox.innerHTML = '';
 
@@ -1013,8 +1077,12 @@ export async function openManualAddModal() {
           label.textContent = c.nombre;
           item.appendChild(label);
 
-          item.onmouseenter = () => { item.style.backgroundColor = 'var(--color-surface-variant)'; };
-          item.onmouseleave = () => { item.style.backgroundColor = 'transparent'; };
+          item.onmouseenter = () => {
+            item.style.backgroundColor = 'var(--color-surface-variant)';
+          };
+          item.onmouseleave = () => {
+            item.style.backgroundColor = 'transparent';
+          };
 
           item.onclick = () => {
             if (comInput.readOnly || renewalSupplyContext !== suggestionContext) return;
@@ -1027,13 +1095,13 @@ export async function openManualAddModal() {
 
         comSuggestionsBox.style.display = 'block';
       } catch (err) {
-        console.error("Error al buscar comercializadoras:", err);
+        console.error('Error al buscar comercializadoras:', err);
       }
     };
 
     comInput.oninput = showComSuggestions;
 
-    document.addEventListener('click', (evt) => {
+    document.addEventListener('click', evt => {
       if (!comInput.contains(evt.target) && !comSuggestionsBox.contains(evt.target)) {
         comSuggestionsBox.style.display = 'none';
       }
@@ -1068,14 +1136,22 @@ export async function openManualAddModal() {
           const gas = await getTarifasGas();
           allTariffs.push(...gas.map(t => ({ ...t, tipo_enum: 'Gas' })));
         }
-        if (tarifaInput.readOnly || renewalSupplyContext !== suggestionContext || tarifaInput.value.trim().toLowerCase() !== term) return;
+        if (
+          tarifaInput.readOnly ||
+          renewalSupplyContext !== suggestionContext ||
+          tarifaInput.value.trim().toLowerCase() !== term
+        )
+          return;
 
         let filtered = allTariffs;
         if (selectedComName) {
           filtered = filtered.filter(t => (t.comercializadora_nombre || '').toLowerCase() === selectedComName);
         }
         if (term) {
-          filtered = filtered.filter(t => t.nombre.toLowerCase().includes(term) || (t.comercializadora_nombre || '').toLowerCase().includes(term));
+          filtered = filtered.filter(
+            t =>
+              t.nombre.toLowerCase().includes(term) || (t.comercializadora_nombre || '').toLowerCase().includes(term),
+          );
         }
 
         tarifaSuggestionsBox.innerHTML = '';
@@ -1105,8 +1181,12 @@ export async function openManualAddModal() {
           label.textContent = t.nombre;
           item.appendChild(label);
 
-          item.onmouseenter = () => { item.style.backgroundColor = 'var(--color-surface-variant)'; };
-          item.onmouseleave = () => { item.style.backgroundColor = 'transparent'; };
+          item.onmouseenter = () => {
+            item.style.backgroundColor = 'var(--color-surface-variant)';
+          };
+          item.onmouseleave = () => {
+            item.style.backgroundColor = 'transparent';
+          };
 
           item.onclick = () => {
             if (tarifaInput.readOnly || comInput?.readOnly || renewalSupplyContext !== suggestionContext) return;
@@ -1122,13 +1202,13 @@ export async function openManualAddModal() {
 
         tarifaSuggestionsBox.style.display = 'block';
       } catch (err) {
-        console.error("Error al buscar tarifas:", err);
+        console.error('Error al buscar tarifas:', err);
       }
     };
 
     tarifaInput.oninput = showTarifaSuggestions;
 
-    document.addEventListener('click', (evt) => {
+    document.addEventListener('click', evt => {
       if (!tarifaInput.contains(evt.target) && !tarifaSuggestionsBox.contains(evt.target)) {
         tarifaSuggestionsBox.style.display = 'none';
       }
@@ -1146,7 +1226,7 @@ async function saveManualRenewal() {
     const clientIdVal = document.getElementById('manual-ren-client-id')?.value;
 
     if (!clientIdVal) {
-      showToast("Por favor, selecciona un cliente existente haciendo clic en las sugerencias desplegadas.", "error");
+      showToast('Por favor, selecciona un cliente existente haciendo clic en las sugerencias desplegadas.', 'error');
       return;
     }
 
@@ -1156,12 +1236,18 @@ async function saveManualRenewal() {
     const cups = normalizeCups(cupsRaw);
 
     if (!context?.ready || context.clientId !== cliente_id || !cups) {
-      showToast('Selecciona un punto de suministro registrado del cliente. Si falta, añádelo primero en su ficha de Clientes.', 'error');
+      showToast(
+        'Selecciona un punto de suministro registrado del cliente. Si falta, añádelo primero en su ficha de Clientes.',
+        'error',
+      );
       return;
     }
 
     if (cups && !isValidSpanishCups(cups)) {
-      showToast("El CUPS introducido no tiene un formato oficial español válido (debe comenzar por ES y tener 20 o 22 caracteres).", "error");
+      showToast(
+        'El CUPS introducido no tiene un formato oficial español válido (debe comenzar por ES y tener 20 o 22 caracteres).',
+        'error',
+      );
       return;
     }
     const comercializadora_actual = document.getElementById('manual-ren-comercializadora').value.trim();
@@ -1171,7 +1257,7 @@ async function saveManualRenewal() {
     const duracion_meses = parseInt(duracionRaw || '12', 10);
 
     if (isNaN(duracion_meses) || duracion_meses < 1 || duracion_meses > 99) {
-      showToast("La duración del contrato debe ser un número entero de 1 a 99 meses (máximo 2 dígitos).", "error");
+      showToast('La duración del contrato debe ser un número entero de 1 a 99 meses (máximo 2 dígitos).', 'error');
       return;
     }
 
@@ -1181,9 +1267,16 @@ async function saveManualRenewal() {
     // Capturar todos los campos antes de consultar datos evita mezclar dos selecciones.
     const registeredPoints = await getPuntosSuministroByCliente(cliente_id);
     if (renewalSupplyContext !== context) return;
-    if (!registeredPoints.some(point => normalizeCups(point.cups) === cups && renewalEnergy(point.tipo_energia) === tipo_energia)
-      || (context.locked && (cups !== context.fixedCups || tipo_energia !== context.fixedEnergy))) {
-      showToast('El CUPS seleccionado no corresponde a este cliente y tipo de suministro. Revisa sus puntos registrados.', 'error');
+    if (
+      !registeredPoints.some(
+        point => normalizeCups(point.cups) === cups && renewalEnergy(point.tipo_energia) === tipo_energia,
+      ) ||
+      (context.locked && (cups !== context.fixedCups || tipo_energia !== context.fixedEnergy))
+    ) {
+      showToast(
+        'El CUPS seleccionado no corresponde a este cliente y tipo de suministro. Revisa sus puntos registrados.',
+        'error',
+      );
       return;
     }
 
@@ -1205,20 +1298,34 @@ async function saveManualRenewal() {
       }
     }
 
-    await db.execute(`
+    await db.execute(
+      `
       INSERT INTO renovaciones (cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma, duracion_meses, fecha_vencimiento, fecha_aviso_personalizada, notas)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    `, [cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma, duracion_meses, fecha_vencimiento, fecha_aviso_personalizada, notas]);
+    `,
+      [
+        cliente_id,
+        tipo_energia,
+        cups,
+        comercializadora_actual,
+        tarifa_actual,
+        fecha_firma,
+        duracion_meses,
+        fecha_vencimiento,
+        fecha_aviso_personalizada,
+        notas,
+      ],
+    );
 
     if (renewalSupplyContext === context) document.getElementById('dialog-renewal-form')?.classList.remove('active');
-    showToast("Renovación de contrato registrada con éxito.", "success");
+    showToast('Renovación de contrato registrada con éxito.', 'success');
     await refreshRenewals();
 
     if (historyRenewalCallbacks === callbacks) historyRenewalCallbacks = null;
     if (typeof callbacks?.onSaved === 'function') await callbacks.onSaved();
   } catch (err) {
-    console.error("Error al guardar renovación manual:", err);
-    showToast("Error al guardar la renovación de contrato.", "error");
+    console.error('Error al guardar renovación manual:', err);
+    showToast('Error al guardar la renovación de contrato.', 'error');
   } finally {
     if (context) context.saving = false;
   }
@@ -1227,14 +1334,14 @@ async function saveManualRenewal() {
 async function markRenewalDone(renId) {
   const confirmDone = await showConfirm(
     "¿Deseas marcar esta renovación como COMPLETADA?\n\nEl contrato pasará a estado 'Renovado' y quedará archivado.",
-    "Marcar Renovado"
+    'Marcar Renovado',
   );
   if (!confirmDone) return;
 
   const db = await getDb();
   await db.execute(`UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ?;`, [renId]);
 
-  showToast("Contrato marcado como Renovado con éxito.", "success");
+  showToast('Contrato marcado como Renovado con éxito.', 'success');
   await refreshRenewals();
 }
 
@@ -1251,6 +1358,6 @@ async function launchRenewalComparison(renId) {
     const { prefillCalculatorForRenewal } = await import('./calculator_view.js');
     await prefillCalculatorForRenewal(ren);
   } catch (err) {
-    console.error("Error al precargar la comparativa de renovación:", err);
+    console.error('Error al precargar la comparativa de renovación:', err);
   }
 }

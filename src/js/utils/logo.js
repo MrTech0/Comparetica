@@ -1,5 +1,6 @@
 export const PDF_LOGO_MAX_SIDE = 512;
-export const SVG_LOGO_FORMAT_ERROR = 'Formato de logotipo no admitido. Solo se permiten archivos .svg. El archivo se ha retirado del campo.';
+export const SVG_LOGO_FORMAT_ERROR =
+  'Formato de logotipo no admitido. Solo se permiten archivos .svg. El archivo se ha retirado del campo.';
 
 export function isSvgLogoFile(file) {
   return file?.name?.toLowerCase().endsWith('.svg') ?? false;
@@ -15,12 +16,16 @@ export async function optimizeSvgLogo(file) {
     const image = new Image();
     await new Promise((resolve, reject) => {
       image.onload = resolve;
-      image.onerror = () => reject(new Error('No se puede leer el SVG. Adjunta un archivo SVG válido. El archivo se ha retirado del campo.'));
+      image.onerror = () =>
+        reject(
+          new Error('No se puede leer el SVG. Adjunta un archivo SVG válido. El archivo se ha retirado del campo.'),
+        );
       image.src = objectUrl;
     });
     const width = image.naturalWidth;
     const height = image.naturalHeight;
-    if (!(width > 0 && height > 0)) throw new Error('El SVG no tiene dimensiones válidas. El archivo se ha retirado del campo.');
+    if (!(width > 0 && height > 0))
+      throw new Error('El SVG no tiene dimensiones válidas. El archivo se ha retirado del campo.');
     const scale = Math.min(1, PDF_LOGO_MAX_SIDE / width, PDF_LOGO_MAX_SIDE / height);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -43,7 +48,10 @@ export async function optimizeSvgLogo(file) {
 // decodes are versioned so a replaced/cleared selection cannot be saved later.
 export function createLogoSelection(input, notify) {
   let current = null;
-  const clear = () => { current = null; if (input) input.value = ''; };
+  const clear = () => {
+    current = null;
+    if (input) input.value = '';
+  };
   const validate = file => {
     if (!file || isSvgLogoFile(file)) return true;
     clear();
@@ -107,9 +115,13 @@ export function isOptimizedPngLogo(dataUri) {
   try {
     const header = atob(dataUri.split(',')[1].slice(0, 44));
     if (!header.startsWith('\x89PNG\r\n\x1a\n') || header.slice(12, 16) !== 'IHDR') return false;
-    const dimension = offset => ((header.charCodeAt(offset) * 16777216) + (header.charCodeAt(offset + 1) << 16)
-      + (header.charCodeAt(offset + 2) << 8) + header.charCodeAt(offset + 3));
-    const width = dimension(16), height = dimension(20);
+    const dimension = offset =>
+      header.charCodeAt(offset) * 16777216 +
+      (header.charCodeAt(offset + 1) << 16) +
+      (header.charCodeAt(offset + 2) << 8) +
+      header.charCodeAt(offset + 3);
+    const width = dimension(16),
+      height = dimension(20);
     return width > 0 && height > 0 && Math.max(width, height) <= PDF_LOGO_MAX_SIDE;
   } catch {
     return false;

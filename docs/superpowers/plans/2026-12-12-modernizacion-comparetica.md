@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.1 · Oxlint configurado y verificado desde una instalación limpia |
-| Paso en curso | 2.2 · Ensayo superado. Guardar la configuración y aplicar el formato por separado |
+| Último paso completado | 2.2 · Oxfmt configurado y verificado para JavaScript y TypeScript |
+| Paso en curso | Ninguno |
 | Siguiente paso | 2.3 · Automatizar los controles en GitHub Actions |
-| Autorización | Concedida el 13 de diciembre de 2026 para 2.2. Preguntar antes de empezar 2.3 |
+| Autorización | Pendiente. Preguntar antes de empezar 2.3 o de corregir los hallazgos de HTML y CSS |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -49,7 +49,7 @@
 ### 2 · Calidad automatizada
 
 - [x] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
-- [ ] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
+- [x] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
 - [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para cambios de rama y solicitudes de integración. Ejecutar controles de JavaScript y Rust, incluyendo pruebas, Clippy y rustfmt. Verificar que no publica versiones ni modifica `updates/`.
 
 ### 3 · Compilación del frontend
@@ -97,6 +97,7 @@ Usar los comandos aplicables a cada paso desde la raíz de la rama. Actualizar e
 
 ```powershell
 pnpm install --frozen-lockfile
+pnpm format:check
 pnpm lint
 node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
 pnpm test
@@ -149,12 +150,16 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - La copia temporal devolvió el código de salida 1 al introducir una variable sin uso, una referencia a `process` en la vista y una a `document` en un script de Node.js. El archivo de control en la carpeta de bibliotecas quedó excluido.
 - No se ejecutó la purga con datos reales ni se repitieron las pruebas nativas. Commit local con el asunto `chore: enforce Oxlint checks and preserve data retention behavior (step 2.1)`. Preguntar al usuario antes de comenzar el paso 2.2.
 
-### 2026-12-13 · Paso 2.2 en curso
+### 2026-12-13 · Paso 2.2 completado
 
 - Autorizado por el usuario. Rama limpia al comenzar en `bd7c0e4`.
 - En una copia temporal, Oxfmt 0.82.0 detectó 61 de 63 archivos JavaScript por formatear. Con `quoteProps` en `preserve`, los árboles de sintaxis de Acorn coincidieron en los 63 archivos. Se conservaron las claves del script de actualización. La segunda pasada produjo los mismos bytes y pasaron las 317 pruebas.
 - Hallazgo pendiente de aprobación independiente. Oxfmt rechaza `src/index.html` porque el contenedor abierto en la línea 200 queda sin cerrar al llegar a `</body>`. En `src/styles/main.css` hay cuatro selectores con una coma antes de `@media` (líneas 503, 523, 543 y 563). En memoria, añadir el cierre y retirar las cuatro líneas de selector sobrantes resolvió los errores de sintaxis. No se modificaron estos archivos ni se validó todavía el efecto visual.
-- Próxima acción. Guardar la configuración de JavaScript y TypeScript, aplicar el formato y verificarlo en la rama y desde una copia limpia.
+- Configuración guardada en `35c7685`. Oxfmt se instaló como dependencia de desarrollo. `pnpm format` escribe y `pnpm format:check` comprueba los archivos `.js` y `.ts` en `src/js`, `scripts`, `test` y `test-support`. Las reglas de `.gitattributes` conservan LF en estos archivos al extraerlos con Git.
+- En la rama, dos ejecuciones de `pnpm format` dieron los mismos SHA-256 en los 63 archivos. Git registra 57 archivos JavaScript con cambios de contenido. Los otros cuatro cambios del ensayo inicial eran conversiones locales de CRLF a LF. Los árboles de sintaxis de los 63 archivos coincidieron con `bd7c0e4`, sin contar las posiciones y la representación literal de los valores.
+- Pasaron `pnpm format:check`, `pnpm lint` (98 reglas y cero avisos) y `pnpm test` (317 de 317). `pnpm audit` no encontró vulnerabilidades conocidas.
+- En una copia limpia extraída con `core.autocrlf=true`, los 63 archivos de JavaScript conservaron LF. Tras `pnpm install --offline --frozen-lockfile` pasaron los controles de formato, Oxlint y las 317 pruebas. Un archivo TypeScript de prueba provocó la salida 1 de `format:check` sin escritura. `pnpm format` lo corrigió y mantuvo idénticos los 173 archivos originales y los seis archivos de prueba excluidos.
+- El commit local `style: format application JS, scripts and tests with Oxfmt (step 2.2)` contiene el reformateo y el cierre de este paso. No se repitieron las pruebas nativas de Rust. El siguiente paso previsto es 2.3. Las correcciones de HTML y CSS quedan documentadas como propuestas independientes, sin autorización para realizarlas todavía.
 
 ### Plantilla para la siguiente entrada
 

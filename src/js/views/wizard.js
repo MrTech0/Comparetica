@@ -36,10 +36,10 @@ export async function initWizard() {
     try {
       defaultBackupPath = await invoke('get_default_backup_path');
     } catch (err) {
-      console.error("Error al obtener ruta por defecto:", err);
+      console.error('Error al obtener ruta por defecto:', err);
     }
   } else {
-    defaultBackupPath = "Sin ruta local";
+    defaultBackupPath = 'Sin ruta local';
   }
 
   if (pathInput) pathInput.value = defaultBackupPath;
@@ -48,7 +48,7 @@ export async function initWizard() {
   if (browseBtn) {
     browseBtn.addEventListener('click', async () => {
       if (!window.__TAURI__?.core?.invoke) {
-        showToast("La selección de carpetas solo está disponible en la versión de escritorio.", "info");
+        showToast('La selección de carpetas solo está disponible en la versión de escritorio.', 'info');
         return;
       }
 
@@ -59,8 +59,8 @@ export async function initWizard() {
           if (pathInput) pathInput.value = `${selectedParent}\\Comparetica_backups`;
         }
       } catch (err) {
-        if (err !== "Cancelado por el usuario") {
-          showToast(`Error al seleccionar carpeta: ${err}`, "error");
+        if (err !== 'Cancelado por el usuario') {
+          showToast(`Error al seleccionar carpeta: ${err}`, 'error');
         }
       }
     });
@@ -73,7 +73,7 @@ export async function initWizard() {
     const phone = document.getElementById('wizard-company-phone')?.value.trim();
 
     if (!name) {
-      showToast("El Nombre de la Consultora es obligatorio.", "error");
+      showToast('El Nombre de la Consultora es obligatorio.', 'error');
       document.getElementById('wizard-company-name')?.focus();
       return false;
     }
@@ -81,7 +81,7 @@ export async function initWizard() {
     if (email) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        showToast("El formato del correo electrónico no es válido.", "error");
+        showToast('El formato del correo electrónico no es válido.', 'error');
         document.getElementById('wizard-company-email')?.focus();
         return false;
       }
@@ -90,7 +90,7 @@ export async function initWizard() {
     if (phone) {
       const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(phone)) {
-        showToast("El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).", "error");
+        showToast('El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).', 'error');
         document.getElementById('wizard-company-phone')?.focus();
         return false;
       }
@@ -106,7 +106,7 @@ export async function initWizard() {
     const agentEmail = document.getElementById('wizard-agent-email')?.value.trim() || null;
 
     if (!agentName) {
-      showToast("El Nombre y Apellidos del Comercial Principal es obligatorio.", "error");
+      showToast('El Nombre y Apellidos del Comercial Principal es obligatorio.', 'error');
       document.getElementById('wizard-agent-name')?.focus();
       return false;
     }
@@ -114,7 +114,7 @@ export async function initWizard() {
     if (agentEmail) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(agentEmail)) {
-        showToast("El formato del correo electrónico del comercial no es válido.", "error");
+        showToast('El formato del correo electrónico del comercial no es válido.', 'error');
         document.getElementById('wizard-agent-email')?.focus();
         return false;
       }
@@ -123,7 +123,7 @@ export async function initWizard() {
     if (agentPhone) {
       const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(agentPhone)) {
-        showToast("El formato del teléfono del comercial no es válido (debe tener entre 9 y 15 dígitos).", "error");
+        showToast('El formato del teléfono del comercial no es válido (debe tener entre 9 y 15 dígitos).', 'error');
         document.getElementById('wizard-agent-phone')?.focus();
         return false;
       }
@@ -203,7 +203,7 @@ export async function initWizard() {
 
   // Envío final del formulario (Paso 3 Submit)
   if (form) {
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
 
       // Si el usuario pulsa Enter en los pasos 1 o 2, avanzar al siguiente paso
@@ -251,19 +251,22 @@ export async function initWizard() {
         consultora_provincia: province,
         consultora_web: web,
         consultora_email: email,
-        consultora_telefono: phone
+        consultora_telefono: phone,
       };
 
       try {
         const submitBtn = document.getElementById('wizard-submit-btn');
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.innerText = "Finalizando...";
+          submitBtn.innerText = 'Finalizando...';
         }
         if (logoInput) logoInput.disabled = true;
 
         const { ok, logo } = await logoSelection.ready();
-        if (!ok) { showStep1(); return; }
+        if (!ok) {
+          showStep1();
+          return;
+        }
 
         // 1. Guardar Configuración de Texto de la Consultora
         await saveCompanyConfig(configData);
@@ -292,22 +295,21 @@ export async function initWizard() {
           const { loadAgentsTable } = await import('./agents.js');
           await loadAgentsTable();
         } catch (errAgent) {
-          console.error("Error al registrar agente comercial principal en el asistente:", errAgent);
+          console.error('Error al registrar agente comercial principal en el asistente:', errAgent);
         }
 
         // 5. Finalizar primer inicio
         localStorage.setItem('first_run_completed', 'true');
         wizardOverlay.classList.remove('active');
-        showToast("Configuración inicial completada correctamente.", "success");
-
+        showToast('Configuración inicial completada correctamente.', 'success');
       } catch (error) {
-        console.error("Error al guardar la configuración inicial:", error);
-        showToast(`Error al guardar la configuración: ${error}`, "error");
+        console.error('Error al guardar la configuración inicial:', error);
+        showToast(`Error al guardar la configuración: ${error}`, 'error');
       } finally {
         const submitBtn = document.getElementById('wizard-submit-btn');
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.innerText = "Finalizar";
+          submitBtn.innerText = 'Finalizar';
         }
         if (logoInput) logoInput.disabled = false;
       }

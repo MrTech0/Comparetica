@@ -1,4 +1,10 @@
-import { getComparativas, deleteComparativa, updateComparativaEstado, updateComparativaCobro, updateComparativaContrato } from '../db.js';
+import {
+  getComparativas,
+  deleteComparativa,
+  updateComparativaEstado,
+  updateComparativaCobro,
+  updateComparativaContrato,
+} from '../db.js';
 import { generatePDFReport } from '../pdf.js';
 import { openNewRenewalDialogFromHistory } from './renewals.js';
 import { relaunchComparisonForScoring } from './calculator_view.js';
@@ -25,7 +31,8 @@ function getCommissionControlTitle(c) {
     const date = c.fecha_cobro ? new Date(c.fecha_cobro).toLocaleDateString('es-ES') : '';
     return `${date ? `Cobrado el ${date}.` : 'Cobrado.'} El cobro es definitivo y no se puede modificar.`;
   }
-  if (!canManageCommissionCollection(c)) return 'El cobro solo se puede gestionar cuando el contrato está firmado y activado.';
+  if (!canManageCommissionCollection(c))
+    return 'El cobro solo se puede gestionar cuando el contrato está firmado y activado.';
   if (pendingHistoryChanges.has(c.id)) return getStatusLockTitle('pending');
   return 'Pendiente de cobro. Haz clic para registrar cobro.';
 }
@@ -55,7 +62,7 @@ function clearActiveLockTimers() {
 }
 
 function showLegalRetentionCompWarning() {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const overlay = document.getElementById('dialog-legal-retention-comp-warn');
     const closeBtn = document.getElementById('dialog-legal-retention-comp-close');
     if (!overlay || !closeBtn) {
@@ -180,7 +187,7 @@ function setupHistoryEstadoFilterDropdown() {
   if (th.dataset.filterInitialized) return;
   th.dataset.filterInitialized = 'true';
 
-  th.addEventListener('click', (e) => {
+  th.addEventListener('click', e => {
     if (e.target.closest('#dropdown-history-estado-filter')) return;
     const isVisible = dropdown.style.display === 'block';
     closeAllHistoryHeaderDropdowns();
@@ -200,7 +207,7 @@ function setupHistoryEstadoFilterDropdown() {
     item.addEventListener('mouseleave', () => {
       item.style.backgroundColor = 'transparent';
     });
-    item.addEventListener('click', (e) => {
+    item.addEventListener('click', e => {
       e.stopPropagation();
       const estado = item.getAttribute('data-estado') || 'ALL';
       currentHistoryEstadoFilter = estado;
@@ -222,7 +229,7 @@ function setupHistoryEstadoFilterDropdown() {
     });
   });
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', e => {
     if (!th.contains(e.target)) {
       dropdown.style.display = 'none';
       th.classList.remove('open');
@@ -245,7 +252,7 @@ function setupHistoryContractFilterDropdown() {
   if (th.dataset.filterInitialized) return;
   th.dataset.filterInitialized = 'true';
 
-  th.addEventListener('click', (e) => {
+  th.addEventListener('click', e => {
     if (e.target.closest('#dropdown-history-contract-filter')) return;
     const isVisible = dropdown.style.display === 'block';
     closeAllHistoryHeaderDropdowns();
@@ -265,7 +272,7 @@ function setupHistoryContractFilterDropdown() {
     item.addEventListener('mouseleave', () => {
       item.style.backgroundColor = 'transparent';
     });
-    item.addEventListener('click', (e) => {
+    item.addEventListener('click', e => {
       e.stopPropagation();
       const contract = item.getAttribute('data-contract') || 'ALL';
       currentHistoryContractFilter = contract;
@@ -285,7 +292,7 @@ function setupHistoryContractFilterDropdown() {
     });
   });
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', e => {
     if (!th.contains(e.target)) {
       dropdown.style.display = 'none';
       th.classList.remove('open');
@@ -308,7 +315,7 @@ function setupHistoryCobroFilterDropdown() {
   if (th.dataset.filterInitialized) return;
   th.dataset.filterInitialized = 'true';
 
-  th.addEventListener('click', (e) => {
+  th.addEventListener('click', e => {
     if (e.target.closest('#dropdown-history-cobro-filter')) return;
     const isVisible = dropdown.style.display === 'block';
     closeAllHistoryHeaderDropdowns();
@@ -328,7 +335,7 @@ function setupHistoryCobroFilterDropdown() {
     item.addEventListener('mouseleave', () => {
       item.style.backgroundColor = 'transparent';
     });
-    item.addEventListener('click', (e) => {
+    item.addEventListener('click', e => {
       e.stopPropagation();
       const cobro = item.getAttribute('data-cobro') || 'ALL';
       currentHistoryCobroFilter = cobro;
@@ -349,7 +356,7 @@ function setupHistoryCobroFilterDropdown() {
     });
   });
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', e => {
     if (!th.contains(e.target)) {
       dropdown.style.display = 'none';
       th.classList.remove('open');
@@ -409,11 +416,12 @@ function setupHistoryCommissionSort() {
 }
 
 function updateHistorySortIndicators() {
-  const dateSort = currentHistorySavingsSort === null && currentHistoryCommissionSort === null ? currentHistoryDateSort : null;
+  const dateSort =
+    currentHistorySavingsSort === null && currentHistoryCommissionSort === null ? currentHistoryDateSort : null;
   for (const [column, direction, label, descending, ascending] of [
     ['date', dateSort, 'fecha', 'Más reciente a más antigua', 'Más antigua a más reciente'],
     ['savings', currentHistorySavingsSort, 'ahorro anual', 'Mayor a menor ahorro', 'Menor a mayor ahorro'],
-    ['commission', currentHistoryCommissionSort, 'comisión', 'Mayor a menor comisión', 'Menor a mayor comisión']
+    ['commission', currentHistoryCommissionSort, 'comisión', 'Mayor a menor comisión', 'Menor a mayor comisión'],
   ]) {
     const th = document.getElementById(`th-history-${column}`);
     th?.setAttribute('aria-sort', direction ? (direction === 'desc' ? 'descending' : 'ascending') : 'none');
@@ -422,7 +430,9 @@ function updateHistorySortIndicators() {
     icon.textContent = direction ? (direction === 'desc' ? '↓' : '↑') : '↕';
     icon.style.color = direction ? 'var(--color-primary)' : 'var(--color-on-surface-variant)';
     icon.style.fontWeight = direction ? 'bold' : 'normal';
-    icon.title = direction ? `Orden: ${direction === 'desc' ? descending : ascending}` : `Haga clic para ordenar por ${label}`;
+    icon.title = direction
+      ? `Orden: ${direction === 'desc' ? descending : ascending}`
+      : `Haga clic para ordenar por ${label}`;
   }
 }
 
@@ -436,7 +446,7 @@ async function loadHistoryTable() {
 
   try {
     cachedHistory = await getComparativas();
-    
+
     setupHistoryColumnSearches();
     setupHistoryTypeFilter();
 
@@ -454,17 +464,25 @@ async function loadHistoryTable() {
     const tableContainer = document.querySelector('#section-history .table-container');
     if (tableContainer && !tableContainer.dataset.scrollListenerAdded) {
       tableContainer.addEventListener('scroll', () => {
-        document.querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select').forEach(cs => cs.classList.remove('open'));
+        document
+          .querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select')
+          .forEach(cs => cs.classList.remove('open'));
         closeAllHistoryHeaderDropdowns();
       });
       tableContainer.dataset.scrollListenerAdded = 'true';
     }
 
     if (!window._historyScrollListenerAdded) {
-      window.addEventListener('scroll', () => {
-        document.querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select').forEach(cs => cs.classList.remove('open'));
-        closeAllHistoryHeaderDropdowns();
-      }, true);
+      window.addEventListener(
+        'scroll',
+        () => {
+          document
+            .querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select')
+            .forEach(cs => cs.classList.remove('open'));
+          closeAllHistoryHeaderDropdowns();
+        },
+        true,
+      );
       window._historyScrollListenerAdded = true;
     }
 
@@ -503,8 +521,10 @@ function updateHistoryKpis(list) {
 
   if (elTotal) elTotal.textContent = totalEstudios.toString();
   if (elAceptadas) elAceptadas.textContent = totalAceptadas.toString();
-  if (elPendientes) elPendientes.textContent = `${totalComisionesPendientes.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-  if (elCobradas) elCobradas.textContent = `${totalComisionesCobradas.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  if (elPendientes)
+    elPendientes.textContent = `${totalComisionesPendientes.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  if (elCobradas)
+    elCobradas.textContent = `${totalComisionesCobradas.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
 function applyHistoryFilter() {
@@ -517,18 +537,26 @@ function applyHistoryFilter() {
 
   const clientQuery = document.getElementById('search-history-client')?.value.trim() || '';
   const cupsQuery = document.getElementById('search-history-cups')?.value.trim() || '';
-  for (const [column, query] of [['client', clientQuery], ['cups', cupsQuery]]) {
+  for (const [column, query] of [
+    ['client', clientQuery],
+    ['cups', cupsQuery],
+  ]) {
     const details = document.getElementById(`history-${column}-search`);
     const clearButton = document.getElementById(`btn-clear-history-${column}`);
     details?.classList.toggle('is-filtered', Boolean(query));
     const label = column === 'client' ? 'Cliente' : 'CUPS';
-    details?.querySelector('summary')?.setAttribute('aria-label', query ? `${label}, búsqueda activa: ${query}` : `${label}, abrir búsqueda`);
+    details
+      ?.querySelector('summary')
+      ?.setAttribute('aria-label', query ? `${label}, búsqueda activa: ${query}` : `${label}, abrir búsqueda`);
     if (clearButton) clearButton.disabled = !query;
   }
 
-  const cleanString = (str) => {
+  const cleanString = str => {
     if (!str) return '';
-    return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
   };
 
   const cleanClientQuery = cleanString(clientQuery);
@@ -537,7 +565,8 @@ function applyHistoryFilter() {
   const filtered = cachedHistory.filter(c => {
     if (clientQuery && !cleanString(c.cliente_nombre).includes(cleanClientQuery)) return false;
     if (cupsQuery && !cleanString(c.cliente_cups).includes(cleanCupsQuery)) return false;
-    if (currentHistoryTypeFilter !== 'ALL' && String(c.tipo_energia || '').toUpperCase() !== currentHistoryTypeFilter) return false;
+    if (currentHistoryTypeFilter !== 'ALL' && String(c.tipo_energia || '').toUpperCase() !== currentHistoryTypeFilter)
+      return false;
 
     if (currentHistoryEstadoFilter !== 'ALL') {
       if ((c.estado || 'Pendiente de aceptación') !== currentHistoryEstadoFilter) return false;
@@ -561,9 +590,15 @@ function applyHistoryFilter() {
     const direction = currentHistoryCommissionSort === 'desc' ? -1 : 1;
     filtered.sort((a, b) => direction * ((a.comision_total || 0) - (b.comision_total || 0)));
   } else if (currentHistorySavingsSort === 'desc') {
-    filtered.sort((a, b) => ((b.ahorro_luz_anual || 0) + (b.ahorro_gas_anual || 0)) - ((a.ahorro_luz_anual || 0) + (a.ahorro_gas_anual || 0)));
+    filtered.sort(
+      (a, b) =>
+        (b.ahorro_luz_anual || 0) + (b.ahorro_gas_anual || 0) - ((a.ahorro_luz_anual || 0) + (a.ahorro_gas_anual || 0)),
+    );
   } else if (currentHistorySavingsSort === 'asc') {
-    filtered.sort((a, b) => ((a.ahorro_luz_anual || 0) + (a.ahorro_gas_anual || 0)) - ((b.ahorro_luz_anual || 0) + (b.ahorro_gas_anual || 0)));
+    filtered.sort(
+      (a, b) =>
+        (a.ahorro_luz_anual || 0) + (a.ahorro_gas_anual || 0) - ((b.ahorro_luz_anual || 0) + (b.ahorro_gas_anual || 0)),
+    );
   } else {
     if (currentHistoryDateSort === 'asc') {
       filtered.sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
@@ -575,7 +610,13 @@ function applyHistoryFilter() {
   tbody.innerHTML = '';
 
   if (filtered.length === 0) {
-    const hasActiveFilters = clientQuery || cupsQuery || currentHistoryTypeFilter !== 'ALL' || currentHistoryEstadoFilter !== 'ALL' || currentHistoryContractFilter !== 'ALL' || currentHistoryCobroFilter !== 'ALL';
+    const hasActiveFilters =
+      clientQuery ||
+      cupsQuery ||
+      currentHistoryTypeFilter !== 'ALL' ||
+      currentHistoryEstadoFilter !== 'ALL' ||
+      currentHistoryContractFilter !== 'ALL' ||
+      currentHistoryCobroFilter !== 'ALL';
     tbody.innerHTML = `
       <tr>
         <td colspan="10" class="text-muted" style="text-align: center; padding: 32px 16px;">
@@ -588,13 +629,16 @@ function applyHistoryFilter() {
 
   filtered.forEach(c => {
     const dateStr = new Date(c.fecha).toLocaleString('es-ES', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit'
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
     });
 
     const totalAhorro = c.ahorro_luz_anual + c.ahorro_gas_anual;
     const currentEstado = c.estado || 'Pendiente de aceptación';
-    
+
     let estadoClass = 'estado-pendiente';
     if (currentEstado === 'Aceptada') estadoClass = 'estado-aceptada';
     else if (currentEstado === 'Rechazada') estadoClass = 'estado-rechazada';
@@ -603,12 +647,12 @@ function applyHistoryFilter() {
     const isLocked = statusLock.locked || pendingHistoryChanges.has(c.id);
     const lockTitle = getStatusLockTitle(statusLock.reason || 'pending');
 
-    const isAceptada = (currentEstado === 'Aceptada');
+    const isAceptada = currentEstado === 'Aceptada';
     const deleteAttr = isAceptada
       ? 'style="opacity: 0.5;" title="Ver restricción legal de eliminación"'
       : 'title="Eliminar del historial"';
 
-    const isCobrado = (c.estado_cobro === 'Cobrado');
+    const isCobrado = c.estado_cobro === 'Cobrado';
     let cobroCellHtml;
     if (isAceptada) {
       const collectionDisabled = !canManageCommissionCollection(c) || pendingHistoryChanges.has(c.id);
@@ -624,7 +668,7 @@ function applyHistoryFilter() {
     }
 
     const currentContract = c.estado_contrato || 'Pendiente';
-    const isContractSignedAndActive = (currentContract === 'Firmado y Activado');
+    const isContractSignedAndActive = currentContract === 'Firmado y Activado';
     let contractClass = 'contrato-pendiente';
     if (currentContract === 'En trámite') contractClass = 'contrato-tramite';
     else if (currentContract === 'Firmado y Activado') contractClass = 'contrato-firmado';
@@ -733,15 +777,15 @@ function applyHistoryFilter() {
     // Abrir borrador de correo con el reporte adjunto
     tr.querySelector('.btn-email-history').addEventListener('click', async () => {
       if (!c.cliente_email) {
-        showToast("El cliente no tiene un correo de contacto configurado en su ficha.", "error");
+        showToast('El cliente no tiene un correo de contacto configurado en su ficha.', 'error');
         return;
       }
-      
+
       try {
-        showToast("Generando reporte y preparando correo electrónico...", "info");
-        
+        showToast('Generando reporte y preparando correo electrónico...', 'info');
+
         const reportData = getReportDataForRecord(c);
-        
+
         // Generar base64 del PDF (preguntando por contraseña si corresponde)
         const pdfBase64 = await generatePDFReport(reportData, false, true);
         if (!pdfBase64) {
@@ -756,17 +800,17 @@ function applyHistoryFilter() {
           await invoke('open_email_with_attachment', {
             recipient: c.cliente_email,
             pdfBase64: pdfBase64,
-            pdfFilename: pdfFilename
+            pdfFilename: pdfFilename,
           });
-          showToast("✅ Se ha abierto un borrador de correo con el PDF adjunto.", "success");
+          showToast('✅ Se ha abierto un borrador de correo con el PDF adjunto.', 'success');
         } else {
           // Fallback para pruebas en navegador sin Tauri (abre mailto simple sin adjunto)
           const mailtoUrl = `mailto:${encodeURIComponent(c.cliente_email)}?subject=${encodeURIComponent(`Estudio Comparativo - ${c.cliente_nombre}`)}&body=${encodeURIComponent(`Estimado cliente,\n\nAdjuntamos el informe comparativo.`)}`;
           window.open(mailtoUrl, '_blank');
-          showToast("Cliente de correo abierto para enviar el estudio.", "info");
+          showToast('Cliente de correo abierto para enviar el estudio.', 'info');
         }
       } catch (err) {
-        showToast("Error al preparar el envío por correo: " + err, "error");
+        showToast('Error al preparar el envío por correo: ' + err, 'error');
         console.error(err);
       }
     });
@@ -774,12 +818,19 @@ function applyHistoryFilter() {
     // Evento de borrado
     tr.querySelector('.btn-delete-history').addEventListener('click', async () => {
       const customSelectEl = tr.querySelector('.m3-custom-status-select');
-      const estadoActual = customSelectEl ? customSelectEl.querySelector('.status-select-trigger span').textContent.trim() : c.estado;
+      const estadoActual = customSelectEl
+        ? customSelectEl.querySelector('.status-select-trigger span').textContent.trim()
+        : c.estado;
       if (estadoActual === 'Aceptada') {
         await showLegalRetentionCompWarning();
         return;
       }
-      if (await showConfirm(`¿Está seguro de eliminar del historial la comparativa de ${c.cliente_nombre}?`, "Eliminar Comparativa")) {
+      if (
+        await showConfirm(
+          `¿Está seguro de eliminar del historial la comparativa de ${c.cliente_nombre}?`,
+          'Eliminar Comparativa',
+        )
+      ) {
         await deleteComparativa(c.id);
         await loadHistoryTable();
       }
@@ -790,7 +841,7 @@ function applyHistoryFilter() {
     const trigger = customSelect.querySelector('.status-select-trigger');
     const options = customSelect.querySelectorAll('.status-select-option');
 
-    const lockStatus = (reason) => {
+    const lockStatus = reason => {
       clearTimeout(customSelect._lockTimer);
       customSelect.classList.add('disabled');
       customSelect.classList.remove('open');
@@ -824,29 +875,29 @@ function applyHistoryFilter() {
       if (lock.remainingMs === null) return;
       const timer = setTimeout(() => {
         lockStatus('elapsed');
-        showToast(`El estado de la comparativa de ${c.cliente_nombre} ha quedado fijado de forma definitiva.`, "info");
+        showToast(`El estado de la comparativa de ${c.cliente_nombre} ha quedado fijado de forma definitiva.`, 'info');
       }, lock.remainingMs);
       customSelect._lockTimer = timer;
       activeLockTimers.push(timer);
     };
     syncStatusLock();
 
-    trigger.addEventListener('click', (e) => {
+    trigger.addEventListener('click', e => {
       e.stopPropagation();
       if (isStatusUnavailable()) return;
-      
+
       // Cerrar todos los demás custom status y contract selects abiertos
       document.querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
         if (cs !== customSelect) {
           cs.classList.remove('open');
         }
       });
-      
+
       customSelect.classList.toggle('open');
     });
 
     options.forEach(option => {
-      option.addEventListener('click', async (e) => {
+      option.addEventListener('click', async e => {
         e.stopPropagation();
         if (isStatusUnavailable()) return;
         const nuevoEstado = option.getAttribute('data-value');
@@ -854,29 +905,33 @@ function applyHistoryFilter() {
           customSelect.classList.remove('open');
           return;
         }
-        
+
         pendingHistoryChanges.add(c.id);
         lockStatus('pending');
         let statusUpdated = false;
         try {
           await updateComparativaEstado(c.id, nuevoEstado);
-          
+
           const nowIso = new Date().toISOString();
           c.estado = nuevoEstado;
-          c.estado_cambiado_en = (nuevoEstado === 'Pendiente de aceptación') ? null : nowIso;
+          c.estado_cambiado_en = nuevoEstado === 'Pendiente de aceptación' ? null : nowIso;
 
           const found = cachedHistory.find(item => item.id === c.id);
           if (found) {
             found.estado = nuevoEstado;
             found.estado_cambiado_en = c.estado_cambiado_en;
           }
-          
+
           customSelect.classList.remove('open');
-          showToast("Estado de la comparativa actualizado correctamente.", "success");
+          showToast('Estado de la comparativa actualizado correctamente.', 'success');
           statusUpdated = true;
         } catch (err) {
-          showToast(err.message === 'COMPARISON_STATUS_LOCKED'
-            ? 'El estado ya está bloqueado y no se puede modificar.' : 'Error al actualizar el estado.', 'error');
+          showToast(
+            err.message === 'COMPARISON_STATUS_LOCKED'
+              ? 'El estado ya está bloqueado y no se puede modificar.'
+              : 'Error al actualizar el estado.',
+            'error',
+          );
           console.error(err);
         } finally {
           pendingHistoryChanges.delete(c.id);
@@ -898,7 +953,7 @@ function applyHistoryFilter() {
       const contractTrigger = contractSelect.querySelector('.status-select-trigger');
       const contractOptions = contractSelect.querySelectorAll('.status-select-option');
 
-      contractTrigger.addEventListener('click', (e) => {
+      contractTrigger.addEventListener('click', e => {
         e.stopPropagation();
         if (pendingHistoryChanges.has(c.id) || c.estado_contrato === 'Firmado y Activado') return;
         document.querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
@@ -908,7 +963,7 @@ function applyHistoryFilter() {
       });
 
       contractOptions.forEach(option => {
-        option.addEventListener('click', async (e) => {
+        option.addEventListener('click', async e => {
           e.stopPropagation();
           if (pendingHistoryChanges.has(c.id) || c.estado_contrato === 'Firmado y Activado') return;
           const targetValue = option.getAttribute('data-value');
@@ -942,7 +997,7 @@ function applyHistoryFilter() {
                 c.estado_contrato = 'Firmado y Activado';
                 const found = cachedHistory.find(item => item.id === c.id);
                 if (found) found.estado_contrato = 'Firmado y Activado';
-                showToast("Contrato firmado y activado. Renovación registrada.", "success");
+                showToast('Contrato firmado y activado. Renovación registrada.', 'success');
                 refreshHistoryContract(c);
               },
               onCancelled: async () => {
@@ -950,12 +1005,12 @@ function applyHistoryFilter() {
                 c.estado_contrato = 'En trámite';
                 const found = cachedHistory.find(item => item.id === c.id);
                 if (found) found.estado_contrato = 'En trámite';
-                showToast("Renovación no guardada: el contrato ha vuelto a 'En trámite'.", "info");
+                showToast("Renovación no guardada: el contrato ha vuelto a 'En trámite'.", 'info');
                 refreshHistoryContract(c);
-              }
+              },
             });
           } else {
-            showToast(`Estado de contrato actualizado a: ${targetValue}`, "success");
+            showToast(`Estado de contrato actualizado a: ${targetValue}`, 'success');
           }
         });
       });
@@ -970,7 +1025,12 @@ function applyHistoryFilter() {
       const signed = value === 'Firmado y Activado';
       const pending = pendingHistoryChanges.has(c.id);
       const contractTrigger = contractSelect.querySelector('.status-select-trigger');
-      contractTrigger.classList.remove('contrato-pendiente', 'contrato-tramite', 'contrato-firmado', 'contrato-scoring');
+      contractTrigger.classList.remove(
+        'contrato-pendiente',
+        'contrato-tramite',
+        'contrato-firmado',
+        'contrato-scoring',
+      );
       let className = 'contrato-pendiente';
       if (value === 'En trámite') className = 'contrato-tramite';
       else if (signed) className = 'contrato-firmado';
@@ -980,7 +1040,10 @@ function applyHistoryFilter() {
       contractTrigger.style.cursor = signed ? 'default' : pending ? 'wait' : 'pointer';
       contractSelect.classList.remove('open');
       contractSelect.setAttribute('aria-disabled', String(signed || pending));
-      contractSelect.setAttribute('title', signed ? 'Contrato firmado y activado (bloqueado)' : pending ? getStatusLockTitle('pending') : '');
+      contractSelect.setAttribute(
+        'title',
+        signed ? 'Contrato firmado y activado (bloqueado)' : pending ? getStatusLockTitle('pending') : '',
+      );
       const arrow = contractTrigger.querySelector('.status-select-arrow');
       if (arrow) arrow.style.display = signed ? 'none' : '';
       return true;
@@ -1009,7 +1072,7 @@ function openScoringRejectionDialog(c) {
   if (closeX) closeX.onclick = closeDialog;
 
   if (dialog) {
-    dialog.onclick = (e) => {
+    dialog.onclick = e => {
       if (e.target === dialog) closeDialog();
     };
   }
@@ -1045,17 +1108,17 @@ function openScoringRejectionDialog(c) {
   };
 
   if (btnSaveOnly) {
-    btnSaveOnly.onclick = async (e) => {
+    btnSaveOnly.onclick = async e => {
       e.preventDefault();
-      if (!await saveScoringRejection()) return;
-      showToast("Contrato marcado como Rechazado por Scoring.", "info");
+      if (!(await saveScoringRejection())) return;
+      showToast('Contrato marcado como Rechazado por Scoring.', 'info');
     };
   }
 
   if (btnRecompare) {
-    btnRecompare.onclick = async (e) => {
+    btnRecompare.onclick = async e => {
       e.preventDefault();
-      if (!await saveScoringRejection()) return;
+      if (!(await saveScoringRejection())) return;
       await relaunchComparisonForScoring(c);
     };
   }
@@ -1066,8 +1129,11 @@ function openScoringRejectionDialog(c) {
 // --- Obtener datos consolidados del reporte ---
 function getReportDataForRecord(record) {
   const datosCliente = JSON.parse(record.datos_cliente_json);
-  const isLuzReport = !!(record.tipo_energia === 'LUZ' || (record.tipo_energia === 'DUAL' && record.tarifa_luz_propuesta_id));
-  
+  const isLuzReport = !!(
+    record.tipo_energia === 'LUZ' ||
+    (record.tipo_energia === 'DUAL' && record.tarifa_luz_propuesta_id)
+  );
+
   // Configurar tarifa para simulación
   let tariffDetails = datosCliente.proposedTariffSnapshot || null;
   let costDetail = datosCliente.proposedCostDetail || null;
@@ -1095,13 +1161,13 @@ function getReportDataForRecord(record) {
         potencia_p2: 0,
         energia_p1: 0,
         energia_p2: 0,
-        energia_p3: 0
+        energia_p3: 0,
       };
 
       currentCost = record.ahorro_luz_anual + (datosCliente.currentLightCost || 0);
       proposedCost = datosCliente.currentLightCost || 0;
       ahorro = record.ahorro_luz_anual;
-      
+
       costDetail = {
         annual: {
           total: proposedCost,
@@ -1110,8 +1176,8 @@ function getReportDataForRecord(record) {
           iee: proposedCost * 0.05,
           alquiler: 0,
           bonoSocial: 0,
-          impuestos: proposedCost * 0.15
-        }
+          impuestos: proposedCost * 0.15,
+        },
       };
     } else {
       tariffDetails = {
@@ -1119,7 +1185,7 @@ function getReportDataForRecord(record) {
         nombre: record.tarifa_gas_nombre || 'Tarifa Gas',
         tipo_tarifa: 'RL.1',
         termino_fijo: 0,
-        termino_variable: 0
+        termino_variable: 0,
       };
 
       currentCost = record.ahorro_gas_anual + (datosCliente.currentGasCost || 0);
@@ -1133,8 +1199,8 @@ function getReportDataForRecord(record) {
           variable: proposedCost * 0.7,
           hidrocarburos: proposedCost * 0.02,
           alquiler: 0,
-          impuestos: proposedCost * 0.15
-        }
+          impuestos: proposedCost * 0.15,
+        },
       };
     }
   }
@@ -1145,12 +1211,14 @@ function getReportDataForRecord(record) {
     clientCups: record.cliente_cups,
     energyType: isLuzReport ? 'LUZ' : 'GAS',
     currentCost: currentCost,
-    currentCostDetail: isLuzReport ? (datosCliente.currentLightCostDetail || null) : (datosCliente.currentGasCostDetail || null),
+    currentCostDetail: isLuzReport
+      ? datosCliente.currentLightCostDetail || null
+      : datosCliente.currentGasCostDetail || null,
     proposedCost: proposedCost,
     ahorro: ahorro,
     inputDetails: isLuzReport ? datosCliente.lightInput : datosCliente.gasInput,
     tariffDetails: tariffDetails,
-    costDetail: costDetail
+    costDetail: costDetail,
   };
 }
 
@@ -1160,7 +1228,7 @@ async function reprintPDF(record, previewMode = false) {
     const reportData = getReportDataForRecord(record);
     await generatePDFReport(reportData, previewMode);
   } catch (error) {
-    showToast("Error al regenerar el reporte PDF.", "error");
+    showToast('Error al regenerar el reporte PDF.', 'error');
     console.error(error);
   }
 }
@@ -1168,11 +1236,11 @@ async function reprintPDF(record, previewMode = false) {
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 function openCobroDialog(c) {
@@ -1188,7 +1256,8 @@ function openCobroDialog(c) {
 
   if (inputId) inputId.value = c.id;
   if (clientEl) clientEl.textContent = c.cliente_nombre || 'Cliente';
-  if (amountEl) amountEl.textContent = `${(c.comision_total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  if (amountEl)
+    amountEl.textContent = `${(c.comision_total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
   const isCobrado = c.estado_cobro === 'Cobrado';
   if (badgeEl) {
@@ -1217,13 +1286,13 @@ function openCobroDialog(c) {
 function setupCobroDialog() {
   if (isCobroDialogInitialized) return;
   isCobroDialogInitialized = true;
-  
+
   const dialog = document.getElementById('dialog-mark-cobro');
   const closeBtnX = document.getElementById('btn-close-cobro-dialog-x');
   const form = document.getElementById('form-mark-cobro');
 
   if (dialog) {
-    dialog.onclick = (e) => {
+    dialog.onclick = e => {
       if (e.target === dialog) dialog.classList.remove('active');
     };
   }
@@ -1233,7 +1302,7 @@ function setupCobroDialog() {
   }
 
   if (form) {
-    form.onsubmit = async (e) => {
+    form.onsubmit = async e => {
       e.preventDefault();
       const id = parseInt(document.getElementById('dialog-cobro-id').value, 10);
       const fecha = document.getElementById('dialog-cobro-date').value;
@@ -1247,11 +1316,15 @@ function setupCobroDialog() {
         comparison.estado_cobro = 'Cobrado';
         comparison.fecha_cobro = fecha;
         dialog.classList.remove('active');
-        showToast("✅ Comisión marcada como COBRADA.", "success");
+        showToast('✅ Comisión marcada como COBRADA.', 'success');
       } catch (err) {
-        console.error("Error al actualizar estado de cobro:", err);
-        showToast(err.message === 'COMMISSION_COLLECTION_LOCKED'
-          ? 'Solo se puede registrar un cobro pendiente con el contrato firmado y activado.' : 'Error al registrar el cobro.', 'error');
+        console.error('Error al actualizar estado de cobro:', err);
+        showToast(
+          err.message === 'COMMISSION_COLLECTION_LOCKED'
+            ? 'Solo se puede registrar un cobro pendiente con el contrato firmado y activado.'
+            : 'Error al registrar el cobro.',
+          'error',
+        );
         return;
       } finally {
         pendingHistoryChanges.delete(id);

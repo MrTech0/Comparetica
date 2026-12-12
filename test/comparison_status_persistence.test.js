@@ -11,19 +11,29 @@ function setup(t, state = 'Pendiente de aceptación', changedAt = null) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, estado_cambiado_en TEXT,
     estado_contrato TEXT, motivo_rechazo_scoring TEXT, estado_cobro TEXT DEFAULT 'Pendiente', fecha_cobro TEXT);`);
-  sql.prepare('INSERT INTO comparativas (id, estado, estado_cambiado_en, estado_contrato, motivo_rechazo_scoring) VALUES (1, ?, ?, ?, ?)')
+  sql
+    .prepare(
+      'INSERT INTO comparativas (id, estado, estado_cambiado_en, estado_contrato, motivo_rechazo_scoring) VALUES (1, ?, ?, ?, ?)',
+    )
     .run(state, changedAt, 'Pendiente', '');
-  globalThis.window = { __TAURI__: { core: { invoke: async (command, { query, params }) => {
-    assert.equal(command, 'db_execute');
-    // Rust enlaza por posición, en el orden de aparición de los parámetros de SQLite.
-    const parameterNames = [...new Set(query.match(/\$\d+/g))];
-    const bindings = Object.fromEntries(parameterNames.map((name, index) => [name, params[index]]));
-    const result = sql.prepare(query).run(bindings);
-    return { rowsAffected: result.changes, lastInsertId: result.lastInsertRowid };
-  } } } };
+  globalThis.window = {
+    __TAURI__: {
+      core: {
+        invoke: async (command, { query, params }) => {
+          assert.equal(command, 'db_execute');
+          // Rust enlaza por posición, en el orden de aparición de los parámetros de SQLite.
+          const parameterNames = [...new Set(query.match(/\$\d+/g))];
+          const bindings = Object.fromEntries(parameterNames.map((name, index) => [name, params[index]]));
+          const result = sql.prepare(query).run(bindings);
+          return { rowsAffected: result.changes, lastInsertId: result.lastInsertRowid };
+        },
+      },
+    },
+  };
   t.after(() => {
     sql.close();
-    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
   });
   return { record: () => sql.prepare('SELECT * FROM comparativas WHERE id = 1').get() };
 }

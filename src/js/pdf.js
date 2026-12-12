@@ -10,7 +10,7 @@ import { PDF_LOGO_MAX_SIDE, isOptimizedPngLogo } from './utils/logo.js';
  * @returns {Promise<{cancelled: boolean, password: string|null}>}
  */
 function promptPdfPassword() {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const overlay = document.getElementById('dialog-pdf-password');
     const input = document.getElementById('pdf-password-input');
     const btnCancel = document.getElementById('btn-pdf-password-cancel');
@@ -41,7 +41,7 @@ function promptPdfPassword() {
       resolve({ password: password || null });
     };
 
-    const onKeyDown = (e) => {
+    const onKeyDown = e => {
       if (e.key === 'Enter') {
         onSubmit();
       }
@@ -52,7 +52,7 @@ function promptPdfPassword() {
     input.addEventListener('keydown', onKeyDown);
 
     overlay.classList.add('active');
-    
+
     // Autoenfocar el input para mayor comodidad
     setTimeout(() => input.focus(), 100);
   });
@@ -75,7 +75,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
 
   const jsPDFClass = window.jspdf?.jsPDF;
   if (!jsPDFClass) {
-    showToast("Error: No se ha cargado la librería jsPDF. No se puede generar el reporte.", "error");
+    showToast('Error: No se ha cargado la librería jsPDF. No se puede generar el reporte.', 'error');
     return;
   }
 
@@ -91,30 +91,30 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
       config = await getCompanyConfig();
       logoDataUri = await getCompanyLogo();
     } catch (e) {
-      console.error("Error al obtener la configuración de la consultora:", e);
+      console.error('Error al obtener la configuración de la consultora:', e);
     }
   }
 
   const options = {
     orientation: 'portrait',
     unit: 'mm',
-    format: 'a4'
+    format: 'a4',
   };
 
   if (password) {
     options.encryption = {
       userPassword: password,
       ownerPassword: password + '_owner',
-      userPermissions: ['print', 'copy']
+      userPermissions: ['print', 'copy'],
     };
   }
 
   const doc = new jsPDFClass(options);
 
-  const primaryColor = [10, 62, 130];     // Azul elegante MD3
-  const secondaryColor = [74, 91, 108];   // Gris azulado
-  const successColor = [16, 124, 65];     // Verde éxito
-  const errorColor = [186, 26, 26];       // Rojo error/actual
+  const primaryColor = [10, 62, 130]; // Azul elegante MD3
+  const secondaryColor = [74, 91, 108]; // Gris azulado
+  const successColor = [16, 124, 65]; // Verde éxito
+  const errorColor = [186, 26, 26]; // Rojo error/actual
   const surfaceVariant = [240, 244, 248]; // Fondo gris suave
 
   // --- CONFIGURACIÓN DE PÁGINA Y FUENTES ---
@@ -133,7 +133,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     try {
       doc.addImage(logoPng, 'PNG', 15, 18, 20, 20, undefined, 'FAST');
     } catch (e) {
-      console.error("Error al insertar logotipo en el PDF:", e);
+      console.error('Error al insertar logotipo en el PDF:', e);
       doc.addImage(getDefaultLogoAsPng(), 'PNG', 15, 18, 20, 20, undefined, 'FAST');
     }
   }
@@ -144,7 +144,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setFontSize(22);
   doc.setFont('helvetica', 'bold');
   doc.text(companyName, 38, 28);
-  
+
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
@@ -152,7 +152,9 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
 
   // Fecha del informe
   const todayStr = new Date().toLocaleDateString('es-ES', {
-    year: 'numeric', month: 'long', day: 'numeric'
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
   });
   doc.text(`Fecha: ${todayStr}`, 155, 28);
   const is30TD = data.energyType === 'LUZ' && data.tariffDetails && data.tariffDetails.tipo_tarifa === '3.0TD';
@@ -187,14 +189,18 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   // 1. Tarjeta Gasto Actual (Izquierda)
   doc.setFillColor(surfaceVariant[0], surfaceVariant[1], surfaceVariant[2]);
   doc.rect(15, 68, 85, 30, 'F');
-  
+
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(errorColor[0], errorColor[1], errorColor[2]);
   doc.text('COSTO ESTIMADO ACTUAL', 20, 74);
-  
+
   doc.setFontSize(18);
-  doc.text(`${data.currentCost.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 20, 83);
+  doc.text(
+    `${data.currentCost.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+    20,
+    83,
+  );
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
@@ -208,9 +214,13 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
   doc.text('COSTO PROPUESTO NUEVO', 115, 74);
-  
+
   doc.setFontSize(18);
-  doc.text(`${data.proposedCost.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 115, 83);
+  doc.text(
+    `${data.proposedCost.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+    115,
+    83,
+  );
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
@@ -234,12 +244,20 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(cardBorderColor[0], cardBorderColor[1], cardBorderColor[2]);
   doc.text(labelText, 22, 115);
-  
+
   doc.setFontSize(18);
-  doc.text(`${isLoss ? '+' : ''}${displayVal.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € / año`, 95, 116);
+  doc.text(
+    `${isLoss ? '+' : ''}${displayVal.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € / año`,
+    95,
+    116,
+  );
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
-  doc.text(`(~ ${isLoss ? '+' : ''}${displayValMensual.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € al mes)`, 152, 115);
+  doc.text(
+    `(~ ${isLoss ? '+' : ''}${displayValMensual.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € al mes)`,
+    152,
+    115,
+  );
 
   // --- TABLA DE DESGLOSE TÉRMICO ---
   doc.setFontSize(12);
@@ -265,7 +283,8 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   // Insertar filas según el tipo de energía
   if (data.energyType === 'LUZ') {
     const details = data.costDetail.annual;
-    const currentDetails = (data.currentCostDetail && data.currentCostDetail.annual) ? data.currentCostDetail.annual : null;
+    const currentDetails =
+      data.currentCostDetail && data.currentCostDetail.annual ? data.currentCostDetail.annual : null;
     const rows = [];
 
     // 1. Término de Potencia
@@ -273,7 +292,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: is30TD ? 'Término de Potencia (P1-P6)' : 'Término de Potencia (Capacidad)',
       cur: potCur,
-      prop: details.potenciaTotal
+      prop: details.potenciaTotal,
     });
 
     // 2. Término de Energía
@@ -281,26 +300,26 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: is30TD ? 'Término de Energía (P1-P6)' : 'Término de Energía (Consumos P1/P2/P3)',
       cur: eneCur,
-      prop: details.energiaTotal
+      prop: details.energiaTotal,
     });
 
     // 3. Compensación de Excedentes
     if (details.excedenteDiscount && details.excedenteDiscount > 0) {
-      const excCur = currentDetails ? (currentDetails.excedenteDiscount || 0) : 0;
+      const excCur = currentDetails ? currentDetails.excedenteDiscount || 0 : 0;
       rows.push({
         name: 'Compensación de Excedentes',
         cur: -excCur,
-        prop: -details.excedenteDiscount
+        prop: -details.excedenteDiscount,
       });
     }
 
     // 4. Descuento Bono Social
     if (details.bonoSocialDiscount && details.bonoSocialDiscount > 0) {
-      const bsDiscCur = currentDetails ? (currentDetails.bonoSocialDiscount || 0) : 0;
+      const bsDiscCur = currentDetails ? currentDetails.bonoSocialDiscount || 0 : 0;
       rows.push({
         name: 'Descuento Bono Social',
         cur: -bsDiscCur,
-        prop: -details.bonoSocialDiscount
+        prop: -details.bonoSocialDiscount,
       });
     }
 
@@ -309,15 +328,15 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'Impuesto de Electricidad (IEE)',
       cur: ieeCur,
-      prop: details.iee
+      prop: details.iee,
     });
 
     // 6. Alquiler contador y Tasa bono social
-    const alquBsCur = currentDetails ? (currentDetails.alquiler + currentDetails.bonoSocial) : data.currentCost * 0.015;
+    const alquBsCur = currentDetails ? currentDetails.alquiler + currentDetails.bonoSocial : data.currentCost * 0.015;
     rows.push({
       name: 'Alquiler contador y Tasa bono social',
       cur: alquBsCur,
-      prop: details.alquiler + details.bonoSocial
+      prop: details.alquiler + details.bonoSocial,
     });
 
     // 7. Conceptos Especiales Opcionales (Mantenimiento, Reactiva)
@@ -326,14 +345,14 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
         rows.push({
           name: 'Mantenimientos y Otros Conceptos',
           cur: currentDetails.otherConcepts,
-          prop: 0
+          prop: 0,
         });
       }
       if (currentDetails.reactivePenalties && currentDetails.reactivePenalties > 0) {
         rows.push({
           name: 'Recargo Reactiva y Penalizaciones',
           cur: currentDetails.reactivePenalties,
-          prop: currentDetails.reactivePenalties
+          prop: currentDetails.reactivePenalties,
         });
       }
     }
@@ -343,7 +362,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'IVA / IGIC aplicable',
       cur: taxCur,
-      prop: details.impuestos
+      prop: details.impuestos,
     });
 
     rows.forEach(r => {
@@ -355,22 +374,38 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
 
       doc.setTextColor(30, 30, 30);
       doc.text(r.name, 18, currentY);
-      doc.text(`${r.cur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 80, currentY);
-      doc.text(`${r.prop.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 120, currentY);
-      
+      doc.text(
+        `${r.cur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+        80,
+        currentY,
+      );
+      doc.text(
+        `${r.prop.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+        120,
+        currentY,
+      );
+
       if (diff > 0) {
         doc.setTextColor(successColor[0], successColor[1], successColor[2]);
-        doc.text(`${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 160, currentY);
+        doc.text(
+          `${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+          160,
+          currentY,
+        );
       } else {
         doc.setTextColor(100, 100, 100);
-        doc.text(`${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 160, currentY);
+        doc.text(
+          `${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+          160,
+          currentY,
+        );
       }
     });
-
   } else {
     // GAS
     const details = data.costDetail.annual;
-    const currentDetails = (data.currentCostDetail && data.currentCostDetail.annual) ? data.currentCostDetail.annual : null;
+    const currentDetails =
+      data.currentCostDetail && data.currentCostDetail.annual ? data.currentCostDetail.annual : null;
     const rows = [];
 
     // 1. Término Fijo
@@ -378,7 +413,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'Término Fijo (Mensualidad)',
       cur: fixedCur,
-      prop: details.fijo
+      prop: details.fijo,
     });
 
     // 2. Término Variable
@@ -386,7 +421,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'Término Variable (Energía Gas)',
       cur: varCur,
-      prop: details.variable
+      prop: details.variable,
     });
 
     // 3. Impuesto sobre Hidrocarburos
@@ -394,7 +429,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'Impuesto sobre Hidrocarburos',
       cur: hidCur,
-      prop: details.hidrocarburos
+      prop: details.hidrocarburos,
     });
 
     // 4. Alquiler Contador Gas
@@ -402,7 +437,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'Alquiler de Contador Gas',
       cur: alquCur,
-      prop: details.alquiler
+      prop: details.alquiler,
     });
 
     // 5. Conceptos Opcionales (Mantenimiento)
@@ -410,7 +445,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
       rows.push({
         name: 'Mantenimientos y Otros Conceptos',
         cur: currentDetails.otherConcepts,
-        prop: 0
+        prop: 0,
       });
     }
 
@@ -419,7 +454,7 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     rows.push({
       name: 'IVA / IGIC aplicable',
       cur: taxCur,
-      prop: details.impuestos
+      prop: details.impuestos,
     });
 
     rows.forEach(r => {
@@ -431,15 +466,31 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
 
       doc.setTextColor(30, 30, 30);
       doc.text(r.name, 18, currentY);
-      doc.text(`${r.cur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 80, currentY);
-      doc.text(`${r.prop.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 120, currentY);
-      
+      doc.text(
+        `${r.cur.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+        80,
+        currentY,
+      );
+      doc.text(
+        `${r.prop.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+        120,
+        currentY,
+      );
+
       if (diff > 0) {
         doc.setTextColor(successColor[0], successColor[1], successColor[2]);
-        doc.text(`${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 160, currentY);
+        doc.text(
+          `${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+          160,
+          currentY,
+        );
       } else {
         doc.setTextColor(100, 100, 100);
-        doc.text(`${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`, 160, currentY);
+        doc.text(
+          `${diff.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
+          160,
+          currentY,
+        );
       }
     });
   }
@@ -496,24 +547,40 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setFont('helvetica', 'normal');
   doc.text('Nota informativa:', 15, currentY);
   currentY += 4.5;
-  doc.text('1. El presente documento es una estimación económica y comercial. No constituye un contrato vinculante.', 15, currentY);
+  doc.text(
+    '1. El presente documento es una estimación económica y comercial. No constituye un contrato vinculante.',
+    15,
+    currentY,
+  );
   currentY += 4;
-  doc.text('2. Las tarifas simuladas corresponden a precios vigentes facilitados por las comercializadoras en la fecha del reporte.', 15, currentY);
+  doc.text(
+    '2. Las tarifas simuladas corresponden a precios vigentes facilitados por las comercializadoras en la fecha del reporte.',
+    15,
+    currentY,
+  );
   currentY += 4;
-  doc.text('3. Los consumos han sido anualizados de forma lineal, por lo que podrían variar ligeramente según los hábitos reales del cliente.', 15, currentY);
+  doc.text(
+    '3. Los consumos han sido anualizados de forma lineal, por lo que podrían variar ligeramente según los hábitos reales del cliente.',
+    15,
+    currentY,
+  );
   currentY += 4;
-  doc.text('4. El emisor y el software declinan toda responsabilidad por discrepancias. Valide precios finales con la comercializadora antes de contratar.', 15, currentY);
+  doc.text(
+    '4. El emisor y el software declinan toda responsabilidad por discrepancias. Valide precios finales con la comercializadora antes de contratar.',
+    15,
+    currentY,
+  );
 
   // --- FIRMA Y FOOTER ---
   doc.line(15, 250, 195, 250);
-  
+
   doc.setFontSize(7);
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-  
+
   const footerLines = [];
   if (config.consultora_nombre) {
     let line1 = `Documento preparado por: ${config.consultora_nombre}`;
-    
+
     // Construir dirección a partir de los campos individuales
     const addressParts = [];
     if (config.consultora_calle) addressParts.push(config.consultora_calle);
@@ -521,14 +588,14 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
     if (config.consultora_cp) addressParts.push(config.consultora_cp);
     if (config.consultora_ciudad) addressParts.push(config.consultora_ciudad);
     if (config.consultora_provincia) addressParts.push(`(${config.consultora_provincia})`);
-    
+
     const fullAddress = addressParts.join(', ');
     if (fullAddress) {
       line1 += ` | Dirección: ${fullAddress}`;
     }
     footerLines.push(line1);
 
-    let line2 = "";
+    let line2 = '';
     if (config.consultora_telefono) line2 += `Tel: ${config.consultora_telefono}  `;
     if (config.consultora_email) line2 += `Email: ${config.consultora_email}  `;
     if (config.consultora_web) line2 += `Web: ${config.consultora_web}  `;
@@ -550,7 +617,8 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   // Cláusula Informativa de Privacidad (RGPD)
   doc.setFontSize(6);
   doc.setTextColor(110, 120, 130);
-  const privacyText = "Tratamiento de Datos (RGPD/LOPDGDD): Los datos personales de este estudio se tratan localmente por la consultora en calidad de Responsable del Tratamiento con la finalidad exclusiva de realizar esta propuesta. Puede ejercer sus derechos de acceso, rectificación, supresión y otros dirigiéndose a los datos de contacto del emisor indicados arriba.";
+  const privacyText =
+    'Tratamiento de Datos (RGPD/LOPDGDD): Los datos personales de este estudio se tratan localmente por la consultora en calidad de Responsable del Tratamiento con la finalidad exclusiva de realizar esta propuesta. Puede ejercer sus derechos de acceso, rectificación, supresión y otros dirigiéndose a los datos de contacto del emisor indicados arriba.';
   const splitPrivacy = doc.splitTextToSize(privacyText, 180);
   doc.text(splitPrivacy, 15, 264);
 
@@ -568,8 +636,8 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
         window.open(blobUrl + '#toolbar=0&navpanes=0');
       }
     } catch (e) {
-      console.error("Error al previsualizar el PDF:", e);
-      showToast("Error al previsualizar el reporte.", "error");
+      console.error('Error al previsualizar el PDF:', e);
+      showToast('Error al previsualizar el reporte.', 'error');
     }
     return;
   }
@@ -588,8 +656,8 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
       const path = await invoke('save_pdf', { filename, base64Data: pdfBase64 });
       console.log(`Archivo PDF guardado correctamente en: ${path}`);
     } catch (err) {
-      if (err !== "Cancelado por el usuario") {
-        showToast("Error al guardar el PDF: " + err, "error");
+      if (err !== 'Cancelado por el usuario') {
+        showToast('Error al guardar el PDF: ' + err, 'error');
       }
     }
   } else {
@@ -611,12 +679,12 @@ function loadAndConvertLogo(logoDataUri) {
 }
 
 function rasterizeLegacyLogo(logoDataUri) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (!logoDataUri) {
       resolve(getDefaultLogoAsPng());
       return;
     }
-    
+
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
@@ -645,21 +713,21 @@ function getDefaultLogoAsPng() {
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  
+
   ctx.clearRect(0, 0, 128, 128);
-  
+
   // Dibujar círculo bombilla (amarillo suave)
   ctx.beginPath();
   ctx.arc(64, 52, 32, 0, Math.PI * 2);
   ctx.fillStyle = '#FFEB3B';
   ctx.fill();
-  
+
   // Dibujar base (gris)
   ctx.beginPath();
   ctx.rect(52, 78, 24, 16);
   ctx.fillStyle = '#9E9E9E';
   ctx.fill();
-  
+
   // Roscas
   ctx.fillStyle = '#757575';
   ctx.beginPath();
@@ -668,7 +736,7 @@ function getDefaultLogoAsPng() {
   ctx.beginPath();
   ctx.rect(52, 89, 24, 3);
   ctx.fill();
-  
+
   // Filamento (naranja)
   ctx.beginPath();
   ctx.moveTo(56, 73);
@@ -678,7 +746,7 @@ function getDefaultLogoAsPng() {
   ctx.strokeStyle = '#FF9800';
   ctx.lineWidth = 3;
   ctx.stroke();
-  
+
   return canvas.toDataURL('image/png');
 }
 
@@ -690,13 +758,13 @@ function getDefaultLogoAsPng() {
  */
 export async function generateLopdCertificatePdf(cliente, companyConfig = null) {
   if (!cliente) {
-    showToast("Error: No se ha especificado ningún cliente para generar el certificado.", "error");
+    showToast('Error: No se ha especificado ningún cliente para generar el certificado.', 'error');
     return;
   }
 
   const jsPDFClass = globalThis.window?.jspdf?.jsPDF;
   if (!jsPDFClass) {
-    showToast("Error: No se ha cargado la librería jsPDF. No se puede generar el certificado.", "error");
+    showToast('Error: No se ha cargado la librería jsPDF. No se puede generar el certificado.', 'error');
     return;
   }
 
@@ -718,7 +786,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   const doc = new jsPDFClass({
     orientation: 'portrait',
     unit: 'mm',
-    format: 'a4'
+    format: 'a4',
   });
 
   doc.setFont('helvetica');
@@ -742,16 +810,16 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
         doc.addImage(logoPng, 'PNG', 20, startHeaderY, 24, 20, undefined, 'FAST');
       }
     } catch (eLogo) {
-      console.warn("No se pudo cargar el logo:", eLogo);
+      console.warn('No se pudo cargar el logo:', eLogo);
       doc.addImage(getDefaultLogoAsPng(), 'PNG', 20, startHeaderY, 24, 20, undefined, 'FAST');
     }
   }
 
-  const consultantName = (config && config.name) ? config.name : 'Comparetica Asesoría Energética';
-  const consultantCif = (config && config.cif) ? `NIF/CIF: ${config.cif}` : '';
-  const consultantEmail = (config && config.email) ? `Email: ${config.email}` : '';
-  const consultantPhone = (config && config.phone) ? `Tel: ${config.phone}` : '';
-  const consultantAddress = (config && config.address) ? config.address : '';
+  const consultantName = config && config.name ? config.name : 'Comparetica Asesoría Energética';
+  const consultantCif = config && config.cif ? `NIF/CIF: ${config.cif}` : '';
+  const consultantEmail = config && config.email ? `Email: ${config.email}` : '';
+  const consultantPhone = config && config.phone ? `Tel: ${config.phone}` : '';
+  const consultantAddress = config && config.address ? config.address : '';
 
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
@@ -775,15 +843,20 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-  doc.text("CERTIFICADO OFICIAL DE BLOQUEO DE DATOS", 105, titleY, { align: 'center' });
+  doc.text('CERTIFICADO OFICIAL DE BLOQUEO DE DATOS', 105, titleY, { align: 'center' });
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-  doc.text("Garantía de Supresión Comercial y Conservación Restringida", 105, titleY + 5.5, { align: 'center' });
+  doc.text('Garantía de Supresión Comercial y Conservación Restringida', 105, titleY + 5.5, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
-  doc.text("(Art. 32 Ley Orgánica 3/2018 - LOPDGDD y Art. 17.3 Reglamento General (UE) 2016/679 - RGPD)", 105, titleY + 10, { align: 'center' });
+  doc.text(
+    '(Art. 32 Ley Orgánica 3/2018 - LOPDGDD y Art. 17.3 Reglamento General (UE) 2016/679 - RGPD)',
+    105,
+    titleY + 10,
+    { align: 'center' },
+  );
 
   // Recuadro de datos del cliente afectado
   const cardY = titleY + 14;
@@ -795,22 +868,22 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-  doc.text("DATOS DEL TITULAR / INTERESADO:", 25, cardY + 7);
+  doc.text('DATOS DEL TITULAR / INTERESADO:', 25, cardY + 7);
 
   doc.setFontSize(8.5);
   doc.setTextColor(30, 30, 30);
   doc.setFont('helvetica', 'bold');
-  doc.text("Razón Social / Nombre:", 25, cardY + 14);
+  doc.text('Razón Social / Nombre:', 25, cardY + 14);
   doc.setFont('helvetica', 'normal');
   doc.text(String(cliente.nombre_empresa || '-'), 68, cardY + 14);
 
   doc.setFont('helvetica', 'bold');
-  doc.text("NIF / CIF:", 25, cardY + 20);
+  doc.text('NIF / CIF:', 25, cardY + 20);
   doc.setFont('helvetica', 'normal');
   doc.text(String(cliente.cif || '-'), 68, cardY + 20);
 
   // Formato fechas
-  const formatFecha = (f) => {
+  const formatFecha = f => {
     if (!f) return '-';
     const d = new Date(f);
     if (isNaN(d.getTime())) return String(f);
@@ -827,12 +900,12 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   const fechaHastaStr = formatFecha(fechaHasta || new Date(Date.now() + 6 * 365.25 * 24 * 3600 * 1000));
 
   doc.setFont('helvetica', 'bold');
-  doc.text("Fecha de Bloqueo Efectivo:", 25, cardY + 26);
+  doc.text('Fecha de Bloqueo Efectivo:', 25, cardY + 26);
   doc.setFont('helvetica', 'normal');
   doc.text(fechaBloqueoStr, 68, cardY + 26);
 
   doc.setFont('helvetica', 'bold');
-  doc.text("Vencimiento Retención Legal:", 115, cardY + 26);
+  doc.text('Vencimiento Retención Legal:', 115, cardY + 26);
   doc.setFont('helvetica', 'normal');
   doc.text(fechaHastaStr, 163, cardY + 26);
 
@@ -845,25 +918,25 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   const introText = `${consultantName}, en calidad de Responsable del Tratamiento de los datos, mediante la emisión del presente documento oficial, CERTIFICA formalmente:`;
   const splitIntro = doc.splitTextToSize(introText, 170);
   doc.text(splitIntro, 20, textY);
-  textY += (splitIntro.length * 4.5) + 3;
+  textY += splitIntro.length * 4.5 + 3;
 
   const points = [
     {
-      num: "PRIMERO.- CESE Y BLOQUEO EFECTIVO.",
-      body: `Con motivo del cese de la colaboración mercantil con la entidad y en fecha ${fechaBloqueoStr}, se ha aplicado la medida de BLOQUEO TÉCNICO de todos los datos identificativos y contractuales correspondientes al interesado en todos los registros activos del sistema informático.`
+      num: 'PRIMERO.- CESE Y BLOQUEO EFECTIVO.',
+      body: `Con motivo del cese de la colaboración mercantil con la entidad y en fecha ${fechaBloqueoStr}, se ha aplicado la medida de BLOQUEO TÉCNICO de todos los datos identificativos y contractuales correspondientes al interesado en todos los registros activos del sistema informático.`,
     },
     {
-      num: "SEGUNDO.- EXCLUSIÓN COMERCIAL ABSOLUTA.",
-      body: "En cumplimiento estricto del Artículo 32 de la Ley Orgánica 3/2018 (LOPDGDD), el bloqueo impide el tratamiento de los datos para fines operativos, comerciales, publicitarios o de elaboración de ofertas/comparativas tarifarias, asegurando que ningún usuario del sistema puede acceder a ellos para finalidades distintas de la mera custodia jurídica."
+      num: 'SEGUNDO.- EXCLUSIÓN COMERCIAL ABSOLUTA.',
+      body: 'En cumplimiento estricto del Artículo 32 de la Ley Orgánica 3/2018 (LOPDGDD), el bloqueo impide el tratamiento de los datos para fines operativos, comerciales, publicitarios o de elaboración de ofertas/comparativas tarifarias, asegurando que ningún usuario del sistema puede acceder a ellos para finalidades distintas de la mera custodia jurídica.',
     },
     {
-      num: "TERCERO.- CONSERVACIÓN POR OBLIGACIÓN LEGAL MERCANTIL Y TRIBUTARIA.",
-      body: `De conformidad con el Artículo 17.3 apartados (b) y (e) del RGPD y el Artículo 30 del Código de Comercio, los datos derivados de relaciones contractuales perfeccionadas quedan legalmente retenidos durante el plazo preceptivo de prescripción de responsabilidades (6 años), hasta el ${fechaHastaStr}.`
+      num: 'TERCERO.- CONSERVACIÓN POR OBLIGACIÓN LEGAL MERCANTIL Y TRIBUTARIA.',
+      body: `De conformidad con el Artículo 17.3 apartados (b) y (e) del RGPD y el Artículo 30 del Código de Comercio, los datos derivados de relaciones contractuales perfeccionadas quedan legalmente retenidos durante el plazo preceptivo de prescripción de responsabilidades (6 años), hasta el ${fechaHastaStr}.`,
     },
     {
-      num: "CUARTO.- DISPONIBILIDAD EXCLUSIVA ANTE AUTORIDADES Y SUPRESIÓN POSTERIOR.",
-      body: "Durante el período de bloqueo indicado, los datos permanecerán únicamente a disposición de Jueces y Tribunales, el Ministerio Fiscal o las Administraciones Públicas competentes (incluida la Agencia Española de Protección de Datos - AEPD). Una vez transcurrido íntegramente el período de retención legal, se ejecutará la destrucción y supresión irreversible definitiva de dichos registros."
-    }
+      num: 'CUARTO.- DISPONIBILIDAD EXCLUSIVA ANTE AUTORIDADES Y SUPRESIÓN POSTERIOR.',
+      body: 'Durante el período de bloqueo indicado, los datos permanecerán únicamente a disposición de Jueces y Tribunales, el Ministerio Fiscal o las Administraciones Públicas competentes (incluida la Agencia Española de Protección de Datos - AEPD). Una vez transcurrido íntegramente el período de retención legal, se ejecutará la destrucción y supresión irreversible definitiva de dichos registros.',
+    },
   ];
 
   points.forEach(p => {
@@ -878,7 +951,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
     doc.setTextColor(45, 50, 55);
     const splitBody = doc.splitTextToSize(p.body, 170);
     doc.text(splitBody, 20, textY);
-    textY += (splitBody.length * 3.8) + 3.5;
+    textY += splitBody.length * 3.8 + 3.5;
   });
 
   // Bloque de Firma y Validez
@@ -898,7 +971,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(110, 115, 125);
-  doc.text("Firma y sello del Responsable del Tratamiento", 20, textY + 5);
+  doc.text('Firma y sello del Responsable del Tratamiento', 20, textY + 5);
 
   doc.setDrawColor(180, 190, 205);
   doc.setLineWidth(0.4);
@@ -906,7 +979,7 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
 
   doc.setFontSize(7);
   doc.setTextColor(120, 125, 135);
-  doc.text("Firma fehaciente / Sello de conformidad LOPDGDD", 20, textY + 28);
+  doc.text('Firma fehaciente / Sello de conformidad LOPDGDD', 20, textY + 28);
 
   // Pie de página con franja
   doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -921,18 +994,17 @@ export async function generateLopdCertificatePdf(cliente, companyConfig = null) 
     const pdfBase64 = doc.output('datauristring').split(',')[1];
     try {
       const path = await invoke('save_pdf', { filename, base64Data: pdfBase64 });
-      showToast("Certificado LOPD descargado con éxito.", "success");
+      showToast('Certificado LOPD descargado con éxito.', 'success');
       return path;
     } catch (err) {
-      if (err !== "Cancelado por el usuario") {
-        showToast("Error al guardar el Certificado LOPD: " + err, "error");
+      if (err !== 'Cancelado por el usuario') {
+        showToast('Error al guardar el Certificado LOPD: ' + err, 'error');
       }
       return null;
     }
   } else {
     doc.save(filename);
-    showToast("Certificado LOPD descargado.", "success");
+    showToast('Certificado LOPD descargado.', 'success');
     return true;
   }
 }
-

@@ -7,9 +7,17 @@ function element(tagName = 'div') {
     tagName,
     children: [],
     style: {},
-    replaceChildren(...children) { this._html = ''; this.children = children; },
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(value) { this._html = value; this.children = []; }
+    replaceChildren(...children) {
+      this._html = '';
+      this.children = children;
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
   };
 }
 
@@ -17,7 +25,7 @@ test('company logo preview treats a stored URI as an image source without parsin
   const original = {
     document: globalThis.document,
     window: globalThis.window,
-    localStorage: globalThis.localStorage
+    localStorage: globalThis.localStorage,
   };
   const preview = element();
   const payload = 'x" onerror="alert(1)"><img src=x onerror=alert(2)>';
@@ -25,8 +33,8 @@ test('company logo preview treats a stored URI as an image source without parsin
   let storedLogo = payload;
 
   globalThis.document = {
-    getElementById: id => id === 'settings-company-logo-preview' ? preview : null,
-    createElement: element
+    getElementById: id => (id === 'settings-company-logo-preview' ? preview : null),
+    createElement: element,
   };
   globalThis.localStorage = { getItem: () => null };
   globalThis.window = {
@@ -39,13 +47,13 @@ test('company logo preview treats a stored URI as an image source without parsin
             company_config: {},
             company_logo: storedLogo,
             renewal_thresholds: { critical: 30, warning: 60, radar: 90 },
-            client_inactivity_params: { mesesNuevo: 3, diasVencimiento: 30 }
+            client_inactivity_params: { mesesNuevo: 3, diasVencimiento: 30 },
           };
           assert.ok(params[0] in values, `Unexpected setting: ${params[0]}`);
           return [{ valor: JSON.stringify(values[params[0]]) }];
-        }
-      }
-    }
+        },
+      },
+    },
   };
 
   try {

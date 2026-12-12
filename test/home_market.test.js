@@ -7,9 +7,17 @@ function element() {
     style: {},
     children: [],
     addEventListener() {},
-    appendChild(child) { this.children.push(child); return child; },
-    set innerHTML(value) { this._html = value; this.children = []; },
-    get innerHTML() { return this._html || ''; }
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
   };
 }
 
@@ -27,14 +35,21 @@ async function renderMarket(spotValues) {
     json: async () => ({
       included: [
         {
-          id: '1001', type: 'PVPC',
-          attributes: { values: [{ value: 100, datetime: '2026-09-29T10:00:00+02:00' }] }
+          id: '1001',
+          type: 'PVPC',
+          attributes: { values: [{ value: 100, datetime: '2026-09-29T10:00:00+02:00' }] },
         },
-        ...(spotValues === null ? [] : [{
-          id: '600', type: 'spot', attributes: { values: spotValues }
-        }])
-      ]
-    })
+        ...(spotValues === null
+          ? []
+          : [
+              {
+                id: '600',
+                type: 'spot',
+                attributes: { values: spotValues },
+              },
+            ]),
+      ],
+    }),
   });
   try {
     await initHomeView();
@@ -43,7 +58,7 @@ async function renderMarket(spotValues) {
       spot: get('market-avg-mwh').innerText,
       hourlyCards: get('market-hourly-grid').children.length,
       gridDisplay: get('market-hourly-grid').style.display,
-      errorDisplay: get('market-error').style.display
+      errorDisplay: get('market-error').style.display,
     };
   } finally {
     if (originalDocument === undefined) delete globalThis.document;

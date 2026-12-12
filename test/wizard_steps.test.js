@@ -38,8 +38,17 @@ describe('Asistente de Configuración Inicial (Wizard de 3 Pasos)', () => {
   });
 
   test('los botones respetan las clases del sistema de diseño Material 3', () => {
-    assert.ok(html.includes('id="wizard-backup-browse-btn" class="m3-btn m3-btn-outlined"'), 'Examinar debe usar m3-btn m3-btn-outlined');
-    assert.ok(html.includes('id="wizard-back-step-btn" class="m3-btn m3-btn-outlined"'), 'Atrás del paso 2 debe usar m3-btn m3-btn-outlined');
-    assert.ok(html.includes('id="wizard-step-3-back-btn" class="m3-btn m3-btn-outlined"'), 'Atrás del paso 3 debe usar m3-btn m3-btn-outlined');
+    assert.ok(
+      html.includes('id="wizard-backup-browse-btn" class="m3-btn m3-btn-outlined"'),
+      'Examinar debe usar m3-btn m3-btn-outlined',
+    );
+    assert.ok(
+      html.includes('id="wizard-back-step-btn" class="m3-btn m3-btn-outlined"'),
+      'Atrás del paso 2 debe usar m3-btn m3-btn-outlined',
+    );
+    assert.ok(
+      html.includes('id="wizard-step-3-back-btn" class="m3-btn m3-btn-outlined"'),
+      'Atrás del paso 3 debe usar m3-btn m3-btn-outlined',
+    );
   });
 });

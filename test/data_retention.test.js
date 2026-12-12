@@ -32,9 +32,13 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
   await purgeOldData();
 
   const comparisons = sql.prepare('SELECT cliente_nombre FROM comparativas ORDER BY cliente_nombre').all();
-  assert.deepEqual(comparisons.map(row => row.cliente_nombre), [
-    'Aceptada vigente', 'Pendiente reciente', 'Rechazada reciente', 'Sin estado reciente'
-  ]);
+  assert.deepEqual(
+    comparisons.map(row => row.cliente_nombre),
+    ['Aceptada vigente', 'Pendiente reciente', 'Rechazada reciente', 'Sin estado reciente'],
+  );
   const clients = sql.prepare('SELECT nombre_empresa FROM clientes ORDER BY nombre_empresa').all();
-  assert.deepEqual(clients.map(row => row.nombre_empresa), ['Aceptada vigente', 'Sin historial reciente']);
+  assert.deepEqual(
+    clients.map(row => row.nombre_empresa),
+    ['Aceptada vigente', 'Sin historial reciente'],
+  );
 });

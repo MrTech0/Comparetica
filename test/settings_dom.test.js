@@ -35,7 +35,7 @@ describe('Integridad del DOM y Prototipos', () => {
         this._val = v;
       },
       configurable: true,
-      enumerable: true
+      enumerable: true,
     });
 
     const origProtoDescriptor = Object.getOwnPropertyDescriptor(DummySelect.prototype, 'value');
@@ -54,7 +54,7 @@ describe('Integridad del DOM y Prototipos', () => {
         protoDescriptor.set.call(this, val);
         callbackTriggeredCount++;
       },
-      configurable: true
+      configurable: true,
     });
 
     // Setting value on hooked instance triggers callback and updates value
@@ -96,28 +96,49 @@ describe('Integridad del DOM y Prototipos', () => {
 
     const paramsPanelMatch = html.match(/id="panel-settings-params"[^>]*>([\s\S]*?)id="panel-settings-legal"/);
     assert.ok(paramsPanelMatch, 'Debe encontrarse el panel de parámetros antes del panel legal');
-    assert.ok(!paramsPanelMatch[1].includes('Retención Legal de los Datos'), 'El panel de parámetros NO debe contener el bloque de retención legal');
+    assert.ok(
+      !paramsPanelMatch[1].includes('Retención Legal de los Datos'),
+      'El panel de parámetros NO debe contener el bloque de retención legal',
+    );
 
     const legalPanelMatch = html.match(/id="panel-settings-legal"[^>]*>([\s\S]*?)id="panel-settings-about"/);
     assert.ok(legalPanelMatch, 'Debe encontrarse el panel legal');
-    assert.ok(legalPanelMatch[1].includes('Retención Legal de los Datos'), 'El panel legal debe contener el bloque de retención legal');
+    assert.ok(
+      legalPanelMatch[1].includes('Retención Legal de los Datos'),
+      'El panel legal debe contener el bloque de retención legal',
+    );
   });
 
   test('el filtro de Agente Comercial está integrado en la columna de la tabla y no en la barra superior', () => {
     const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
 
-    assert.ok(!html.includes('id="filter-client-agent"'), 'No debe existir el selector filter-client-agent en la barra superior');
+    assert.ok(
+      !html.includes('id="filter-client-agent"'),
+      'No debe existir el selector filter-client-agent en la barra superior',
+    );
     assert.ok(html.includes('id="th-client-agent"'), 'La columna de Agente Comercial debe tener id="th-client-agent"');
-    assert.ok(html.includes('id="dropdown-client-agent-filter"'), 'Debe existir el dropdown dropdown-client-agent-filter dentro de la cabecera');
-    assert.ok(html.includes('id="dropdown-client-status-filter"'), 'Debe existir el dropdown dropdown-client-status-filter en la cabecera de Estado');
+    assert.ok(
+      html.includes('id="dropdown-client-agent-filter"'),
+      'Debe existir el dropdown dropdown-client-agent-filter dentro de la cabecera',
+    );
+    assert.ok(
+      html.includes('id="dropdown-client-status-filter"'),
+      'Debe existir el dropdown dropdown-client-status-filter en la cabecera de Estado',
+    );
   });
 
   test('components.css permite que los desplegables de tabla floten sin recortes verticales mediante overflow visible', () => {
     const css = fs.readFileSync(path.resolve('src/styles/components.css'), 'utf8');
 
     assert.ok(css.includes('.table-container:has(.open)'), 'Debe incluir regla para .table-container:has(.open)');
-    assert.ok(css.includes('.table-container.has-open-dropdown'), 'Debe incluir clase de respaldo .table-container.has-open-dropdown');
-    assert.ok(css.includes('overflow: visible;'), 'Debe aplicar overflow: visible en el contenedor al estar abierto un desplegable');
+    assert.ok(
+      css.includes('.table-container.has-open-dropdown'),
+      'Debe incluir clase de respaldo .table-container.has-open-dropdown',
+    );
+    assert.ok(
+      css.includes('overflow: visible;'),
+      'Debe aplicar overflow: visible en el contenedor al estar abierto un desplegable',
+    );
     assert.ok(!css.includes('overflow: visible !important'), 'No debe usar !important en el selector de overflow');
   });
 
@@ -125,29 +146,50 @@ describe('Integridad del DOM y Prototipos', () => {
     const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
 
     assert.ok(html.includes('id="th-agent-clients-count"'), 'Debe existir la cabecera th-agent-clients-count');
-    assert.ok(html.includes('id="th-agent-clients-arrow"'), 'Debe existir el indicador de ordenación th-agent-clients-arrow');
+    assert.ok(
+      html.includes('id="th-agent-clients-arrow"'),
+      'Debe existir el indicador de ordenación th-agent-clients-arrow',
+    );
   });
 
   test('los filtros y ordenación del Historial están integrados en las columnas y no en la barra superior', () => {
     const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
 
-    assert.ok(!html.includes('id="filter-history-estado"'), 'No debe existir filter-history-estado en la barra superior');
+    assert.ok(
+      !html.includes('id="filter-history-estado"'),
+      'No debe existir filter-history-estado en la barra superior',
+    );
     assert.ok(!html.includes('id="filter-history-cobro"'), 'No debe existir filter-history-cobro en la barra superior');
 
     // Ordenación
     assert.ok(html.includes('id="th-history-date"'), 'Debe existir la cabecera ordenable th-history-date');
-    assert.ok(html.includes('id="th-history-date-sort-icon"'), 'Debe existir el icono de orden th-history-date-sort-icon');
+    assert.ok(
+      html.includes('id="th-history-date-sort-icon"'),
+      'Debe existir el icono de orden th-history-date-sort-icon',
+    );
     assert.ok(html.includes('id="th-history-savings"'), 'Debe existir la cabecera ordenable th-history-savings');
-    assert.ok(html.includes('id="th-history-savings-sort-icon"'), 'Debe existir el icono de orden th-history-savings-sort-icon');
+    assert.ok(
+      html.includes('id="th-history-savings-sort-icon"'),
+      'Debe existir el icono de orden th-history-savings-sort-icon',
+    );
 
     // Desplegables de columna
     assert.ok(html.includes('id="th-history-estado"'), 'Debe existir la cabecera filtrable th-history-estado');
-    assert.ok(html.includes('id="dropdown-history-estado-filter"'), 'Debe existir el desplegable dropdown-history-estado-filter');
+    assert.ok(
+      html.includes('id="dropdown-history-estado-filter"'),
+      'Debe existir el desplegable dropdown-history-estado-filter',
+    );
 
     assert.ok(html.includes('id="th-history-contract"'), 'Debe existir la cabecera filtrable th-history-contract');
-    assert.ok(html.includes('id="dropdown-history-contract-filter"'), 'Debe existir el desplegable dropdown-history-contract-filter');
+    assert.ok(
+      html.includes('id="dropdown-history-contract-filter"'),
+      'Debe existir el desplegable dropdown-history-contract-filter',
+    );
 
     assert.ok(html.includes('id="th-history-cobro"'), 'Debe existir la cabecera filtrable th-history-cobro');
-    assert.ok(html.includes('id="dropdown-history-cobro-filter"'), 'Debe existir el desplegable dropdown-history-cobro-filter');
+    assert.ok(
+      html.includes('id="dropdown-history-cobro-filter"'),
+      'Debe existir el desplegable dropdown-history-cobro-filter',
+    );
   });
 });

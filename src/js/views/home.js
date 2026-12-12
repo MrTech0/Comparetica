@@ -19,23 +19,23 @@ async function fetchDayData(date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   const dateStr = `${year}-${month}-${day}`;
-  
+
   // Añadimos un parámetro de marca de tiempo para evitar respuestas cacheadas de la CDN de REE
   const url = `https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real?start_date=${dateStr}T00:00&end_date=${dateStr}T23:59&time_trunc=hour&_=${Date.now()}`;
 
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("Network response was not OK");
+  if (!response.ok) throw new Error('Network response was not OK');
   const json = await response.json();
 
   if (!json || !json.included) {
-    throw new Error("Invalid response format from REE");
+    throw new Error('Invalid response format from REE');
   }
 
   const pvpcIndicator = json.included.find(i => i.id === '1001' || i.type === 'PVPC');
   const spotIndicator = json.included.find(i => i.id === '600' || i.type?.toLowerCase().includes('spot'));
 
   if (!pvpcIndicator || !pvpcIndicator.attributes.values || pvpcIndicator.attributes.values.length === 0) {
-    throw new Error("PVPC data not found in REE response");
+    throw new Error('PVPC data not found in REE response');
   }
 
   return { pvpcIndicator, spotIndicator };
@@ -64,7 +64,7 @@ async function loadMarketData() {
       // Intentamos obtener los datos de hoy
       data = await fetchDayData(today);
     } catch (e) {
-      console.warn("No se pudieron obtener los datos de hoy en la API de REE. Intentando con los de ayer...", e);
+      console.warn('No se pudieron obtener los datos de hoy en la API de REE. Intentando con los de ayer...', e);
       // Fallback: intentar ayer
       const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
       data = await fetchDayData(yesterday);
@@ -81,7 +81,7 @@ async function loadMarketData() {
     const avgPvpcKwh = avgPvpcMwh / 1000;
 
     avgKwhEl.innerText = `${avgPvpcKwh.toLocaleString('es-ES', { minimumFractionDigits: 5, maximumFractionDigits: 5 })} €/kWh`;
-    
+
     if (spotValues && spotValues.length > 0) {
       const avgSpotMwh = spotValues.reduce((sum, item) => sum + item.value, 0) / spotValues.length;
       avgMwhEl.innerText = `${avgSpotMwh.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/MWh`;
@@ -92,13 +92,16 @@ async function loadMarketData() {
     // Actualizar etiqueta de fecha
     const targetDate = isFallback ? new Date(today.getTime() - 24 * 60 * 60 * 1000) : today;
     let friendlyDate = targetDate.toLocaleDateString('es-ES', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
     });
 
     if (isFallback) {
-      friendlyDate += " (Precios de ayer - Los de hoy no se han publicado aún)";
+      friendlyDate += ' (Precios de ayer - Los de hoy no se han publicado aún)';
     }
-    
+
     if (dateLabel) dateLabel.innerText = friendlyDate;
 
     // Renderizar rejilla horaria de precios
@@ -117,9 +120,8 @@ async function loadMarketData() {
     // Ajustar visibilidad
     loader.style.display = 'none';
     grid.style.display = 'grid';
-
   } catch (error) {
-    console.error("Error al cargar datos del mercado:", error);
+    console.error('Error al cargar datos del mercado:', error);
     loader.style.display = 'none';
     errorDiv.style.display = 'block';
   }
@@ -134,7 +136,7 @@ function renderHourlyGrid(values) {
   const minPrice = Math.min(...prices);
   const maxPrice = Math.max(...prices);
   const priceRange = maxPrice - minPrice;
-  
+
   // Límites tramos de precio hoy
   const tValley = minPrice + priceRange / 3;
   const tFlat = minPrice + (2 * priceRange) / 3;
@@ -163,7 +165,7 @@ function renderHourlyGrid(values) {
 
     const card = document.createElement('div');
     card.className = 'hour-card';
-    
+
     // Si la hora es la actual de la máquina, la remarcamos con un borde especial
     const currentHour = new Date().getHours();
     if (date.getHours() === currentHour) {

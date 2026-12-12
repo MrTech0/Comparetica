@@ -46,7 +46,7 @@ function setupTabs() {
   const tabs = [
     { btn: 'tab-btn-comercializadoras', panel: 'panel-comercializadoras' },
     { btn: 'tab-btn-luz', panel: 'panel-luz' },
-    { btn: 'tab-btn-gas', panel: 'panel-gas' }
+    { btn: 'tab-btn-gas', panel: 'panel-gas' },
   ];
 
   tabs.forEach(tab => {
@@ -71,7 +71,7 @@ function setupComercializadoras() {
   const addBtn = document.getElementById('add-comercializadora-btn');
   const input = document.getElementById('new-comercializadora-name');
 
-  addBtn.addEventListener('click', async (e) => {
+  addBtn.addEventListener('click', async e => {
     e.preventDefault();
     const name = input.value.trim();
     if (!name) return;
@@ -83,7 +83,7 @@ function setupComercializadoras() {
       // Actualizar selectores en diálogos
       await updateComercializadorasSelectors();
     } catch (error) {
-      showToast("Error al guardar la comercializadora. Asegúrese de que el nombre sea único.", "error");
+      showToast('Error al guardar la comercializadora. Asegúrese de que el nombre sea único.', 'error');
       console.error(error);
     }
   });
@@ -121,7 +121,12 @@ async function loadComercializadoras() {
     tbody.querySelectorAll('.btn-delete').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = parseInt(btn.dataset.id);
-        if (await showConfirm("¿Está seguro de eliminar esta comercializadora? Se borrarán todas sus tarifas asociadas.", "Eliminar Comercializadora")) {
+        if (
+          await showConfirm(
+            '¿Está seguro de eliminar esta comercializadora? Se borrarán todas sus tarifas asociadas.',
+            'Eliminar Comercializadora',
+          )
+        ) {
           await deleteComercializadora(id);
           await loadComercializadoras();
           await loadTarifasLuz();
@@ -156,8 +161,13 @@ function setupTarifasLuz() {
 
       // Configurar campos requeridos
       const extraInputs = [
-        'dialog-light-p3-pot', 'dialog-light-p4-pot', 'dialog-light-p5-pot', 'dialog-light-p6-pot',
-        'dialog-light-p4-ene', 'dialog-light-p5-ene', 'dialog-light-p6-ene'
+        'dialog-light-p3-pot',
+        'dialog-light-p4-pot',
+        'dialog-light-p5-pot',
+        'dialog-light-p6-pot',
+        'dialog-light-p4-ene',
+        'dialog-light-p5-ene',
+        'dialog-light-p6-ene',
       ];
       extraInputs.forEach(id => {
         const el = document.getElementById(id);
@@ -166,7 +176,7 @@ function setupTarifasLuz() {
             el.setAttribute('required', 'required');
           } else {
             el.removeAttribute('required');
-            el.value = "";
+            el.value = '';
           }
         }
       });
@@ -176,11 +186,14 @@ function setupTarifasLuz() {
   openBtn.addEventListener('click', async () => {
     const coms = await getComercializadoras();
     if (!coms || coms.length === 0) {
-      showToast("No se puede registrar una tarifa porque no hay ninguna comercializadora creada. Por favor, cree una comercializadora primero.", "warning");
+      showToast(
+        'No se puede registrar una tarifa porque no hay ninguna comercializadora creada. Por favor, cree una comercializadora primero.',
+        'warning',
+      );
       return;
     }
-    document.getElementById('dialog-light-title').innerText = "Registrar Tarifa Luz";
-    document.getElementById('dialog-light-id').value = "";
+    document.getElementById('dialog-light-title').innerText = 'Registrar Tarifa Luz';
+    document.getElementById('dialog-light-id').value = '';
     form.reset();
     if (typeSelect) {
       typeSelect.value = '2.0TD';
@@ -207,12 +220,12 @@ function setupTarifasLuz() {
     loadTarifasLuz();
   });
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('dialog-light-id').value;
     const comercializadoraId = parseInt(document.getElementById('dialog-light-com').value);
     if (isNaN(comercializadoraId) || !comercializadoraId) {
-      showToast("No se puede guardar la tarifa porque no hay ninguna comercializadora seleccionada.", "error");
+      showToast('No se puede guardar la tarifa porque no hay ninguna comercializadora seleccionada.', 'error');
       return;
     }
     const nombre = document.getElementById('dialog-light-name').value.trim();
@@ -242,23 +255,56 @@ function setupTarifasLuz() {
     try {
       if (id) {
         await updateTarifaLuz(
-          parseInt(id), nombre, tipoTarifa,
-          potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-          energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-          excedente, comisionTramosConsumo, comisionTramosPotencia, notas
+          parseInt(id),
+          nombre,
+          tipoTarifa,
+          potenciaP1,
+          potenciaP2,
+          potenciaP3,
+          potenciaP4,
+          potenciaP5,
+          potenciaP6,
+          energiaP1,
+          energiaP2,
+          energiaP3,
+          energiaP4,
+          energiaP5,
+          energiaP6,
+          excedente,
+          comisionTramosConsumo,
+          comisionTramosPotencia,
+          notas,
         );
       } else {
         await addTarifaLuz(
-          comercializadoraId, nombre, tipoTarifa,
-          potenciaP1, potenciaP2, potenciaP3, potenciaP4, potenciaP5, potenciaP6,
-          energiaP1, energiaP2, energiaP3, energiaP4, energiaP5, energiaP6,
-          excedente, comisionTramosConsumo, comisionTramosPotencia, notas
+          comercializadoraId,
+          nombre,
+          tipoTarifa,
+          potenciaP1,
+          potenciaP2,
+          potenciaP3,
+          potenciaP4,
+          potenciaP5,
+          potenciaP6,
+          energiaP1,
+          energiaP2,
+          energiaP3,
+          energiaP4,
+          energiaP5,
+          energiaP6,
+          excedente,
+          comisionTramosConsumo,
+          comisionTramosPotencia,
+          notas,
         );
       }
       dialog.classList.remove('active');
       await loadTarifasLuz();
     } catch (error) {
-      showToast("Error al guardar la tarifa. Verifique que no exista una con el mismo nombre para esa comercializadora.", "error");
+      showToast(
+        'Error al guardar la tarifa. Verifique que no exista una con el mismo nombre para esa comercializadora.',
+        'error',
+      );
       console.error(error);
     }
   });
@@ -302,7 +348,8 @@ async function loadTarifasLuz() {
     }
 
     if (filteredList.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de luz que coincidan con los filtros.</td></tr>';
+      tbody.innerHTML =
+        '<tr><td colspan="8" class="text-muted">No hay tarifas de luz que coincidan con los filtros.</td></tr>';
       return;
     }
 
@@ -333,16 +380,18 @@ async function loadTarifasLuz() {
         try {
           const tramos = JSON.parse(t.comision_tramos_consumo);
           if (Array.isArray(tramos) && tramos.length > 0) {
-            const trLines = tramos.map(tr => {
-              if (tr.tipo === 'hasta' || !tr.tipo) {
-                return `&le; ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'rango') {
-                return `${tr.desde} - ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'desde') {
-                return `&gt; ${tr.desde} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              }
-              return `${tr.comision.toFixed(2)} &euro;`;
-            }).join(', ');
+            const trLines = tramos
+              .map(tr => {
+                if (tr.tipo === 'hasta' || !tr.tipo) {
+                  return `&le; ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'rango') {
+                  return `${tr.desde} - ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'desde') {
+                  return `&gt; ${tr.desde} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                }
+                return `${tr.comision.toFixed(2)} &euro;`;
+              })
+              .join(', ');
             comHtmlParts.push(`Consumo: <span style="font-size: 11px;">${trLines}</span>`);
           }
         } catch (e) {
@@ -353,23 +402,27 @@ async function loadTarifasLuz() {
         try {
           const tramos = JSON.parse(t.comision_tramos_potencia);
           if (Array.isArray(tramos) && tramos.length > 0) {
-            const trLines = tramos.map(tr => {
-              if (tr.tipo === 'hasta' || !tr.tipo) {
-                return `&le; ${tr.hasta} kW: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'rango') {
-                return `${tr.desde} - ${tr.hasta} kW: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'desde') {
-                return `&gt; ${tr.desde} kW: ${tr.comision.toFixed(2)} &euro;`;
-              }
-              return `${tr.comision.toFixed(2)} &euro;`;
-            }).join(', ');
+            const trLines = tramos
+              .map(tr => {
+                if (tr.tipo === 'hasta' || !tr.tipo) {
+                  return `&le; ${tr.hasta} kW: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'rango') {
+                  return `${tr.desde} - ${tr.hasta} kW: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'desde') {
+                  return `&gt; ${tr.desde} kW: ${tr.comision.toFixed(2)} &euro;`;
+                }
+                return `${tr.comision.toFixed(2)} &euro;`;
+              })
+              .join(', ');
             comHtmlParts.push(`Potencia: <span style="font-size: 11px;">${trLines}</span>`);
           }
         } catch (e) {
           console.error(e);
         }
       }
-      let comisionHtml = comHtmlParts.join('<div style="border-top: 1px solid var(--color-outline-variant); margin: 4px 0; padding-top: 4px;"></div>');
+      let comisionHtml = comHtmlParts.join(
+        '<div style="border-top: 1px solid var(--color-outline-variant); margin: 4px 0; padding-top: 4px;"></div>',
+      );
       if (!comisionHtml) {
         comisionHtml = '0.00 &euro;';
       }
@@ -400,7 +453,7 @@ async function loadTarifasLuz() {
         const t = list.find(item => item.id === parseInt(btn.dataset.id));
         if (!t) return;
 
-        document.getElementById('dialog-light-title').innerText = "Editar Tarifa Luz";
+        document.getElementById('dialog-light-title').innerText = 'Editar Tarifa Luz';
         document.getElementById('dialog-light-id').value = t.id;
         document.getElementById('dialog-light-com').value = t.comercializadora_id;
         document.getElementById('dialog-light-name').value = t.nombre;
@@ -413,10 +466,18 @@ async function loadTarifasLuz() {
 
         document.getElementById('dialog-light-p1-pot').value = formatPriceDecimals(t.potencia_p1 / 365);
         document.getElementById('dialog-light-p2-pot').value = formatPriceDecimals(t.potencia_p2 / 365);
-        document.getElementById('dialog-light-p3-pot').value = formatPriceDecimals(t.potencia_p3 ? (t.potencia_p3 / 365) : 0);
-        document.getElementById('dialog-light-p4-pot').value = formatPriceDecimals(t.potencia_p4 ? (t.potencia_p4 / 365) : 0);
-        document.getElementById('dialog-light-p5-pot').value = formatPriceDecimals(t.potencia_p5 ? (t.potencia_p5 / 365) : 0);
-        document.getElementById('dialog-light-p6-pot').value = formatPriceDecimals(t.potencia_p6 ? (t.potencia_p6 / 365) : 0);
+        document.getElementById('dialog-light-p3-pot').value = formatPriceDecimals(
+          t.potencia_p3 ? t.potencia_p3 / 365 : 0,
+        );
+        document.getElementById('dialog-light-p4-pot').value = formatPriceDecimals(
+          t.potencia_p4 ? t.potencia_p4 / 365 : 0,
+        );
+        document.getElementById('dialog-light-p5-pot').value = formatPriceDecimals(
+          t.potencia_p5 ? t.potencia_p5 / 365 : 0,
+        );
+        document.getElementById('dialog-light-p6-pot').value = formatPriceDecimals(
+          t.potencia_p6 ? t.potencia_p6 / 365 : 0,
+        );
 
         document.getElementById('dialog-light-p1-ene').value = formatPriceDecimals(t.energia_p1);
         document.getElementById('dialog-light-p2-ene').value = formatPriceDecimals(t.energia_p2);
@@ -439,7 +500,7 @@ async function loadTarifasLuz() {
                 addTramoRow('dialog-light-tramos-consumo-container', tr, 'kWh');
               });
             }
-          } catch(e) {
+          } catch (e) {
             console.error(e);
           }
         }
@@ -451,12 +512,12 @@ async function loadTarifasLuz() {
                 addTramoRow('dialog-light-tramos-potencia-container', tr, 'kW');
               });
             }
-          } catch(e) {
+          } catch (e) {
             console.error(e);
           }
         }
 
-        document.getElementById('dialog-light-notes').value = t.notas || t.notes || "";
+        document.getElementById('dialog-light-notes').value = t.notas || t.notes || '';
         document.getElementById('dialog-light').classList.add('active');
       });
     });
@@ -465,13 +526,12 @@ async function loadTarifasLuz() {
     tbody.querySelectorAll('.btn-delete').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = parseInt(btn.dataset.id);
-        if (await showConfirm("¿Está seguro de eliminar esta tarifa de luz?", "Eliminar Tarifa de Luz")) {
+        if (await showConfirm('¿Está seguro de eliminar esta tarifa de luz?', 'Eliminar Tarifa de Luz')) {
           await deleteTarifaLuz(id);
           await loadTarifasLuz();
         }
       });
     });
-
   } catch (error) {
     tbody.innerHTML = '<tr><td colspan="7" class="text-error">Error al cargar tarifas de luz.</td></tr>';
     console.error(error);
@@ -490,11 +550,14 @@ function setupTarifasGas() {
   openBtn.addEventListener('click', async () => {
     const coms = await getComercializadoras();
     if (!coms || coms.length === 0) {
-      showToast("No se puede registrar una tarifa porque no hay ninguna comercializadora creada. Por favor, cree una comercializadora primero.", "warning");
+      showToast(
+        'No se puede registrar una tarifa porque no hay ninguna comercializadora creada. Por favor, cree una comercializadora primero.',
+        'warning',
+      );
       return;
     }
-    document.getElementById('dialog-gas-title').innerText = "Registrar Tarifa Gas";
-    document.getElementById('dialog-gas-id').value = "";
+    document.getElementById('dialog-gas-title').innerText = 'Registrar Tarifa Gas';
+    document.getElementById('dialog-gas-id').value = '';
     form.reset();
 
     const trConsumo = document.getElementById('dialog-gas-tramos-consumo-container');
@@ -515,12 +578,12 @@ function setupTarifasGas() {
     loadTarifasGas();
   });
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const id = document.getElementById('dialog-gas-id').value;
     const comercializadoraId = parseInt(document.getElementById('dialog-gas-com').value);
     if (isNaN(comercializadoraId) || !comercializadoraId) {
-      showToast("No se puede guardar la tarifa porque no hay ninguna comercializadora seleccionada.", "error");
+      showToast('No se puede guardar la tarifa porque no hay ninguna comercializadora seleccionada.', 'error');
       return;
     }
     const nombre = document.getElementById('dialog-gas-name').value.trim();
@@ -533,14 +596,33 @@ function setupTarifasGas() {
 
     try {
       if (id) {
-        await updateTarifaGas(parseInt(id), nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas);
+        await updateTarifaGas(
+          parseInt(id),
+          nombre,
+          tipoTarifa,
+          terminoFijo,
+          terminoVariable,
+          comisionTramosConsumo,
+          notas,
+        );
       } else {
-        await addTarifaGas(comercializadoraId, nombre, tipoTarifa, terminoFijo, terminoVariable, comisionTramosConsumo, notas);
+        await addTarifaGas(
+          comercializadoraId,
+          nombre,
+          tipoTarifa,
+          terminoFijo,
+          terminoVariable,
+          comisionTramosConsumo,
+          notas,
+        );
       }
       dialog.classList.remove('active');
       await loadTarifasGas();
     } catch (error) {
-      showToast("Error al guardar la tarifa. Verifique que no exista una con el mismo nombre para esa comercializadora.", "error");
+      showToast(
+        'Error al guardar la tarifa. Verifique que no exista una con el mismo nombre para esa comercializadora.',
+        'error',
+      );
       console.error(error);
     }
   });
@@ -584,35 +666,40 @@ async function loadTarifasGas() {
     }
 
     if (filteredList.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-muted">No hay tarifas de gas que coincidan con los filtros.</td></tr>';
+      tbody.innerHTML =
+        '<tr><td colspan="8" class="text-muted">No hay tarifas de gas que coincidan con los filtros.</td></tr>';
       return;
     }
 
     filteredList.forEach(t => {
       const tr = document.createElement('tr');
-      
+
       let comHtmlParts = [];
       if (t.comision_tramos_consumo) {
         try {
           const tramos = JSON.parse(t.comision_tramos_consumo);
           if (Array.isArray(tramos) && tramos.length > 0) {
-            const trLines = tramos.map(tr => {
-              if (tr.tipo === 'hasta' || !tr.tipo) {
-                return `&le; ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'rango') {
-                return `${tr.desde} - ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              } else if (tr.tipo === 'desde') {
-                return `&gt; ${tr.desde} kWh: ${tr.comision.toFixed(2)} &euro;`;
-              }
-              return `${tr.comision.toFixed(2)} &euro;`;
-            }).join(', ');
+            const trLines = tramos
+              .map(tr => {
+                if (tr.tipo === 'hasta' || !tr.tipo) {
+                  return `&le; ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'rango') {
+                  return `${tr.desde} - ${tr.hasta} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                } else if (tr.tipo === 'desde') {
+                  return `&gt; ${tr.desde} kWh: ${tr.comision.toFixed(2)} &euro;`;
+                }
+                return `${tr.comision.toFixed(2)} &euro;`;
+              })
+              .join(', ');
             comHtmlParts.push(`Consumo: <span style="font-size: 11px;">${trLines}</span>`);
           }
         } catch (e) {
           console.error(e);
         }
       }
-      let comisionHtml = comHtmlParts.join('<div style="border-top: 1px solid var(--color-outline-variant); margin: 4px 0; padding-top: 4px;"></div>');
+      let comisionHtml = comHtmlParts.join(
+        '<div style="border-top: 1px solid var(--color-outline-variant); margin: 4px 0; padding-top: 4px;"></div>',
+      );
       if (!comisionHtml) {
         comisionHtml = '0.00 &euro;';
       }
@@ -642,11 +729,11 @@ async function loadTarifasGas() {
         const t = list.find(item => item.id === parseInt(btn.dataset.id));
         if (!t) return;
 
-        document.getElementById('dialog-gas-title').innerText = "Editar Tarifa Gas";
+        document.getElementById('dialog-gas-title').innerText = 'Editar Tarifa Gas';
         document.getElementById('dialog-gas-id').value = t.id;
         document.getElementById('dialog-gas-com').value = t.comercializadora_id;
         document.getElementById('dialog-gas-name').value = t.nombre;
-        document.getElementById('dialog-gas-tariff-type').value = t.tipo_tarifa || "RL.1";
+        document.getElementById('dialog-gas-tariff-type').value = t.tipo_tarifa || 'RL.1';
         document.getElementById('dialog-gas-fixed').value = formatPriceDecimals(t.termino_fijo);
         document.getElementById('dialog-gas-var').value = formatPriceDecimals(t.termino_variable);
 
@@ -660,12 +747,12 @@ async function loadTarifasGas() {
                 addTramoRow('dialog-gas-tramos-consumo-container', tr, 'kWh');
               });
             }
-          } catch(e) {
+          } catch (e) {
             console.error(e);
           }
         }
 
-        document.getElementById('dialog-gas-notes').value = t.notes || t.notas || "";
+        document.getElementById('dialog-gas-notes').value = t.notes || t.notas || '';
         document.getElementById('dialog-gas').classList.add('active');
       });
     });
@@ -673,13 +760,12 @@ async function loadTarifasGas() {
     tbody.querySelectorAll('.btn-delete').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = parseInt(btn.dataset.id);
-        if (await showConfirm("¿Está seguro de eliminar esta tarifa de gas?", "Eliminar Tarifa de Gas")) {
+        if (await showConfirm('¿Está seguro de eliminar esta tarifa de gas?', 'Eliminar Tarifa de Gas')) {
           await deleteTarifaGas(id);
           await loadTarifasGas();
         }
       });
     });
-
   } catch (error) {
     tbody.innerHTML = '<tr><td colspan="7" class="text-error">Error al cargar tarifas de gas.</td></tr>';
     console.error(error);
@@ -696,11 +782,11 @@ export async function updateComercializadorasSelectors() {
     const selectGas = document.getElementById('dialog-gas-com');
 
     const optionsHtml = list.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
-    
+
     selectLuz.innerHTML = optionsHtml || '<option value="">-- Sin comercializadoras --</option>';
     selectGas.innerHTML = optionsHtml || '<option value="">-- Sin comercializadoras --</option>';
   } catch (error) {
-    console.error("Error al actualizar selectores de comercializadoras:", error);
+    console.error('Error al actualizar selectores de comercializadoras:', error);
   }
 }
 
@@ -710,11 +796,11 @@ export async function updateComercializadorasSelectors() {
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 function parseTramosFromContainer(containerId) {
@@ -771,7 +857,7 @@ function addTramoRow(containerId, tr = null, defaultUnidad = 'kWh') {
 
   const row = document.createElement('div');
   row.className = 'comision-tramo-row';
-  
+
   const tipo = tr && tr.tipo ? tr.tipo : 'hasta';
   const unidad = tr && tr.unidad ? tr.unidad : defaultUnidad;
   const valDesde = tr && tr.desde !== undefined && tr.desde !== null ? tr.desde : '';

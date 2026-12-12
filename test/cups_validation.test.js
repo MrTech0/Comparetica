@@ -98,7 +98,7 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
 
   describe('Reglas de Negocio: Suministros y Comparador', () => {
     test('validación de alta de cliente: exige al menos un CUPS válido', () => {
-      const validateClientCupsData = (puntos) => {
+      const validateClientCupsData = puntos => {
         if (!puntos || puntos.length === 0) {
           return { valid: false, error: 'Debes indicar al menos un código CUPS' };
         }
@@ -118,10 +118,13 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
       // Con CUPS válido de Luz
       assert.strictEqual(validateClientCupsData([{ cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' }]).valid, true);
       // Multipunto válido mixto (Luz + Gas)
-      assert.strictEqual(validateClientCupsData([
-        { cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' },
-        { cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' }
-      ]).valid, true);
+      assert.strictEqual(
+        validateClientCupsData([
+          { cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' },
+          { cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' },
+        ]).valid,
+        true,
+      );
     });
 
     test('un punto de suministro físico solo puede pertenecer a LUZ o GAS (no DUAL en un solo CUPS)', () => {
@@ -156,7 +159,7 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
     });
 
     test('las renovaciones desde historial y manual normalizan y asignan tipo_energia a Luz o Gas', () => {
-      const mapRenewalEnergy = (raw) => {
+      const mapRenewalEnergy = raw => {
         const norm = (raw || '').toUpperCase();
         if (norm.includes('GAS')) return 'Gas';
         return 'Luz'; // Cubre LUZ, DUAL legacy o vacío
@@ -170,6 +173,5 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
       assert.strictEqual(mapRenewalEnergy(''), 'Luz');
       assert.strictEqual(mapRenewalEnergy(null), 'Luz');
     });
-
   });
 });

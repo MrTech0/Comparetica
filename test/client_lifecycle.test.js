@@ -6,7 +6,7 @@ import {
   updateClienteEstado,
   syncClientesEstadoAutomatico,
   getClientesForSelect,
-  searchClientes
+  searchClientes,
 } from '../src/js/db.js';
 import { generateLopdCertificatePdf } from '../src/js/pdf.js';
 
@@ -18,7 +18,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
     ajustes: {},
     clientes: [],
     renovaciones: [],
-    comparativas: []
+    comparativas: [],
   };
 
   beforeEach(() => {
@@ -26,16 +26,22 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       ajustes: {},
       clientes: [],
       renovaciones: [],
-      comparativas: []
+      comparativas: [],
     };
 
     // Mock localStorage
     const localStore = {};
     globalThis.localStorage = {
-      getItem: (k) => localStore[k] ?? null,
-      setItem: (k, v) => { localStore[k] = String(v); },
-      removeItem: (k) => { delete localStore[k]; },
-      clear: () => { Object.keys(localStore).forEach(k => delete localStore[k]); }
+      getItem: k => localStore[k] ?? null,
+      setItem: (k, v) => {
+        localStore[k] = String(v);
+      },
+      removeItem: k => {
+        delete localStore[k];
+      },
+      clear: () => {
+        Object.keys(localStore).forEach(k => delete localStore[k]);
+      },
     };
 
     // Mock window.__TAURI__ and db_select / db_execute
@@ -54,17 +60,21 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
               }
               if (query.includes('FROM clientes c') && query.includes('tiene_aceptada')) {
                 // Return clients with tiene_aceptada flag
-                return memoryDb.clientes.map(c => {
-                  const tiene_aceptada = memoryDb.comparativas.some(
-                    comp => comp.cliente_nombre === c.nombre_empresa && comp.estado === 'Aceptada'
-                  ) ? 1 : 0;
-                  return { ...c, tiene_aceptada };
-                }).filter(c => {
-                  if (query.includes("c.estado = 'activo'")) {
-                    return c.estado === 'activo' || !c.estado;
-                  }
-                  return true;
-                });
+                return memoryDb.clientes
+                  .map(c => {
+                    const tiene_aceptada = memoryDb.comparativas.some(
+                      comp => comp.cliente_nombre === c.nombre_empresa && comp.estado === 'Aceptada',
+                    )
+                      ? 1
+                      : 0;
+                    return { ...c, tiene_aceptada };
+                  })
+                  .filter(c => {
+                    if (query.includes("c.estado = 'activo'")) {
+                      return c.estado === 'activo' || !c.estado;
+                    }
+                    return true;
+                  });
               }
               if (query.includes('FROM clientes')) {
                 let list = [...memoryDb.clientes];
@@ -73,10 +83,11 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
                 }
                 if (params && params.length > 0 && typeof params[0] === 'string' && params[0].startsWith('%')) {
                   const term = params[0].replaceAll('%', '').toLowerCase();
-                  list = list.filter(c => 
-                    c.nombre_empresa.toLowerCase().includes(term) ||
-                    (c.cif && c.cif.toLowerCase().includes(term)) ||
-                    (c.cups && c.cups.toLowerCase().includes(term))
+                  list = list.filter(
+                    c =>
+                      c.nombre_empresa.toLowerCase().includes(term) ||
+                      (c.cif && c.cif.toLowerCase().includes(term)) ||
+                      (c.cups && c.cups.toLowerCase().includes(term)),
                   );
                 }
                 return list;
@@ -91,7 +102,9 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
               }
               if (query.includes('MAX(fecha)') && query.includes('FROM comparativas')) {
                 const clienteNombre = params[0];
-                const matched = memoryDb.comparativas.filter(comp => comp.cliente_nombre === clienteNombre && comp.estado === 'Aceptada');
+                const matched = memoryDb.comparativas.filter(
+                  comp => comp.cliente_nombre === clienteNombre && comp.estado === 'Aceptada',
+                );
                 return [{ ultima_fecha: matched.length > 0 ? matched[0].fecha : null }];
               }
               return [];
@@ -138,9 +151,9 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
               return { rowsAffected: 1 };
             }
             throw new Error(`Unmocked command: ${cmd}`);
-          }
-        }
-      }
+          },
+        },
+      },
     };
   });
 
@@ -166,12 +179,9 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
 
   describe('Actualización de Estado de Cliente', () => {
     test('rechaza estados no válidos', async () => {
-      await assert.rejects(
-        async () => {
-          await updateClienteEstado(1, 'estado_invalido');
-        },
-        /Estado inválido/
-      );
+      await assert.rejects(async () => {
+        await updateClienteEstado(1, 'estado_invalido');
+      }, /Estado inválido/);
     });
 
     test('bloquea un cliente estableciendo fechas de bloqueo a 6 años', async () => {
@@ -193,7 +203,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         nombre_empresa: 'Cliente Bloqueado',
         estado: 'bloqueado',
         bloqueado_en: '2026-09-20T10:00:00Z',
-        bloqueado_hasta: '2032-09-20'
+        bloqueado_hasta: '2032-09-20',
       });
 
       await updateClienteEstado(2, 'activo');
@@ -213,7 +223,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         id: 10,
         nombre_empresa: 'Nuevo Cliente Reciente',
         creado_en: oneMonthAgo,
-        estado: 'activo'
+        estado: 'activo',
       });
 
       const res = await syncClientesEstadoAutomatico();
@@ -229,7 +239,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         id: 11,
         nombre_empresa: 'Prospecto Desatendido',
         creado_en: fourMonthsAgo,
-        estado: 'activo'
+        estado: 'activo',
       });
 
       const res = await syncClientesEstadoAutomatico();
@@ -246,12 +256,12 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         id: 12,
         nombre_empresa: 'Empresa Multi CUPS',
         creado_en: '2025-01-01T00:00:00Z',
-        estado: 'activo'
+        estado: 'activo',
       });
 
       memoryDb.renovaciones.push(
         { id: 101, cliente_id: 12, cups: 'ES0001', fecha_vencimiento: futureDate },
-        { id: 102, cliente_id: 12, cups: 'ES0002', fecha_vencimiento: expiredDate }
+        { id: 102, cliente_id: 12, cups: 'ES0002', fecha_vencimiento: expiredDate },
       );
 
       const res = await syncClientesEstadoAutomatico();
@@ -268,12 +278,12 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         id: 13,
         nombre_empresa: 'Empresa Vencida',
         creado_en: '2025-01-01T00:00:00Z',
-        estado: 'activo'
+        estado: 'activo',
       });
 
       memoryDb.renovaciones.push(
         { id: 103, cliente_id: 13, cups: 'ES0003', fecha_vencimiento: expiredDate1 },
-        { id: 104, cliente_id: 13, cups: 'ES0004', fecha_vencimiento: expiredDate2 }
+        { id: 104, cliente_id: 13, cups: 'ES0004', fecha_vencimiento: expiredDate2 },
       );
 
       const res = await syncClientesEstadoAutomatico();
@@ -288,7 +298,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         creado_en: '2024-01-01T00:00:00Z',
         estado: 'bloqueado',
         bloqueado_en: '2026-01-01T00:00:00Z',
-        bloqueado_hasta: '2032-01-01'
+        bloqueado_hasta: '2032-01-01',
       });
 
       const res = await syncClientesEstadoAutomatico();
@@ -302,7 +312,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       memoryDb.clientes = [
         { id: 1, nombre_empresa: 'Empresa Activa', estado: 'activo' },
         { id: 2, nombre_empresa: 'Empresa Inactiva', estado: 'inactivo' },
-        { id: 3, nombre_empresa: 'Empresa Bloqueada', estado: 'bloqueado' }
+        { id: 3, nombre_empresa: 'Empresa Bloqueada', estado: 'bloqueado' },
       ];
 
       const selectList = await getClientesForSelect();
@@ -332,10 +342,10 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         roundedRect: () => {},
         line: () => {},
         text: () => {},
-        splitTextToSize: (txt) => [txt],
+        splitTextToSize: txt => [txt],
         addImage: () => {},
         output: () => 'data:application/pdf;base64,JVBERi0xLjQK...',
-        save: () => assert.fail('En Tauri el certificado debe guardarse mediante save_pdf')
+        save: () => assert.fail('En Tauri el certificado debe guardarse mediante save_pdf'),
       };
 
       globalThis.window = {
@@ -349,12 +359,14 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
                 return '/fake/path/' + args.filename;
               }
               return null;
-            }
-          }
+            },
+          },
         },
         jspdf: {
-          jsPDF: function() { return mockDoc; }
-        }
+          jsPDF: function () {
+            return mockDoc;
+          },
+        },
       };
 
       const cliente = {
@@ -362,14 +374,14 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         nombre_empresa: 'Cliente Bloqueado S.L.',
         cif: 'B99887766',
         bloqueado_en: '2026-09-20T00:00:00Z',
-        bloqueado_hasta: '2032-09-20'
+        bloqueado_hasta: '2032-09-20',
       };
 
       const companyConfig = {
         name: 'Asesoría Energética Test',
         cif: 'B12345678',
         email: 'info@test.es',
-        phone: '900000000'
+        phone: '900000000',
       };
 
       const path = await generateLopdCertificatePdf(cliente, companyConfig);
@@ -380,4 +392,3 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
     });
   });
 });
-

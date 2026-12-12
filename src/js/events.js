@@ -6,7 +6,7 @@ export const APP_EVENTS = Object.freeze({
   CLIENTS_UPDATED: 'clients-updated',
   AGENTS_UPDATED: 'agents-updated',
   TARIFFS_UPDATED: 'tariffs-updated',
-  SETTINGS_UPDATED: 'settings-updated'
+  SETTINGS_UPDATED: 'settings-updated',
 });
 
 /**

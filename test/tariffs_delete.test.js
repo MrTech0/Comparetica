@@ -4,17 +4,22 @@ import { initTariffsView } from '../src/js/views/tariffs.js';
 
 test('borrar una tarifa de gas requiere confirmación y recarga el listado', async t => {
   const calls = [];
-  const button = { dataset: { id: '42' }, addEventListener(_, handler) { this.click = handler; } };
+  const button = {
+    dataset: { id: '42' },
+    addEventListener(_, handler) {
+      this.click = handler;
+    },
+  };
   const gasTable = {
     appendChild() {},
-    querySelectorAll: selector => selector === '.btn-delete' ? [button] : []
+    querySelectorAll: selector => (selector === '.btn-delete' ? [button] : []),
   };
   const other = { addEventListener() {}, querySelectorAll: () => [] };
   const nodes = {
-    getElementById: id => id.includes('date-range') || id.startsWith('dialog-confirm') ? null : other,
-    querySelector: selector => selector === '#table-gas tbody' ? gasTable : other,
+    getElementById: id => (id.includes('date-range') || id.startsWith('dialog-confirm') ? null : other),
+    querySelector: selector => (selector === '#table-gas tbody' ? gasTable : other),
     createElement: () => ({}),
-    addEventListener() {}
+    addEventListener() {},
   };
   let confirmed = false;
   const invoke = async (command, { query, params }) => {
@@ -28,7 +33,7 @@ test('borrar una tarifa de gas requiere confirmación y recarga el listado', asy
   const mocks = { document: nodes, window: { __TAURI__: { core: { invoke } } }, confirm: () => confirmed };
   for (const [key, value] of Object.entries(mocks)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+    t.after(() => (previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]));
     globalThis[key] = value;
   }
   await initTariffsView();

@@ -9,7 +9,7 @@ let crmColumns = []; // [{ name, label, notnull, type }]
 let columnMappings = {}; // { crmColumnName: csvHeaderIndex }
 
 let pendingConversionBuffer = null;
-let pendingFileName = "";
+let pendingFileName = '';
 
 export async function initCsvImporter() {
   const fileInput = document.getElementById('csv-file-input');
@@ -25,14 +25,14 @@ export async function initCsvImporter() {
     onPaths: async paths => {
       const step1 = document.getElementById('csv-step-1');
       if (step1 && !step1.classList.contains('hidden')) await readAndProcessFilePath(paths[0]);
-    }
+    },
   });
 
   if (btnSelectFile) {
     btnSelectFile.addEventListener('click', () => fileInput.click());
   }
 
-  fileInput.addEventListener('change', (e) => {
+  fileInput.addEventListener('change', e => {
     if (e.target.files && e.target.files.length > 0) {
       handleCsvFile(e.target.files[0]);
     }
@@ -68,7 +68,7 @@ function setupEncodingModals() {
     btnCancel.addEventListener('click', () => {
       dialogConv?.classList.remove('active');
       pendingConversionBuffer = null;
-      pendingFileName = "";
+      pendingFileName = '';
     });
   }
 
@@ -85,15 +85,15 @@ function setupEncodingModals() {
         dialogConv?.classList.remove('active');
         const decoder = new TextDecoder('windows-1252');
         const text = decoder.decode(pendingConversionBuffer);
-        
-        showToast("✅ Conversión a UTF-8 completada con éxito. Puedes continuar con la importación.", "success");
+
+        showToast('✅ Conversión a UTF-8 completada con éxito. Puedes continuar con la importación.', 'success');
         await processCsvContent(text, pendingFileName);
       } catch (err) {
-        console.error("Error al convertir buffer a UTF-8:", err);
-        showToast("Error al realizar la conversión de codificación.", "error");
+        console.error('Error al convertir buffer a UTF-8:', err);
+        showToast('Error al realizar la conversión de codificación.', 'error');
       } finally {
         pendingConversionBuffer = null;
-        pendingFileName = "";
+        pendingFileName = '';
       }
     });
   }
@@ -103,7 +103,7 @@ function resetImporter() {
   parsedCsvData = { headers: [], rows: [] };
   crmColumns = [];
   columnMappings = {};
-  
+
   const fileInput = document.getElementById('csv-file-input');
   if (fileInput) fileInput.value = '';
 
@@ -131,18 +131,18 @@ function resetImporter() {
 
 async function handleCsvFile(file) {
   if (!file.name.toLowerCase().endsWith('.csv') && !file.name.toLowerCase().endsWith('.txt')) {
-    showToast("Por favor, selecciona un archivo en formato CSV o TXT.", "error");
+    showToast('Por favor, selecciona un archivo en formato CSV o TXT.', 'error');
     return;
   }
 
   const reader = new FileReader();
-  reader.onload = async (event) => {
+  reader.onload = async event => {
     try {
       const buffer = new Uint8Array(event.target.result);
       await inspectAndProcessArrayBuffer(buffer, file.name);
     } catch (err) {
-      console.error("Error al procesar el archivo CSV:", err);
-      showToast("Error al leer el archivo CSV.", "error");
+      console.error('Error al procesar el archivo CSV:', err);
+      showToast('Error al leer el archivo CSV.', 'error');
     }
   };
 
@@ -151,19 +151,19 @@ async function handleCsvFile(file) {
 
 async function readAndProcessFilePath(filePath) {
   if (!filePath.toLowerCase().endsWith('.csv') && !filePath.toLowerCase().endsWith('.txt')) {
-    showToast("Por favor, selecciona un archivo en formato CSV o TXT.", "error");
+    showToast('Por favor, selecciona un archivo en formato CSV o TXT.', 'error');
     return;
   }
 
   try {
-    const fileName = filePath.split(/[/\\]/).pop() || "archivo.csv";
+    const fileName = filePath.split(/[/\\]/).pop() || 'archivo.csv';
 
     const bytes = await invoke('read_text_file', { path: filePath });
     const buffer = new Uint8Array(bytes);
     await inspectAndProcessArrayBuffer(buffer, fileName);
   } catch (err) {
-    console.error("Error al procesar el archivo arrastrado:", err);
-    showToast("Error al leer el archivo arrastrado.", "error");
+    console.error('Error al procesar el archivo arrastrado:', err);
+    showToast('Error al leer el archivo arrastrado.', 'error');
   }
 }
 
@@ -175,7 +175,7 @@ async function inspectAndProcessArrayBuffer(buffer, fileName) {
     await processCsvContent(text, fileName);
     return;
   } catch {
-    console.log("No es UTF-8 estricto. Probando codificación Windows-1252 / Latin-1...");
+    console.log('No es UTF-8 estricto. Probando codificación Windows-1252 / Latin-1...');
   }
 
   // 2. Probar si es Windows-1252 / Latin-1 válido
@@ -194,7 +194,7 @@ async function inspectAndProcessArrayBuffer(buffer, fileName) {
     if (dialogConv) dialogConv.classList.add('active');
     return;
   } catch {
-    console.warn("Tampoco es Windows-1252/Latin-1 válido.");
+    console.warn('Tampoco es Windows-1252/Latin-1 válido.');
   }
 
   // 3. Si no coincide con codificaciones conocidas, mostrar advertencia
@@ -207,12 +207,12 @@ async function processCsvContent(text, fileName) {
     parsedCsvData = parseCSVText(text);
   } catch (error) {
     parsedCsvData = { headers: [], rows: [] };
-    showToast(error.message, "error");
+    showToast(error.message, 'error');
     return;
   }
 
   if (!parsedCsvData.headers || parsedCsvData.headers.length === 0 || parsedCsvData.rows.length === 0) {
-    showToast("El archivo CSV está vacío o no tiene un formato válido.", "error");
+    showToast('El archivo CSV está vacío o no tiene un formato válido.', 'error');
     return;
   }
 
@@ -230,7 +230,8 @@ async function processCsvContent(text, fileName) {
   document.getElementById('csv-step-1').classList.add('hidden');
   document.getElementById('csv-step-2').classList.remove('hidden');
 
-  document.getElementById('csv-file-info').textContent = `📄 ${fileName} (${parsedCsvData.rows.length.toLocaleString('es-ES')} filas encontradas)`;
+  document.getElementById('csv-file-info').textContent =
+    `📄 ${fileName} (${parsedCsvData.rows.length.toLocaleString('es-ES')} filas encontradas)`;
 }
 
 /**
@@ -240,9 +241,9 @@ function normalizeHeader(str) {
   if (!str) return '';
   return str
     .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
 }
 
 /**
@@ -322,14 +323,24 @@ function autoMatchColumns() {
   columnMappings = {};
 
   const synonymsMap = {
-    nombre_empresa: ['nombre', 'empresa', 'razonsocial', 'cliente', 'name', 'company', 'titular', 'nombreempresa', 'clienteempresa'],
+    nombre_empresa: [
+      'nombre',
+      'empresa',
+      'razonsocial',
+      'cliente',
+      'name',
+      'company',
+      'titular',
+      'nombreempresa',
+      'clienteempresa',
+    ],
     cif: ['cif', 'dni', 'nif', 'documento', 'taxid', 'identificacion', 'cifdni', 'cifnif', 'nifcif'],
     agente_nombre: ['agente', 'comercial', 'agentenombre', 'nombreagente', 'agentecomercial', 'nombrecomercial'],
     representante: ['representante', 'contacto', 'personadecontacto', 'contact', 'representantelegal', 'persona'],
     cups: ['cups', 'codigocups', 'suministro', 'cupsluz', 'cupsgas', 'punto'],
     email: ['email', 'correo', 'emaildecontacto', 'mail', 'correoelectronico', 'contactoemail'],
     fecha_firma: ['fechafirma', 'fechadefirma', 'firma'],
-    fecha_vencimiento: ['fechavencimiento', 'fechadevencimiento', 'vencimiento']
+    fecha_vencimiento: ['fechavencimiento', 'fechadevencimiento', 'vencimiento'],
   };
   const normalizedHeaders = parsedCsvData.headers.map(normalizeHeader);
 
@@ -381,7 +392,8 @@ function renderMappingUI() {
 
     const select = document.createElement('select');
     select.className = 'm3-input';
-    select.style.cssText = 'width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-outline); background-color: var(--color-surface); color: var(--color-on-surface); font-size: 13px; font-weight: 500; cursor: pointer; outline: none; transition: border-color var(--transition-fast);';
+    select.style.cssText =
+      'width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-outline); background-color: var(--color-surface); color: var(--color-on-surface); font-size: 13px; font-weight: 500; cursor: pointer; outline: none; transition: border-color var(--transition-fast);';
     select.dataset.crmColumn = crmCol.name;
 
     select.addEventListener('focus', () => {
@@ -409,7 +421,7 @@ function renderMappingUI() {
       select.appendChild(option);
     });
 
-    select.addEventListener('change', (e) => {
+    select.addEventListener('change', e => {
       columnMappings[crmCol.name] = parseInt(e.target.value, 10);
       renderPreviewTable();
     });
@@ -432,7 +444,9 @@ function renderPreviewTable() {
   thead.innerHTML = '';
   tbody.innerHTML = '';
 
-  const mappedCrmCols = crmColumns.filter(col => columnMappings[col.name] !== undefined && columnMappings[col.name] !== -1);
+  const mappedCrmCols = crmColumns.filter(
+    col => columnMappings[col.name] !== undefined && columnMappings[col.name] !== -1,
+  );
 
   if (mappedCrmCols.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--color-on-surface-variant); padding: 16px;">Selecciona al menos una columna para ver la vista previa.</td></tr>`;
@@ -454,7 +468,7 @@ function renderPreviewTable() {
     const trBody = document.createElement('tr');
     mappedCrmCols.forEach(col => {
       const csvIndex = columnMappings[col.name];
-      const val = (csvIndex >= 0 && csvIndex < rowValues.length) ? rowValues[csvIndex] : '';
+      const val = csvIndex >= 0 && csvIndex < rowValues.length ? rowValues[csvIndex] : '';
       const td = document.createElement('td');
       td.textContent = val;
       trBody.appendChild(td);
@@ -465,11 +479,13 @@ function renderPreviewTable() {
 
 async function executeImport() {
   // Validar campos obligatorios mapped
-  const missingRequired = crmColumns.filter(col => col.notnull && (columnMappings[col.name] === undefined || columnMappings[col.name] === -1));
+  const missingRequired = crmColumns.filter(
+    col => col.notnull && (columnMappings[col.name] === undefined || columnMappings[col.name] === -1),
+  );
 
   if (missingRequired.length > 0) {
     const missingNames = missingRequired.map(c => c.label).join(', ');
-    showToast(`Debes asociar los campos obligatorios del CRM: ${missingNames}`, "error");
+    showToast(`Debes asociar los campos obligatorios del CRM: ${missingNames}`, 'error');
     return;
   }
 
@@ -515,7 +531,8 @@ async function executeImport() {
       const processedCount = Math.min(i + CHUNK_SIZE, totalRows);
       const percent = Math.round((processedCount / totalRows) * 100);
 
-      if (statusEl) statusEl.textContent = `Procesando clientes: ${processedCount.toLocaleString('es-ES')} de ${totalRows.toLocaleString('es-ES')} (${percent}%)`;
+      if (statusEl)
+        statusEl.textContent = `Procesando clientes: ${processedCount.toLocaleString('es-ES')} de ${totalRows.toLocaleString('es-ES')} (${percent}%)`;
       if (percentEl) percentEl.textContent = `${percent}%`;
       if (progressBar) progressBar.style.width = `${percent}%`;
 
@@ -540,7 +557,7 @@ async function executeImport() {
         const { getClientes, importRenovacionesBatch } = await import('./db.js');
         const allClients = await getClientes();
         const clientsByCif = {};
-        allClients.forEach(c => clientsByCif[(c.cif || '').trim().toUpperCase()] = c.id);
+        allClients.forEach(c => (clientsByCif[(c.cif || '').trim().toUpperCase()] = c.id));
 
         const todayStr = new Date().toISOString().substring(0, 10);
 
@@ -574,7 +591,7 @@ async function executeImport() {
               fecha_firma: fFirma,
               duracion_meses: 12,
               fecha_vencimiento: fVto,
-              notas: 'Importado automáticamente desde CSV'
+              notas: 'Importado automáticamente desde CSV',
             });
           }
         }
@@ -590,7 +607,8 @@ async function executeImport() {
             processedRenovations = Math.min(i + REN_CHUNK_SIZE, totalRenovations);
             const renPercent = Math.round((processedRenovations / totalRenovations) * 100);
 
-            if (statusEl) statusEl.textContent = `Generando contratos de renovación: ${processedRenovations.toLocaleString('es-ES')} de ${totalRenovations.toLocaleString('es-ES')} (${renPercent}%)`;
+            if (statusEl)
+              statusEl.textContent = `Generando contratos de renovación: ${processedRenovations.toLocaleString('es-ES')} de ${totalRenovations.toLocaleString('es-ES')} (${renPercent}%)`;
             if (percentEl) percentEl.textContent = `${renPercent}%`;
             if (progressBar) progressBar.style.width = `${renPercent}%`;
 
@@ -604,15 +622,18 @@ async function executeImport() {
           await refreshRenewals();
         }
       } catch (errRen) {
-        console.error("Error al importar renovaciones desde CSV:", errRen);
+        console.error('Error al importar renovaciones desde CSV:', errRen);
       }
     }
 
-    showToast(`Importación completada: ${totalAdded.toLocaleString('es-ES')} creados, ${totalUpdated.toLocaleString('es-ES')} actualizados, ${totalSkipped.toLocaleString('es-ES')} omitidos.`, "success");
+    showToast(
+      `Importación completada: ${totalAdded.toLocaleString('es-ES')} creados, ${totalUpdated.toLocaleString('es-ES')} actualizados, ${totalSkipped.toLocaleString('es-ES')} omitidos.`,
+      'success',
+    );
     resetImporter();
   } catch (err) {
-    console.error("Error durante la importación CSV:", err);
-    showToast(`Error durante la importación: ${err.message || err}`, "error");
+    console.error('Error durante la importación CSV:', err);
+    showToast(`Error durante la importación: ${err.message || err}`, 'error');
   } finally {
     if (btnProcess) {
       btnProcess.disabled = false;

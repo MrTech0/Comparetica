@@ -48,7 +48,7 @@ export function initCustomSelects() {
         optEl.textContent = opt.textContent;
         optEl.dataset.value = opt.value;
 
-        optEl.addEventListener('click', (e) => {
+        optEl.addEventListener('click', e => {
           e.stopPropagation();
           select.value = opt.value;
           select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -75,13 +75,13 @@ export function initCustomSelects() {
           protoDescriptor.set.call(this, val);
           populateOptions();
         },
-        configurable: true
+        configurable: true,
       });
     }
 
     select.parentNode.insertBefore(wrapper, select.nextSibling);
 
-    trigger.addEventListener('click', (e) => {
+    trigger.addEventListener('click', e => {
       e.stopPropagation();
       if (select.disabled) return;
       document.querySelectorAll('.m3-custom-select').forEach(cs => {

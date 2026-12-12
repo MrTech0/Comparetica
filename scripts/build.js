@@ -15,11 +15,11 @@ try {
         const oldPath = path.join(msiDir, file);
         const newName = file.replace('_en-US', '');
         const newPath = path.join(msiDir, newName);
-        
+
         // Renombrar en el directorio de salida
         fs.renameSync(oldPath, newPath);
         console.log(`[ÉXITO] Renombrado local: ${file} -> ${newName}`);
-        
+
         // Copiar a la carpeta de descargas del usuario en Windows
         const downloadsDir = path.join(process.env.USERPROFILE || '', 'Downloads');
         if (fs.existsSync(downloadsDir)) {

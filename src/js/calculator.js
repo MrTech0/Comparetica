@@ -54,17 +54,7 @@ export function calculateLightBill(input, tariff) {
     return calculateLightBill30TD(input, tariff);
   }
 
-  const {
-    dias,
-    p1Pot,
-    p2Pot,
-    p1Cons,
-    p2Cons,
-    p3Cons,
-    alquiler,
-    impuestoElectrico,
-    iva
-  } = input;
+  const { dias, p1Pot, p2Pot, p1Cons, p2Cons, p3Cons, alquiler, impuestoElectrico, iva } = input;
 
   // 1. Término de Potencia (€) = Potencia (kW) * Precio (€/kW/año) * (días / 365)
   const costPotP1 = p1Pot * tariff.potencia_p1 * (dias / 365);
@@ -79,7 +69,8 @@ export function calculateLightBill(input, tariff) {
 
   // Excedentes
   const excedenteCons = input.excedenteCons || 0;
-  const activeExcedentePrice = (tariff && tariff.excedente !== undefined) ? (tariff.excedente || 0) : (input.excedentePrice || 0);
+  const activeExcedentePrice =
+    tariff && tariff.excedente !== undefined ? tariff.excedente || 0 : input.excedentePrice || 0;
   const excedenteDiscount = excedenteCons * activeExcedentePrice;
   const energiaTermAfterSurplus = Math.max(0, totalEne - excedenteDiscount);
   const actualExcedenteDiscount = totalEne - energiaTermAfterSurplus;
@@ -113,7 +104,7 @@ export function calculateLightBill(input, tariff) {
 
   // Proyecciones Anuales (multiplicar conceptos prorrateables por 365 / dias)
   const scale = 365 / dias;
-  
+
   return {
     period: {
       potenciaP1: costPotP1,
@@ -132,7 +123,7 @@ export function calculateLightBill(input, tariff) {
       reactivePenalties: reactivePenalties,
       base: baseImponible,
       impuestos: taxCost,
-      total: totalBill
+      total: totalBill,
     },
     annual: {
       potenciaTotal: totalPot * scale,
@@ -146,8 +137,8 @@ export function calculateLightBill(input, tariff) {
       reactivePenalties: reactivePenalties * scale,
       base: baseImponible * scale,
       impuestos: taxCost * scale,
-      total: totalBill * scale
-    }
+      total: totalBill * scale,
+    },
   };
 }
 
@@ -165,16 +156,10 @@ export function calculateLightBill(input, tariff) {
  * @returns {Object} Desglose detallado del coste de la factura y su proyección anual.
  */
 export function calculateGasBill(input, tariff) {
-  const {
-    dias,
-    consumo,
-    alquiler,
-    impuestoHidrocarburos,
-    iva
-  } = input;
+  const { dias, consumo, alquiler, impuestoHidrocarburos, iva } = input;
 
   // 1. Término Fijo (€) = Término Fijo Mensual * (días * 12 / 365)
-  const fixedTermCost = tariff.termino_fijo * (dias * 12 / 365);
+  const fixedTermCost = tariff.termino_fijo * ((dias * 12) / 365);
 
   // 2. Término Variable (€) = Consumo (kWh) * Precio Variable (€/kWh)
   const variableTermCost = consumo * tariff.termino_variable;
@@ -206,7 +191,7 @@ export function calculateGasBill(input, tariff) {
       otherConcepts: otherConcepts,
       base: baseImponible,
       impuestos: taxCost,
-      total: totalBill
+      total: totalBill,
     },
     annual: {
       fijo: fixedTermCost * scale,
@@ -216,8 +201,8 @@ export function calculateGasBill(input, tariff) {
       otherConcepts: otherConcepts * scale,
       base: baseImponible * scale,
       impuestos: taxCost * scale,
-      total: totalBill * scale
-    }
+      total: totalBill * scale,
+    },
   };
 }
 
@@ -227,11 +212,21 @@ export function calculateGasBill(input, tariff) {
 export function calculateLightBill30TD(input, tariff) {
   const {
     dias,
-    p1Pot, p2Pot, p3Pot, p4Pot, p5Pot, p6Pot,
-    p1Cons, p2Cons, p3Cons, p4Cons, p5Cons, p6Cons,
+    p1Pot,
+    p2Pot,
+    p3Pot,
+    p4Pot,
+    p5Pot,
+    p6Pot,
+    p1Cons,
+    p2Cons,
+    p3Cons,
+    p4Cons,
+    p5Cons,
+    p6Cons,
     alquiler,
     impuestoElectrico,
-    iva
+    iva,
   } = input;
 
   // 1. Término de Potencia (€) = Potencia (kW) * Precio (€/kW/año) * (días / 365)
@@ -254,7 +249,8 @@ export function calculateLightBill30TD(input, tariff) {
 
   // Excedentes
   const excedenteCons = input.excedenteCons || 0;
-  const activeExcedentePrice = (tariff && tariff.excedente !== undefined) ? (tariff.excedente || 0) : (input.excedentePrice || 0);
+  const activeExcedentePrice =
+    tariff && tariff.excedente !== undefined ? tariff.excedente || 0 : input.excedentePrice || 0;
   const excedenteDiscount = excedenteCons * activeExcedentePrice;
   const energiaTermAfterSurplus = Math.max(0, totalEne - excedenteDiscount);
   const actualExcedenteDiscount = totalEne - energiaTermAfterSurplus;
@@ -288,7 +284,7 @@ export function calculateLightBill30TD(input, tariff) {
 
   // Proyecciones Anuales
   const scale = 365 / dias;
-  
+
   return {
     period: {
       potenciaP1: costPotP1,
@@ -314,7 +310,7 @@ export function calculateLightBill30TD(input, tariff) {
       reactivePenalties: reactivePenalties,
       base: baseImponible,
       impuestos: taxCost,
-      total: totalBill
+      total: totalBill,
     },
     annual: {
       potenciaTotal: totalPot * scale,
@@ -328,7 +324,7 @@ export function calculateLightBill30TD(input, tariff) {
       reactivePenalties: reactivePenalties * scale,
       base: baseImponible * scale,
       impuestos: taxCost * scale,
-      total: totalBill * scale
-    }
+      total: totalBill * scale,
+    },
   };
 }

@@ -1,16 +1,21 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateLightBill, calculateLightBill30TD, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.js';
+import {
+  calculateLightBill,
+  calculateLightBill30TD,
+  calculateGasBill,
+  formatPriceDecimals,
+} from '../src/js/calculator.js';
 
 describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
   const defaultTariff20TD = {
     tipo_tarifa: '2.0TD',
-    potencia_p1: 30.50, // €/kW/año
-    potencia_p2: 12.20, // €/kW/año
-    energia_p1: 0.18,   // €/kWh
-    energia_p2: 0.14,   // €/kWh
-    energia_p3: 0.10,   // €/kWh
-    excedente: 0.08     // €/kWh
+    potencia_p1: 30.5, // €/kW/año
+    potencia_p2: 12.2, // €/kW/año
+    energia_p1: 0.18, // €/kWh
+    energia_p2: 0.14, // €/kWh
+    energia_p3: 0.1, // €/kWh
+    excedente: 0.08, // €/kWh
   };
 
   test('Factura estándar de 30 días sin excedentes ni bono social', () => {
@@ -25,7 +30,7 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
       impuestoElectrico: 5.11269,
       iva: 21,
       excedenteCons: 0,
-      bonoSocialPct: 0
+      bonoSocialPct: 0,
     };
 
     const res = calculateLightBill(input, defaultTariff20TD);
@@ -73,7 +78,7 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
       impuestoElectrico: 5.11269,
       iva: 21,
       excedenteCons: 100, // 100 kWh * 0.08 = 8.00 € descuento
-      bonoSocialPct: 0
+      bonoSocialPct: 0,
     };
 
     const res = calculateLightBill(input, defaultTariff20TD);
@@ -97,7 +102,7 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
       impuestoElectrico: 5.11269,
       iva: 21,
       excedenteCons: 500, // 500 kWh * 0.08 = 40.00 € (muy superior a 4.20 €)
-      bonoSocialPct: 0
+      bonoSocialPct: 0,
     };
 
     const res = calculateLightBill(input, defaultTariff20TD);
@@ -118,14 +123,14 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
       alquiler: 0.81,
       impuestoElectrico: 5.11269,
       iva: 21,
-      bonoSocialPct: 40
+      bonoSocialPct: 40,
     };
 
     const res = calculateLightBill(input, defaultTariff20TD);
-    const totalPot = (4.0 * 30.50 * 30 / 365) + (4.0 * 12.20 * 30 / 365);
-    const totalEne = (100 * 0.18) + (100 * 0.14) + (100 * 0.10);
+    const totalPot = (4.0 * 30.5 * 30) / 365 + (4.0 * 12.2 * 30) / 365;
+    const totalEne = 100 * 0.18 + 100 * 0.14 + 100 * 0.1;
     const baseTerminos = totalPot + totalEne;
-    const expectedDiscount = baseTerminos * 0.40;
+    const expectedDiscount = baseTerminos * 0.4;
 
     assert.strictEqual(res.period.bonoSocialDiscount.toFixed(2), expectedDiscount.toFixed(2));
     const expectedIee = (baseTerminos - expectedDiscount) * 0.0511269;
@@ -136,23 +141,41 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
 describe('Motor Matemático: Facturación Eléctrica 3.0TD', () => {
   const defaultTariff30TD = {
     tipo_tarifa: '3.0TD',
-    potencia_p1: 40.0, potencia_p2: 30.0, potencia_p3: 20.0,
-    potencia_p4: 15.0, potencia_p5: 10.0, potencia_p6: 5.0,
-    energia_p1: 0.22, energia_p2: 0.19, energia_p3: 0.16,
-    energia_p4: 0.14, energia_p5: 0.12, energia_p6: 0.09,
-    excedente: 0.07
+    potencia_p1: 40.0,
+    potencia_p2: 30.0,
+    potencia_p3: 20.0,
+    potencia_p4: 15.0,
+    potencia_p5: 10.0,
+    potencia_p6: 5.0,
+    energia_p1: 0.22,
+    energia_p2: 0.19,
+    energia_p3: 0.16,
+    energia_p4: 0.14,
+    energia_p5: 0.12,
+    energia_p6: 0.09,
+    excedente: 0.07,
   };
 
   test('Cálculo de 6 periodos con reactiva y conceptos opcionales', () => {
     const input = {
       dias: 30,
-      p1Pot: 15, p2Pot: 15, p3Pot: 15, p4Pot: 15, p5Pot: 15, p6Pot: 15,
-      p1Cons: 500, p2Cons: 400, p3Cons: 600, p4Cons: 700, p5Cons: 300, p6Cons: 800,
-      alquiler: 3.50,
+      p1Pot: 15,
+      p2Pot: 15,
+      p3Pot: 15,
+      p4Pot: 15,
+      p5Pot: 15,
+      p6Pot: 15,
+      p1Cons: 500,
+      p2Cons: 400,
+      p3Cons: 600,
+      p4Cons: 700,
+      p5Cons: 300,
+      p6Cons: 800,
+      alquiler: 3.5,
       impuestoElectrico: 5.11269,
       iva: 21,
-      reactivePenalties: 25.00,
-      otherConcepts: 12.00
+      reactivePenalties: 25.0,
+      otherConcepts: 12.0,
     };
 
     const res = calculateLightBill30TD(input, defaultTariff30TD);
@@ -160,10 +183,10 @@ describe('Motor Matemático: Facturación Eléctrica 3.0TD', () => {
     // Verificar que los 6 tramos de potencia se calcularon
     assert.ok(res.period.potenciaTotal > 0);
     // Verificar que los 6 tramos de energía sumaron correctamente
-    const expectedEne = (500*0.22) + (400*0.19) + (600*0.16) + (700*0.14) + (300*0.12) + (800*0.09);
+    const expectedEne = 500 * 0.22 + 400 * 0.19 + 600 * 0.16 + 700 * 0.14 + 300 * 0.12 + 800 * 0.09;
     assert.strictEqual(res.period.energiaTotal.toFixed(2), expectedEne.toFixed(2));
-    assert.strictEqual(res.period.reactivePenalties, 25.00);
-    assert.strictEqual(res.period.otherConcepts, 12.00);
+    assert.strictEqual(res.period.reactivePenalties, 25.0);
+    assert.strictEqual(res.period.otherConcepts, 12.0);
     assert.ok(res.period.total > res.period.base, 'Total factura debe ser mayor a base por IVA');
   });
 });
@@ -171,23 +194,23 @@ describe('Motor Matemático: Facturación Eléctrica 3.0TD', () => {
 describe('Motor Matemático: Facturación de Gas', () => {
   const defaultTariffGas = {
     tipo_tarifa: 'RL.2',
-    termino_fijo: 6.50, // €/mes
-    termino_variable: 0.055 // €/kWh
+    termino_fijo: 6.5, // €/mes
+    termino_variable: 0.055, // €/kWh
   };
 
   test('Factura estándar de 60 días con impuesto de hidrocarburos e IVA', () => {
     const input = {
       dias: 60,
       consumo: 1200,
-      alquiler: 2.10,
+      alquiler: 2.1,
       impuestoHidrocarburos: 0.00234,
-      iva: 21
+      iva: 21,
     };
 
     const res = calculateGasBill(input, defaultTariffGas);
 
     // Fijo: 6.50 * (60 * 12 / 365) = 12.82 €
-    const expectedFijo = 6.50 * (60 * 12 / 365);
+    const expectedFijo = 6.5 * ((60 * 12) / 365);
     assert.strictEqual(res.period.fijo.toFixed(2), expectedFijo.toFixed(2));
 
     // Variable: 1200 * 0.055 = 66.00 €
@@ -197,7 +220,7 @@ describe('Motor Matemático: Facturación de Gas', () => {
     assert.strictEqual(res.period.hidrocarburos.toFixed(2), '2.81');
 
     // Base: Fijo + Variable + Hidrocarburos + Alquiler
-    const expectedBase = expectedFijo + 66.00 + (1200 * 0.00234) + 2.10;
+    const expectedBase = expectedFijo + 66.0 + 1200 * 0.00234 + 2.1;
     assert.strictEqual(res.period.base.toFixed(2), expectedBase.toFixed(2));
 
     // Total con IVA 21%
@@ -210,37 +233,57 @@ describe('Motor Matemático: Robustez y Casos Límite', () => {
   test('Consumos nulos (0 kWh) en luz y gas no generan NaN ni divisiones por cero', () => {
     const inputLuzZero = {
       dias: 30,
-      p1Pot: 3.3, p2Pot: 3.3,
-      p1Cons: 0, p2Cons: 0, p3Cons: 0,
+      p1Pot: 3.3,
+      p2Pot: 3.3,
+      p1Cons: 0,
+      p2Cons: 0,
+      p3Cons: 0,
       alquiler: 0.81,
       impuestoElectrico: 5.11269,
-      iva: 21
+      iva: 21,
     };
     const resLuz = calculateLightBill(inputLuzZero, {
-      potencia_p1: 30, potencia_p2: 12,
-      energia_p1: 0.15, energia_p2: 0.12, energia_p3: 0.09
+      potencia_p1: 30,
+      potencia_p2: 12,
+      energia_p1: 0.15,
+      energia_p2: 0.12,
+      energia_p3: 0.09,
     });
     assert.ok(!Number.isNaN(resLuz.period.total));
     assert.ok(resLuz.period.total > 0);
 
     const inputGasZero = {
-      dias: 30, consumo: 0, alquiler: 1.0,
-      impuestoHidrocarburos: 0.00234, iva: 21
+      dias: 30,
+      consumo: 0,
+      alquiler: 1.0,
+      impuestoHidrocarburos: 0.00234,
+      iva: 21,
     };
     const resGas = calculateGasBill(inputGasZero, {
-      termino_fijo: 5.0, termino_variable: 0.05
+      termino_fijo: 5.0,
+      termino_variable: 0.05,
     });
     assert.ok(!Number.isNaN(resGas.period.total));
     assert.ok(resGas.period.total > 0);
   });
 
   test('Consistencia con periodos arbitrarios (1 día, 365 días)', () => {
-    const tariff = { potencia_p1: 36.5, potencia_p2: 0, energia_p1: 0.20, energia_p2: 0, energia_p3: 0 };
+    const tariff = { potencia_p1: 36.5, potencia_p2: 0, energia_p1: 0.2, energia_p2: 0, energia_p3: 0 };
     // 1 kW a 36.5 €/año durante 10 días = 1.00 €
-    const res10d = calculateLightBill({
-      dias: 10, p1Pot: 1, p2Pot: 0, p1Cons: 0, p2Cons: 0, p3Cons: 0,
-      alquiler: 0, impuestoElectrico: 0, iva: 0
-    }, tariff);
+    const res10d = calculateLightBill(
+      {
+        dias: 10,
+        p1Pot: 1,
+        p2Pot: 0,
+        p1Cons: 0,
+        p2Cons: 0,
+        p3Cons: 0,
+        alquiler: 0,
+        impuestoElectrico: 0,
+        iva: 0,
+      },
+      tariff,
+    );
     assert.strictEqual(res10d.period.potenciaP1.toFixed(2), '1.00');
 
     // Proyección anual de 1 kW debe ser exactamente 36.50 €
@@ -288,17 +331,23 @@ describe('Motor Matemático: Precisión Extendida (Hasta 10 Decimales)', () => {
   test('Cálculo de luz 2.0TD con precios de potencia y energía de 8 y 10 decimales', () => {
     const input = {
       dias: 30,
-      p1Pot: 4.6, p2Pot: 4.6,
-      p1Cons: 1000, p2Cons: 500, p3Cons: 200,
-      alquiler: 0.81, impuestoElectrico: 5.11269632, iva: 21,
-      excedenteCons: 0, bonoSocialPct: 0
+      p1Pot: 4.6,
+      p2Pot: 4.6,
+      p1Cons: 1000,
+      p2Cons: 500,
+      p3Cons: 200,
+      alquiler: 0.81,
+      impuestoElectrico: 5.11269632,
+      iva: 21,
+      excedenteCons: 0,
+      bonoSocialPct: 0,
     };
     const precisionTariff = {
       potencia_p1: 30.5012345678, // 10 decimales
       potencia_p2: 12.2098765432, // 10 decimales
-      energia_p1: 0.12345678,     // 8 decimales
-      energia_p2: 0.0987654321,   // 10 decimales
-      energia_p3: 0.0543210987    // 10 decimales
+      energia_p1: 0.12345678, // 8 decimales
+      energia_p2: 0.0987654321, // 10 decimales
+      energia_p3: 0.0543210987, // 10 decimales
     };
 
     const res = calculateLightBill(input, precisionTariff);
@@ -316,26 +365,46 @@ describe('Motor Matemático: Precisión Extendida (Hasta 10 Decimales)', () => {
   test('Cálculo de luz 3.0TD con 6 periodos y precios de hasta 10 decimales', () => {
     const input30 = {
       dias: 30,
-      p1Pot: 15, p2Pot: 15, p3Pot: 20, p4Pot: 20, p5Pot: 25, p6Pot: 25,
-      p1Cons: 500, p2Cons: 400, p3Cons: 300, p4Cons: 200, p5Cons: 100, p6Cons: 50,
-      alquiler: 2.50, impuestoElectrico: 5.11269632, iva: 21,
+      p1Pot: 15,
+      p2Pot: 15,
+      p3Pot: 20,
+      p4Pot: 20,
+      p5Pot: 25,
+      p6Pot: 25,
+      p1Cons: 500,
+      p2Cons: 400,
+      p3Cons: 300,
+      p4Cons: 200,
+      p5Cons: 100,
+      p6Cons: 50,
+      alquiler: 2.5,
+      impuestoElectrico: 5.11269632,
+      iva: 21,
       bonoSocialFinanciacion: 0.038455,
-      excedenteCons: 0, otherConcepts: 10.50, reactivePenalties: 5.25
+      excedenteCons: 0,
+      otherConcepts: 10.5,
+      reactivePenalties: 5.25,
     };
     const precisionTariff30 = {
       tipo_tarifa: '3.0TD',
-      potencia_p1: 28.1234567891, potencia_p2: 24.1234567891,
-      potencia_p3: 18.1234567891, potencia_p4: 15.1234567891,
-      potencia_p5: 12.1234567891, potencia_p6: 9.1234567891,
-      energia_p1: 0.1987654321, energia_p2: 0.1687654321,
-      energia_p3: 0.1387654321, energia_p4: 0.1087654321,
-      energia_p5: 0.0887654321, energia_p6: 0.0687654321
+      potencia_p1: 28.1234567891,
+      potencia_p2: 24.1234567891,
+      potencia_p3: 18.1234567891,
+      potencia_p4: 15.1234567891,
+      potencia_p5: 12.1234567891,
+      potencia_p6: 9.1234567891,
+      energia_p1: 0.1987654321,
+      energia_p2: 0.1687654321,
+      energia_p3: 0.1387654321,
+      energia_p4: 0.1087654321,
+      energia_p5: 0.0887654321,
+      energia_p6: 0.0687654321,
     };
 
     const res30 = calculateLightBill(input30, precisionTariff30);
     assert.ok(!Number.isNaN(res30.period.total));
     assert.ok(res30.period.total > 0);
-    assert.strictEqual(res30.period.otherConcepts, 10.50);
+    assert.strictEqual(res30.period.otherConcepts, 10.5);
     assert.strictEqual(res30.period.reactivePenalties, 5.25);
     // Coste E1 = 500 * 0.1987654321 = 99.38271605
     assert.strictEqual(res30.period.energiaP1.toFixed(5), '99.38272');
@@ -343,12 +412,15 @@ describe('Motor Matemático: Precisión Extendida (Hasta 10 Decimales)', () => {
 
   test('Cálculo de gas con término variable de 8 y 10 decimales', () => {
     const input = {
-      dias: 60, consumo: 1500, alquiler: 1.50,
-      impuestoHidrocarburos: 0.00234, iva: 21
+      dias: 60,
+      consumo: 1500,
+      alquiler: 1.5,
+      impuestoHidrocarburos: 0.00234,
+      iva: 21,
     };
     const precisionGasTariff = {
-      termino_fijo: 5.1234567891,    // 10 decimales
-      termino_variable: 0.06123456   // 8 decimales
+      termino_fijo: 5.1234567891, // 10 decimales
+      termino_variable: 0.06123456, // 8 decimales
     };
 
     const res = calculateGasBill(input, precisionGasTariff);

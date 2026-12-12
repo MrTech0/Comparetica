@@ -21,7 +21,7 @@ export function normalizeCups(cups) {
  * - 2 letras de control (A-Z).
  * - Opcionalmente 2 caracteres alfanuméricos de puntos de medida/frontera (0-9, A-Z).
  * Longitud total permitida: exactamente 20 o 22 caracteres.
- * 
+ *
  * @param {string|any} cups Código CUPS a validar.
  * @returns {boolean} True si el CUPS es válido según formato oficial español.
  */
@@ -29,7 +29,7 @@ export function isValidSpanishCups(cups) {
   if (typeof cups !== 'string') return false;
   const cleanCups = cups.trim().toUpperCase();
   if (cleanCups.length !== 20 && cleanCups.length !== 22) return false;
-  
+
   const cupsRegex = /^ES\d{16}[A-Z]{2}([0-9A-Z]{2})?$/;
   return cupsRegex.test(cleanCups);
 }
@@ -69,14 +69,14 @@ export function validateCIF(cif) {
   if (typeof cif !== 'string') return false;
   const match = cif.match(/^([ABCDEFGHJNPQRSUVW])(\d{7})([0-9A-J])$/);
   if (!match) return false;
-  
+
   const letter = match[1];
   const digits = match[2];
   const control = match[3];
-  
+
   let oddSum = 0;
   let evenSum = 0;
-  
+
   for (let i = 0; i < 7; i++) {
     const d = parseInt(digits.charAt(i), 10);
     if (i % 2 === 0) {
@@ -87,12 +87,12 @@ export function validateCIF(cif) {
       evenSum += d;
     }
   }
-  
+
   const totalSum = oddSum + evenSum;
   const controlDigit = (10 - (totalSum % 10)) % 10;
   const letters = 'JABCDEFGHI';
   const controlLetter = letters.charAt(controlDigit);
-  
+
   if ('KPQRSNW'.includes(letter)) {
     return control === controlLetter;
   } else if ('ABEHMX'.includes(letter)) {

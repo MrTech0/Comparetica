@@ -8,16 +8,40 @@ function element() {
   return {
     children: [],
     style: {},
-    classList: { add() {}, remove() {}, contains() { return false; } },
-    setAttribute(name, value) { this[name] = String(value); },
-    addEventListener(type, callback) { this[`on${type}`] = callback; },
-    appendChild(child) { this.children.push(child); return child; },
-    querySelectorAll() { return []; },
+    classList: {
+      add() {},
+      remove() {},
+      contains() {
+        return false;
+      },
+    },
+    setAttribute(name, value) {
+      this[name] = String(value);
+    },
+    addEventListener(type, callback) {
+      this[`on${type}`] = callback;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelectorAll() {
+      return [];
+    },
     reset() {},
-    get value() { return this._value || ''; },
-    set value(value) { this._value = value; },
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(value) { this._html = value; this.children = []; }
+    get value() {
+      return this._value || '';
+    },
+    set value(value) {
+      this._value = value;
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
   };
 }
 
@@ -25,7 +49,7 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
   const original = {
     document: globalThis.document,
     window: globalThis.window,
-    localStorage: globalThis.localStorage
+    localStorage: globalThis.localStorage,
   };
   const nodes = new Map();
   const get = id => {
@@ -44,13 +68,13 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
     tarifa_actual: payload,
     fecha_firma: date,
     fecha_vencimiento: date,
-    estado_renovacion: 'Pendiente'
+    estado_renovacion: 'Pendiente',
   };
 
   globalThis.document = {
     getElementById: get,
     createElement: element,
-    addEventListener() {}
+    addEventListener() {},
   };
   globalThis.localStorage = { getItem: () => null };
   globalThis.window = {
@@ -69,9 +93,9 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
           if (query.includes('FROM tarifas_luz')) return [{ id: 1, nombre: payload, comercializadora_nombre: payload }];
           if (query.includes('FROM tarifas_gas')) return [];
           throw new Error(`Unexpected query: ${query}`);
-        }
-      }
-    }
+        },
+      },
+    },
   };
 
   try {
@@ -86,7 +110,10 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
     assert.ok(day, 'el calendario debe contener la renovación');
     day.onclick();
     const calendarRow = get('calendar-day-renewals-tbody').children[0];
-    assert.ok(!calendarRow.innerHTML.includes(payload), 'el detalle del calendario no debe interpretar nombres como HTML');
+    assert.ok(
+      !calendarRow.innerHTML.includes(payload),
+      'el detalle del calendario no debe interpretar nombres como HTML',
+    );
     assert.ok(calendarRow.innerHTML.includes('&lt;img'));
 
     await openManualAddModal();

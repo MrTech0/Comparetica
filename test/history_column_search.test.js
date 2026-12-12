@@ -2,10 +2,47 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const comparisons = [
-  { id: 1, cliente_nombre: 'Consultoría Muñoz', cliente_cups: 'ES002100001ALPHA', fecha: '2026-10-01', estado: 'Aceptada', estado_contrato: 'En trámite', estado_cobro: 'Cobrado', ahorro_luz_anual: 200, tipo_energia: 'LUZ', comision_total: 20 },
-  { id: 2, cliente_nombre: 'Consultoría Muñoz', cliente_cups: 'ES003100002BETA', fecha: '2026-10-02', estado: 'Pendiente de aceptación', ahorro_luz_anual: 100, tipo_energia: 'GAS', comision_total: 100 },
-  { id: 3, cliente_nombre: 'Alpha Servicios', cliente_cups: 'ES002100003GAMMA', fecha: '2026-10-03', estado: 'Rechazada', ahorro_luz_anual: 300, tipo_energia: 'Luz', comision_total: 9.5 },
-  { id: 4, cliente_nombre: null, cliente_cups: null, fecha: '2026-09-30', ahorro_luz_anual: 0, tipo_energia: 'DUAL', comision_total: 0 }
+  {
+    id: 1,
+    cliente_nombre: 'Consultoría Muñoz',
+    cliente_cups: 'ES002100001ALPHA',
+    fecha: '2026-10-01',
+    estado: 'Aceptada',
+    estado_contrato: 'En trámite',
+    estado_cobro: 'Cobrado',
+    ahorro_luz_anual: 200,
+    tipo_energia: 'LUZ',
+    comision_total: 20,
+  },
+  {
+    id: 2,
+    cliente_nombre: 'Consultoría Muñoz',
+    cliente_cups: 'ES003100002BETA',
+    fecha: '2026-10-02',
+    estado: 'Pendiente de aceptación',
+    ahorro_luz_anual: 100,
+    tipo_energia: 'GAS',
+    comision_total: 100,
+  },
+  {
+    id: 3,
+    cliente_nombre: 'Alpha Servicios',
+    cliente_cups: 'ES002100003GAMMA',
+    fecha: '2026-10-03',
+    estado: 'Rechazada',
+    ahorro_luz_anual: 300,
+    tipo_energia: 'Luz',
+    comision_total: 9.5,
+  },
+  {
+    id: 4,
+    cliente_nombre: null,
+    cliente_cups: null,
+    fecha: '2026-09-30',
+    ahorro_luz_anual: 0,
+    tipo_energia: 'DUAL',
+    comision_total: 0,
+  },
 ].map(c => ({ tipo_energia: 'Luz', ahorro_gas_anual: 0, comision_total: 10, ...c }));
 let caseId = 0;
 
@@ -14,58 +51,127 @@ function element() {
   const listeners = new Map();
   const queries = new Map();
   return {
-    children: [], dataset: {}, style: {}, value: '', textContent: '', open: false,
+    children: [],
+    dataset: {},
+    style: {},
+    value: '',
+    textContent: '',
+    open: false,
     classList: {
-      add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x),
-      toggle(x, force) { const add = force ?? !classes.has(x); if (add) classes.add(x); else classes.delete(x); }
+      add: x => classes.add(x),
+      remove: x => classes.delete(x),
+      contains: x => classes.has(x),
+      toggle(x, force) {
+        const add = force ?? !classes.has(x);
+        if (add) classes.add(x);
+        else classes.delete(x);
+      },
     },
-    addEventListener(type, callback) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(callback); },
-    fire(type, event = {}) { for (const callback of listeners.get(type) || []) callback({ target: this, preventDefault() {}, stopPropagation() {}, ...event }); },
-    get listenerCount() { return listeners.get('input')?.length || 0; },
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(html) { this._html = html; this.children = []; },
-    appendChild(child) { this.children.push(child); return child; },
-    querySelector(selector) { if (!queries.has(selector)) queries.set(selector, element()); return queries.get(selector); },
-    querySelectorAll() { return []; },
-    setAttribute(name, value) { this[name] = value; },
-    getAttribute(name) { return this[name]; },
-    contains(target) { return target === this; },
-    focus() { this.focused = true; }
+    addEventListener(type, callback) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(callback);
+    },
+    fire(type, event = {}) {
+      for (const callback of listeners.get(type) || [])
+        callback({ target: this, preventDefault() {}, stopPropagation() {}, ...event });
+    },
+    get listenerCount() {
+      return listeners.get('input')?.length || 0;
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(html) {
+      this._html = html;
+      this.children = [];
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelector(selector) {
+      if (!queries.has(selector)) queries.set(selector, element());
+      return queries.get(selector);
+    },
+    querySelectorAll() {
+      return [];
+    },
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+    getAttribute(name) {
+      return this[name];
+    },
+    contains(target) {
+      return target === this;
+    },
+    focus() {
+      this.focused = true;
+    },
   };
 }
 
 async function mount(t) {
   const original = { document: globalThis.document, window: globalThis.window };
   const nodes = new Map();
-  const get = id => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
   const tbody = element();
   const container = element();
   const filters = {
-    'dropdown-history-estado-filter': ['ALL', 'Aceptada', 'Pendiente de aceptación', 'Rechazada'].map(value => Object.assign(element(), { 'data-estado': value })),
-    'dropdown-history-contract-filter': ['ALL', 'En trámite'].map(value => Object.assign(element(), { 'data-contract': value })),
-    'dropdown-history-cobro-filter': ['ALL', 'COBRADO', 'PENDIENTE'].map(value => Object.assign(element(), { 'data-cobro': value }))
+    'dropdown-history-estado-filter': ['ALL', 'Aceptada', 'Pendiente de aceptación', 'Rechazada'].map(value =>
+      Object.assign(element(), { 'data-estado': value }),
+    ),
+    'dropdown-history-contract-filter': ['ALL', 'En trámite'].map(value =>
+      Object.assign(element(), { 'data-contract': value }),
+    ),
+    'dropdown-history-cobro-filter': ['ALL', 'COBRADO', 'PENDIENTE'].map(value =>
+      Object.assign(element(), { 'data-cobro': value }),
+    ),
   };
   for (const [id, items] of Object.entries(filters)) get(id).querySelectorAll = () => items;
   globalThis.document = {
-    getElementById: get, createElement: element, addEventListener() {},
-    querySelector: selector => selector === '#table-history tbody' ? tbody : container,
-    querySelectorAll: () => []
+    getElementById: get,
+    createElement: element,
+    addEventListener() {},
+    querySelector: selector => (selector === '#table-history tbody' ? tbody : container),
+    querySelectorAll: () => [],
   };
   globalThis.window = {
-    addEventListener() {}, removeEventListener() {},
-    __TAURI__: { core: { invoke: async (command, args) => {
-      assert.equal(command, 'db_select');
-      if (args.query.startsWith('SELECT id FROM comparativas')) return [];
-      assert.match(args.query, /FROM comparativas c/);
-      return comparisons;
-    } } }
+    addEventListener() {},
+    removeEventListener() {},
+    __TAURI__: {
+      core: {
+        invoke: async (command, args) => {
+          assert.equal(command, 'db_select');
+          if (args.query.startsWith('SELECT id FROM comparativas')) return [];
+          assert.match(args.query, /FROM comparativas c/);
+          return comparisons;
+        },
+      },
+    },
   };
-  t.after(() => { for (const [key, value] of Object.entries(original)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
   const view = await import(`../src/js/views/history.js?column-search-case=${++caseId}`);
   await view.initHistoryView();
   const ids = () => tbody.children.map(row => Number(row.innerHTML.match(/data-id="(\d+)"/)[1]));
-  const search = (column, value) => { const input = get(`search-history-${column}`); input.value = value; input.fire('input'); };
-  const supply = value => { const select = get('filter-history-type'); select.value = value; select.fire('change'); };
+  const search = (column, value) => {
+    const input = get(`search-history-${column}`);
+    input.value = value;
+    input.fire('input');
+  };
+  const supply = value => {
+    const select = get('filter-history-type');
+    select.value = value;
+    select.fire('change');
+  };
   return { get, tbody, ids, search, supply, view, filters };
 }
 

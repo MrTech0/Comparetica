@@ -16,67 +16,73 @@ import { initAgentsView, loadAgentsTable, ensureInitialAgentFlow } from './views
 import { showToast } from './ui.js';
 import { emitAppEvent, APP_EVENTS } from './events.js';
 
-document.addEventListener('DOMContentLoaded', async () => {
-  // 1. Inicializar sistema de temas (Claro / Oscuro)
-  initThemeSystem();
+document.addEventListener(
+  'DOMContentLoaded',
+  async () => {
+    // 1. Inicializar sistema de temas (Claro / Oscuro)
+    initThemeSystem();
 
-  // 2. Inicializar navegación entre vistas
-  initNavigation();
+    // 2. Inicializar navegación entre vistas
+    initNavigation();
 
-  // 3. Inicializar control de Modo Privado
-  initPrivateMode();
+    // 3. Inicializar control de Modo Privado
+    initPrivateMode();
 
-  // 4. Inicializar contraer/expandir barra lateral
-  initSidebarCollapse();
+    // 4. Inicializar contraer/expandir barra lateral
+    initSidebarCollapse();
 
-  // 5. Inicializar desplegables personalizados
-  initCustomSelects();
-  document.addEventListener('click', () => {
-    document.querySelectorAll('.m3-custom-select, .m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
-      cs.classList.remove('open');
+    // 5. Inicializar desplegables personalizados
+    initCustomSelects();
+    document.addEventListener('click', () => {
+      document
+        .querySelectorAll('.m3-custom-select, .m3-custom-status-select, .m3-custom-contract-select')
+        .forEach(cs => {
+          cs.classList.remove('open');
+        });
     });
-  });
 
-  // 6. Comprobar actualizaciones en segundo plano al iniciar
-  initStartupUpdateCheck();
+    // 6. Comprobar actualizaciones en segundo plano al iniciar
+    initStartupUpdateCheck();
 
-  // 7. Guardián de autenticación y cifrado de datos
-  initAuthGuard(async () => {
-    try {
-      await getDb();
-      console.log("Base de datos cifrada inicializada correctamente.");
-      
+    // 7. Guardián de autenticación y cifrado de datos
+    initAuthGuard(async () => {
       try {
-        await purgeOldData();
-      } catch (err) {
-        console.error("Error al ejecutar la purga automática:", err);
+        await getDb();
+        console.log('Base de datos cifrada inicializada correctamente.');
+
+        try {
+          await purgeOldData();
+        } catch (err) {
+          console.error('Error al ejecutar la purga automática:', err);
+        }
+      } catch (error) {
+        console.error('Error crítico al acceder a la base de datos cifrada:', error);
       }
-    } catch (error) {
-      console.error("Error crítico al acceder a la base de datos cifrada:", error);
-    }
 
-    // Cargar datos en las vistas una vez desbloqueada la app
-    // La conexión con REE no debe retrasar las vistas que funcionan sin red.
-    void initHomeView().catch(error => console.error("Error en el panel de precios:", error));
-    const { initRenewalsView } = await import('./views/renewals.js');
-    await initAgentsView();
-    await initClientsView();
-    initCalculatorView();
-    await initTariffsView();
-    await initHistoryView();
-    await initRenewalsView();
-    initBackupView();
-    initPdfPreviewDialog();
-    initWizard();
-    initSettingsView();
+      // Cargar datos en las vistas una vez desbloqueada la app
+      // La conexión con REE no debe retrasar las vistas que funcionan sin red.
+      void initHomeView().catch(error => console.error('Error en el panel de precios:', error));
+      const { initRenewalsView } = await import('./views/renewals.js');
+      await initAgentsView();
+      await initClientsView();
+      initCalculatorView();
+      await initTariffsView();
+      await initHistoryView();
+      await initRenewalsView();
+      initBackupView();
+      initPdfPreviewDialog();
+      initWizard();
+      initSettingsView();
 
-    // Alimentar selectores dinámicos
-    await updateComercializadorasSelectors();
+      // Alimentar selectores dinámicos
+      await updateComercializadorasSelectors();
 
-    // Comprobar requerimiento del Comercial Principal (migración asistida)
-    await ensureInitialAgentFlow();
-  });
-}, { once: true });
+      // Comprobar requerimiento del Comercial Principal (migración asistida)
+      await ensureInitialAgentFlow();
+    });
+  },
+  { once: true },
+);
 
 // --- PREVISUALIZACIÓN DE PDF GLOBAL ---
 function initPdfPreviewDialog() {
@@ -104,7 +110,7 @@ function initThemeSystem() {
   // Determinar tema inicial
   const savedTheme = localStorage.getItem('theme');
   const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  
+
   let currentTheme = 'light';
   if (savedTheme) {
     currentTheme = savedTheme;
@@ -146,7 +152,7 @@ function initNavigation() {
     { btn: 'nav-history', section: 'section-history', title: 'Historial de Comparativas' },
     { btn: 'nav-renewals', section: 'section-renewals', title: 'Gestión de Renovaciones y Vencimientos' },
     { btn: 'nav-backup', section: 'section-backup', title: 'Copia de Seguridad' },
-    { btn: 'nav-settings', section: 'section-settings', title: 'Configuración de la Aplicación' }
+    { btn: 'nav-settings', section: 'section-settings', title: 'Configuración de la Aplicación' },
   ];
 
   const viewTitle = document.getElementById('view-title');
@@ -174,7 +180,7 @@ function initNavigation() {
         section.classList.add('active');
         section.style.display = 'block';
       }
-      
+
       // Actualizar título
       if (viewTitle) viewTitle.innerText = item.title;
 
@@ -228,7 +234,7 @@ function initPrivateMode() {
   checkbox.checked = true;
   document.body.classList.add('private-mode-active');
 
-  checkbox.addEventListener('change', (e) => {
+  checkbox.addEventListener('change', e => {
     if (e.target.checked) {
       document.body.classList.add('private-mode-active');
     } else {
@@ -247,10 +253,10 @@ function initSidebarCollapse() {
   const isCollapsed = localStorage.getItem('sidebar_collapsed') === 'true';
   if (isCollapsed) {
     appContainer.classList.add('collapsed-sidebar');
-    logoToggle.title = "Expandir Menú";
+    logoToggle.title = 'Expandir Menú';
   } else {
     appContainer.classList.remove('collapsed-sidebar');
-    logoToggle.title = "Contraer Menú";
+    logoToggle.title = 'Contraer Menú';
   }
 
   logoToggle.addEventListener('click', () => {
@@ -278,7 +284,7 @@ async function initStartupUpdateCheck() {
   if (postponedUntil) {
     const now = Date.now();
     if (now < parseInt(postponedUntil)) {
-      console.log("Comprobación de actualización pospuesta para hoy.");
+      console.log('Comprobación de actualización pospuesta para hoy.');
       return;
     }
   }
@@ -317,7 +323,7 @@ async function initStartupUpdateCheck() {
         const oneDayMs = 24 * 60 * 60 * 1000;
         const postponedTime = Date.now() + oneDayMs;
         localStorage.setItem('update_postponed_until', postponedTime.toString());
-        showToast("Actualización pospuesta durante 24 horas.", "info");
+        showToast('Actualización pospuesta durante 24 horas.', 'info');
         overlay.classList.remove('active');
       });
 
@@ -329,13 +335,13 @@ async function initStartupUpdateCheck() {
 
         try {
           await update.downloadAndInstall();
-          showToast("Actualización instalada con éxito. Reiniciando...", "success");
+          showToast('Actualización instalada con éxito. Reiniciando...', 'success');
           setTimeout(async () => {
             await invoke('restart_app');
           }, 1500);
         } catch (err) {
           console.error(err);
-          showToast("Error al descargar e instalar la actualización.", "error");
+          showToast('Error al descargar e instalar la actualización.', 'error');
           acceptClone.disabled = false;
           acceptClone.textContent = 'Reintentar';
           postponeClone.style.display = 'block';
@@ -344,8 +350,9 @@ async function initStartupUpdateCheck() {
       });
     }
   } catch (error) {
-    console.error("Error al comprobar actualizaciones al iniciar:", error);
-    invoke('log_frontend_error', { error: `Startup check error: ${error.message || error.toString()}` }).catch(err => console.error(err));
+    console.error('Error al comprobar actualizaciones al iniciar:', error);
+    invoke('log_frontend_error', { error: `Startup check error: ${error.message || error.toString()}` }).catch(err =>
+      console.error(err),
+    );
   }
 }
-

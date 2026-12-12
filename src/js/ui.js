@@ -85,8 +85,8 @@ export function showActionToast(message, actions = []) {
  * @param {string} [titulo="Confirmación"] - Título del diálogo.
  * @returns {Promise<boolean>} Resuelve a true si el usuario acepta, o false si cancela.
  */
-export function showConfirm(mensaje, titulo = "Confirmación") {
-  return new Promise((resolve) => {
+export function showConfirm(mensaje, titulo = 'Confirmación') {
+  return new Promise(resolve => {
     if (typeof document === 'undefined') {
       resolve(typeof confirm === 'function' && confirm(mensaje));
       return;
@@ -131,7 +131,7 @@ export function showConfirm(mensaje, titulo = "Confirmación") {
  * @returns {Promise<string|null>}
  */
 export function showBackupPasswordPrompt() {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (typeof document === 'undefined') {
       resolve(null);
       return;
@@ -151,7 +151,7 @@ export function showBackupPasswordPrompt() {
     cancelButton.replaceWith(cancelClone);
     acceptButton.replaceWith(acceptClone);
 
-    const finish = (value) => {
+    const finish = value => {
       overlay.classList.remove('active');
       input.value = '';
       input.onkeydown = null;
@@ -159,7 +159,7 @@ export function showBackupPasswordPrompt() {
     };
     cancelClone.addEventListener('click', () => finish(null));
     acceptClone.addEventListener('click', () => finish(input.value));
-    input.onkeydown = (event) => {
+    input.onkeydown = event => {
       if (event.key === 'Enter') {
         event.preventDefault();
         finish(input.value);

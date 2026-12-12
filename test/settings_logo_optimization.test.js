@@ -5,8 +5,11 @@ import { optimizeSvgLogo } from '../src/js/utils/logo.js';
 import { initWizard } from '../src/js/views/wizard.js';
 
 for (const [width, height, expectedWidth, expectedHeight] of [
-  [3840, 3840, 512, 512], [2000, 1000, 512, 256], [1000, 2000, 256, 512],
-  [120, 60, 120, 60], [1, 4096, 1, 512],
+  [3840, 3840, 512, 512],
+  [2000, 1000, 512, 256],
+  [1000, 2000, 256, 512],
+  [120, 60, 120, 60],
+  [1, 4096, 1, 512],
 ]) {
   test(`attachment optimizes ${width}x${height} to PNG at ${expectedWidth}x${expectedHeight}`, async t => {
     const { conversions } = await setup(t, { imageDimensions: { width, height } });
@@ -32,7 +35,10 @@ test('selecting then saving twice reuses the single optimized logo and stores no
 test('save waits for the pending attachment conversion', async t => {
   let release;
   const { get, submit, settings, conversions } = await setup(t, {
-    imageDimensions: () => new Promise(resolve => { release = resolve; }),
+    imageDimensions: () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
   });
   const preparing = get('settings-company-logo').onchange();
   await new Promise(resolve => setImmediate(resolve));
@@ -69,7 +75,12 @@ test('a late failure cannot clear a newer valid logo selection', async t => {
   let release;
   let reads = 0;
   const { get, submit, conversions, settings } = await setup(t, {
-    imageDimensions: () => ++reads === 1 ? new Promise(resolve => { release = resolve; }) : { width: 64, height: 64 },
+    imageDimensions: () =>
+      ++reads === 1
+        ? new Promise(resolve => {
+            release = resolve;
+          })
+        : { width: 64, height: 64 },
   });
   const input = get('settings-company-logo');
   const pending = input.onchange();
@@ -88,7 +99,11 @@ for (const view of ['settings', 'wizard']) {
   test(`${view} prevents a conflicting logo selection while saving and unlocks afterward`, async t => {
     let release;
     const { get, submit, emitNative, reads, settings, conversions } = await setup(t, {
-      includeWizard: view === 'wizard', saveConfig: () => new Promise(resolve => { release = resolve; }),
+      includeWizard: view === 'wizard',
+      saveConfig: () =>
+        new Promise(resolve => {
+          release = resolve;
+        }),
     });
     if (view === 'wizard') await initWizard();
     const input = get(`${view}-company-logo`);
@@ -103,7 +118,11 @@ for (const view of ['settings', 'wizard']) {
       assert.equal(get('settings-company-logo-clear-btn').disabled, true);
       await get('settings-company-logo-clear-btn').onclick();
       await emitNative('tauri://drag-drop', { paths: ['C:\\Temp\\replacement.svg'], position: { x: 300, y: 300 } });
-      await get('settings-company-logo-dropzone').ondrop({ dataTransfer: { files: [new File(['replacement'], 'replacement.svg')] }, preventDefault() {}, stopPropagation() {} });
+      await get('settings-company-logo-dropzone').ondrop({
+        dataTransfer: { files: [new File(['replacement'], 'replacement.svg')] },
+        preventDefault() {},
+        stopPropagation() {},
+      });
       assert.deepEqual(reads, [], 'a drop during saving must not read a replacement');
     }
     release();
@@ -120,7 +139,10 @@ for (const fails of [false, true]) {
   test(`clearing the logo locks editing and saving until deletion ${fails ? 'fails' : 'completes'}`, async t => {
     let release;
     const { get, submit, submitButton, emitNative, reads, settings } = await setup(t, {
-      deleteLogo: () => new Promise((resolve, reject) => { release = () => fails ? reject(new Error('database unavailable')) : resolve(); }),
+      deleteLogo: () =>
+        new Promise((resolve, reject) => {
+          release = () => (fails ? reject(new Error('database unavailable')) : resolve());
+        }),
     });
     const initialConfig = settings.get('company_config');
     const input = get('settings-company-logo');

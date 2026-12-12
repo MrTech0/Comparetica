@@ -27,7 +27,10 @@ test('a native image drop uses its original bytes and does not trigger the hidde
   assert.equal(file.name, 'logo-arrastrado.svg');
   assert.equal(new TextDecoder().decode(await file.arrayBuffer()), 'logo nuevo');
   assert.deepEqual(reads, ['read_dropped_logo_file']);
-  assert.ok(!get('toast-container').children.some(toast => toast.className === 'm3-toast error'), 'the hidden CSV importer must not reject the image');
+  assert.ok(
+    !get('toast-container').children.some(toast => toast.className === 'm3-toast error'),
+    'the hidden CSV importer must not reject the image',
+  );
   assert.match(get('toast-container').children.at(-1).innerText, /PNG/);
   assert.ok(!get('settings-company-logo-dropzone').classList.contains('drag-over'));
   assert.equal(settings.get('company_logo'), previousLogo);
@@ -63,7 +66,11 @@ test('an unsupported HTML drop clears the field', async t => {
 });
 
 test('a native logo read failure clears the field and keeps the saved logo', async t => {
-  const { get, settings, emitNative } = await setup(t, { readLogo: async () => { throw new Error('file unavailable'); } });
+  const { get, settings, emitNative } = await setup(t, {
+    readLogo: async () => {
+      throw new Error('file unavailable');
+    },
+  });
   await emitNative('tauri://drag-drop', nativeDrop);
   assert.equal(get('settings-company-logo').files.length, 0);
   assert.equal(settings.get('company_logo'), previousLogo);
@@ -72,7 +79,12 @@ test('a native logo read failure clears the field and keeps the saved logo', asy
 
 test('a slow native drop cannot replace a newer picker selection', async t => {
   let release;
-  const { get, emitNative } = await setup(t, { readLogo: () => new Promise(resolve => { release = resolve; }) });
+  const { get, emitNative } = await setup(t, {
+    readLogo: () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
+  });
   const pendingDrop = emitNative('tauri://drag-drop', nativeDrop);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(typeof release, 'function', 'the native read must be in progress');

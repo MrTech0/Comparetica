@@ -7,7 +7,7 @@ import {
   toggleAgenteEstado,
   deleteAgente,
   reassignAgenteClientes,
-  checkAgenteSetupStatus
+  checkAgenteSetupStatus,
 } from '../db.js';
 import { showToast, showConfirm } from '../ui.js';
 
@@ -40,8 +40,8 @@ function setupDialogs() {
   if (!openBtn || !dialog || !closeBtn) return;
 
   openBtn.addEventListener('click', () => {
-    document.getElementById('dialog-agent-title').innerText = "Registrar Agente Comercial";
-    document.getElementById('dialog-agent-id').value = "";
+    document.getElementById('dialog-agent-title').innerText = 'Registrar Agente Comercial';
+    document.getElementById('dialog-agent-id').value = '';
     if (form) form.reset();
     dialog.classList.add('active');
   });
@@ -57,7 +57,7 @@ function setupFormSubmit() {
 
   if (!form || !dialog) return;
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
 
     const id = document.getElementById('dialog-agent-id').value;
@@ -66,7 +66,7 @@ function setupFormSubmit() {
     const email = document.getElementById('dialog-agent-email').value.trim() || null;
 
     if (!nombre) {
-      showToast("El nombre del agente comercial es obligatorio.", "error");
+      showToast('El nombre del agente comercial es obligatorio.', 'error');
       return;
     }
 
@@ -74,28 +74,28 @@ function setupFormSubmit() {
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerText = "Guardando...";
+        submitBtn.innerText = 'Guardando...';
       }
 
       if (id) {
         await updateAgente(parseInt(id, 10), nombre, telefono, email);
-        showToast("Agente comercial actualizado correctamente.", "success");
+        showToast('Agente comercial actualizado correctamente.', 'success');
       } else {
         await addAgente(nombre, telefono, email);
-        showToast("Agente comercial registrado correctamente.", "success");
+        showToast('Agente comercial registrado correctamente.', 'success');
       }
 
       dialog.classList.remove('active');
       form.reset();
       await loadAgentsTable();
     } catch (err) {
-      console.error("Error al guardar agente:", err);
-      showToast(`Error al guardar agente: ${err.message || err}`, "error");
+      console.error('Error al guardar agente:', err);
+      showToast(`Error al guardar agente: ${err.message || err}`, 'error');
     } finally {
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.innerText = "Guardar Agente";
+        submitBtn.innerText = 'Guardar Agente';
       }
     }
   });
@@ -112,31 +112,31 @@ function setupReassignForm() {
     dialog.classList.remove('active');
   });
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const oldAgentId = parseInt(document.getElementById('dialog-reassign-old-agent-id').value, 10);
     const targetAgentId = parseInt(document.getElementById('dialog-reassign-target-agent').value, 10);
 
     if (!targetAgentId || isNaN(targetAgentId)) {
-      showToast("Debes seleccionar un agente comercial de destino.", "error");
+      showToast('Debes seleccionar un agente comercial de destino.', 'error');
       return;
     }
 
     if (oldAgentId === targetAgentId) {
-      showToast("El agente de destino no puede ser el mismo agente a eliminar.", "error");
+      showToast('El agente de destino no puede ser el mismo agente a eliminar.', 'error');
       return;
     }
 
     try {
       await reassignAgenteClientes(oldAgentId, targetAgentId);
       await deleteAgente(oldAgentId);
-      showToast("Clientes transferidos y agente eliminado correctamente.", "success");
+      showToast('Clientes transferidos y agente eliminado correctamente.', 'success');
 
       dialog.classList.remove('active');
       await loadAgentsTable();
     } catch (err) {
-      console.error("Error al reasignar y eliminar agente:", err);
-      showToast(`Error al reasignar clientes: ${err.message || err}`, "error");
+      console.error('Error al reasignar y eliminar agente:', err);
+      showToast(`Error al reasignar clientes: ${err.message || err}`, 'error');
     }
   });
 }
@@ -146,7 +146,7 @@ export async function loadAgentsTable() {
     cachedAgents = await getAgentes();
     renderAgentsTable();
   } catch (err) {
-    console.error("Error al cargar la tabla de agentes:", err);
+    console.error('Error al cargar la tabla de agentes:', err);
   }
 }
 
@@ -176,7 +176,7 @@ function renderAgentsTable() {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" style="text-align: center; color: var(--color-outline); padding: 32px 16px;">
-          ${query ? 'No se encontraron agentes que coincidan con la búsqueda.' : 'No hay agentes registrados. Haga clic en \'Nuevo Agente\' para registrar uno.'}
+          ${query ? 'No se encontraron agentes que coincidan con la búsqueda.' : "No hay agentes registrados. Haga clic en 'Nuevo Agente' para registrar uno."}
         </td>
       </tr>
     `;
@@ -186,9 +186,10 @@ function renderAgentsTable() {
   filtered.forEach(agent => {
     const tr = document.createElement('tr');
 
-    const statusChip = agent.activo === 1
-      ? `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #bbf7d0; color: #166534; border: 1px solid #4ade80; font-weight: 600;">Activo</span>`
-      : `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-weight: 600;">Inactivo</span>`;
+    const statusChip =
+      agent.activo === 1
+        ? `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #bbf7d0; color: #166534; border: 1px solid #4ade80; font-weight: 600;">Activo</span>`
+        : `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-weight: 600;">Inactivo</span>`;
 
     const clientCountBadge = `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: var(--color-primary-container); color: var(--color-on-primary-container); font-weight: 700;">${agent.num_clientes || 0}</span>`;
 
@@ -203,9 +204,11 @@ function renderAgentsTable() {
           <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
         </button>
         <button type="button" class="m3-btn-icon toggle-agent-btn" data-id="${agent.id}" data-active="${agent.activo}" title="${agent.activo === 1 ? 'Desactivar Agente' : 'Activar Agente'}">
-          ${agent.activo === 1 
-            ? `<svg viewBox="0 0 24 24" style="color:var(--color-warning);"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>`
-            : `<svg viewBox="0 0 24 24" style="color:var(--color-success);"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`}
+          ${
+            agent.activo === 1
+              ? `<svg viewBox="0 0 24 24" style="color:var(--color-warning);"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>`
+              : `<svg viewBox="0 0 24 24" style="color:var(--color-success);"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`
+          }
         </button>
         <button type="button" class="m3-btn-icon delete-agent-btn" data-id="${agent.id}" data-name="${escapeHtml(agent.nombre)}" title="Eliminar Agente" style="color: var(--color-error);">
           <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
@@ -222,7 +225,7 @@ function renderAgentsTable() {
       const id = parseInt(btn.getAttribute('data-id'), 10);
       const agent = cachedAgents.find(a => a.id === id);
       if (agent) {
-        document.getElementById('dialog-agent-title').innerText = "Editar Agente Comercial";
+        document.getElementById('dialog-agent-title').innerText = 'Editar Agente Comercial';
         document.getElementById('dialog-agent-id').value = agent.id;
         document.getElementById('dialog-agent-name').value = agent.nombre;
         document.getElementById('dialog-agent-phone').value = agent.telefono || '';
@@ -238,20 +241,20 @@ function renderAgentsTable() {
       const id = parseInt(btn.getAttribute('data-id'), 10);
       const active = parseInt(btn.getAttribute('data-active'), 10) === 1;
       const agent = cachedAgents.find(a => a.id === id);
-      
-      const actionText = active ? "desactivar" : "activar";
+
+      const actionText = active ? 'desactivar' : 'activar';
       const confirm = await showConfirm(
         `¿Está seguro de ${actionText} al agente comercial "${agent?.nombre || ''}"?`,
-        `${active ? 'Desactivar' : 'Activar'} Agente`
+        `${active ? 'Desactivar' : 'Activar'} Agente`,
       );
 
       if (confirm) {
         try {
           await toggleAgenteEstado(id, !active);
-          showToast(`Agente ${active ? 'desactivado' : 'activado'} correctamente.`, "success");
+          showToast(`Agente ${active ? 'desactivado' : 'activado'} correctamente.`, 'success');
           await loadAgentsTable();
         } catch (err) {
-          showToast(`Error al cambiar estado: ${err.message || err}`, "error");
+          showToast(`Error al cambiar estado: ${err.message || err}`, 'error');
         }
       }
     });
@@ -265,20 +268,20 @@ function renderAgentsTable() {
 
       const confirmDelete = await showConfirm(
         `¿Está seguro de eliminar al agente comercial "${name}"?`,
-        "Eliminar Agente"
+        'Eliminar Agente',
       );
 
       if (confirmDelete) {
         try {
           await deleteAgente(id);
-          showToast("Agente comercial eliminado correctamente.", "success");
+          showToast('Agente comercial eliminado correctamente.', 'success');
           await loadAgentsTable();
         } catch (err) {
-          if (err.message && err.message.startsWith("TIENE_CLIENTES_ASIGNADOS")) {
-            const count = err.message.split(":")[1] || "varios";
+          if (err.message && err.message.startsWith('TIENE_CLIENTES_ASIGNADOS')) {
+            const count = err.message.split(':')[1] || 'varios';
             openReassignDialog(id, name, count);
           } else {
-            showToast(`Error al eliminar agente: ${err.message || err}`, "error");
+            showToast(`Error al eliminar agente: ${err.message || err}`, 'error');
           }
         }
       }
@@ -299,12 +302,14 @@ function openReassignDialog(oldAgentId, oldAgentName, count) {
   desc.innerHTML = `El agente <strong>${escapeHtml(oldAgentName)}</strong> tiene <strong>${count} clientes</strong> asignados. Para poder eliminarlo, debes seleccionar a qué otro comercial deseas transferir sus clientes:`;
 
   select.innerHTML = '<option value="">-- Seleccionar Agente Comercial de Destino --</option>';
-  cachedAgents.filter(a => a.id !== oldAgentId && a.activo === 1).forEach(a => {
-    const opt = document.createElement('option');
-    opt.value = a.id;
-    opt.textContent = a.nombre;
-    select.appendChild(opt);
-  });
+  cachedAgents
+    .filter(a => a.id !== oldAgentId && a.activo === 1)
+    .forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.nombre;
+      select.appendChild(opt);
+    });
 
   dialog.classList.add('active');
 }
@@ -344,7 +349,7 @@ export async function ensureInitialAgentFlow() {
   dialog.classList.add('active');
 
   if (!form.dataset.listenerAdded) {
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
 
       const name = document.getElementById('initial-agent-name').value.trim();
@@ -352,7 +357,7 @@ export async function ensureInitialAgentFlow() {
       const email = document.getElementById('initial-agent-email').value.trim() || null;
 
       if (!name) {
-        showToast("El nombre del comercial principal es obligatorio.", "error");
+        showToast('El nombre del comercial principal es obligatorio.', 'error');
         return;
       }
 
@@ -360,7 +365,7 @@ export async function ensureInitialAgentFlow() {
         const submitBtn = form.querySelector('button[type="submit"]');
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.innerText = "Guardando...";
+          submitBtn.innerText = 'Guardando...';
         }
 
         // 1. Crear el primer agente
@@ -370,17 +375,17 @@ export async function ensureInitialAgentFlow() {
         // 2. Asignar todos los clientes sin agente a este nuevo agente
         await reassignAgenteClientes(null, newAgentId);
 
-        showToast("Agente comercial principal configurado correctamente.", "success");
+        showToast('Agente comercial principal configurado correctamente.', 'success');
         dialog.classList.remove('active');
         form.reset();
       } catch (err) {
-        console.error("Error al configurar agente principal:", err);
-        showToast(`Error al configurar agente principal: ${err.message || err}`, "error");
+        console.error('Error al configurar agente principal:', err);
+        showToast(`Error al configurar agente principal: ${err.message || err}`, 'error');
       } finally {
         const submitBtn = form.querySelector('button[type="submit"]');
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.innerText = "Guardar Comercial Principal y Asignar Clientes";
+          submitBtn.innerText = 'Guardar Comercial Principal y Asignar Clientes';
         }
       }
     });
@@ -431,9 +436,9 @@ function updateClientsSortIndicator() {
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }

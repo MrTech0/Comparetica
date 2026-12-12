@@ -26,8 +26,8 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
         },
         {
           name: 'Error',
-          message: "[Tauri IPC] Comando 'test_command' no disponible en este entorno."
-        }
+          message: "[Tauri IPC] Comando 'test_command' no disponible en este entorno.",
+        },
       );
     });
 
@@ -39,8 +39,8 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
         },
         {
           name: 'Error',
-          message: "[Tauri IPC] Comando 'another_command' no disponible en este entorno."
-        }
+          message: "[Tauri IPC] Comando 'another_command' no disponible en este entorno.",
+        },
       );
     });
 
@@ -55,9 +55,9 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
               calledCmd = cmd;
               calledArgs = args;
               return { success: true, count: 42 };
-            }
-          }
-        }
+            },
+          },
+        },
       };
 
       const result = await invoke('calculate_quote', { tariffId: 'T1' });
@@ -98,9 +98,9 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
               registeredEvent = event;
               registeredHandler = handler;
               return mockUnlisten;
-            }
-          }
-        }
+            },
+          },
+        },
       };
 
       const unlisten = await listen('custom-event', testHandler);
@@ -136,7 +136,7 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
         CLIENTS_UPDATED: 'clients-updated',
         AGENTS_UPDATED: 'agents-updated',
         TARIFFS_UPDATED: 'tariffs-updated',
-        SETTINGS_UPDATED: 'settings-updated'
+        SETTINGS_UPDATED: 'settings-updated',
       });
     });
 
@@ -154,10 +154,10 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
     test('emite un CustomEvent en window con el nombre y payload provistos', () => {
       let dispatchedEvent = null;
       globalThis.window = {
-        dispatchEvent: (event) => {
+        dispatchEvent: event => {
           dispatchedEvent = event;
           return true;
-        }
+        },
       };
 
       const payload = { comparisonId: 'comp-123', total: 45.67 };
@@ -171,10 +171,10 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
     test('emite un CustomEvent con detail = null cuando no se pasa payload', () => {
       let dispatchedEvent = null;
       globalThis.window = {
-        dispatchEvent: (event) => {
+        dispatchEvent: event => {
           dispatchedEvent = event;
           return true;
-        }
+        },
       };
 
       emitAppEvent(APP_EVENTS.SETTINGS_UPDATED);
@@ -214,7 +214,7 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
         removeEventListener: (event, handler) => {
           removedEvent = event;
           removedHandler = handler;
-        }
+        },
       };
 
       const handler = () => {};
@@ -255,7 +255,7 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
       globalThis.window = bus;
 
       const received = [];
-      const handler = (event) => {
+      const handler = event => {
         received.push(event.detail);
       };
 
@@ -313,7 +313,10 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       set className(val) {
         classes.clear();
         if (val) {
-          val.split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+          val
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach(c => classes.add(c));
         }
       },
       get innerText() {
@@ -323,11 +326,11 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
         innerTextVal = String(val);
       },
       classList: {
-        add: (cls) => classes.add(cls),
-        remove: (cls) => classes.delete(cls),
-        contains: (cls) => classes.has(cls)
+        add: cls => classes.add(cls),
+        remove: cls => classes.delete(cls),
+        contains: cls => classes.has(cls),
       },
-      appendChild: (child) => {
+      appendChild: child => {
         children.push(child);
         child.parentNode = el;
         return child;
@@ -346,11 +349,11 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       },
       click: () => {
         const cbs = listeners['click'] || [];
-        cbs.forEach((cb) => cb({ type: 'click', target: el }));
+        cbs.forEach(cb => cb({ type: 'click', target: el }));
       },
       triggerAnimationEnd: () => {
         const cbs = listeners['animationend'] || [];
-        cbs.forEach((cb) => cb({ type: 'animationend', target: el }));
+        cbs.forEach(cb => cb({ type: 'animationend', target: el }));
       },
       cloneNode: () => {
         const clone = createMockElement(tagName, idRegistry);
@@ -359,7 +362,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
         clone.className = el.className;
         return clone;
       },
-      replaceWith: (newEl) => {
+      replaceWith: newEl => {
         el._replacedWith = newEl;
         if (el.id && idRegistry && idRegistry.has(el.id)) {
           idRegistry.set(el.id, newEl);
@@ -371,7 +374,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
             newEl.parentNode = el.parentNode;
           }
         }
-      }
+      },
     };
     return el;
   }
@@ -403,8 +406,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     elements.set('dialog-confirm-accept', btnAccept);
 
     globalThis.document = {
-      getElementById: (id) => elements.get(id) || null,
-      createElement: (tag) => createMockElement(tag, elements)
+      getElementById: id => elements.get(id) || null,
+      createElement: tag => createMockElement(tag, elements),
     };
 
     return { overlay, titleEl, msgEl, btnCancel, btnAccept, elements };
@@ -413,17 +416,20 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
   function setupPasswordDOM() {
     const elements = new Map();
     for (const id of [
-      'dialog-backup-password', 'dialog-backup-password-title',
-      'dialog-backup-password-message', 'dialog-backup-password-input',
-      'dialog-backup-password-cancel', 'dialog-backup-password-accept'
+      'dialog-backup-password',
+      'dialog-backup-password-title',
+      'dialog-backup-password-message',
+      'dialog-backup-password-input',
+      'dialog-backup-password-cancel',
+      'dialog-backup-password-accept',
     ]) {
       const element = createMockElement('div', elements);
       element.id = id;
       elements.set(id, element);
     }
     globalThis.document = {
-      getElementById: (id) => elements.get(id) || null,
-      createElement: (tag) => createMockElement(tag, elements)
+      getElementById: id => elements.get(id) || null,
+      createElement: tag => createMockElement(tag, elements),
     };
     return elements;
   }
@@ -453,7 +459,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('no produce excepciones si document existe pero #toast-container no está presente', () => {
       globalThis.document = {
         getElementById: () => null,
-        createElement: (tag) => createMockElement(tag)
+        createElement: tag => createMockElement(tag),
       };
       assert.doesNotThrow(() => {
         showToast('Notificación sin contenedor', 'warning');
@@ -463,8 +469,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('crea el elemento toast en el contenedor con el tipo por defecto (success) y texto', () => {
       const toastContainer = createMockElement('div');
       globalThis.document = {
-        getElementById: (id) => (id === 'toast-container' ? toastContainer : null),
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => (id === 'toast-container' ? toastContainer : null),
+        createElement: tag => createMockElement(tag),
       };
 
       showToast('Operación exitosa');
@@ -477,8 +483,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('soporta tipos de toast explícitos: error, warning, info', () => {
       const toastContainer = createMockElement('div');
       globalThis.document = {
-        getElementById: (id) => (id === 'toast-container' ? toastContainer : null),
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => (id === 'toast-container' ? toastContainer : null),
+        createElement: tag => createMockElement(tag),
       };
 
       showToast('Fallo grave', 'error');
@@ -491,13 +497,13 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.strictEqual(toastContainer.children[2].className, 'm3-toast info');
     });
 
-    test('programa auto-fadeout a los 4000ms y auto-elimina en animationend', (t) => {
+    test('programa auto-fadeout a los 4000ms y auto-elimina en animationend', t => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
 
       const toastContainer = createMockElement('div');
       globalThis.document = {
-        getElementById: (id) => (id === 'toast-container' ? toastContainer : null),
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => (id === 'toast-container' ? toastContainer : null),
+        createElement: tag => createMockElement(tag),
       };
 
       showToast('Auto remover', 'info');
@@ -524,7 +530,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('no produce excepciones si document existe pero #toast-container no está presente', () => {
       globalThis.document = {
         getElementById: () => null,
-        createElement: (tag) => createMockElement(tag)
+        createElement: tag => createMockElement(tag),
       };
       assert.doesNotThrow(() => {
         showActionToast('Mensaje de acción', []);
@@ -534,13 +540,13 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('crea toast con texto descriptivo y botones de acción en el DOM', () => {
       const toastContainer = createMockElement('div');
       globalThis.document = {
-        getElementById: (id) => (id === 'toast-container' ? toastContainer : null),
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => (id === 'toast-container' ? toastContainer : null),
+        createElement: tag => createMockElement(tag),
       };
 
       showActionToast('Elemento borrado', [
         { text: 'Deshacer', class: 'btn-undo', callback: () => {} },
-        { text: 'Cerrar', callback: () => {} }
+        { text: 'Cerrar', callback: () => {} },
       ]);
 
       assert.strictEqual(toastContainer.children.length, 1);
@@ -563,8 +569,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('ejecuta el callback de acción al hacer clic y aplica clase de fadeout para auto-eliminación', () => {
       const toastContainer = createMockElement('div');
       globalThis.document = {
-        getElementById: (id) => (id === 'toast-container' ? toastContainer : null),
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => (id === 'toast-container' ? toastContainer : null),
+        createElement: tag => createMockElement(tag),
       };
 
       let actionExecuted = false;
@@ -573,8 +579,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
           text: 'Instalar ahora',
           callback: () => {
             actionExecuted = true;
-          }
-        }
+          },
+        },
       ]);
 
       const toast = toastContainer.children[0];
@@ -602,7 +608,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     test('en entorno headless sin document pero con confirm() global disponible, delega en confirm()', async () => {
       delete globalThis.document;
       let requestedMsg = null;
-      globalThis.confirm = (msg) => {
+      globalThis.confirm = msg => {
         requestedMsg = msg;
         return false;
       };
@@ -621,8 +627,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       elements.set('dialog-confirm', createMockElement('div'));
       // Faltan el resto de elementos requeridos (title, message, buttons)
       globalThis.document = {
-        getElementById: (id) => elements.get(id) || null,
-        createElement: (tag) => createMockElement(tag)
+        getElementById: id => elements.get(id) || null,
+        createElement: tag => createMockElement(tag),
       };
 
       let confirmCalled = false;
@@ -748,7 +754,10 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.ok(toastRules.includes('word-break: normal'), '.m3-toast debe especificar word-break: normal');
       assert.ok(toastRules.includes('hyphens: none'), '.m3-toast debe especificar hyphens: none');
       // Verificación de sintaxis válida de 4 argumentos para la función de temporización cubic-bezier
-      assert.ok(toastRules.includes('cubic-bezier(0.2, 0, 0, 1)'), '.m3-toast debe tener una curva bezier válida de 4 argumentos para animarse correctamente');
+      assert.ok(
+        toastRules.includes('cubic-bezier(0.2, 0, 0, 1)'),
+        '.m3-toast debe tener una curva bezier válida de 4 argumentos para animarse correctamente',
+      );
     });
 
     test('#toast-container dispone de ancho responsivo y z-index tipificado mediante tokens', () => {
@@ -759,7 +768,10 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.ok(containerMatch, 'Debe existir la regla #toast-container');
       const containerRules = containerMatch[1];
 
-      assert.ok(containerRules.includes('max-width: min(540px, calc(100vw - 32px))'), '#toast-container debe tener un max-width flexible y amplio');
+      assert.ok(
+        containerRules.includes('max-width: min(540px, calc(100vw - 32px))'),
+        '#toast-container debe tener un max-width flexible y amplio',
+      );
       assert.ok(containerRules.includes('z-index: var(--z-toast);'), '#toast-container debe utilizar var(--z-toast)');
     });
 
@@ -793,7 +805,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       const allZIndexNumbers = [
         ...(compCss.match(/z-index:\s*(\d+)/g) || []),
         ...(mainCss.match(/z-index:\s*(\d+)/g) || []),
-        ...(html.match(/z-index:\s*(\d+)/g) || [])
+        ...(html.match(/z-index:\s*(\d+)/g) || []),
       ].map(str => parseInt(str.replace(/\D/g, ''), 10));
 
       for (const num of allZIndexNumbers) {
@@ -807,7 +819,10 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
       const warningMatch = css.match(/\.m3-toast\.warning\s*\{([^}]+)\}/);
       assert.ok(warningMatch, 'Debe existir la regla .m3-toast.warning');
-      assert.ok(warningMatch[1].includes('border-left-color: var(--color-warning, #f59e0b)'), 'Debe definir el color de advertencia');
+      assert.ok(
+        warningMatch[1].includes('border-left-color: var(--color-warning, #f59e0b)'),
+        'Debe definir el color de advertencia',
+      );
     });
 
     test('.auth-alert no divide palabras a la mitad con overflow-wrap agresivo', () => {
@@ -820,7 +835,10 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
       assert.ok(!alertRules.includes('overflow-wrap: anywhere'), '.auth-alert NO debe tener overflow-wrap: anywhere');
       assert.ok(alertRules.includes('word-break: normal'), '.auth-alert debe especificar word-break: normal');
-      assert.ok(alertRules.includes('overflow-wrap: break-word'), '.auth-alert debe especificar overflow-wrap: break-word');
+      assert.ok(
+        alertRules.includes('overflow-wrap: break-word'),
+        '.auth-alert debe especificar overflow-wrap: break-word',
+      );
       assert.ok(alertRules.includes('hyphens: none'), '.auth-alert debe especificar hyphens: none');
     });
   });

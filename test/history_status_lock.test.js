@@ -9,32 +9,73 @@ const start = Date.parse('2026-10-03T12:00:00.000Z');
 const viewScript = loadViewScript('history.js');
 
 function element(tag = 'div') {
-  const classes = new Set(), queries = new Map();
+  const classes = new Set(),
+    queries = new Map();
   const node = {
-    children: [], style: {}, dataset: {}, value: '', textContent: '', attributes: {}, htmlWrites: [],
-    classList: { add: (...names) => names.forEach(name => classes.add(name)), remove: (...names) => names.forEach(name => classes.delete(name)),
-      contains: name => classes.has(name), toggle(name, force) {
-        const add = force ?? !classes.has(name); if (add) classes.add(name); else classes.delete(name);
-      } },
-    addEventListener(type, fn) { this[`on${type}`] = fn; },
-    setAttribute(name, value) { this.attributes[name] = String(value); },
-    removeAttribute(name) { delete this.attributes[name]; },
-    getAttribute(name) { return this.attributes[name]; },
-    querySelector(selector) { if (!queries.has(selector)) queries.set(selector, element()); return queries.get(selector); },
-    querySelectorAll() { return []; },
-    appendChild(child) { this.children.push(child); },
-    get innerHTML() { return this._html || ''; },
+    children: [],
+    style: {},
+    dataset: {},
+    value: '',
+    textContent: '',
+    attributes: {},
+    htmlWrites: [],
+    classList: {
+      add: (...names) => names.forEach(name => classes.add(name)),
+      remove: (...names) => names.forEach(name => classes.delete(name)),
+      contains: name => classes.has(name),
+      toggle(name, force) {
+        const add = force ?? !classes.has(name);
+        if (add) classes.add(name);
+        else classes.delete(name);
+      },
+    },
+    addEventListener(type, fn) {
+      this[`on${type}`] = fn;
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    removeAttribute(name) {
+      delete this.attributes[name];
+    },
+    getAttribute(name) {
+      return this.attributes[name];
+    },
+    querySelector(selector) {
+      if (!queries.has(selector)) queries.set(selector, element());
+      return queries.get(selector);
+    },
+    querySelectorAll() {
+      return [];
+    },
+    appendChild(child) {
+      this.children.push(child);
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
     set innerHTML(html) {
-      this.htmlWrites.push(html); this._html = html; this.children = []; queries.clear();
+      this.htmlWrites.push(html);
+      this._html = html;
+      this.children = [];
+      queries.clear();
       if (tag !== 'tr') return;
       for (const [kind, values] of [
         ['status', ['Pendiente de aceptación', 'Aceptada', 'Rechazada']],
-        ['contract', ['Pendiente', 'En trámite', 'Firmado y Activado', 'Rechazado por Scoring']]
+        ['contract', ['Pendiente', 'En trámite', 'Firmado y Activado', 'Rechazado por Scoring']],
       ]) {
         const match = html.match(new RegExp(`class="(m3-custom-${kind}-select[^"]*)"`));
-        if (!match) { queries.set(`.m3-custom-${kind}-select`, null); continue; }
-        const select = element(); match[1].split(/\s+/).forEach(name => select.classList.add(name));
-        const options = values.map(value => { const option = element(); option.setAttribute('data-value', value); return option; });
+        if (!match) {
+          queries.set(`.m3-custom-${kind}-select`, null);
+          continue;
+        }
+        const select = element();
+        match[1].split(/\s+/).forEach(name => select.classList.add(name));
+        const options = values.map(value => {
+          const option = element();
+          option.setAttribute('data-value', value);
+          return option;
+        });
         select.querySelectorAll = () => options;
         queries.set(`.m3-custom-${kind}-select`, select);
       }
@@ -44,54 +85,122 @@ function element(tag = 'div') {
         control.disabled = /\sdisabled(?:\s|=|$)/.test(paymentMatch[2]);
         queries.set('.btn-manage-cobro', control);
       } else queries.set('.btn-manage-cobro', null);
-    }
+    },
   };
   return node;
 }
 
 async function mount(t, overrides = {}, updateContract) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start });
-  const record = { id: 1, cliente_nombre: 'Cliente de prueba', cliente_cups: 'ES0031000000000001AB',
-    tipo_energia: 'GAS', fecha: '2026-10-03', estado: 'Pendiente de aceptación', estado_contrato: 'Pendiente',
-    estado_cambiado_en: null, ahorro_luz_anual: 0, ahorro_gas_anual: 100, comision_total: 10, ...overrides };
-  const tbody = element(), nodes = new Map(), changes = [], collectionChanges = [], toasts = [], renewals = [], recomparisons = [];
-  const dialogIds = ['dialog-scoring-rejection', 'dialog-scoring-client', 'dialog-scoring-id', 'dialog-scoring-reason',
-    'btn-close-scoring-dialog-x', 'btn-scoring-save-only', 'btn-scoring-recompare', 'history-kpi-aceptadas', 'history-kpi-pendientes',
-    'dialog-mark-cobro', 'dialog-cobro-id', 'dialog-cobro-client', 'dialog-cobro-amount', 'dialog-cobro-status-badge',
-    'dialog-cobro-date', 'btn-close-cobro-dialog-x', 'form-mark-cobro', 'btn-cobro-mark-pending'];
+  const record = {
+    id: 1,
+    cliente_nombre: 'Cliente de prueba',
+    cliente_cups: 'ES0031000000000001AB',
+    tipo_energia: 'GAS',
+    fecha: '2026-10-03',
+    estado: 'Pendiente de aceptación',
+    estado_contrato: 'Pendiente',
+    estado_cambiado_en: null,
+    ahorro_luz_anual: 0,
+    ahorro_gas_anual: 100,
+    comision_total: 10,
+    ...overrides,
+  };
+  const tbody = element(),
+    nodes = new Map(),
+    changes = [],
+    collectionChanges = [],
+    toasts = [],
+    renewals = [],
+    recomparisons = [];
+  const dialogIds = [
+    'dialog-scoring-rejection',
+    'dialog-scoring-client',
+    'dialog-scoring-id',
+    'dialog-scoring-reason',
+    'btn-close-scoring-dialog-x',
+    'btn-scoring-save-only',
+    'btn-scoring-recompare',
+    'history-kpi-aceptadas',
+    'history-kpi-pendientes',
+    'dialog-mark-cobro',
+    'dialog-cobro-id',
+    'dialog-cobro-client',
+    'dialog-cobro-amount',
+    'dialog-cobro-status-badge',
+    'dialog-cobro-date',
+    'btn-close-cobro-dialog-x',
+    'form-mark-cobro',
+    'btn-cobro-mark-pending',
+  ];
   for (const id of dialogIds) nodes.set(id, element());
   const browser = vm.createContext({
-    document: { getElementById: id => nodes.get(id) || null, createElement: element, addEventListener() {},
-      querySelector: selector => selector === '#table-history tbody' ? tbody : null,
-      querySelectorAll: () => tbody.children.flatMap(row => ['status', 'contract'].map(kind => row.querySelector(`.m3-custom-${kind}-select`)).filter(Boolean)) },
-    window: { _historyScrollListenerAdded: true }, Date, setTimeout, clearTimeout, console: { error() {} },
-    getComparisonStatusLock, canManageCommissionCollection,
-    APP_EVENTS: { COMPARISON_SAVED: 'saved' }, onAppEvent: () => () => {},
+    document: {
+      getElementById: id => nodes.get(id) || null,
+      createElement: element,
+      addEventListener() {},
+      querySelector: selector => (selector === '#table-history tbody' ? tbody : null),
+      querySelectorAll: () =>
+        tbody.children.flatMap(row =>
+          ['status', 'contract'].map(kind => row.querySelector(`.m3-custom-${kind}-select`)).filter(Boolean),
+        ),
+    },
+    window: { _historyScrollListenerAdded: true },
+    Date,
+    setTimeout,
+    clearTimeout,
+    console: { error() {} },
+    getComparisonStatusLock,
+    canManageCommissionCollection,
+    APP_EVENTS: { COMPARISON_SAVED: 'saved' },
+    onAppEvent: () => () => {},
     getComparativas: async () => [structuredClone(record)],
     updateComparativaEstado: async (id, value) => {
-      changes.push({ id, value }); record.estado = value;
+      changes.push({ id, value });
+      record.estado = value;
       record.estado_cambiado_en = value === 'Pendiente de aceptación' ? null : new Date().toISOString();
     },
     updateComparativaContrato: async (id, value, reason) => {
       if (updateContract) await updateContract(id, value);
-      record.estado_contrato = value; record.motivo_rechazo_scoring = reason;
+      record.estado_contrato = value;
+      record.motivo_rechazo_scoring = reason;
     },
     updateComparativaCobro: async (id, value, date) => {
-      collectionChanges.push({ id, value, date }); record.estado_cobro = value; record.fecha_cobro = date;
+      collectionChanges.push({ id, value, date });
+      record.estado_cobro = value;
+      record.fecha_cobro = date;
     },
     openNewRenewalDialogFromHistory: (data, callbacks) => renewals.push(callbacks),
     relaunchComparisonForScoring: async data => recomparisons.push(data.id),
-    showToast: (message, type) => toasts.push({ message, type })
+    showToast: (message, type) => toasts.push({ message, type }),
   });
   viewScript.runInContext(browser);
   await browser.initHistoryView();
   const row = () => tbody.children[0];
   const select = kind => row().querySelector(`.m3-custom-${kind}-select`);
   const event = { preventDefault() {}, stopPropagation() {} };
-  const choose = (kind, value, target = select(kind)) => target.querySelectorAll('.status-select-option')
-    .find(option => option.getAttribute('data-value') === value).onclick(event);
-  return { browser, record, changes, collectionChanges, toasts, renewals, recomparisons, nodes, tbody, row, select, choose, event,
-    locked: () => select('status').classList.contains('disabled'), reload: () => browser.initHistoryView() };
+  const choose = (kind, value, target = select(kind)) =>
+    target
+      .querySelectorAll('.status-select-option')
+      .find(option => option.getAttribute('data-value') === value)
+      .onclick(event);
+  return {
+    browser,
+    record,
+    changes,
+    collectionChanges,
+    toasts,
+    renewals,
+    recomparisons,
+    nodes,
+    tbody,
+    row,
+    select,
+    choose,
+    event,
+    locked: () => select('status').classList.contains('disabled'),
+    reload: () => browser.initHistoryView(),
+  };
 }
 
 for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring']) {
@@ -108,7 +217,8 @@ for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring']) {
 
 test('signing enables commission collection in place and cancelling the renewal disables it again', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
-  const row = f.row(), control = row.querySelector('.btn-manage-cobro');
+  const row = f.row(),
+    control = row.querySelector('.btn-manage-cobro');
   assert.equal(control.disabled, true);
   await f.choose('contract', 'Firmado y Activado');
   assert.equal(f.row(), row);
@@ -132,7 +242,12 @@ test('a stored signed contract permits recording a pending commission', async t 
 });
 
 test('a collected commission stays disabled even with a signed contract and cannot reopen its dialog', async t => {
-  const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado', estado_cobro: 'Cobrado', fecha_cobro: '2026-10-03' });
+  const f = await mount(t, {
+    estado: 'Aceptada',
+    estado_contrato: 'Firmado y Activado',
+    estado_cobro: 'Cobrado',
+    fecha_cobro: '2026-10-03',
+  });
   const control = f.row().querySelector('.btn-manage-cobro');
   assert.equal(control.disabled, true);
   control.onclick();
@@ -162,8 +277,9 @@ test('the collection dialog offers no action to revert a collected commission to
 });
 
 test('a failed signature does not enable commission collection', async t => {
-  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() },
-    async () => { throw new Error('No se pudo guardar'); });
+  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, async () => {
+    throw new Error('No se pudo guardar');
+  });
   const control = f.row().querySelector('.btn-manage-cobro');
   await f.choose('contract', 'Firmado y Activado');
   assert.equal(control.disabled, true);
@@ -217,10 +333,16 @@ test('cancelling a renewal after reloading the signed row restores the editable 
 test('changing an accepted contract to En trámite keeps the row in place without showing a loading placeholder', async t => {
   const f = await mount(t);
   await f.choose('status', 'Aceptada');
-  const row = f.row(), status = f.select('status'), contract = f.select('contract');
+  const row = f.row(),
+    status = f.select('status'),
+    contract = f.select('contract');
   const writesBefore = f.tbody.htmlWrites.length;
   await f.choose('contract', 'En trámite');
-  assert.equal(f.tbody.htmlWrites.length, writesBefore, 'the visible table must not be emptied during a contract change');
+  assert.equal(
+    f.tbody.htmlWrites.length,
+    writesBefore,
+    'the visible table must not be emptied during a contract change',
+  );
   assert.equal(f.row(), row, 'the original row must remain mounted');
   assert.equal(f.select('status'), status);
   assert.equal(f.select('contract'), contract);
@@ -231,20 +353,24 @@ test('changing an accepted contract to En trámite keeps the row in place withou
 });
 
 test('a failed contract save restores its status control in place without restarting the five second deadline', async t => {
-  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() },
-    async () => { throw new Error('No se pudo guardar'); });
+  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, async () => {
+    throw new Error('No se pudo guardar');
+  });
   const row = f.row();
   t.mock.timers.tick(3000);
   await f.choose('contract', 'En trámite');
   assert.equal(f.row(), row);
   assert.equal(f.locked(), false);
-  t.mock.timers.tick(1999); assert.equal(f.locked(), false);
-  t.mock.timers.tick(1); assert.equal(f.locked(), true);
+  t.mock.timers.tick(1999);
+  assert.equal(f.locked(), false);
+  t.mock.timers.tick(1);
+  assert.equal(f.locked(), true);
 });
 
 for (const state of ['Aceptada', 'Rechazada']) {
   test(`${state} remains editable for 4999 ms and locks at 5000 ms, closing its dropdown`, async t => {
-    const f = await mount(t); await f.choose('status', state);
+    const f = await mount(t);
+    await f.choose('status', state);
     assert.equal(f.locked(), false);
     t.mock.timers.tick(4999);
     const select = f.select('status');
@@ -260,14 +386,19 @@ for (const state of ['Aceptada', 'Rechazada']) {
 }
 
 test('reloading history preserves the remaining time instead of restarting the grace period', async t => {
-  const f = await mount(t); await f.choose('status', 'Aceptada');
-  t.mock.timers.tick(3000); await f.reload();
-  t.mock.timers.tick(1999); assert.equal(f.locked(), false);
-  t.mock.timers.tick(1); assert.equal(f.locked(), true);
+  const f = await mount(t);
+  await f.choose('status', 'Aceptada');
+  t.mock.timers.tick(3000);
+  await f.reload();
+  t.mock.timers.tick(1999);
+  assert.equal(f.locked(), false);
+  t.mock.timers.tick(1);
+  assert.equal(f.locked(), true);
 });
 
 test('a queued timer cannot permit a status change after the deadline', async t => {
-  const f = await mount(t); await f.choose('status', 'Aceptada');
+  const f = await mount(t);
+  await f.choose('status', 'Aceptada');
   t.mock.timers.setTime(start + 5000);
   await f.choose('status', 'Rechazada');
   assert.equal(f.record.estado, 'Aceptada');
@@ -277,7 +408,11 @@ test('a queued timer cannot permit a status change after the deadline', async t 
 for (const state of ['Aceptada', 'Rechazada']) {
   for (const contract of ['En trámite', 'Firmado y Activado', 'Rechazado por Scoring']) {
     test(`${contract} immediately locks an existing ${state} record within its grace period`, async t => {
-      const f = await mount(t, { estado: state, estado_cambiado_en: new Date(start).toISOString(), estado_contrato: contract });
+      const f = await mount(t, {
+        estado: state,
+        estado_cambiado_en: new Date(start).toISOString(),
+        estado_contrato: contract,
+      });
       assert.equal(f.locked(), true);
       await f.choose('status', 'Pendiente de aceptación');
       assert.equal(f.record.estado, state);
@@ -288,13 +423,16 @@ for (const state of ['Aceptada', 'Rechazada']) {
 
 test('choosing En trámite blocks acceptance immediately while the contract write is pending', async t => {
   let resolve;
-  const pending = new Promise(done => { resolve = done; });
+  const pending = new Promise(done => {
+    resolve = done;
+  });
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, () => pending);
   const oldStatus = f.select('status');
   const changing = f.choose('contract', 'En trámite');
   assert.equal(f.locked(), true);
   await f.choose('status', 'Rechazada', oldStatus);
-  resolve(); await changing;
+  resolve();
+  await changing;
   assert.equal(f.record.estado, 'Aceptada');
   assert.equal(f.record.estado_contrato, 'En trámite');
   assert.equal(f.changes.length, 0);
@@ -302,11 +440,15 @@ test('choosing En trámite blocks acceptance immediately while the contract writ
 
 test('cancelling the renewal after signing keeps acceptance locked when the contract returns to En trámite', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
-  const row = f.row(), contract = f.select('contract');
+  const row = f.row(),
+    contract = f.select('contract');
   await f.choose('contract', 'Firmado y Activado');
   assert.equal(f.locked(), true);
   assert.equal(f.row(), row);
-  assert.equal(contract.querySelector('.status-select-trigger').querySelector('.status-select-arrow').style.display, 'none');
+  assert.equal(
+    contract.querySelector('.status-select-trigger').querySelector('.status-select-arrow').style.display,
+    'none',
+  );
   contract.querySelector('.status-select-trigger').onclick(f.event);
   assert.equal(contract.classList.contains('open'), false);
   await f.choose('contract', 'Pendiente');
@@ -316,7 +458,10 @@ test('cancelling the renewal after signing keeps acceptance locked when the cont
   assert.equal(f.locked(), true);
   assert.equal(f.row(), row);
   assert.equal(contract.querySelector('.status-select-trigger').querySelector('span').textContent, 'En trámite');
-  assert.equal(contract.querySelector('.status-select-trigger').querySelector('.status-select-arrow').style.display, '');
+  assert.equal(
+    contract.querySelector('.status-select-trigger').querySelector('.status-select-arrow').style.display,
+    '',
+  );
 });
 
 for (const action of ['btn-scoring-save-only', 'btn-scoring-recompare']) {
@@ -334,8 +479,9 @@ for (const action of ['btn-scoring-save-only', 'btn-scoring-recompare']) {
 }
 
 test('a failed contract change keeps acceptance editable for the remaining grace period', async t => {
-  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() },
-    async () => { throw new Error('No se pudo guardar'); });
+  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, async () => {
+    throw new Error('No se pudo guardar');
+  });
   await f.choose('contract', 'En trámite');
   assert.equal(f.locked(), false);
   await f.choose('status', 'Rechazada');
@@ -345,18 +491,24 @@ test('a failed contract change keeps acceptance editable for the remaining grace
 
 test('filtering during a pending contract write cannot unlock acceptance', async t => {
   let resolve;
-  const pending = new Promise(done => { resolve = done; });
+  const pending = new Promise(done => {
+    resolve = done;
+  });
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, () => pending);
   const changing = f.choose('contract', 'En trámite');
   f.browser.applyHistoryFilter();
   const row = f.row();
   assert.equal(f.locked(), true);
   await f.choose('status', 'Rechazada');
-  resolve(); await changing;
+  resolve();
+  await changing;
   assert.equal(f.record.estado, 'Aceptada');
   assert.equal(f.changes.length, 0);
   assert.equal(f.row(), row);
-  assert.equal(f.select('contract').querySelector('.status-select-trigger').querySelector('span').textContent, 'En trámite');
+  assert.equal(
+    f.select('contract').querySelector('.status-select-trigger').querySelector('span').textContent,
+    'En trámite',
+  );
 });
 
 test('saving scoring rejection updates commission totals while keeping the original row mounted', async t => {
@@ -373,7 +525,9 @@ test('a changed contract leaves the active Pending filter immediately without a 
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
   for (const id of ['th-history-contract', 'dropdown-history-contract-filter']) f.nodes.set(id, element());
   const items = ['ALL', 'Pendiente', 'En trámite'].map(value => {
-    const item = element(); item.setAttribute('data-contract', value); return item;
+    const item = element();
+    item.setAttribute('data-contract', value);
+    return item;
   });
   f.nodes.get('dropdown-history-contract-filter').querySelectorAll = () => items;
   f.browser.setupHistoryContractFilterDropdown();
@@ -390,14 +544,17 @@ test('a changed contract leaves the active Pending filter immediately without a 
 
 test('saving scoring rejection locks acceptance while its write is pending', async t => {
   let resolve;
-  const pending = new Promise(done => { resolve = done; });
+  const pending = new Promise(done => {
+    resolve = done;
+  });
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, () => pending);
   await f.choose('contract', 'Rechazado por Scoring');
   const saving = f.nodes.get('btn-scoring-save-only').onclick(f.event);
   assert.equal(f.locked(), true);
   assert.equal(f.nodes.get('btn-scoring-recompare').disabled, true);
   await f.choose('status', 'Rechazada');
-  resolve(); await saving;
+  resolve();
+  await saving;
   assert.equal(f.record.estado, 'Aceptada');
   assert.equal(f.record.estado_contrato, 'Rechazado por Scoring');
   assert.equal(f.changes.length, 0);
@@ -414,8 +571,9 @@ test('cancelling scoring rejection leaves the existing state and remaining grace
 });
 
 test('a failed scoring rejection neither locks acceptance early nor starts a recomparison', async t => {
-  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() },
-    async () => { throw new Error('No se pudo guardar'); });
+  const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, async () => {
+    throw new Error('No se pudo guardar');
+  });
   await f.choose('contract', 'Rechazado por Scoring');
   await f.nodes.get('btn-scoring-recompare').onclick(f.event);
   assert.equal(f.record.estado_contrato, 'Pendiente');

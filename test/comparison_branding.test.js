@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  addComparativa, getComparativas, saveCompanyConfig, saveCompanyLogo, deleteCompanyLogo
+  addComparativa,
+  getComparativas,
+  saveCompanyConfig,
+  saveCompanyLogo,
+  deleteCompanyLogo,
 } from '../src/js/db.js';
 
 const logoA = 'data:image/png;base64,bG9nbyBB';
@@ -27,30 +31,59 @@ function setup(t, logo = logoA) {
   let nativeLogo = logo;
   sql.prepare('INSERT INTO ajustes VALUES (?, ?, NULL)').run('company_config', JSON.stringify(originalConfig));
   if (logo) sql.prepare('INSERT INTO ajustes VALUES (?, ?, NULL)').run('company_logo', logo);
-  globalThis.localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, value), removeItem: key => local.delete(key) };
-  globalThis.window = { __TAURI__: { core: { invoke: async (command, { query, params = [], base64Data } = {}) => {
-    if (command === 'get_company_logo') return nativeLogo;
-    if (command === 'delete_company_logo') { nativeLogo = null; return; }
-    if (command === 'save_company_logo') { nativeLogo = base64Data; return; }
-    assert.ok(['db_select', 'db_execute'].includes(command), `unexpected command: ${command}`);
-    if (failPreserving && /UPDATE comparativas/.test(query)) throw new Error('No se puede conservar el historial');
-    const statement = sql.prepare(query);
-    const bindings = Object.fromEntries(params.map((value, index) => [`$${index + 1}`, value]));
-    return command === 'db_select' ? statement.all(bindings) : statement.run(bindings);
-  } } } };
+  globalThis.localStorage = {
+    getItem: key => local.get(key) ?? null,
+    setItem: (key, value) => local.set(key, value),
+    removeItem: key => local.delete(key),
+  };
+  globalThis.window = {
+    __TAURI__: {
+      core: {
+        invoke: async (command, { query, params = [], base64Data } = {}) => {
+          if (command === 'get_company_logo') return nativeLogo;
+          if (command === 'delete_company_logo') {
+            nativeLogo = null;
+            return;
+          }
+          if (command === 'save_company_logo') {
+            nativeLogo = base64Data;
+            return;
+          }
+          assert.ok(['db_select', 'db_execute'].includes(command), `unexpected command: ${command}`);
+          if (failPreserving && /UPDATE comparativas/.test(query))
+            throw new Error('No se puede conservar el historial');
+          const statement = sql.prepare(query);
+          const bindings = Object.fromEntries(params.map((value, index) => [`$${index + 1}`, value]));
+          return command === 'db_select' ? statement.all(bindings) : statement.run(bindings);
+        },
+      },
+    },
+  };
   t.after(() => {
     sql.close();
     for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
     }
   });
-  const data = id => JSON.parse(sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = ?').get(id).datos_cliente_json);
+  const data = id =>
+    JSON.parse(sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = ?').get(id).datos_cliente_json);
   const legacy = (id, input = { currentGasCost: 600, proposedTariffSnapshot: { nombre: 'Tarifa original' } }) => {
-    sql.prepare('INSERT INTO comparativas (id, cliente_nombre, tipo_energia, datos_cliente_json) VALUES (?, ?, ?, ?)')
+    sql
+      .prepare('INSERT INTO comparativas (id, cliente_nombre, tipo_energia, datos_cliente_json) VALUES (?, ?, ?, ?)')
       .run(id, 'Cliente de prueba', 'GAS', JSON.stringify(input));
   };
-  const add = (input = {}) => addComparativa('Cliente de prueba', 'ES0031000000000001AB', 'GAS', input, null, 0, 10, 100, 20);
-  return { sql, data, legacy, add, failPreserving: () => { failPreserving = true; } };
+  const add = (input = {}) =>
+    addComparativa('Cliente de prueba', 'ES0031000000000001AB', 'GAS', input, null, 0, 10, 100, 20);
+  return {
+    sql,
+    data,
+    legacy,
+    add,
+    failPreserving: () => {
+      failPreserving = true;
+    },
+  };
 }
 
 for (const logo of [logoA, null]) {
@@ -80,30 +113,41 @@ test('loading legacy history freezes its available branding once and preserves t
   await saveCompanyLogo(logoB);
   await saveCompanyConfig({ consultora_nombre: 'Consultora nueva' });
   await getComparativas();
-  assert.deepEqual(f.data(1), { currentGasCost: 600, proposedTariffSnapshot: { nombre: 'Tarifa original' },
-    companySnapshot: { config: originalConfig, logo: logoA } });
+  assert.deepEqual(f.data(1), {
+    currentGasCost: 600,
+    proposedTariffSnapshot: { nombre: 'Tarifa original' },
+    companySnapshot: { config: originalConfig, logo: logoA },
+  });
 });
 
 for (const [name, update] of [
   ['removing the logo', () => deleteCompanyLogo()],
   ['replacing the logo', () => saveCompanyLogo(logoB)],
-  ['editing the company', () => saveCompanyConfig({ consultora_nombre: 'Consultora nueva' })]
+  ['editing the company', () => saveCompanyConfig({ consultora_nombre: 'Consultora nueva' })],
 ]) {
   test(`${name} preserves legacy comparisons before modifying settings`, async t => {
-    const f = setup(t); f.legacy(1);
+    const f = setup(t);
+    f.legacy(1);
     await update();
     assert.deepEqual(f.data(1).companySnapshot, { config: originalConfig, logo: logoA });
   });
   test(`${name} is aborted if legacy branding cannot be preserved`, async t => {
-    const f = setup(t); f.legacy(1); f.failPreserving();
+    const f = setup(t);
+    f.legacy(1);
+    f.failPreserving();
     await assert.rejects(update, /conservar el historial/);
     assert.equal(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_logo'").get().valor, logoA);
-    assert.equal(JSON.parse(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_config'").get().valor).consultora_nombre, 'Consultora original');
+    assert.equal(
+      JSON.parse(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_config'").get().valor)
+        .consultora_nombre,
+      'Consultora original',
+    );
   });
 }
 
 test('a legacy comparison made with the default logo never adopts a later custom logo', async t => {
-  const f = setup(t, null); f.legacy(1);
+  const f = setup(t, null);
+  f.legacy(1);
   await saveCompanyLogo(logoB);
   assert.deepEqual(f.data(1).companySnapshot, { config: originalConfig, logo: null });
 });
@@ -111,10 +155,17 @@ test('a legacy comparison made with the default logo never adopts a later custom
 test('legacy preservation skips damaged JSON and leaves existing snapshots intact', async t => {
   const f = setup(t);
   f.sql.prepare('INSERT INTO comparativas (id, datos_cliente_json) VALUES (?, ?)').run(1, '{invalid');
-  const frozen = { companySnapshot: { config: { consultora_nombre: 'Otra consultora' }, logo: null }, currentGasCost: 123 };
-  f.legacy(2, frozen); f.legacy(3);
+  const frozen = {
+    companySnapshot: { config: { consultora_nombre: 'Otra consultora' }, logo: null },
+    currentGasCost: 123,
+  };
+  f.legacy(2, frozen);
+  f.legacy(3);
   await deleteCompanyLogo();
-  assert.equal(f.sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = 1').get().datos_cliente_json, '{invalid');
+  assert.equal(
+    f.sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = 1').get().datos_cliente_json,
+    '{invalid',
+  );
   assert.deepEqual(f.data(2), frozen);
   assert.equal(f.data(3).companySnapshot.logo, logoA);
 });

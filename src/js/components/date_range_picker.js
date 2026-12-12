@@ -104,30 +104,30 @@ export class M3DateRangePicker {
    */
   bindEvents() {
     // Toggle dropdown
-    this.input.addEventListener('click', (e) => {
+    this.input.addEventListener('click', e => {
       e.stopPropagation();
       this.toggleDropdown();
     });
 
     // Prev/Next month
-    this.prevBtn.addEventListener('click', (e) => {
+    this.prevBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.changeMonth(-1);
     });
 
-    this.nextBtn.addEventListener('click', (e) => {
+    this.nextBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.changeMonth(1);
     });
 
     // Clear selection
-    this.clearBtn.addEventListener('click', (e) => {
+    this.clearBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.clear();
     });
 
     // Apply selection
-    this.applyBtn.addEventListener('click', (e) => {
+    this.applyBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.apply();
     });
@@ -136,20 +136,20 @@ export class M3DateRangePicker {
     const monthTriggerBtn = this.dropdown.querySelector('.month-trigger');
     const yearTriggerBtn = this.dropdown.querySelector('.year-trigger');
 
-    monthTriggerBtn.addEventListener('click', (e) => {
+    monthTriggerBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.yearSelectContainer.classList.remove('open');
       this.monthSelectContainer.classList.toggle('open');
     });
 
-    yearTriggerBtn.addEventListener('click', (e) => {
+    yearTriggerBtn.addEventListener('click', e => {
       e.stopPropagation();
       this.monthSelectContainer.classList.remove('open');
       this.yearSelectContainer.classList.toggle('open');
     });
 
     // Prevent closing dropdown when clicking inside it
-    this.dropdown.addEventListener('click', (e) => {
+    this.dropdown.addEventListener('click', e => {
       e.stopPropagation();
     });
 
@@ -240,7 +240,7 @@ export class M3DateRangePicker {
    */
   updateInputText() {
     if (this.startDate && this.endDate) {
-      const format = (d) => {
+      const format = d => {
         const day = String(d.getDate()).padStart(2, '0');
         const month = String(d.getMonth() + 1).padStart(2, '0');
         const year = d.getFullYear();
@@ -259,15 +259,25 @@ export class M3DateRangePicker {
     // Render month custom options list
     this.monthOptions.innerHTML = '';
     const monthNames = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
     ];
     monthNames.forEach((m, idx) => {
       const optEl = document.createElement('div');
       optEl.className = 'm3-calendar-select-option';
       if (idx === this.currentMonth) optEl.classList.add('active');
       optEl.textContent = m;
-      optEl.addEventListener('click', (e) => {
+      optEl.addEventListener('click', e => {
         e.stopPropagation();
         this.currentMonth = idx;
         this.monthSelectContainer.classList.remove('open');
@@ -292,7 +302,7 @@ export class M3DateRangePicker {
       optEl.className = 'm3-calendar-select-option';
       if (y === this.currentYear) optEl.classList.add('active');
       optEl.textContent = y;
-      optEl.addEventListener('click', (e) => {
+      optEl.addEventListener('click', e => {
         e.stopPropagation();
         this.currentYear = y;
         this.yearSelectContainer.classList.remove('open');
@@ -320,7 +330,7 @@ export class M3DateRangePicker {
 
     // Render active days
     const today = new Date();
-    today.setHours(0,0,0,0);
+    today.setHours(0, 0, 0, 0);
 
     for (let day = 1; day <= totalDays; day++) {
       const dayEl = document.createElement('div');
@@ -328,7 +338,7 @@ export class M3DateRangePicker {
       dayEl.textContent = day;
 
       const date = new Date(this.currentYear, this.currentMonth, day);
-      date.setHours(0,0,0,0);
+      date.setHours(0, 0, 0, 0);
 
       // Check states
       const isToday = date.getTime() === today.getTime();
@@ -336,7 +346,11 @@ export class M3DateRangePicker {
 
       const isStart = this.startDate && date.getTime() === this.startDate.getTime();
       const isEnd = this.endDate && date.getTime() === this.endDate.getTime();
-      const inRange = this.startDate && this.endDate && date.getTime() > this.startDate.getTime() && date.getTime() < this.endDate.getTime();
+      const inRange =
+        this.startDate &&
+        this.endDate &&
+        date.getTime() > this.startDate.getTime() &&
+        date.getTime() < this.endDate.getTime();
 
       if (isStart) {
         dayEl.classList.add('active-start');
@@ -350,7 +364,7 @@ export class M3DateRangePicker {
         dayEl.classList.add('in-range');
       }
 
-      dayEl.addEventListener('click', (e) => {
+      dayEl.addEventListener('click', e => {
         e.stopPropagation();
         this.selectDate(date);
       });

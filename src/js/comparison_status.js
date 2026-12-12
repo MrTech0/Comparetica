@@ -1,11 +1,16 @@
 export const COMPARISON_STATUS_GRACE_MS = 5000;
 export const CONTRACT_STATUSES_LOCKING_COMPARISON = Object.freeze([
-  'En trámite', 'Firmado y Activado', 'Rechazado por Scoring'
+  'En trámite',
+  'Firmado y Activado',
+  'Rechazado por Scoring',
 ]);
 
 export function canManageCommissionCollection(comparison) {
-  return comparison.estado === 'Aceptada' && comparison.estado_contrato === 'Firmado y Activado'
-    && comparison.estado_cobro !== 'Cobrado';
+  return (
+    comparison.estado === 'Aceptada' &&
+    comparison.estado_contrato === 'Firmado y Activado' &&
+    comparison.estado_cobro !== 'Cobrado'
+  );
 }
 
 export function getComparisonStatusLock(comparison, now = Date.now()) {

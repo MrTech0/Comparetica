@@ -12,14 +12,14 @@ export async function loadBackupConfig() {
     try {
       const currentDir = await invoke('get_backup_directory');
       if (dirInput) dirInput.value = currentDir;
-      
+
       const currentDays = await invoke('get_backup_retention');
       if (retentionInput) retentionInput.value = currentDays;
     } catch (err) {
-      console.error("Error al cargar la configuración de copias de seguridad:", err);
+      console.error('Error al cargar la configuración de copias de seguridad:', err);
     }
   } else {
-    if (dirInput) dirInput.value = "Modo Navegador (Sin ruta local)";
+    if (dirInput) dirInput.value = 'Modo Navegador (Sin ruta local)';
     if (retentionInput) retentionInput.value = 7;
   }
 }
@@ -38,7 +38,7 @@ export function initBackupView() {
   if (changeDirBtn) {
     changeDirBtn.addEventListener('click', async () => {
       if (typeof window === 'undefined' || !window.__TAURI__) {
-        showToast("Esta acción solo está disponible en modo de escritorio (Tauri).", "info");
+        showToast('Esta acción solo está disponible en modo de escritorio (Tauri).', 'info');
         return;
       }
 
@@ -47,10 +47,10 @@ export function initBackupView() {
         const selectedParent = await invoke('select_backup_directory');
         const savedPath = await invoke('setup_backup_directory', { parentPath: selectedParent });
         if (dirInput) dirInput.value = savedPath;
-        showToast("⚡ Ubicación de copias de seguridad actualizada a Comparetica_backups.", "success");
+        showToast('⚡ Ubicación de copias de seguridad actualizada a Comparetica_backups.', 'success');
       } catch (error) {
-        if (error !== "Cancelado por el usuario") {
-          showToast(`Error al configurar el directorio: ${error}`, "error");
+        if (error !== 'Cancelado por el usuario') {
+          showToast(`Error al configurar el directorio: ${error}`, 'error');
         }
       } finally {
         changeDirBtn.disabled = false;
@@ -62,7 +62,7 @@ export function initBackupView() {
   if (resetDirBtn) {
     resetDirBtn.addEventListener('click', async () => {
       if (typeof window === 'undefined' || !window.__TAURI__) {
-        showToast("Esta acción solo está disponible en modo de escritorio (Tauri).", "info");
+        showToast('Esta acción solo está disponible en modo de escritorio (Tauri).', 'info');
         return;
       }
 
@@ -70,9 +70,12 @@ export function initBackupView() {
         resetDirBtn.disabled = true;
         const savedPath = await invoke('setup_backup_directory', { parentPath: null });
         if (dirInput) dirInput.value = savedPath;
-        showToast("Ubicación de copia automática restablecida a la carpeta Comparetica_backups en la Home del usuario.", "success");
+        showToast(
+          'Ubicación de copia automática restablecida a la carpeta Comparetica_backups en la Home del usuario.',
+          'success',
+        );
       } catch (error) {
-        showToast(`Error al restablecer el directorio: ${error}`, "error");
+        showToast(`Error al restablecer el directorio: ${error}`, 'error');
       } finally {
         resetDirBtn.disabled = false;
       }
@@ -81,18 +84,18 @@ export function initBackupView() {
 
   // Escuchar cambios en los días de retención
   if (retentionInput) {
-    retentionInput.addEventListener('change', async (e) => {
+    retentionInput.addEventListener('change', async e => {
       let days = parseInt(e.target.value, 10);
       if (isNaN(days) || days < 1) {
         days = 7;
         e.target.value = 7;
       }
-      
+
       if (typeof window !== 'undefined' && window.__TAURI__) {
         try {
           await invoke('set_backup_retention', { days });
         } catch (err) {
-          showToast(`Error al guardar los días de retención: ${err}`, "error");
+          showToast(`Error al guardar los días de retención: ${err}`, 'error');
         }
       }
     });
@@ -102,20 +105,23 @@ export function initBackupView() {
   if (exportBtn) {
     exportBtn.addEventListener('click', async () => {
       if (typeof window === 'undefined' || !window.__TAURI__) {
-        showToast("Las copias de seguridad nativas solo están disponibles ejecutando la aplicación de escritorio (Tauri).", "info");
+        showToast(
+          'Las copias de seguridad nativas solo están disponibles ejecutando la aplicación de escritorio (Tauri).',
+          'info',
+        );
         return;
       }
 
       const originalText = exportBtn.innerHTML;
       try {
         exportBtn.disabled = true;
-        exportBtn.innerText = "Exportando...";
+        exportBtn.innerText = 'Exportando...';
 
         const resultPath = await invoke('export_backup');
-        showToast(`Copia de seguridad guardada con éxito en: ${resultPath}`, "success");
+        showToast(`Copia de seguridad guardada con éxito en: ${resultPath}`, 'success');
       } catch (error) {
-        if (error !== "Cancelado por el usuario") {
-          showToast(`Error al exportar la copia de seguridad: ${error}`, "error");
+        if (error !== 'Cancelado por el usuario') {
+          showToast(`Error al exportar la copia de seguridad: ${error}`, 'error');
         }
       } finally {
         exportBtn.disabled = false;
@@ -128,15 +134,18 @@ export function initBackupView() {
   if (importBtn) {
     importBtn.addEventListener('click', async () => {
       if (typeof window === 'undefined' || !window.__TAURI__) {
-        showToast("Las copias de seguridad nativas solo están disponibles ejecutando la aplicación de escritorio (Tauri).", "info");
+        showToast(
+          'Las copias de seguridad nativas solo están disponibles ejecutando la aplicación de escritorio (Tauri).',
+          'info',
+        );
         return;
       }
 
       const confirmRestore = await showConfirm(
-        "¿Estás seguro de que deseas restaurar una copia de seguridad?\n\n" +
-        "Esta acción eliminará de forma permanente TODOS tus datos locales actuales (tarifas, comercializadoras e historial) y los reemplazará por los del archivo de copia de seguridad.\n\n" +
-        "La aplicación se REINICIARÁ automáticamente tras completarse la importación.",
-        "Restaurar Copia de Seguridad"
+        '¿Estás seguro de que deseas restaurar una copia de seguridad?\n\n' +
+          'Esta acción eliminará de forma permanente TODOS tus datos locales actuales (tarifas, comercializadoras e historial) y los reemplazará por los del archivo de copia de seguridad.\n\n' +
+          'La aplicación se REINICIARÁ automáticamente tras completarse la importación.',
+        'Restaurar Copia de Seguridad',
       );
 
       if (!confirmRestore) return;
@@ -147,18 +156,18 @@ export function initBackupView() {
       const originalText = importBtn.innerHTML;
       try {
         importBtn.disabled = true;
-        importBtn.innerText = "Restaurando...";
+        importBtn.innerText = 'Restaurando...';
 
         const msg = await invoke('import_backup', { password });
         localStorage.setItem('first_run_completed', 'true');
-        
-        if (msg === "DEV_MODE") {
-          showToast("Copia de seguridad restaurada. Recargando aplicación...", "success");
+
+        if (msg === 'DEV_MODE') {
+          showToast('Copia de seguridad restaurada. Recargando aplicación...', 'success');
           setTimeout(() => {
             window.location.reload();
           }, 1500);
         } else {
-          showToast(msg, "success");
+          showToast(msg, 'success');
           setTimeout(async () => {
             if (typeof window !== 'undefined' && window.__TAURI__) {
               await invoke('restart_app');
@@ -166,8 +175,8 @@ export function initBackupView() {
           }, 1500);
         }
       } catch (error) {
-        if (error !== "Cancelado por el usuario") {
-          showToast(`Error al importar la copia de seguridad: ${error}`, "error");
+        if (error !== 'Cancelado por el usuario') {
+          showToast(`Error al importar la copia de seguridad: ${error}`, 'error');
         }
       } finally {
         importBtn.disabled = false;

@@ -9,18 +9,32 @@ function element() {
     children: [],
     dataset: {},
     style: {},
-    getClientRects() { return [{ left: 0, top: 0, right: 500, bottom: 500 }]; },
-    getBoundingClientRect() { return this.getClientRects()[0]; },
+    getClientRects() {
+      return [{ left: 0, top: 0, right: 500, bottom: 500 }];
+    },
+    getBoundingClientRect() {
+      return this.getClientRects()[0];
+    },
     classList: {
       add: name => classes.add(name),
       remove: name => classes.delete(name),
-      contains: name => classes.has(name)
+      contains: name => classes.has(name),
     },
-    addEventListener(type, callback) { this[`on${type}`] = callback; },
-    appendChild(child) { this.children.push(child); return child; },
+    addEventListener(type, callback) {
+      this[`on${type}`] = callback;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
     remove() {},
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(value) { this._html = value; this.children = []; }
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
   };
 }
 
@@ -28,7 +42,7 @@ test('CSV drop and file selection preserve encoding, multiline records and rejec
   const original = {
     document: globalThis.document,
     window: globalThis.window,
-    FileReader: globalThis.FileReader
+    FileReader: globalThis.FileReader,
   };
   const utf8 = fs.readFileSync(new URL('fixtures/clientes-utf8.csv', import.meta.url));
   const windows1252 = fs.readFileSync(new URL('fixtures/clientes-windows1252.csv', import.meta.url));
@@ -47,10 +61,10 @@ test('CSV drop and file selection preserve encoding, multiline records and rejec
         invoke: async command => {
           assert.equal(command, 'read_text_file');
           return Array.from(droppedBytes);
-        }
+        },
       },
-      event: { listen: async (name, callback) => nativeEvents.set(name, callback) }
-    }
+      event: { listen: async (name, callback) => nativeEvents.set(name, callback) },
+    },
   };
   globalThis.FileReader = class {
     readAsArrayBuffer(file) {
@@ -112,7 +126,10 @@ test('CSV drop and file selection preserve encoding, multiline records and rejec
     await drop();
     assert.ok(!get('csv-step-1').classList.contains('hidden'), 'an invalid CSV must not reach the preview');
     assert.ok(get('csv-step-2').classList.contains('hidden'));
-    assert.ok(!get('dialog-csv-encoding').classList.contains('active'), 'invalid quoting must not be treated as an encoding problem');
+    assert.ok(
+      !get('dialog-csv-encoding').classList.contains('active'),
+      'invalid quoting must not be treated as an encoding problem',
+    );
     assert.match(get('toast-container').children.at(-1)?.innerText || '', /comillas sin cerrar/);
 
     droppedBytes = utf8;

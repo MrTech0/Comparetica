@@ -1,7 +1,15 @@
 /* src/js/views/calculator_view.js */
 
 import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../calculator.js';
-import { getTarifasLuz, getTarifasGas, addComparativa, getClientes, getComparativas, getPuntosSuministroByCliente, getCompanySnapshot } from '../db.js';
+import {
+  getTarifasLuz,
+  getTarifasGas,
+  addComparativa,
+  getClientes,
+  getComparativas,
+  getPuntosSuministroByCliente,
+  getCompanySnapshot,
+} from '../db.js';
 import { generatePDFReport } from '../pdf.js';
 import { showToast } from '../ui.js';
 import { emitAppEvent, APP_EVENTS } from '../events.js';
@@ -17,7 +25,7 @@ let lastComparisonData = {
   bestLightTariff: null,
   bestGasTariff: null,
   currentLightCost: 0,
-  currentGasCost: 0
+  currentGasCost: 0,
 };
 
 let bypassTariffCheck = false;
@@ -117,17 +125,25 @@ function renderCalculatorSupplyOptions(preferredCups = '', allowAutomaticSelecti
   const energy = document.getElementById('calc-energy-type').value;
   const cups = document.getElementById('calc-client-cups');
   const points = context.points.filter(point => point.tipo_energia === energy);
-  const selected = points.find(point => point.cups === preferredCups)?.cups
-    || (allowAutomaticSelection && points.length === 1 ? points[0].cups : '');
-  setCalculatorOptions(cups, points.map(point => ({
-    value: point.cups,
-    label: point.direccion_alias ? `${point.cups} — ${point.direccion_alias}` : point.cups
-  })), points.length === 1 && selected ? '' : 'Selecciona un CUPS', selected);
+  const selected =
+    points.find(point => point.cups === preferredCups)?.cups ||
+    (allowAutomaticSelection && points.length === 1 ? points[0].cups : '');
+  setCalculatorOptions(
+    cups,
+    points.map(point => ({
+      value: point.cups,
+      label: point.direccion_alias ? `${point.cups} — ${point.direccion_alias}` : point.cups,
+    })),
+    points.length === 1 && selected ? '' : 'Selecciona un CUPS',
+    selected,
+  );
   cups.disabled = points.length === 0 || (points.length === 1 && Boolean(selected));
   cups.title = selected;
-  setCalculatorSupplyHelp(points.length === 1
-    ? 'CUPS del único punto de suministro registrado de este tipo.'
-    : 'Selecciona el punto de suministro que quieres comparar.');
+  setCalculatorSupplyHelp(
+    points.length === 1
+      ? 'CUPS del único punto de suministro registrado de este tipo.'
+      : 'Selecciona el punto de suministro que quieres comparar.',
+  );
 }
 
 async function selectCalculatorClient(client, preferredSupply = null) {
@@ -139,28 +155,53 @@ async function selectCalculatorClient(client, preferredSupply = null) {
   try {
     const points = await getPuntosSuministroByCliente(client.id);
     if (calculatorSupplyContext !== context) return false;
-    context.points = points.map(point => ({
-      ...point, cups: normalizeCups(point.cups), tipo_energia: String(point.tipo_energia || '').trim().toUpperCase()
-    })).filter(point => point.cups && ['LUZ', 'GAS'].includes(point.tipo_energia));
+    context.points = points
+      .map(point => ({
+        ...point,
+        cups: normalizeCups(point.cups),
+        tipo_energia: String(point.tipo_energia || '')
+          .trim()
+          .toUpperCase(),
+      }))
+      .filter(point => point.cups && ['LUZ', 'GAS'].includes(point.tipo_energia));
     context.ready = true;
     const types = ['LUZ', 'GAS'].filter(type => context.points.some(point => point.tipo_energia === type));
     if (types.length === 0) {
-      setCalculatorSupplyHelp('Este cliente no tiene puntos de suministro registrados. Añádelos en su ficha de Clientes.');
+      setCalculatorSupplyHelp(
+        'Este cliente no tiene puntos de suministro registrados. Añádelos en su ficha de Clientes.',
+      );
       showToast('Añade los puntos de suministro en la ficha del cliente antes de comparar.', 'warning');
       return false;
     }
     const preferredCups = normalizeCups(preferredSupply?.cups);
-    const preferredPoint = preferredCups ? context.points.find(point => point.cups === preferredCups
-      && point.tipo_energia === String(preferredSupply.tipo_energia || '').toUpperCase()) : null;
+    const preferredPoint = preferredCups
+      ? context.points.find(
+          point =>
+            point.cups === preferredCups &&
+            point.tipo_energia === String(preferredSupply.tipo_energia || '').toUpperCase(),
+        )
+      : null;
     const energy = document.getElementById('calc-energy-type');
-    setCalculatorOptions(energy, types.map(type => ({ value: type, label: type === 'LUZ' ? 'Luz' : 'Gas' })), '',
-      preferredPoint?.tipo_energia || types[0]);
-    setEnergySelectLocked(types.length === 1, types.length === 1 ? 'El cliente solo tiene suministros de este tipo.' : '');
+    setCalculatorOptions(
+      energy,
+      types.map(type => ({ value: type, label: type === 'LUZ' ? 'Luz' : 'Gas' })),
+      '',
+      preferredPoint?.tipo_energia || types[0],
+    );
+    setEnergySelectLocked(
+      types.length === 1,
+      types.length === 1 ? 'El cliente solo tiene suministros de este tipo.' : '',
+    );
     energy.dispatchEvent(new Event('change'));
     renderCalculatorSupplyOptions(preferredPoint?.cups || '', !preferredCups || Boolean(preferredPoint));
     if (preferredCups && !preferredPoint) {
-      setCalculatorSupplyHelp('El CUPS de origen ya no está registrado para este cliente y tipo. Revisa su ficha o elige otro punto.');
-      showToast('El CUPS de origen no está registrado para este cliente y tipo de suministro. Revisa su ficha.', 'warning');
+      setCalculatorSupplyHelp(
+        'El CUPS de origen ya no está registrado para este cliente y tipo. Revisa su ficha o elige otro punto.',
+      );
+      showToast(
+        'El CUPS de origen no está registrado para este cliente y tipo de suministro. Revisa su ficha.',
+        'warning',
+      );
       return false;
     }
     return true;
@@ -182,12 +223,20 @@ function setupCalculatorClientSelection() {
   const renderSuggestions = async () => {
     const query = name.value.trim().toLocaleLowerCase('es');
     const request = ++calculatorSuggestionRequest;
-    if (!query) { closeCalculatorSuggestions(); return; }
+    if (!query) {
+      closeCalculatorSuggestions();
+      return;
+    }
     try {
       const clients = await getClientes({ soloActivos: true });
       if (request !== calculatorSuggestionRequest) return;
-      const matches = clients.filter(client => [client.nombre_empresa, client.cif]
-        .some(value => String(value || '').toLocaleLowerCase('es').includes(query)));
+      const matches = clients.filter(client =>
+        [client.nombre_empresa, client.cif].some(value =>
+          String(value || '')
+            .toLocaleLowerCase('es')
+            .includes(query),
+        ),
+      );
       list.innerHTML = '';
       activeIndex = -1;
       name.removeAttribute('aria-activedescendant');
@@ -235,8 +284,12 @@ function setupCalculatorClientSelection() {
       closeCalculatorSuggestions();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      activeIndex = event.key === 'ArrowDown' ? (activeIndex + 1) % items.length
-        : (activeIndex <= 0 ? items.length - 1 : activeIndex - 1);
+      activeIndex =
+        event.key === 'ArrowDown'
+          ? (activeIndex + 1) % items.length
+          : activeIndex <= 0
+            ? items.length - 1
+            : activeIndex - 1;
       items.forEach((item, index) => {
         item.classList.toggle('selected', index === activeIndex);
         item.setAttribute('aria-selected', String(index === activeIndex));
@@ -270,7 +323,6 @@ export function setEnergySelectLocked(locked, reason = '') {
   if (!energySelect) return;
   energySelect.disabled = locked;
   energySelect.title = locked ? reason : '';
-
 }
 
 // --- Control del Tipo de Suministro ---
@@ -279,9 +331,9 @@ function setupEnergyTypeToggle() {
   const lightBlock = document.getElementById('calc-light-block');
   const gasBlock = document.getElementById('calc-gas-block');
 
-  energyTypeSelect.addEventListener('change', (e) => {
+  energyTypeSelect.addEventListener('change', e => {
     const value = e.target.value;
-    
+
     // Configurar Inputs obligatorios/visibilidad
     if (value === 'LUZ') {
       lightBlock.style.display = 'block';
@@ -333,8 +385,13 @@ function setupLightTariffTypeToggle() {
 
       // Set required attribute on extra inputs if 3.0TD
       const extraInputs = [
-        'calc-light-p3-pot', 'calc-light-p4-pot', 'calc-light-p5-pot', 'calc-light-p6-pot',
-        'calc-light-p4-cons', 'calc-light-p5-cons', 'calc-light-p6-cons'
+        'calc-light-p3-pot',
+        'calc-light-p4-pot',
+        'calc-light-p5-pot',
+        'calc-light-p6-pot',
+        'calc-light-p4-cons',
+        'calc-light-p5-cons',
+        'calc-light-p6-cons',
       ];
       extraInputs.forEach(id => {
         const el = document.getElementById(id);
@@ -343,7 +400,7 @@ function setupLightTariffTypeToggle() {
             el.setAttribute('required', 'required');
           } else {
             el.removeAttribute('required');
-            el.value = "";
+            el.value = '';
           }
         }
       });
@@ -358,7 +415,18 @@ function setInputsRequired(container, isRequired) {
     input.setAttribute('data-req', '');
     if (isRequired) {
       // Si el elemento es un campo condicional de 3.0TD, solo hacerlo requerido si el tipo es 3.0TD
-      if (input.id.includes('30td') || ['calc-light-p3-pot', 'calc-light-p4-pot', 'calc-light-p5-pot', 'calc-light-p6-pot', 'calc-light-p4-cons', 'calc-light-p5-cons', 'calc-light-p6-cons'].includes(input.id)) {
+      if (
+        input.id.includes('30td') ||
+        [
+          'calc-light-p3-pot',
+          'calc-light-p4-pot',
+          'calc-light-p5-pot',
+          'calc-light-p6-pot',
+          'calc-light-p4-cons',
+          'calc-light-p5-cons',
+          'calc-light-p6-cons',
+        ].includes(input.id)
+      ) {
         const is30td = document.getElementById('calc-light-tariff-type').value === '3.0TD';
         if (is30td) {
           input.setAttribute('required', 'required');
@@ -377,31 +445,34 @@ function setInputsRequired(container, isRequired) {
 // --- Submit del Formulario y Procesamiento de Resultados ---
 function setupCalcFormSubmit() {
   const form = document.getElementById('calc-form');
-  
-  form.addEventListener('submit', async (e) => {
+
+  form.addEventListener('submit', async e => {
     e.preventDefault();
 
     const consentCheckbox = document.getElementById('calc-client-consent');
     if (consentCheckbox && !consentCheckbox.checked) {
-      showToast("Debe confirmar que dispone del consentimiento explícito del cliente para poder continuar.", "warning");
+      showToast('Debe confirmar que dispone del consentimiento explícito del cliente para poder continuar.', 'warning');
       return;
     }
 
     const clientNameInput = document.getElementById('calc-client-name');
-    const clientName = clientNameInput ? clientNameInput.value.trim() : "";
+    const clientName = clientNameInput ? clientNameInput.value.trim() : '';
     const context = calculatorSupplyContext;
     const selectionVersion = calculatorSelectionVersion;
     const energyType = document.getElementById('calc-energy-type').value;
     const clientCups = normalizeCups(document.getElementById('calc-client-cups')?.value);
-    const selectionIsCurrent = () => context === calculatorSupplyContext && selectionVersion === calculatorSelectionVersion
-      && clientName === clientNameInput.value.trim()
-      && energyType === document.getElementById('calc-energy-type').value
-      && clientCups === normalizeCups(document.getElementById('calc-client-cups').value);
-    
+    const selectionIsCurrent = () =>
+      context === calculatorSupplyContext &&
+      selectionVersion === calculatorSelectionVersion &&
+      clientName === clientNameInput.value.trim() &&
+      energyType === document.getElementById('calc-energy-type').value &&
+      clientCups === normalizeCups(document.getElementById('calc-client-cups').value);
+
     // Verificar si el cliente existe en base de datos y su estado
     const clients = await getClientes();
     if (!selectionIsCurrent()) return;
-    const matchedClient = context ? clients.find(c => c.id === context.client.id)
+    const matchedClient = context
+      ? clients.find(c => c.id === context.client.id)
       : clients.find(c => c.nombre_empresa.toLowerCase() === clientName.toLowerCase());
 
     if (!matchedClient) {
@@ -414,12 +485,18 @@ function setupCalcFormSubmit() {
     }
 
     if (matchedClient.estado === 'bloqueado') {
-      showToast("El cliente seleccionado se encuentra bloqueado conforme a la LOPD/RGPD y no puede recibir ofertas ni comparativas.", "error");
+      showToast(
+        'El cliente seleccionado se encuentra bloqueado conforme a la LOPD/RGPD y no puede recibir ofertas ni comparativas.',
+        'error',
+      );
       return;
     }
 
     if (matchedClient.estado === 'inactivo') {
-      showToast("El cliente seleccionado está inactivo. Debe reactivarlo en la sección de Clientes antes de generar una nueva comparativa.", "warning");
+      showToast(
+        'El cliente seleccionado está inactivo. Debe reactivarlo en la sección de Clientes antes de generar una nueva comparativa.',
+        'warning',
+      );
       return;
     }
 
@@ -437,31 +514,43 @@ function setupCalcFormSubmit() {
       return;
     }
     if (!selectionIsCurrent()) return;
-    if (!registeredPoints.some(point => normalizeCups(point.cups) === clientCups
-      && String(point.tipo_energia || '').trim().toUpperCase() === energyType)) {
-      showToast('Selecciona un CUPS registrado para este cliente y tipo de suministro. Si su ficha ha cambiado, vuelve a seleccionar el cliente.', 'warning');
+    if (
+      !registeredPoints.some(
+        point =>
+          normalizeCups(point.cups) === clientCups &&
+          String(point.tipo_energia || '')
+            .trim()
+            .toUpperCase() === energyType,
+      )
+    ) {
+      showToast(
+        'Selecciona un CUPS registrado para este cliente y tipo de suministro. Si su ficha ha cambiado, vuelve a seleccionar el cliente.',
+        'warning',
+      );
       document.getElementById('calc-client-cups').focus();
       return;
     }
 
     if (!bypassTariffCheck) {
-      const lightTariffs = (energyType === 'LUZ' || energyType === 'DUAL') ? await getTarifasLuz() : [];
-      const gasTariffs = (energyType === 'GAS' || energyType === 'DUAL') ? await getTarifasGas() : [];
+      const lightTariffs = energyType === 'LUZ' || energyType === 'DUAL' ? await getTarifasLuz() : [];
+      const gasTariffs = energyType === 'GAS' || energyType === 'DUAL' ? await getTarifasGas() : [];
       if (!selectionIsCurrent()) return;
 
       const missingLuz = (energyType === 'LUZ' || energyType === 'DUAL') && lightTariffs.length === 0;
       const missingGas = (energyType === 'GAS' || energyType === 'DUAL') && gasTariffs.length === 0;
 
       if (missingLuz || missingGas) {
-        let msg = "";
+        let msg = '';
         if (missingLuz && missingGas) {
-          msg = "No tiene dada de alta ninguna tarifa de Luz ni de Gas en la base de datos para poder realizar la comparativa.";
+          msg =
+            'No tiene dada de alta ninguna tarifa de Luz ni de Gas en la base de datos para poder realizar la comparativa.';
         } else if (missingLuz) {
-          msg = "No tiene dada de alta ninguna tarifa de Luz en la base de datos para poder realizar la comparativa.";
+          msg = 'No tiene dada de alta ninguna tarifa de Luz en la base de datos para poder realizar la comparativa.';
         } else if (missingGas) {
-          msg = "No tiene dada de alta ninguna tarifa de Gas en la base de datos para poder realizar la comparativa.";
+          msg = 'No tiene dada de alta ninguna tarifa de Gas en la base de datos para poder realizar la comparativa.';
         }
-        msg += "\n\n¿Desea omitir esta alerta y continuar para calcular únicamente el gasto actual del cliente, o ir a registrarlas en la pestaña de 'Tarifas Luz'?";
+        msg +=
+          "\n\n¿Desea omitir esta alerta y continuar para calcular únicamente el gasto actual del cliente, o ir a registrarlas en la pestaña de 'Tarifas Luz'?";
 
         const choice = await showNoTariffsAlert(msg);
         if (!selectionIsCurrent()) return;
@@ -484,14 +573,17 @@ function setupCalcFormSubmit() {
     bypassTariffCheck = false;
 
     if (!clientCups) {
-      showToast("Debes indicar el código CUPS del suministro para poder realizar la comparativa.", "error");
+      showToast('Debes indicar el código CUPS del suministro para poder realizar la comparativa.', 'error');
       const cupsInput = document.getElementById('calc-client-cups');
       if (cupsInput) cupsInput.focus();
       return;
     }
 
     if (!isValidSpanishCups(clientCups)) {
-      showToast(`El código CUPS "${clientCups}" no es válido. Debe comenzar por ES y contener 20 o 22 caracteres.`, "error");
+      showToast(
+        `El código CUPS "${clientCups}" no es válido. Debe comenzar por ES y contener 20 o 22 caracteres.`,
+        'error',
+      );
       const cupsInput = document.getElementById('calc-client-cups');
       if (cupsInput) cupsInput.focus();
       return;
@@ -501,7 +593,11 @@ function setupCalcFormSubmit() {
     try {
       companySnapshot = await getCompanySnapshot();
     } catch {
-      if (selectionIsCurrent()) showToast('No se pudieron guardar los datos de la consultora para esta comparativa. Vuelve a intentarlo.', 'error');
+      if (selectionIsCurrent())
+        showToast(
+          'No se pudieron guardar los datos de la consultora para esta comparativa. Vuelve a intentarlo.',
+          'error',
+        );
       return;
     }
     if (!selectionIsCurrent()) return;
@@ -514,10 +610,16 @@ function setupCalcFormSubmit() {
 
     // Obtener campos comunes de luz
     const hasExcedente = document.getElementById('calc-light-has-excedente').checked;
-    const excedenteCons = hasExcedente ? parseFloat(document.getElementById('calc-light-excedente-cons').value || 0) : 0;
-    const excedentePrice = hasExcedente ? parseFloat(document.getElementById('calc-light-excedente-price').value || 0) : 0;
+    const excedenteCons = hasExcedente
+      ? parseFloat(document.getElementById('calc-light-excedente-cons').value || 0)
+      : 0;
+    const excedentePrice = hasExcedente
+      ? parseFloat(document.getElementById('calc-light-excedente-price').value || 0)
+      : 0;
     const bonoSocialPct = 0;
-    const bonoSocialFinanciacion = parseFloat(document.getElementById('calc-light-bono-social-financiacion').value || 0);
+    const bonoSocialFinanciacion = parseFloat(
+      document.getElementById('calc-light-bono-social-financiacion').value || 0,
+    );
 
     // 1. Obtener y parsear inputs de Luz
     let lightInput = null;
@@ -554,7 +656,7 @@ function setupCalcFormSubmit() {
           bonoSocialPct: 0,
           bonoSocialFinanciacion,
           otherConcepts: lightOther,
-          reactivePenalties: lightReactive
+          reactivePenalties: lightReactive,
         };
 
         const currentTariffMock = {
@@ -571,13 +673,19 @@ function setupCalcFormSubmit() {
           energia_p4: parseFloat(document.getElementById('calc-light-p4-ene-price').value || 0),
           energia_p5: parseFloat(document.getElementById('calc-light-p5-ene-price').value || 0),
           energia_p6: parseFloat(document.getElementById('calc-light-p6-ene-price').value || 0),
-          excedente: excedentePrice
+          excedente: excedentePrice,
         };
 
         currentLightBillDetail = calculateLightBill(lightInput, currentTariffMock);
         currentLightAnnual = currentLightBillDetail.annual.total;
 
-        const totalCons = lightInput.p1Cons + lightInput.p2Cons + lightInput.p3Cons + lightInput.p4Cons + lightInput.p5Cons + lightInput.p6Cons;
+        const totalCons =
+          lightInput.p1Cons +
+          lightInput.p2Cons +
+          lightInput.p3Cons +
+          lightInput.p4Cons +
+          lightInput.p5Cons +
+          lightInput.p6Cons;
         clientLightConsumoAnual = totalCons * (365 / lightInput.dias);
       } else {
         lightInput = {
@@ -595,7 +703,7 @@ function setupCalcFormSubmit() {
           bonoSocialPct,
           bonoSocialFinanciacion,
           otherConcepts: lightOther,
-          reactivePenalties: lightReactive
+          reactivePenalties: lightReactive,
         };
 
         const currentTariffMock = {
@@ -605,7 +713,7 @@ function setupCalcFormSubmit() {
           energia_p1: parseFloat(document.getElementById('calc-light-p1-ene-price').value || 0),
           energia_p2: parseFloat(document.getElementById('calc-light-p2-ene-price').value || 0),
           energia_p3: parseFloat(document.getElementById('calc-light-p3-ene-price').value || 0),
-          excedente: excedentePrice
+          excedente: excedentePrice,
         };
 
         currentLightBillDetail = calculateLightBill(lightInput, currentTariffMock);
@@ -629,14 +737,14 @@ function setupCalcFormSubmit() {
         alquiler: parseFloat(document.getElementById('calc-gas-meter').value || 0),
         impuestoHidrocarburos: parseFloat(document.getElementById('calc-gas-tax').value),
         iva: parseFloat(document.getElementById('calc-gas-vat').value),
-        otherConcepts: gasOther
+        otherConcepts: gasOther,
       };
 
       // Tarifa actual de Gas mock
       const currentTariffMock = {
         tipo_tarifa: document.getElementById('calc-gas-tariff-type').value,
         termino_fijo: parseFloat(document.getElementById('calc-gas-fixed-price').value || 0),
-        termino_variable: parseFloat(document.getElementById('calc-gas-var-price').value || 0)
+        termino_variable: parseFloat(document.getElementById('calc-gas-var-price').value || 0),
       };
 
       currentGasBillDetail = calculateGasBill(gasInput, currentTariffMock);
@@ -647,7 +755,8 @@ function setupCalcFormSubmit() {
 
     // Actualizar resumen de gasto actual en pantalla
     const totalCurrentAnnual = currentLightAnnual + currentGasAnnual;
-    document.getElementById('calc-current-annual-cost').innerText = `${totalCurrentAnnual.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+    document.getElementById('calc-current-annual-cost').innerText =
+      `${totalCurrentAnnual.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
     // Inicializar temporales globales
     lastComparisonData = {
@@ -662,7 +771,7 @@ function setupCalcFormSubmit() {
       currentLightCost: currentLightAnnual,
       currentLightCostDetail: currentLightBillDetail,
       currentGasCost: currentGasAnnual,
-      currentGasCostDetail: currentGasBillDetail
+      currentGasCostDetail: currentGasBillDetail,
     };
 
     // 3. Procesar propuestas de Luz
@@ -671,7 +780,7 @@ function setupCalcFormSubmit() {
       const is30td = document.getElementById('calc-light-tariff-type').value === '3.0TD';
       const allLightTariffs = await getTarifasLuz();
       if (!selectionIsCurrent()) return;
-      
+
       // Filtrar propuestas
       const lightTariffs = allLightTariffs.filter(t => (t.tipo_tarifa || '2.0TD') === (is30td ? '3.0TD' : '2.0TD'));
       const lightResults = [];
@@ -686,7 +795,7 @@ function setupCalcFormSubmit() {
         lightResults.push({
           tariff,
           costDetail,
-          ahorro
+          ahorro,
         });
       });
 
@@ -701,7 +810,8 @@ function setupCalcFormSubmit() {
         lastComparisonData.bestLightTariff = lightResults[0];
         renderResultsList('results-light-list', lightResults, 'LUZ');
       } else {
-        document.getElementById('results-light-list').innerHTML = '<p class="text-muted">No hay tarifas de luz de este tipo registradas en la base de datos.</p>';
+        document.getElementById('results-light-list').innerHTML =
+          '<p class="text-muted">No hay tarifas de luz de este tipo registradas en la base de datos.</p>';
       }
     }
 
@@ -724,7 +834,7 @@ function setupCalcFormSubmit() {
         gasResults.push({
           tariff,
           costDetail,
-          ahorro
+          ahorro,
         });
       });
 
@@ -739,13 +849,14 @@ function setupCalcFormSubmit() {
         lastComparisonData.bestGasTariff = gasResults[0];
         renderResultsList('results-gas-list', gasResults, 'GAS');
       } else {
-        document.getElementById('results-gas-list').innerHTML = '<p class="text-muted">No hay tarifas de gas registradas en la base de datos.</p>';
+        document.getElementById('results-gas-list').innerHTML =
+          '<p class="text-muted">No hay tarifas de gas registradas en la base de datos.</p>';
       }
     }
 
     // Mostrar sección de resultados
     document.getElementById('calc-results-wrapper').style.display = 'block';
-    
+
     // Contraer formulario de entrada de datos
     const modifyBtn = document.getElementById('calc-modify-btn');
     const formContainer = document.getElementById('calc-form-container');
@@ -802,7 +913,7 @@ function setupCalcFormReset() {
       bestLightTariff: null,
       bestGasTariff: null,
       currentLightCost: 0,
-      currentGasCost: 0
+      currentGasCost: 0,
     };
 
     bypassTariffCheck = false;
@@ -844,10 +955,10 @@ function renderResultsList(containerId, results, type) {
   results.forEach((item, index) => {
     const isBest = index === 0 && item.ahorro > 0;
     const isLoss = item.ahorro < 0;
-    
+
     const card = document.createElement('div');
     card.className = `m3-card margin-top-md ${isBest ? 'm3-card-elevated' : 'm3-card-outlined'}`;
-    
+
     if (isBest) {
       card.style.borderLeft = '6px solid var(--color-tertiary)';
     } else if (isLoss) {
@@ -869,7 +980,8 @@ function renderResultsList(containerId, results, type) {
     if (isBest) {
       chipHtml = '<span class="m3-chip m3-chip-success">Opción Más Económica</span>';
     } else if (isLoss) {
-      chipHtml = '<span class="m3-chip" style="background-color: var(--color-error-container); color: var(--color-on-error-container); border-color: transparent;">Más Cara</span>';
+      chipHtml =
+        '<span class="m3-chip" style="background-color: var(--color-error-container); color: var(--color-on-error-container); border-color: transparent;">Más Cara</span>';
     }
 
     card.innerHTML = `
@@ -883,18 +995,18 @@ function renderResultsList(containerId, results, type) {
           <h4 style="font-size: 15px; margin-top: 6px; font-weight: 500;">
             Tarifa: ${escapeHtml(item.tariff.nombre)}
             <span class="m3-chip" style="font-size: 9px; height: 18px; padding: 0 6px; vertical-align: middle; margin-left: 6px;">
-              ${type === 'LUZ' ? (item.tariff.tipo_tarifa || '2.0TD') : (item.tariff.tipo_tarifa || 'RL.1')}
+              ${type === 'LUZ' ? item.tariff.tipo_tarifa || '2.0TD' : item.tariff.tipo_tarifa || 'RL.1'}
             </span>
           </h4>
           <p class="text-muted" style="font-size: 12px; margin-top: 4px;">
-            ${type === 'LUZ' 
-              ? (item.tariff.tipo_tarifa === '3.0TD'
-                ? `Precios Pot: P1 ${formatPriceDecimals(item.tariff.potencia_p1/365)}, P2 ${formatPriceDecimals(item.tariff.potencia_p2/365)}, P3 ${formatPriceDecimals((item.tariff.potencia_p3 || 0)/365)}, P4 ${formatPriceDecimals((item.tariff.potencia_p4 || 0)/365)}, P5 ${formatPriceDecimals((item.tariff.potencia_p5 || 0)/365)}, P6 ${formatPriceDecimals((item.tariff.potencia_p6 || 0)/365)} €/kW/día<br>
+            ${
+              type === 'LUZ'
+                ? item.tariff.tipo_tarifa === '3.0TD'
+                  ? `Precios Pot: P1 ${formatPriceDecimals(item.tariff.potencia_p1 / 365)}, P2 ${formatPriceDecimals(item.tariff.potencia_p2 / 365)}, P3 ${formatPriceDecimals((item.tariff.potencia_p3 || 0) / 365)}, P4 ${formatPriceDecimals((item.tariff.potencia_p4 || 0) / 365)}, P5 ${formatPriceDecimals((item.tariff.potencia_p5 || 0) / 365)}, P6 ${formatPriceDecimals((item.tariff.potencia_p6 || 0) / 365)} €/kW/día<br>
                    Precios Ene: P1 ${formatPriceDecimals(item.tariff.energia_p1)}, P2 ${formatPriceDecimals(item.tariff.energia_p2)}, P3 ${formatPriceDecimals(item.tariff.energia_p3)}, P4 ${formatPriceDecimals(item.tariff.energia_p4 || 0)}, P5 ${formatPriceDecimals(item.tariff.energia_p5 || 0)}, P6 ${formatPriceDecimals(item.tariff.energia_p6 || 0)} €/kWh${item.tariff.excedente ? `<br><span class="text-success" style="font-weight: 500;">Excedente: ${formatPriceDecimals(item.tariff.excedente)} €/kWh</span>` : ''}`
-                : `Precios Pot: P1 ${formatPriceDecimals(item.tariff.potencia_p1/365)} €/kW/día, P2 ${formatPriceDecimals(item.tariff.potencia_p2/365)} €/kW/día<br>
+                  : `Precios Pot: P1 ${formatPriceDecimals(item.tariff.potencia_p1 / 365)} €/kW/día, P2 ${formatPriceDecimals(item.tariff.potencia_p2 / 365)} €/kW/día<br>
                    Precios Ene: P1 ${formatPriceDecimals(item.tariff.energia_p1)}, P2 ${formatPriceDecimals(item.tariff.energia_p2)}, P3 ${formatPriceDecimals(item.tariff.energia_p3)} €/kWh${item.tariff.excedente ? `<br><span class="text-success" style="font-weight: 500;">Excedente: ${formatPriceDecimals(item.tariff.excedente)} €/kWh</span>` : ''}`
-                )
-              : `Término Fijo: ${formatPriceDecimals(item.tariff.termino_fijo)} €/mes, Término Variable: ${formatPriceDecimals(item.tariff.termino_variable)} €/kWh`
+                : `Término Fijo: ${formatPriceDecimals(item.tariff.termino_fijo)} €/mes, Término Variable: ${formatPriceDecimals(item.tariff.termino_variable)} €/kWh`
             }
           </p>
         </div>
@@ -961,7 +1073,7 @@ async function saveComparisonToDb(item, type, buttonEl) {
       currentGasCost: lastComparisonData.currentGasCost,
       currentGasCostDetail: lastComparisonData.currentGasCostDetail,
       proposedTariffSnapshot: item.tariff,
-      proposedCostDetail: item.costDetail
+      proposedCostDetail: item.costDetail,
     };
 
     let tarifaLuzId = null;
@@ -973,11 +1085,13 @@ async function saveComparisonToDb(item, type, buttonEl) {
     if (type === 'LUZ') {
       tarifaLuzId = item.tariff?.id || null;
       ahorroLuz = item.ahorro || 0;
-      comisionTotal = item.tariff?.resolvedComision !== undefined ? item.tariff.resolvedComision : (item.tariff?.comision || 0);
+      comisionTotal =
+        item.tariff?.resolvedComision !== undefined ? item.tariff.resolvedComision : item.tariff?.comision || 0;
     } else if (type === 'GAS') {
       tarifaGasId = item.tariff?.id || null;
       ahorroGas = item.ahorro || 0;
-      comisionTotal = item.tariff?.resolvedComision !== undefined ? item.tariff.resolvedComision : (item.tariff?.comision || 0);
+      comisionTotal =
+        item.tariff?.resolvedComision !== undefined ? item.tariff.resolvedComision : item.tariff?.comision || 0;
     } else if (type === 'DUAL') {
       tarifaLuzId = item.tariffLuz?.id || item.lightTariff?.id || item.tariff?.id || null;
       ahorroLuz = item.ahorroLuz || 0;
@@ -995,7 +1109,7 @@ async function saveComparisonToDb(item, type, buttonEl) {
       ahorroLuz,
       tarifaGasId,
       ahorroGas,
-      comisionTotal
+      comisionTotal,
     );
 
     buttonEl.innerHTML = `
@@ -1003,8 +1117,8 @@ async function saveComparisonToDb(item, type, buttonEl) {
       Comparativa Guardada
     `;
     buttonEl.classList.add('m3-btn-tertiary');
-    
-    showToast("Comparativa guardada correctamente en el historial.", "success");
+
+    showToast('Comparativa guardada correctamente en el historial.', 'success');
 
     // Disparar evento para que la vista del historial se actualice
     emitAppEvent(APP_EVENTS.COMPARISON_SAVED);
@@ -1012,8 +1126,8 @@ async function saveComparisonToDb(item, type, buttonEl) {
     buttonEl.disabled = false;
     buttonEl.innerHTML = 'Guardar Comparativa';
     const errMsg = error?.message || (typeof error === 'string' ? error : 'Error al guardar la comparativa');
-    showToast(`Error al guardar la comparativa en el historial: ${errMsg}`, "error");
-    console.error("Error al guardar comparativa:", error);
+    showToast(`Error al guardar la comparativa en el historial: ${errMsg}`, 'error');
+    console.error('Error al guardar comparativa:', error);
   }
 }
 
@@ -1025,19 +1139,20 @@ async function exportPDF(item, type, previewMode = false) {
     clientCups: lastComparisonData.clientCups,
     energyType: type,
     currentCost: type === 'LUZ' ? lastComparisonData.currentLightCost : lastComparisonData.currentGasCost,
-    currentCostDetail: type === 'LUZ' ? lastComparisonData.currentLightCostDetail : lastComparisonData.currentGasCostDetail,
+    currentCostDetail:
+      type === 'LUZ' ? lastComparisonData.currentLightCostDetail : lastComparisonData.currentGasCostDetail,
     proposedCost: item.costDetail.annual.total,
     ahorro: item.ahorro,
     inputDetails: type === 'LUZ' ? lastComparisonData.lightInput : lastComparisonData.gasInput,
     tariffDetails: item.tariff,
-    costDetail: item.costDetail
+    costDetail: item.costDetail,
   };
 
   try {
     await generatePDFReport(reportData, previewMode);
   } catch (e) {
     console.error(e);
-    showToast("Error al generar el PDF.", "error");
+    showToast('Error al generar el PDF.', 'error');
   }
 }
 
@@ -1045,11 +1160,11 @@ async function exportPDF(item, type, previewMode = false) {
 function escapeHtml(str) {
   if (!str) return '';
   return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 function resolveCommission(tariff, consumoAnual, potencias = {}) {
@@ -1062,13 +1177,13 @@ function resolveCommission(tariff, consumoAnual, potencias = {}) {
     potencias.p3Pot || 0,
     potencias.p4Pot || 0,
     potencias.p5Pot || 0,
-    potencias.p6Pot || 0
+    potencias.p6Pot || 0,
   );
 
   const evaluateTramosList = (tList, value) => {
     if (tList.length > 0) {
       const firstTramo = tList[0];
-      const limitMin = firstTramo.tipo === 'hasta' ? 0 : (firstTramo.desde || 0);
+      const limitMin = firstTramo.tipo === 'hasta' ? 0 : firstTramo.desde || 0;
       if (value < limitMin) {
         return 0;
       }
@@ -1109,7 +1224,7 @@ function resolveCommission(tariff, consumoAnual, potencias = {}) {
         comisionTramosConsumo = evaluateTramosList(tramos, consumoAnual);
       }
     } catch (e) {
-      console.error("Error parsing comision_tramos_consumo:", e);
+      console.error('Error parsing comision_tramos_consumo:', e);
     }
   }
 
@@ -1120,7 +1235,7 @@ function resolveCommission(tariff, consumoAnual, potencias = {}) {
         comisionTramosPotencia = evaluateTramosList(tramos, maxPot);
       }
     } catch (e) {
-      console.error("Error parsing comision_tramos_potencia:", e);
+      console.error('Error parsing comision_tramos_potencia:', e);
     }
   }
 
@@ -1128,7 +1243,7 @@ function resolveCommission(tariff, consumoAnual, potencias = {}) {
 }
 
 function showNoTariffsAlert(mensaje) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const overlay = document.getElementById('dialog-no-tariffs');
     const msgEl = document.getElementById('dialog-no-tariffs-message');
     const btnOmit = document.getElementById('dialog-no-tariffs-omit');
@@ -1162,7 +1277,7 @@ function showNoTariffsAlert(mensaje) {
 }
 
 function showNoClientAlert() {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const overlay = document.getElementById('dialog-no-client');
     const btnOmit = document.getElementById('dialog-no-client-omit');
     const btnRedirect = document.getElementById('dialog-no-client-redirect');
@@ -1218,14 +1333,21 @@ export async function prefillCalculatorForRenewal(ren) {
   try {
     const clients = await getClientes();
     if (loadingVersion !== calculatorSelectionVersion) return false;
-    const client = ren.cliente_id != null ? clients.find(client => client.id === ren.cliente_id)
-      : clients.find(client => client.nombre_empresa.toLowerCase() === nameInput.value.toLowerCase());
+    const client =
+      ren.cliente_id != null
+        ? clients.find(client => client.id === ren.cliente_id)
+        : clients.find(client => client.nombre_empresa.toLowerCase() === nameInput.value.toLowerCase());
     if (!client) {
       showToast('El cliente de origen ya no está registrado. Selecciona un cliente de la lista.', 'warning');
       return false;
     }
     const selected = await selectCalculatorClient(client, {
-      cups: ren.cups, tipo_energia: String(ren.tipo_energia || '').toUpperCase().includes('GAS') ? 'GAS' : 'LUZ'
+      cups: ren.cups,
+      tipo_energia: String(ren.tipo_energia || '')
+        .toUpperCase()
+        .includes('GAS')
+        ? 'GAS'
+        : 'LUZ',
     });
     if (!selected) return false;
   } catch {
@@ -1238,13 +1360,16 @@ export async function prefillCalculatorForRenewal(ren) {
   try {
     const history = await getComparativas();
     if (prefillVersion !== calculatorSelectionVersion) return false;
-    const match = history.find(c => ren.cups
-      ? normalizeCups(c.cliente_cups) === normalizeCups(ren.cups)
-      : c.cliente_nombre?.toLowerCase() === ren.cliente_nombre?.toLowerCase());
+    const match = history.find(c =>
+      ren.cups
+        ? normalizeCups(c.cliente_cups) === normalizeCups(ren.cups)
+        : c.cliente_nombre?.toLowerCase() === ren.cliente_nombre?.toLowerCase(),
+    );
 
     if (match && match.datos_cliente_json) {
-      const parsed = typeof match.datos_cliente_json === 'string' ? JSON.parse(match.datos_cliente_json) : match.datos_cliente_json;
-      
+      const parsed =
+        typeof match.datos_cliente_json === 'string' ? JSON.parse(match.datos_cliente_json) : match.datos_cliente_json;
+
       // Precargar datos de luz
       if (parsed.lightInput) {
         const li = parsed.lightInput;
@@ -1295,7 +1420,7 @@ export async function prefillCalculatorForRenewal(ren) {
       }
     }
   } catch (eHistory) {
-    console.warn("No se pudieron restaurar consumos anteriores del historial:", eHistory);
+    console.warn('No se pudieron restaurar consumos anteriores del historial:', eHistory);
   }
   if (prefillVersion !== calculatorSelectionVersion) return false;
 
@@ -1305,7 +1430,7 @@ export async function prefillCalculatorForRenewal(ren) {
     nameInput?.focus();
   }, 100);
 
-  showToast(`⚡ Datos de ${ren.cliente_nombre} autocompletados en el comparador.`, "success");
+  showToast(`⚡ Datos de ${ren.cliente_nombre} autocompletados en el comparador.`, 'success');
   return true;
 }
 
@@ -1325,10 +1450,10 @@ export async function relaunchComparisonForScoring(comp) {
   const mockRen = {
     cliente_nombre: comp.cliente_nombre,
     cups: comp.cliente_cups,
-    tipo_energia: comp.tipo_energia
+    tipo_energia: comp.tipo_energia,
   };
 
-  if (!await prefillCalculatorForRenewal(mockRen)) return;
+  if (!(await prefillCalculatorForRenewal(mockRen))) return;
   const relaunchVersion = calculatorSelectionVersion;
 
   // 3. Ejecutar cálculo para mostrar el listado completo de tarifas alternativas
@@ -1340,6 +1465,8 @@ export async function relaunchComparisonForScoring(comp) {
     }
   }, 200);
 
-  showToast(`Datos de ${comp.cliente_nombre || 'cliente'} cargados. Elige una tarifa alternativa del listado completo.`, "info");
+  showToast(
+    `Datos de ${comp.cliente_nombre || 'cliente'} cargados. Elige una tarifa alternativa del listado completo.`,
+    'info',
+  );
 }
-

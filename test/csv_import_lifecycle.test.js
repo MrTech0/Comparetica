@@ -5,21 +5,43 @@ import { initCsvImporter } from '../src/js/csv_importer.js';
 function element() {
   const classes = new Set();
   return {
-    children: [], dataset: {}, style: {}, files: [],
-    get value() { return this._value || ''; },
-    set value(value) { this._value = value; if (value === '') this.files = []; },
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(value) { this._html = value; this.children = []; },
+    children: [],
+    dataset: {},
+    style: {},
+    files: [],
+    get value() {
+      return this._value || '';
+    },
+    set value(value) {
+      this._value = value;
+      if (value === '') this.files = [];
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
     classList: {
       add: name => classes.add(name),
       remove: name => classes.delete(name),
-      contains: name => classes.has(name)
+      contains: name => classes.has(name),
     },
-    getClientRects() { return [{ left: 0, top: 0, right: 500, bottom: 500 }]; },
-    getBoundingClientRect() { return this.getClientRects()[0]; },
-    addEventListener(type, callback) { this[`on${type}`] = callback; },
-    appendChild(child) { this.children.push(child); return child; },
-    remove() {}
+    getClientRects() {
+      return [{ left: 0, top: 0, right: 500, bottom: 500 }];
+    },
+    getBoundingClientRect() {
+      return this.getClientRects()[0];
+    },
+    addEventListener(type, callback) {
+      this[`on${type}`] = callback;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    remove() {},
   };
 }
 
@@ -42,17 +64,21 @@ async function importerFixture(t, importBatch) {
   globalThis.document = { getElementById: get, createElement: element };
   globalThis.window = {
     __TAURI__: {
-      core: { invoke: async (command, args) => {
-        if (command === 'read_text_file') return Array.from(bytes);
-        if (command === 'db_select') return [];
-        assert.equal(command, 'db_import_clientes_batch');
-        return importBatch(args);
-      } },
-      event: { listen: async (name, callback) => nativeEvents.set(name, callback) }
-    }
+      core: {
+        invoke: async (command, args) => {
+          if (command === 'read_text_file') return Array.from(bytes);
+          if (command === 'db_select') return [];
+          assert.equal(command, 'db_import_clientes_batch');
+          return importBatch(args);
+        },
+      },
+      event: { listen: async (name, callback) => nativeEvents.set(name, callback) },
+    },
   };
   globalThis.FileReader = class {
-    readAsArrayBuffer(file) { fileRead = this.onload({ target: { result: file.bytes } }); }
+    readAsArrayBuffer(file) {
+      fileRead = this.onload({ target: { result: file.bytes } });
+    }
   };
   for (const id of ['csv-step-2', 'csv-step-3', 'csv-progress-container']) get(id).classList.add('hidden');
   get('btn-csv-process-import').innerHTML = '<span>Iniciar Importación Masiva</span>';
@@ -72,7 +98,7 @@ async function importerFixture(t, importBatch) {
       assert.match(get('csv-file-info').textContent, /clientes.csv/);
       assert.equal(get('csv-preview-tbody').children.length, 1);
     },
-    process: () => get('btn-csv-process-import').onclick()
+    process: () => get('btn-csv-process-import').onclick(),
   };
 }
 

@@ -6,15 +6,18 @@ const luzAlmacen = 'ES0021000000000002AB';
 const gasCentral = 'ES0031000000000001CD';
 const gasAlmacen = 'ES0031000000000002CD';
 const otroGas = 'ES0031000000000003CD';
-const clients = [{ id: 1, nombre_empresa: 'Veeam' }, { id: 2, nombre_empresa: 'Otro cliente' }];
+const clients = [
+  { id: 1, nombre_empresa: 'Veeam' },
+  { id: 2, nombre_empresa: 'Otro cliente' },
+];
 const points = {
   1: [
     { cups: luzCentral, direccion_alias: 'Oficina central', tipo_energia: 'LUZ' },
     { cups: gasCentral, direccion_alias: 'Oficina central', tipo_energia: 'GAS' },
     { cups: luzAlmacen, direccion_alias: 'Almacén', tipo_energia: 'LUZ' },
-    { cups: gasAlmacen, direccion_alias: 'Almacén', tipo_energia: 'GAS' }
+    { cups: gasAlmacen, direccion_alias: 'Almacén', tipo_energia: 'GAS' },
   ],
-  2: [{ cups: otroGas, direccion_alias: 'Principal', tipo_energia: 'GAS' }]
+  2: [{ cups: otroGas, direccion_alias: 'Principal', tipo_energia: 'GAS' }],
 };
 let caseId = 0;
 
@@ -22,44 +25,97 @@ function element(tag = 'div') {
   const listeners = new Map();
   const classes = new Set();
   return {
-    tagName: tag.toUpperCase(), children: [], style: {}, dataset: {}, value: '', textContent: '',
-    disabled: false, readOnly: false,
+    tagName: tag.toUpperCase(),
+    children: [],
+    style: {},
+    dataset: {},
+    value: '',
+    textContent: '',
+    disabled: false,
+    readOnly: false,
     classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
-    addEventListener(type, callback) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(callback); },
-    dispatchEvent(event) { this[`on${event.type}`]?.(event); for (const fn of listeners.get(event.type) || []) fn(event); },
-    appendChild(child) { this.children.push(child); return child; },
-    replaceChildren(...children) { this.children = children; },
-    get options() { return this.children; },
-    get innerHTML() { return ''; },
-    set innerHTML(value) { this.children = []; },
-    setAttribute(name, value) { this[name] = value; },
-    removeAttribute(name) { delete this[name]; },
-    querySelectorAll() { return []; }, contains(target) { return target === this || this.children.includes(target); },
-    reset() {}, focus() {}, select() {}, remove() {}
+    addEventListener(type, callback) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(callback);
+    },
+    dispatchEvent(event) {
+      this[`on${event.type}`]?.(event);
+      for (const fn of listeners.get(event.type) || []) fn(event);
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    replaceChildren(...children) {
+      this.children = children;
+    },
+    get options() {
+      return this.children;
+    },
+    get innerHTML() {
+      return '';
+    },
+    set innerHTML(value) {
+      this.children = [];
+    },
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+    removeAttribute(name) {
+      delete this[name];
+    },
+    querySelectorAll() {
+      return [];
+    },
+    contains(target) {
+      return target === this || this.children.includes(target);
+    },
+    reset() {},
+    focus() {},
+    select() {},
+    remove() {},
   };
 }
 
 async function mount(t, getPoints = id => points[id] || [], getClients = () => clients, offers = {}) {
   const original = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage };
   const nodes = new Map();
-  const get = id => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
   const inserts = [];
   get('manual-ren-tipo').value = 'Luz';
   globalThis.document = { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} };
   globalThis.localStorage = { getItem: () => null };
-  globalThis.window = { _renewalEscapeListenerAdded: true, __TAURI__: { core: { invoke: async (command, args = {}) => {
-    if (command === 'db_execute') { if (args.query.includes('INSERT INTO renovaciones')) inserts.push(args.params); return {}; }
-    assert.equal(command, 'db_select');
-    if (args.query.includes('FROM puntos_suministro')) return await getPoints(args.params[0]);
-    if (args.query.includes('FROM clientes')) return await getClients();
-    if (args.query.includes('FROM ajustes')) return [];
-    for (const table of ['comercializadoras', 'tarifas_luz', 'tarifas_gas']) {
-      if (args.query.includes(`FROM ${table}`)) return await offers[table] || [];
+  globalThis.window = {
+    _renewalEscapeListenerAdded: true,
+    __TAURI__: {
+      core: {
+        invoke: async (command, args = {}) => {
+          if (command === 'db_execute') {
+            if (args.query.includes('INSERT INTO renovaciones')) inserts.push(args.params);
+            return {};
+          }
+          assert.equal(command, 'db_select');
+          if (args.query.includes('FROM puntos_suministro')) return await getPoints(args.params[0]);
+          if (args.query.includes('FROM clientes')) return await getClients();
+          if (args.query.includes('FROM ajustes')) return [];
+          for (const table of ['comercializadoras', 'tarifas_luz', 'tarifas_gas']) {
+            if (args.query.includes(`FROM ${table}`)) return (await offers[table]) || [];
+          }
+          if (args.query.includes('FROM renovaciones')) return [];
+          throw new Error(`Consulta inesperada: ${args.query}`);
+        },
+      },
+    },
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
     }
-    if (args.query.includes('FROM renovaciones')) return [];
-    throw new Error(`Consulta inesperada: ${args.query}`);
-  } } } };
-  t.after(() => { for (const [key, value] of Object.entries(original)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
+  });
   const view = await import(`../src/js/views/renewals.js?supplies-case=${++caseId}`);
   await view.openManualAddModal();
   async function suggestion(client) {
@@ -67,11 +123,23 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
     input.value = client.nombre_empresa;
     input.oninput();
     await new Promise(resolve => setTimeout(resolve, 180));
-    return get('manual-ren-client-suggestions').children.find(item => item.children[0]?.textContent === client.nombre_empresa);
+    return get('manual-ren-client-suggestions').children.find(
+      item => item.children[0]?.textContent === client.nombre_empresa,
+    );
   }
-  const selectClient = async client => { const item = await suggestion(client); assert.ok(item); await item.onclick(); };
-  const changeEnergy = energy => { get('manual-ren-tipo').value = energy; get('manual-ren-tipo').dispatchEvent(new Event('change')); };
-  const cupsOptions = () => get('manual-ren-cups').options.filter(option => option.value).map(option => option.value);
+  const selectClient = async client => {
+    const item = await suggestion(client);
+    assert.ok(item);
+    await item.onclick();
+  };
+  const changeEnergy = energy => {
+    get('manual-ren-tipo').value = energy;
+    get('manual-ren-tipo').dispatchEvent(new Event('change'));
+  };
+  const cupsOptions = () =>
+    get('manual-ren-cups')
+      .options.filter(option => option.value)
+      .map(option => option.value);
   const save = () => get('form-renewal-manual').onsubmit({ preventDefault() {} });
   return { get, view, selectClient, suggestion, changeEnergy, cupsOptions, save, inserts };
 }
@@ -122,9 +190,19 @@ test('a customer without registered points cannot create a manual renewal', asyn
 
 test('history renewal fixes its customer and supply, and reopening manual creation clears the lock', async t => {
   const f = await mount(t);
-  let saved = 0, cancelled = 0;
-  await f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
-    { onSaved: () => { saved++; }, onCancelled: () => { cancelled++; } });
+  let saved = 0,
+    cancelled = 0;
+  await f.view.openNewRenewalDialogFromHistory(
+    { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
+    {
+      onSaved: () => {
+        saved++;
+      },
+      onCancelled: () => {
+        cancelled++;
+      },
+    },
+  );
   assert.equal(f.get('manual-ren-client-search').readOnly, true);
   assert.equal(f.get('manual-ren-tipo').disabled, true);
   assert.equal(f.get('manual-ren-cups').disabled, true);
@@ -144,9 +222,19 @@ test('history renewal fixes its customer and supply, and reopening manual creati
 
 test('cancelling a history renewal calls its cancellation handler once without saving', async t => {
   const f = await mount(t);
-  let saved = 0, cancelled = 0;
-  await f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
-    { onSaved: () => { saved++; }, onCancelled: () => { cancelled++; } });
+  let saved = 0,
+    cancelled = 0;
+  await f.view.openNewRenewalDialogFromHistory(
+    { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
+    {
+      onSaved: () => {
+        saved++;
+      },
+      onCancelled: () => {
+        cancelled++;
+      },
+    },
+  );
   f.view.handleRenewalModalCancel();
   f.view.handleRenewalModalCancel();
   assert.equal(cancelled, 1);
@@ -156,8 +244,10 @@ test('cancelling a history renewal calls its cancellation handler once without s
 
 test('a slow response for a previously selected customer cannot replace the current points', async t => {
   let resolveFirst;
-  const pendingFirst = new Promise(resolve => { resolveFirst = resolve; });
-  const f = await mount(t, id => id === 1 ? pendingFirst : points[id]);
+  const pendingFirst = new Promise(resolve => {
+    resolveFirst = resolve;
+  });
+  const f = await mount(t, id => (id === 1 ? pendingFirst : points[id]));
   const firstItem = await f.suggestion(clients[0]);
   const firstSelection = firstItem.onclick();
   await f.selectClient(clients[1]);
@@ -170,14 +260,36 @@ test('a slow response for a previously selected customer cannot replace the curr
 
 test('a cancelled history preload cannot overwrite another comparison for the same customer', async t => {
   let resolvePoints, notifyWaiting;
-  const pending = new Promise(resolve => { resolvePoints = resolve; });
-  const waiting = new Promise(resolve => { notifyWaiting = resolve; });
+  const pending = new Promise(resolve => {
+    resolvePoints = resolve;
+  });
+  const waiting = new Promise(resolve => {
+    notifyWaiting = resolve;
+  });
   let calls = 0;
-  const f = await mount(t, id => { if (++calls === 1) { notifyWaiting(); return pending; } return points[id]; });
-  const first = f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: luzCentral, tipo_energia: 'LUZ', comercializadora_luz_nombre: 'Anterior', tarifa_luz_nombre: 'Tarifa anterior' });
+  const f = await mount(t, id => {
+    if (++calls === 1) {
+      notifyWaiting();
+      return pending;
+    }
+    return points[id];
+  });
+  const first = f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: luzCentral,
+    tipo_energia: 'LUZ',
+    comercializadora_luz_nombre: 'Anterior',
+    tarifa_luz_nombre: 'Tarifa anterior',
+  });
   await waiting;
   f.view.handleRenewalModalCancel();
-  await f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS', comercializadora_gas_nombre: 'Nueva', tarifa_gas_nombre: 'Tarifa nueva' });
+  await f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: gasAlmacen,
+    tipo_energia: 'GAS',
+    comercializadora_gas_nombre: 'Nueva',
+    tarifa_gas_nombre: 'Tarifa nueva',
+  });
   resolvePoints(points[1]);
   await first;
   assert.equal(f.get('manual-ren-comercializadora').value, 'Nueva');
@@ -187,10 +299,21 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
 
 test('history locks the customer while the client lookup is still pending', async t => {
   let resolveClients, notifyWaiting;
-  const pending = new Promise(resolve => { resolveClients = resolve; });
-  const waiting = new Promise(resolve => { notifyWaiting = resolve; });
-  const f = await mount(t, undefined, () => { notifyWaiting(); return pending; });
-  const opening = f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasCentral, tipo_energia: 'GAS' });
+  const pending = new Promise(resolve => {
+    resolveClients = resolve;
+  });
+  const waiting = new Promise(resolve => {
+    notifyWaiting = resolve;
+  });
+  const f = await mount(t, undefined, () => {
+    notifyWaiting();
+    return pending;
+  });
+  const opening = f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: gasCentral,
+    tipo_energia: 'GAS',
+  });
   await waiting;
   const lockedDuringLookup = f.get('manual-ren-client-search').readOnly;
   resolveClients(clients);
@@ -198,16 +321,24 @@ test('history locks the customer while the client lookup is still pending', asyn
   assert.equal(lockedDuringLookup, true);
 });
 
-for (const [energy, cups, suffix] of [['LUZ', luzCentral, 'luz'], ['GAS', gasCentral, 'gas']]) {
+for (const [energy, cups, suffix] of [
+  ['LUZ', luzCentral, 'luz'],
+  ['GAS', gasCentral, 'gas'],
+]) {
   test(`history ${energy} renewal fixes the selected retailer and tariff and saves their original values`, async t => {
     const retailer = `Comercializadora ${energy}`;
     const tariff = `Tarifa ${energy}`;
     const f = await mount(t, undefined, undefined, {
       comercializadoras: [{ nombre: retailer }],
-      [`tarifas_${suffix}`]: [{ nombre: tariff, comercializadora_nombre: retailer }]
+      [`tarifas_${suffix}`]: [{ nombre: tariff, comercializadora_nombre: retailer }],
     });
-    await f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: cups, tipo_energia: energy,
-      [`comercializadora_${suffix}_nombre`]: retailer, [`tarifa_${suffix}_nombre`]: tariff });
+    await f.view.openNewRenewalDialogFromHistory({
+      cliente_nombre: 'Veeam',
+      cliente_cups: cups,
+      tipo_energia: energy,
+      [`comercializadora_${suffix}_nombre`]: retailer,
+      [`tarifa_${suffix}_nombre`]: tariff,
+    });
     assert.equal(f.get('manual-ren-comercializadora').value, retailer);
     assert.equal(f.get('manual-ren-tarifa').value, tariff);
     assert.equal(f.get('manual-ren-comercializadora').readOnly, true);
@@ -240,17 +371,30 @@ for (const [energy, cups, suffix] of [['LUZ', luzCentral, 'luz'], ['GAS', gasCen
 
 test('history locks the offer immediately while the client lookup is pending', async t => {
   let resolveClients, notifyWaiting;
-  const pending = new Promise(resolve => { resolveClients = resolve; });
-  const waiting = new Promise(resolve => { notifyWaiting = resolve; });
-  const f = await mount(t, undefined, () => { notifyWaiting(); return pending; });
-  const opening = f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasCentral,
-    tipo_energia: 'GAS', comercializadora_gas_nombre: 'Gas Demo', tarifa_gas_nombre: 'Plan Gas' });
+  const pending = new Promise(resolve => {
+    resolveClients = resolve;
+  });
+  const waiting = new Promise(resolve => {
+    notifyWaiting = resolve;
+  });
+  const f = await mount(t, undefined, () => {
+    notifyWaiting();
+    return pending;
+  });
+  const opening = f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: gasCentral,
+    tipo_energia: 'GAS',
+    comercializadora_gas_nombre: 'Gas Demo',
+    tarifa_gas_nombre: 'Plan Gas',
+  });
   await waiting;
   const retailerLocked = f.get('manual-ren-comercializadora').readOnly;
   const tariffLocked = f.get('manual-ren-tarifa').readOnly;
   const retailerDisabled = f.get('manual-ren-comercializadora').disabled;
   const tariffDisabled = f.get('manual-ren-tarifa').disabled;
-  resolveClients(clients); await opening;
+  resolveClients(clients);
+  await opening;
   assert.equal(retailerLocked, true);
   assert.equal(tariffLocked, true);
   assert.equal(retailerDisabled, true);
@@ -259,14 +403,31 @@ test('history locks the offer immediately while the client lookup is pending', a
 
 test('a pending manual suggestion cannot appear or change the offer after opening a history renewal', async t => {
   let resolveRetailers, notifyWaiting;
-  const pending = new Promise(resolve => { resolveRetailers = resolve; });
-  const waiting = new Promise(resolve => { notifyWaiting = resolve; });
-  const f = await mount(t, undefined, undefined, { get comercializadoras() { notifyWaiting(); return pending; } });
+  const pending = new Promise(resolve => {
+    resolveRetailers = resolve;
+  });
+  const waiting = new Promise(resolve => {
+    notifyWaiting = resolve;
+  });
+  const f = await mount(t, undefined, undefined, {
+    get comercializadoras() {
+      notifyWaiting();
+      return pending;
+    },
+  });
   const input = f.get('manual-ren-comercializadora');
-  input.value = 'Manual'; const searching = input.oninput(); await waiting;
-  await f.view.openNewRenewalDialogFromHistory({ cliente_nombre: 'Veeam', cliente_cups: gasCentral,
-    tipo_energia: 'GAS', comercializadora_gas_nombre: 'Gas Demo', tarifa_gas_nombre: 'Plan Gas' });
-  resolveRetailers([{ nombre: 'Manual Offer' }]); await searching;
+  input.value = 'Manual';
+  const searching = input.oninput();
+  await waiting;
+  await f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: gasCentral,
+    tipo_energia: 'GAS',
+    comercializadora_gas_nombre: 'Gas Demo',
+    tarifa_gas_nombre: 'Plan Gas',
+  });
+  resolveRetailers([{ nombre: 'Manual Offer' }]);
+  await searching;
   assert.equal(input.value, 'Gas Demo');
   assert.equal(f.get('manual-ren-comercializadora-suggestions').style.display, 'none');
   assert.equal(f.get('manual-ren-comercializadora-suggestions').children.length, 0);
@@ -274,10 +435,20 @@ test('a pending manual suggestion cannot appear or change the offer after openin
 
 test('saving captures the supply and offer together before asynchronous validation', async t => {
   let resolvePoints, notifyWaiting;
-  const pending = new Promise(resolve => { resolvePoints = resolve; });
-  const waiting = new Promise(resolve => { notifyWaiting = resolve; });
+  const pending = new Promise(resolve => {
+    resolvePoints = resolve;
+  });
+  const waiting = new Promise(resolve => {
+    notifyWaiting = resolve;
+  });
   let calls = 0;
-  const f = await mount(t, id => { if (++calls === 2) { notifyWaiting(); return pending; } return points[id]; });
+  const f = await mount(t, id => {
+    if (++calls === 2) {
+      notifyWaiting();
+      return pending;
+    }
+    return points[id];
+  });
   await f.selectClient(clients[0]);
   f.get('manual-ren-cups').value = luzCentral;
   f.get('manual-ren-comercializadora').value = 'Oferta Luz';

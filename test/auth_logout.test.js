@@ -15,19 +15,43 @@ function setup(t, { unlocked = true, logout = async () => {}, statusError = fals
   function element(id = '', attributes = '') {
     const classes = new Set((attributes.match(/\bclass="([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean));
     return {
-      id, children: [], value: '', type: 'password', disabled: false, style: {},
+      id,
+      children: [],
+      value: '',
+      type: 'password',
+      disabled: false,
+      style: {},
       inert: /\binert\b/.test(attributes),
       classList: {
-        add(...items) { items.forEach(item => classes.add(item)); },
-        remove(...items) { items.forEach(item => classes.delete(item)); },
-        contains(item) { return classes.has(item); }
+        add(...items) {
+          items.forEach(item => classes.add(item));
+        },
+        remove(...items) {
+          items.forEach(item => classes.delete(item));
+        },
+        contains(item) {
+          return classes.has(item);
+        },
       },
-      addEventListener(type, callback) { this[`on${type}`] = callback; },
-      click() { return this.onclick?.(); },
-      focus() { this.focused = true; },
-      appendChild(child) { this.children.push(child); return child; },
-      cloneNode() { return element(id, attributes); },
-      replaceWith(replacement) { nodes.set(id, replacement); }
+      addEventListener(type, callback) {
+        this[`on${type}`] = callback;
+      },
+      click() {
+        return this.onclick?.();
+      },
+      focus() {
+        this.focused = true;
+      },
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      cloneNode() {
+        return element(id, attributes);
+      },
+      replaceWith(replacement) {
+        nodes.set(id, replacement);
+      },
     };
   }
 
@@ -36,19 +60,27 @@ function setup(t, { unlocked = true, logout = async () => {}, statusError = fals
   }
   globalThis.document = {
     getElementById: id => nodes.get(id) || null,
-    createElement: () => element()
+    createElement: () => element(),
   };
   globalThis.window = {
-    location: { reload() { reloads++; } },
-    __TAURI__: { core: { invoke: async command => {
-      calls.push(command);
-      if (command === 'db_check_status') {
-        if (statusError) throw new Error('Status unavailable');
-        return { is_initialized: true, is_unlocked: unlocked, needs_migration: false };
-      }
-      if (command === 'db_logout') return await logout();
-      throw new Error(`Unexpected command: ${command}`);
-    } } }
+    location: {
+      reload() {
+        reloads++;
+      },
+    },
+    __TAURI__: {
+      core: {
+        invoke: async command => {
+          calls.push(command);
+          if (command === 'db_check_status') {
+            if (statusError) throw new Error('Status unavailable');
+            return { is_initialized: true, is_unlocked: unlocked, needs_migration: false };
+          }
+          if (command === 'db_logout') return await logout();
+          throw new Error(`Unexpected command: ${command}`);
+        },
+      },
+    },
   };
   t.after(() => {
     for (const [key, value] of Object.entries(original)) {
@@ -56,7 +88,13 @@ function setup(t, { unlocked = true, logout = async () => {}, statusError = fals
       else globalThis[key] = value;
     }
   });
-  return { nodes, calls, get reloads() { return reloads; } };
+  return {
+    nodes,
+    calls,
+    get reloads() {
+      return reloads;
+    },
+  };
 }
 
 function startLogout(context) {
@@ -81,7 +119,12 @@ test('cancelar el cierre de sesión conserva el acceso sin llamar al backend ni 
 
 test('confirmar el cierre espera al bloqueo nativo antes de recargar y evita cierres duplicados', async t => {
   let finishLogout;
-  const context = setup(t, { logout: () => new Promise(resolve => { finishLogout = resolve; }) });
+  const context = setup(t, {
+    logout: () =>
+      new Promise(resolve => {
+        finishLogout = resolve;
+      }),
+  });
   await initAuthGuard();
   const pending = startLogout(context);
   await context.nodes.get('dialog-confirm-accept').click();
@@ -96,7 +139,11 @@ test('confirmar el cierre espera al bloqueo nativo antes de recargar y evita cie
 
 test('un error al guardar y cerrar la sesión permite reintentar sin recargar', async t => {
   t.mock.method(console, 'error', () => {});
-  const context = setup(t, { logout: async () => { throw new Error('Disk unavailable'); } });
+  const context = setup(t, {
+    logout: async () => {
+      throw new Error('Disk unavailable');
+    },
+  });
   await initAuthGuard();
   const pending = startLogout(context);
   context.nodes.get('dialog-confirm-accept').click();
@@ -110,7 +157,9 @@ test('un error al guardar y cerrar la sesión permite reintentar sin recargar', 
 test('una bóveda bloqueada muestra el acceso y mantiene la aplicación fuera del foco', async t => {
   const context = setup(t, { unlocked: false });
   let unlockedCalls = 0;
-  await initAuthGuard(() => { unlockedCalls++; });
+  await initAuthGuard(() => {
+    unlockedCalls++;
+  });
   t.mock.timers.tick(100);
   assert.equal(context.nodes.get('auth-overlay').classList.contains('hidden'), false);
   assert.equal(context.nodes.get('auth-form-login').classList.contains('hidden'), false);
@@ -122,7 +171,9 @@ test('una bóveda bloqueada muestra el acceso y mantiene la aplicación fuera de
 test('una sesión desbloqueada permite interactuar con la aplicación', async t => {
   const context = setup(t);
   let unlockedCalls = 0;
-  await initAuthGuard(() => { unlockedCalls++; });
+  await initAuthGuard(() => {
+    unlockedCalls++;
+  });
   assert.equal(context.nodes.get('auth-overlay').classList.contains('hidden'), true);
   assert.equal(context.nodes.get('app-container').inert, false);
   assert.equal(unlockedCalls, 1);

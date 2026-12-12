@@ -12,7 +12,7 @@ import {
   getRenewalThresholds,
   saveRenewalThresholds,
   getClientInactivityParams,
-  saveClientInactivityParams
+  saveClientInactivityParams,
 } from '../db.js';
 import { initCsvImporter } from '../csv_importer.js';
 import { invoke } from '../ipc.js';
@@ -43,7 +43,7 @@ function setupTabs() {
     { btn: 'tab-btn-settings-cleanup', panel: 'panel-settings-cleanup' },
     { btn: 'tab-btn-settings-params', panel: 'panel-settings-params' },
     { btn: 'tab-btn-settings-legal', panel: 'panel-settings-legal' },
-    { btn: 'tab-btn-settings-about', panel: 'panel-settings-about' }
+    { btn: 'tab-btn-settings-about', panel: 'panel-settings-about' },
   ];
 
   tabs.forEach(item => {
@@ -96,7 +96,7 @@ function setupAppearance() {
 
     btn.addEventListener('click', () => {
       const selectedColor = btn.getAttribute('data-theme-color');
-      
+
       // Aplicar tema de color en HTML
       document.documentElement.setAttribute('data-color-theme', selectedColor);
       localStorage.setItem('color_theme', selectedColor);
@@ -110,7 +110,7 @@ function setupAppearance() {
         }
       });
 
-      showToast(`Paleta de color cambiada a: ${btn.innerText.trim()}`, "success");
+      showToast(`Paleta de color cambiada a: ${btn.innerText.trim()}`, 'success');
     });
   });
 }
@@ -126,21 +126,21 @@ function setupSecuritySettings() {
 
   if (!form) return;
 
-  let latestNewKey = "";
+  let latestNewKey = '';
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const currentPass = document.getElementById('settings-current-password').value;
     const newPass = document.getElementById('settings-new-password').value;
     const confirmPass = document.getElementById('settings-new-password-confirm').value;
 
     if (newPass.length < 6) {
-      showToast("La nueva contraseña debe tener al menos 6 caracteres.", "error");
+      showToast('La nueva contraseña debe tener al menos 6 caracteres.', 'error');
       return;
     }
 
     if (newPass !== confirmPass) {
-      showToast("La nueva contraseña y la confirmación no coinciden.", "error");
+      showToast('La nueva contraseña y la confirmación no coinciden.', 'error');
       return;
     }
 
@@ -160,9 +160,9 @@ function setupSecuritySettings() {
       if (displayKeyInput) displayKeyInput.value = newRecoveryKey;
       if (dialog) dialog.classList.add('active');
 
-      showToast("¡Contraseña Maestra actualizada y nueva clave generada!", "success");
+      showToast('¡Contraseña Maestra actualizada y nueva clave generada!', 'success');
     } catch {
-      showToast("Error al cambiar la contraseña. Verifica tu contraseña actual.", "error");
+      showToast('Error al cambiar la contraseña. Verifica tu contraseña actual.', 'error');
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -175,7 +175,7 @@ function setupSecuritySettings() {
     btnCopy.addEventListener('click', () => {
       if (latestNewKey) {
         navigator.clipboard.writeText(latestNewKey);
-        showToast("¡Nueva clave de recuperación copiada al portapapeles!", "success");
+        showToast('¡Nueva clave de recuperación copiada al portapapeles!', 'success');
       }
     });
   }
@@ -188,34 +188,34 @@ function setupSecuritySettings() {
 
         doc.setFontSize(20);
         doc.setTextColor(26, 115, 232);
-        doc.text("Comparetica - NUEVA Clave de Recuperación de Emergencia", 15, 20);
+        doc.text('Comparetica - NUEVA Clave de Recuperación de Emergencia', 15, 20);
 
         doc.setFontSize(11);
         doc.setTextColor(80, 80, 80);
-        doc.text("Documento Oficial de Respaldo de Seguridad (RGPD / LOPDGDD)", 15, 28);
+        doc.text('Documento Oficial de Respaldo de Seguridad (RGPD / LOPDGDD)', 15, 28);
         doc.setLineWidth(0.5);
         doc.setDrawColor(200, 200, 200);
         doc.line(15, 32, 195, 32);
 
         doc.setFontSize(12);
         doc.setTextColor(40, 40, 40);
-        doc.text("Esta NUEVA clave de recuperación reemplaza e invalida cualquier clave anterior.", 15, 45);
-        doc.text("Guarda esta hoja impresa en un lugar seguro.", 15, 52);
+        doc.text('Esta NUEVA clave de recuperación reemplaza e invalida cualquier clave anterior.', 15, 45);
+        doc.text('Guarda esta hoja impresa en un lugar seguro.', 15, 52);
 
         doc.setFillColor(245, 247, 250);
         doc.setDrawColor(26, 115, 232);
         doc.roundedRect(15, 65, 180, 30, 3, 3, 'FD');
 
         doc.setFontSize(18);
-        doc.setFont("courier", "bold");
+        doc.setFont('courier', 'bold');
         doc.setTextColor(26, 115, 232);
-        doc.text(latestNewKey, 105, 83, { align: "center" });
+        doc.text(latestNewKey, 105, 83, { align: 'center' });
 
-        doc.setFont("helvetica", "normal");
+        doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
         doc.setTextColor(100, 100, 100);
-        doc.text("Fecha de actualización: " + new Date().toLocaleString('es-ES'), 15, 110);
-        doc.text("Comparetica - Sistema de Cifrado de Datos B2B", 15, 116);
+        doc.text('Fecha de actualización: ' + new Date().toLocaleString('es-ES'), 15, 110);
+        doc.text('Comparetica - Sistema de Cifrado de Datos B2B', 15, 116);
 
         if (typeof window !== 'undefined' && window.__TAURI__) {
           const pdfDataUri = doc.output('datauristring');
@@ -223,18 +223,18 @@ function setupSecuritySettings() {
 
           try {
             const savedPath = await invoke('save_pdf', {
-              filename: "Comparetica_NUEVA_Clave_Recuperacion.pdf",
-              base64Data: base64Data
+              filename: 'Comparetica_NUEVA_Clave_Recuperacion.pdf',
+              base64Data: base64Data,
             });
             showToast(`📄 PDF de nueva clave guardado en: ${savedPath}`, 'success');
           } catch (err) {
-            if (err !== "Cancelado por el usuario") {
+            if (err !== 'Cancelado por el usuario') {
               showToast(`Error al guardar PDF: ${err}`, 'error');
             }
           }
         } else {
-          doc.save("Comparetica_NUEVA_Clave_Recuperacion.pdf");
-          showToast("📄 PDF descargado con éxito.", "success");
+          doc.save('Comparetica_NUEVA_Clave_Recuperacion.pdf');
+          showToast('📄 PDF descargado con éxito.', 'success');
         }
       }
     });
@@ -250,16 +250,16 @@ function setupSecuritySettings() {
 // --- Control de Limpieza / Factory Reset ---
 function setupCleanup() {
   const resetBtn = document.getElementById('factory-reset-btn');
-  
+
   // Modales
   const confirmModal1 = document.getElementById('dialog-reset-confirm');
   const confirmModal2 = document.getElementById('dialog-reset-confirm-2');
-  
+
   // Elementos Modal 1
   const closeBtn1 = document.getElementById('dialog-reset-close');
   const nextBtn1 = document.getElementById('dialog-reset-next');
   const confirmInput = document.getElementById('reset-confirm-input');
-  
+
   // Elementos Modal 2
   const closeBtn2 = document.getElementById('dialog-reset-close-2');
   const submitBtn = document.getElementById('dialog-reset-submit');
@@ -279,7 +279,7 @@ function setupCleanup() {
   });
 
   // Validar texto "BORRAR" en Modal 1
-  confirmInput.addEventListener('input', (e) => {
+  confirmInput.addEventListener('input', e => {
     const text = e.target.value.trim().toUpperCase();
     nextBtn1.disabled = text !== 'BORRAR';
   });
@@ -299,7 +299,7 @@ function setupCleanup() {
   submitBtn.addEventListener('click', async () => {
     try {
       submitBtn.disabled = true;
-      submitBtn.innerText = "Restableciendo...";
+      submitBtn.innerText = 'Restableciendo...';
 
       // 1. Borrar base de datos SQLite en frontend (borrar tablas)
       await clearAllTables();
@@ -308,7 +308,7 @@ function setupCleanup() {
       localStorage.clear();
 
       // 3. Ejecutar comando Rust (borrar config y logos)
-      let msg = "";
+      let msg = '';
       if (typeof window !== 'undefined' && window.__TAURI__) {
         try {
           msg = await invoke('factory_reset');
@@ -318,29 +318,29 @@ function setupCleanup() {
       }
 
       // 4. Mostrar Toast y Recargar o Reiniciar
-      if (msg === "DEV_MODE") {
-        showToast("Aplicación restablecida con éxito. Recargando...", "success");
+      if (msg === 'DEV_MODE') {
+        showToast('Aplicación restablecida con éxito. Recargando...', 'success');
         setTimeout(() => {
           window.location.reload();
         }, 1500);
       } else if (msg) {
-        showToast(msg, "success");
+        showToast(msg, 'success');
         setTimeout(async () => {
           if (typeof window !== 'undefined' && window.__TAURI__) {
             await invoke('restart_app');
           }
         }, 1500);
       } else {
-        showToast("Aplicación restablecida con éxito. Recargando...", "success");
+        showToast('Aplicación restablecida con éxito. Recargando...', 'success');
         setTimeout(() => {
           window.location.reload();
         }, 1500);
       }
     } catch (error) {
-      console.error("Error al restablecer la aplicación:", error);
+      console.error('Error al restablecer la aplicación:', error);
       submitBtn.disabled = false;
-      submitBtn.innerText = "Sí, borrar todo";
-      showToast("Error al inicializar la aplicación.", "error");
+      submitBtn.innerText = 'Sí, borrar todo';
+      showToast('Error al inicializar la aplicación.', 'error');
       confirmModal2.classList.remove('active');
     }
   });
@@ -374,14 +374,19 @@ async function setupCompanySettings() {
       const path = paths[0];
       const name = path.split(/[/\\]/).pop();
       if (!logoSelection.validate({ name })) return;
-      await logoSelection.select(invoke('read_dropped_logo_file', { path })
-        .then(bytes => new File([new Uint8Array(bytes)], name))
-        .catch(() => { throw new Error('Error al leer el logotipo arrastrado. El archivo se ha retirado del campo.'); }), true);
-    }
+      await logoSelection.select(
+        invoke('read_dropped_logo_file', { path })
+          .then(bytes => new File([new Uint8Array(bytes)], name))
+          .catch(() => {
+            throw new Error('Error al leer el logotipo arrastrado. El archivo se ha retirado del campo.');
+          }),
+        true,
+      );
+    },
   });
 
   // Escuchar envío del formulario
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     if (submitBtn?.disabled) return;
 
@@ -399,7 +404,7 @@ async function setupCompanySettings() {
     if (email) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        showToast("El formato del correo electrónico no es válido.", "error");
+        showToast('El formato del correo electrónico no es válido.', 'error');
         return;
       }
     }
@@ -407,7 +412,7 @@ async function setupCompanySettings() {
     if (phone) {
       const phoneRegex = /^\+?[0-9\s-]{9,15}$/;
       if (!phoneRegex.test(phone)) {
-        showToast("El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).", "error");
+        showToast('El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).', 'error');
         return;
       }
     }
@@ -421,12 +426,12 @@ async function setupCompanySettings() {
       consultora_provincia: province,
       consultora_web: web,
       consultora_email: email,
-      consultora_telefono: phone
+      consultora_telefono: phone,
     };
 
     try {
       setLogoBusy(true);
-      submitBtn.innerText = "Guardando...";
+      submitBtn.innerText = 'Guardando...';
 
       const { ok, logo } = await logoSelection.ready();
       if (!ok) return;
@@ -442,15 +447,14 @@ async function setupCompanySettings() {
         await saveCompanyLogo(logo.dataUri);
       }
 
-      showToast("Configuración de la consultora guardada correctamente.", "success");
+      showToast('Configuración de la consultora guardada correctamente.', 'success');
       await loadSettings(); // Refrescar vista previa
-
     } catch (error) {
-      console.error("Error al guardar la configuración de la consultora:", error);
-      showToast("Error al guardar los datos de configuración.", "error");
+      console.error('Error al guardar la configuración de la consultora:', error);
+      showToast('Error al guardar los datos de configuración.', 'error');
     } finally {
       if (submitBtn) {
-        submitBtn.innerText = "Guardar Datos de Consultora";
+        submitBtn.innerText = 'Guardar Datos de Consultora';
       }
       setLogoBusy(false);
     }
@@ -460,7 +464,12 @@ async function setupCompanySettings() {
   if (clearLogoBtn) {
     clearLogoBtn.addEventListener('click', async () => {
       if (clearLogoBtn.disabled) return;
-      if (!await showConfirm("¿Estás seguro de que deseas eliminar tu logotipo personalizado y usar la bombilla por defecto?", "Borrar Logotipo Personalizado")) {
+      if (
+        !(await showConfirm(
+          '¿Estás seguro de que deseas eliminar tu logotipo personalizado y usar la bombilla por defecto?',
+          'Borrar Logotipo Personalizado',
+        ))
+      ) {
         return;
       }
       if (clearLogoBtn.disabled) return;
@@ -469,11 +478,11 @@ async function setupCompanySettings() {
       logoSelection.clear();
       try {
         await deleteCompanyLogo();
-        showToast("Logotipo eliminado con éxito. Ahora se usará el icono por defecto.", "success");
+        showToast('Logotipo eliminado con éxito. Ahora se usará el icono por defecto.', 'success');
         await loadSettings(); // Refrescar vista previa
       } catch (error) {
-        console.error("Error al eliminar el logotipo:", error);
-        showToast("Error al eliminar el logotipo personalizado.", "error");
+        console.error('Error al eliminar el logotipo:', error);
+        showToast('Error al eliminar el logotipo personalizado.', 'error');
       } finally {
         setLogoBusy(false);
       }
@@ -497,19 +506,19 @@ export async function loadSettings() {
   try {
     config = await getCompanyConfig();
   } catch (e) {
-    console.error("Error al cargar company_config:", e);
+    console.error('Error al cargar company_config:', e);
   }
 
   try {
     logoDataUri = await getCompanyLogo();
   } catch (e) {
-    console.error("Error al cargar company_logo:", e);
+    console.error('Error al cargar company_logo:', e);
   }
 
   try {
     thresholds = await getRenewalThresholds();
   } catch (e) {
-    console.error("Error al cargar renewal_thresholds:", e);
+    console.error('Error al cargar renewal_thresholds:', e);
   }
 
   // Llenar inputs de empresa
@@ -562,7 +571,7 @@ export async function loadSettings() {
   try {
     inactivityParams = await getClientInactivityParams();
   } catch (e) {
-    console.error("Error al cargar client_inactivity_params en loadSettings:", e);
+    console.error('Error al cargar client_inactivity_params en loadSettings:', e);
   }
 
   const newMonthsInput = document.getElementById('settings-client-inactive-new-months');
@@ -589,12 +598,15 @@ function setupUpdates() {
 
   if (versionSpan) {
     if (window.__TAURI__ && window.__TAURI__.app) {
-      window.__TAURI__.app.getVersion().then(v => {
-        versionSpan.textContent = v;
-      }).catch(e => {
-        console.error(e);
-        versionSpan.textContent = '—';
-      });
+      window.__TAURI__.app
+        .getVersion()
+        .then(v => {
+          versionSpan.textContent = v;
+        })
+        .catch(e => {
+          console.error(e);
+          versionSpan.textContent = '—';
+        });
     } else {
       versionSpan.textContent = '—';
     }
@@ -603,7 +615,7 @@ function setupUpdates() {
   if (autoUpdateCheckbox) {
     const isAuto = localStorage.getItem('auto_update_enabled') !== 'false';
     autoUpdateCheckbox.checked = isAuto;
-    autoUpdateCheckbox.addEventListener('change', (e) => {
+    autoUpdateCheckbox.addEventListener('change', e => {
       localStorage.setItem('auto_update_enabled', e.target.checked.toString());
     });
   }
@@ -618,15 +630,15 @@ function setupUpdates() {
     const updater = window.__TAURI__?.updater;
     if (!updater) {
       if (manual) {
-        showToast("El servicio de actualizaciones solo está disponible dentro de la aplicación instalada.", "info");
+        showToast('El servicio de actualizaciones solo está disponible dentro de la aplicación instalada.', 'info');
       }
       return;
     }
 
     if (statusCard) {
       statusCard.style.display = 'block';
-      statusTitle.textContent = "Buscando actualizaciones...";
-      statusDesc.textContent = "Conectando con el servidor de actualizaciones en GitHub...";
+      statusTitle.textContent = 'Buscando actualizaciones...';
+      statusDesc.textContent = 'Conectando con el servidor de actualizaciones en GitHub...';
       progressContainer.style.display = 'none';
       actionsContainer.innerHTML = '';
     }
@@ -636,15 +648,15 @@ function setupUpdates() {
 
       if (update) {
         // Nueva versión encontrada
-        statusTitle.textContent = "¡Actualización Disponible!";
-        statusTitle.style.color = "var(--color-primary)";
+        statusTitle.textContent = '¡Actualización Disponible!';
+        statusTitle.style.color = 'var(--color-primary)';
         statusDesc.textContent = `Versión: v${update.version}\nPublicada el: ${new Date(update.date).toLocaleDateString('es-ES')}\n\nNotas de versión:\n${update.body || 'Sin notas de versión.'}`;
-        
+
         actionsContainer.innerHTML = '';
         const installBtn = document.createElement('button');
         installBtn.className = 'm3-btn';
         installBtn.textContent = 'Descargar e Instalar';
-        
+
         installBtn.addEventListener('click', async () => {
           installBtn.disabled = true;
           installBtn.textContent = 'Descargando...';
@@ -655,7 +667,7 @@ function setupUpdates() {
             let downloaded = 0;
             let contentLength = 0;
 
-            await update.downloadAndInstall((event) => {
+            await update.downloadAndInstall(event => {
               switch (event.event) {
                 case 'Started':
                   contentLength = event.data.contentLength || 0;
@@ -673,18 +685,17 @@ function setupUpdates() {
               }
             });
 
-            showToast("Instalación completada. Reiniciando...", "success");
+            showToast('Instalación completada. Reiniciando...', 'success');
             setTimeout(async () => {
               if (typeof window !== 'undefined' && window.__TAURI__) {
                 await invoke('restart_app');
               }
             }, 1500);
-
           } catch (err) {
             console.error(err);
-            showToast("Error al instalar la actualización.", "error");
-            statusTitle.textContent = "Error de Instalación";
-            statusTitle.style.color = "var(--color-error)";
+            showToast('Error al instalar la actualización.', 'error');
+            statusTitle.textContent = 'Error de Instalación';
+            statusTitle.style.color = 'var(--color-error)';
             statusDesc.textContent = err.toString();
             installBtn.disabled = false;
             installBtn.textContent = 'Reintentar Descarga';
@@ -692,21 +703,22 @@ function setupUpdates() {
         });
 
         actionsContainer.appendChild(installBtn);
-
       } else {
         // Ya está actualizado
-        statusTitle.textContent = "Aplicación al Día";
-        statusTitle.style.color = "var(--color-tertiary)";
-        statusDesc.textContent = "Ya tienes instalada la última versión disponible de Comparetica.";
+        statusTitle.textContent = 'Aplicación al Día';
+        statusTitle.style.color = 'var(--color-tertiary)';
+        statusDesc.textContent = 'Ya tienes instalada la última versión disponible de Comparetica.';
         actionsContainer.innerHTML = '';
       }
     } catch (error) {
       console.error(error);
       if (typeof window !== 'undefined' && window.__TAURI__) {
-        invoke('log_frontend_error', { error: `Manual check error: ${error.message || error.toString()}` }).catch(err => console.error(err));
+        invoke('log_frontend_error', { error: `Manual check error: ${error.message || error.toString()}` }).catch(err =>
+          console.error(err),
+        );
       }
-      statusTitle.textContent = "Error de Conexión";
-      statusTitle.style.color = "var(--color-error)";
+      statusTitle.textContent = 'Error de Conexión';
+      statusTitle.style.color = 'var(--color-error)';
       statusDesc.textContent = `No se pudo conectar con el servidor de actualizaciones: ${error.message || error.toString() || 'Error desconocido'}\n\nPor favor, compruebe su conexión a internet.`;
       actionsContainer.innerHTML = '';
     }
@@ -723,7 +735,7 @@ async function loadAboutInfo() {
 
   // Obtener versión de jsPDF de forma dinámica
   const jsPDFClass = window.jspdf?.jsPDF;
-  const jspdfVersion = jsPDFClass ? (jsPDFClass.version || 'Desconocida') : 'No cargado';
+  const jspdfVersion = jsPDFClass ? jsPDFClass.version || 'Desconocida' : 'No cargado';
   if (jspdfVersionEl) jspdfVersionEl.textContent = jspdfVersion;
 
   // Obtener versión de SQLite de forma dinámica
@@ -738,7 +750,7 @@ async function loadAboutInfo() {
       if (rustVersionEl) rustVersionEl.textContent = info.rust_version || 'No disponible';
       if (tauriVersionEl) tauriVersionEl.textContent = info.tauri_version || 'Desconocida';
     } catch (err) {
-      console.error("Error al obtener información de Acerca de:", err);
+      console.error('Error al obtener información de Acerca de:', err);
       if (appVersionEl) appVersionEl.textContent = 'Error';
       if (nodeVersionEl) nodeVersionEl.textContent = 'Error';
       if (rustVersionEl) rustVersionEl.textContent = 'Error';
@@ -763,7 +775,7 @@ async function setupRenewalParamsSettings() {
     if (warnInput) warnInput.value = thresholds.warning;
     if (radInput) radInput.value = thresholds.radar;
   } catch (e) {
-    console.error("Error al cargar umbrales de renovación:", e);
+    console.error('Error al cargar umbrales de renovación:', e);
   }
 
   if (btnSave) {
@@ -774,7 +786,7 @@ async function setupRenewalParamsSettings() {
 
       await saveRenewalThresholds({ critical: critVal, warning: warnVal, radar: radVal });
 
-      showToast("Parámetros y umbrales de renovación guardados con éxito.", "success");
+      showToast('Parámetros y umbrales de renovación guardados con éxito.', 'success');
 
       const { refreshRenewals } = await import('./renewals.js');
       await refreshRenewals();
@@ -794,7 +806,7 @@ async function setupClientInactivitySettings() {
     if (newMonthsInput) newMonthsInput.value = meses;
     if (expiryDaysInput) expiryDaysInput.value = dias;
   } catch (e) {
-    console.error("Error al cargar parámetros de inactividad de clientes:", e);
+    console.error('Error al cargar parámetros de inactividad de clientes:', e);
     if (newMonthsInput && !newMonthsInput.value) newMonthsInput.value = 3;
     if (expiryDaysInput && !expiryDaysInput.value) expiryDaysInput.value = 30;
   }
@@ -805,22 +817,21 @@ async function setupClientInactivitySettings() {
       const diasVencimiento = parseInt(expiryDaysInput?.value || '30', 10);
 
       if (isNaN(mesesNuevo) || mesesNuevo < 1) {
-        showToast("Error: El plazo de meses para clientes nuevos debe ser mayor o igual a 1.", "error");
+        showToast('Error: El plazo de meses para clientes nuevos debe ser mayor o igual a 1.', 'error');
         return;
       }
       if (isNaN(diasVencimiento) || diasVencimiento < 1) {
-        showToast("Error: El margen de días tras vencimiento debe ser mayor o igual a 1.", "error");
+        showToast('Error: El margen de días tras vencimiento debe ser mayor o igual a 1.', 'error');
         return;
       }
 
       await saveClientInactivityParams({
         mesesNuevo,
-        diasVencimiento
+        diasVencimiento,
       });
 
-      showToast("Parámetros de inactividad de clientes guardados con éxito.", "success");
+      showToast('Parámetros de inactividad de clientes guardados con éxito.', 'success');
     });
     btnSave.dataset.listenerAdded = 'true';
   }
 }
-

@@ -11,8 +11,10 @@ test('el PDF sin conexión se genera con la misma biblioteca que se prueba en No
   const dist = dirname(createRequire(import.meta.url).resolve('jspdf'));
   const bundle = 'jspdf.umd.min.js';
   assert.ok(html.includes('src="assets/lib/' + bundle + '"'));
-  assert.ok(read('src/assets/lib/' + bundle) === read(join(dist, bundle)),
-    'Actualiza src/assets/lib/jspdf.umd.min.js con la copia de node_modules/jspdf/dist');
+  assert.ok(
+    read('src/assets/lib/' + bundle) === read(join(dist, bundle)),
+    'Actualiza src/assets/lib/jspdf.umd.min.js con la copia de node_modules/jspdf/dist',
+  );
 });
 
 test('las versiones de la aplicación coinciden en los tres manifiestos', () => {
@@ -22,8 +24,11 @@ test('las versiones de la aplicación coinciden en los tres manifiestos', () => 
 });
 
 test('los comandos invocados desde las vistas están registrados en Tauri', () => {
-  const registered = read('src-tauri/src/lib.rs').match(/generate_handler!\[([\s\S]*?)\]/)[1]
-    .split(',').map(name => name.trim()).filter(Boolean);
+  const registered = read('src-tauri/src/lib.rs')
+    .match(/generate_handler!\[([\s\S]*?)\]/)[1]
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
   const invoked = new Set();
   for (const file of readdirSync('src/js', { recursive: true })) {
     if (!file.endsWith('.js')) continue;

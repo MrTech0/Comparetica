@@ -6,12 +6,26 @@ function element() {
     style: {},
     listeners: {},
     classList: { add() {}, remove() {} },
-    addEventListener(type, callback) { (this.listeners[type] ||= []).push(callback); },
-    click() { for (const callback of this.listeners.click || []) callback({ currentTarget: this }); },
-    appendChild(child) { this.children.push(child); return child; },
-    querySelectorAll() { return []; },
-    get innerHTML() { return this._html || ''; },
-    set innerHTML(value) { this._html = value; this.children = []; }
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    },
+    click() {
+      for (const callback of this.listeners.click || []) callback({ currentTarget: this });
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    get innerHTML() {
+      return this._html || '';
+    },
+    set innerHTML(value) {
+      this._html = value;
+      this.children = [];
+    },
   };
 }
 
@@ -20,7 +34,7 @@ test('calendar navigation visits every month when today is the 31st', async () =
     Date: globalThis.Date,
     document: globalThis.document,
     window: globalThis.window,
-    localStorage: globalThis.localStorage
+    localStorage: globalThis.localStorage,
   };
   const RealDate = original.Date;
   let today = [2027, 7, 31, 12];
@@ -41,7 +55,9 @@ test('calendar navigation visits every month when today is the 31st', async () =
     readyState: 'loading',
     getElementById: get,
     createElement: element,
-    addEventListener(type, callback) { documentEvents[type] = callback; }
+    addEventListener(type, callback) {
+      documentEvents[type] = callback;
+    },
   };
   globalThis.localStorage = { getItem: () => null };
   globalThis.window = {
@@ -54,9 +70,9 @@ test('calendar navigation visits every month when today is the 31st', async () =
           if (query.includes('FROM clientes c')) return [];
           if (query.includes('FROM renovaciones r')) return [];
           throw new Error(`Unexpected query: ${query}`);
-        }
-      }
-    }
+        },
+      },
+    },
   };
 
   try {
