@@ -9,7 +9,7 @@ mod auth_command_tests;
 
 #[tauri::command]
 fn save_pdf(filename: String, base64_data: String) -> Result<String, String> {
-    use base64::{Engine as _, engine::general_purpose};
+    use base64::{engine::general_purpose, Engine as _};
     use std::fs::File;
     use std::io::Write;
 
@@ -32,13 +32,21 @@ fn save_pdf(filename: String, base64_data: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn read_text_file(window: tauri::Window, state: tauri::State<'_, dropped_files::SharedDroppedFileState>, path: String) -> Result<Vec<u8>, String> {
+fn read_text_file(
+    window: tauri::Window,
+    state: tauri::State<'_, dropped_files::SharedDroppedFileState>,
+    path: String,
+) -> Result<Vec<u8>, String> {
     let files = state.lock().map_err(|e| e.to_string())?;
     files.read_csv(window.label(), std::path::Path::new(&path))
 }
 
 #[tauri::command]
-fn read_dropped_logo_file(window: tauri::Window, state: tauri::State<'_, dropped_files::SharedDroppedFileState>, path: String) -> Result<Vec<u8>, String> {
+fn read_dropped_logo_file(
+    window: tauri::Window,
+    state: tauri::State<'_, dropped_files::SharedDroppedFileState>,
+    path: String,
+) -> Result<Vec<u8>, String> {
     let files = state.lock().map_err(|e| e.to_string())?;
     files.read_logo(window.label(), std::path::Path::new(&path))
 }
@@ -50,13 +58,19 @@ fn db_check_status(state: tauri::State<'_, db::SharedDbState>) -> Result<db::DbS
 }
 
 #[tauri::command]
-fn db_setup_master_password(state: tauri::State<'_, db::SharedDbState>, password: String) -> Result<String, String> {
+fn db_setup_master_password(
+    state: tauri::State<'_, db::SharedDbState>,
+    password: String,
+) -> Result<String, String> {
     let mut db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.setup_master_password(&password)
 }
 
 #[tauri::command]
-async fn db_login(state: tauri::State<'_, db::SharedDbState>, password: String) -> Result<(), String> {
+async fn db_login(
+    state: tauri::State<'_, db::SharedDbState>,
+    password: String,
+) -> Result<(), String> {
     let state = state.inner().clone();
     // Argon2 y la apertura de la base no deben bloquear los eventos de la ventana.
     tauri::async_runtime::spawn_blocking(move || {
@@ -74,13 +88,21 @@ fn db_logout(state: tauri::State<'_, db::SharedDbState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn db_recover_access(state: tauri::State<'_, db::SharedDbState>, recovery_key: String, new_password: String) -> Result<String, String> {
+fn db_recover_access(
+    state: tauri::State<'_, db::SharedDbState>,
+    recovery_key: String,
+    new_password: String,
+) -> Result<String, String> {
     let mut db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.recover_access(&recovery_key, &new_password)
 }
 
 #[tauri::command]
-async fn db_change_password(state: tauri::State<'_, db::SharedDbState>, current_password: String, new_password: String) -> Result<String, String> {
+async fn db_change_password(
+    state: tauri::State<'_, db::SharedDbState>,
+    current_password: String,
+    new_password: String,
+) -> Result<String, String> {
     let state = state.inner().clone();
     // La derivación de las nuevas claves no debe bloquear los eventos de la ventana.
     tauri::async_runtime::spawn_blocking(move || {
@@ -95,7 +117,7 @@ async fn db_change_password(state: tauri::State<'_, db::SharedDbState>, current_
 fn db_import_clientes_batch(
     state: tauri::State<'_, db::SharedDbState>,
     rows: Vec<db::ClienteImportRow>,
-    update_existing: bool
+    update_existing: bool,
 ) -> Result<(usize, usize, usize), String> {
     let mut db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.import_clientes_batch(rows, update_existing)
@@ -104,20 +126,28 @@ fn db_import_clientes_batch(
 #[tauri::command]
 fn db_import_renovaciones_batch(
     state: tauri::State<'_, db::SharedDbState>,
-    rows: Vec<db::RenovacionImportRow>
+    rows: Vec<db::RenovacionImportRow>,
 ) -> Result<usize, String> {
     let mut db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.import_renovaciones_batch(rows)
 }
 
 #[tauri::command]
-fn db_select(state: tauri::State<'_, db::SharedDbState>, query: String, params: Option<Vec<serde_json::Value>>) -> Result<Vec<serde_json::Value>, String> {
+fn db_select(
+    state: tauri::State<'_, db::SharedDbState>,
+    query: String,
+    params: Option<Vec<serde_json::Value>>,
+) -> Result<Vec<serde_json::Value>, String> {
     let db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.select(&query, params.unwrap_or_default())
 }
 
 #[tauri::command]
-fn db_execute(state: tauri::State<'_, db::SharedDbState>, query: String, params: Option<Vec<serde_json::Value>>) -> Result<serde_json::Value, String> {
+fn db_execute(
+    state: tauri::State<'_, db::SharedDbState>,
+    query: String,
+    params: Option<Vec<serde_json::Value>>,
+) -> Result<serde_json::Value, String> {
     let mut db_state = state.lock().map_err(|e| e.to_string())?;
     db_state.execute(&query, params.unwrap_or_default())
 }
@@ -144,12 +174,22 @@ fn export_backup(state: tauri::State<'_, db::SharedDbState>) -> Result<String, S
 }
 
 #[tauri::command]
-fn import_backup(app_handle: tauri::AppHandle, state: tauri::State<'_, db::SharedDbState>, password: Option<String>) -> Result<String, String> {
+fn import_backup(
+    app_handle: tauri::AppHandle,
+    state: tauri::State<'_, db::SharedDbState>,
+    password: Option<String>,
+) -> Result<String, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
 
     let open_path = rfd::FileDialog::new()
-        .add_filter("Copia de seguridad (*.bak, *.db, *.zip)", &["bak", "db", "zip"])
+        .add_filter(
+            "Copia de seguridad (*.bak, *.db, *.zip)",
+            &["bak", "db", "zip"],
+        )
         .pick_file();
 
     if let Some(open_path) = open_path {
@@ -157,17 +197,26 @@ fn import_backup(app_handle: tauri::AppHandle, state: tauri::State<'_, db::Share
             std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
         }
 
-        let bytes = std::fs::read(&open_path).map_err(|e| format!("No se pudo leer el archivo de copia de seguridad: {}", e))?;
+        let bytes = std::fs::read(&open_path)
+            .map_err(|e| format!("No se pudo leer el archivo de copia de seguridad: {}", e))?;
 
         // 1. Intentar interpretar como paquete JSON cifrado (.bak)
         if let Ok(content_str) = std::str::from_utf8(&bytes) {
             if let Ok(bundle) = serde_json::from_str::<serde_json::Value>(content_str) {
-                if let (Some(db_b64), Some(vault_val)) = (bundle.get("db_enc").and_then(|v| v.as_str()), bundle.get("vault")) {
-                    let db_bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, db_b64).map_err(|e| e.to_string())?;
+                if let (Some(db_b64), Some(vault_val)) = (
+                    bundle.get("db_enc").and_then(|v| v.as_str()),
+                    bundle.get("vault"),
+                ) {
+                    let db_bytes =
+                        base64::Engine::decode(&base64::engine::general_purpose::STANDARD, db_b64)
+                            .map_err(|e| e.to_string())?;
                     let vault_bytes = serde_json::to_vec(vault_val).map_err(|e| e.to_string())?;
-                    let backup_password = password.as_deref()
+                    let backup_password = password
+                        .as_deref()
                         .filter(|value| !value.is_empty())
-                        .ok_or_else(|| "La copia cifrada requiere su contraseña maestra".to_string())?;
+                        .ok_or_else(|| {
+                            "La copia cifrada requiere su contraseña maestra".to_string()
+                        })?;
                     let mut db_state = state.lock().map_err(|e| e.to_string())?;
                     db_state.restore_encrypted_backup(&db_bytes, &vault_bytes, backup_password)?;
                     drop(db_state);
@@ -210,17 +259,21 @@ pub fn run() {
                 let db_state = db::DbState::new(app_data_dir.clone());
                 let reset_flag = app_data_dir.join("reset_db.flag");
                 if reset_flag.exists() {
-                    db_state.discard_restore_artifacts().map_err(std::io::Error::other)?;
+                    db_state
+                        .discard_restore_artifacts()
+                        .map_err(std::io::Error::other)?;
                     let db_path = app_data_dir.join("comparetica.db");
                     let db_enc = app_data_dir.join("comparetica.db.enc");
                     let vault = app_data_dir.join("vault.json");
-                    
+
                     let _ = std::fs::remove_file(&db_path);
                     let _ = std::fs::remove_file(&db_enc);
                     let _ = std::fs::remove_file(&vault);
                     let _ = std::fs::remove_file(&reset_flag);
                 } else {
-                    db_state.recover_interrupted_restore().map_err(std::io::Error::other)?;
+                    db_state
+                        .recover_interrupted_restore()
+                        .map_err(std::io::Error::other)?;
                 }
 
                 app.manage(std::sync::Arc::new(std::sync::Mutex::new(db_state)));
@@ -246,15 +299,17 @@ pub fn run() {
                         files.clear_window(window.label());
                     };
                 }
-                tauri::WindowEvent::CloseRequested { .. } => perform_auto_backup(window.app_handle()),
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    perform_auto_backup(window.app_handle())
+                }
                 _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
             read_text_file,
             read_dropped_logo_file,
-            save_pdf, 
-            export_backup, 
+            save_pdf,
+            export_backup,
             import_backup,
             db_import_clientes_batch,
             db_import_renovaciones_batch,
@@ -329,10 +384,12 @@ fn perform_auto_backup(app_handle: &tauri::AppHandle) {
     let now = jiff::ZonedDateTime::now();
     let timestamp = now.strftime("%d_%m_%H_%M_%S").to_string();
     let backup_path = backup_dir.join(format!("comparetica_auto_backup_{}.bak", timestamp));
-    
+
     // No ejecutar la retención si no se ha podido crear una copia completa.
     let state = app_handle.state::<db::SharedDbState>();
-    let result = state.lock().map_err(|e| e.to_string())
+    let result = state
+        .lock()
+        .map_err(|e| e.to_string())
         .and_then(|db| db.backup_bundle())
         .and_then(|bundle| std::fs::write(&backup_path, bundle).map_err(|e| e.to_string()));
     if let Err(error) = result {
@@ -346,7 +403,9 @@ fn perform_auto_backup(app_handle: &tauri::AppHandle) {
             let path = entry.path();
             if path.is_file() {
                 if let Some(filename) = path.file_name().and_then(|f| f.to_str()) {
-                    if (filename.starts_with("comparetica_auto_backup_")) && (filename.ends_with(".bak") || filename.ends_with(".db")) {
+                    if (filename.starts_with("comparetica_auto_backup_"))
+                        && (filename.ends_with(".bak") || filename.ends_with(".db"))
+                    {
                         if let Ok(metadata) = std::fs::metadata(&path) {
                             if let Ok(modified) = metadata.modified() {
                                 if let Ok(elapsed) = modified.elapsed() {
@@ -373,10 +432,14 @@ fn ensure_backup_folder_setup(parent_dir: &std::path::Path) -> Result<std::path:
         let old_folder_name = format!("old_{}_Comparetica_backups", timestamp);
         let old_path = parent_dir.join(&old_folder_name);
         if let Err(e) = std::fs::rename(&target_dir, &old_path) {
-            eprintln!("Advertencia al renombrar carpeta previa de copias de seguridad: {}", e);
+            eprintln!(
+                "Advertencia al renombrar carpeta previa de copias de seguridad: {}",
+                e
+            );
         }
     }
-    std::fs::create_dir_all(&target_dir).map_err(|e| format!("No se pudo crear la carpeta de copias de seguridad: {}", e))?;
+    std::fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("No se pudo crear la carpeta de copias de seguridad: {}", e))?;
     Ok(target_dir)
 }
 
@@ -394,7 +457,8 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
     let config_path = app_data_dir.join("config.json");
     let mut config = if config_path.exists() {
         if let Ok(config_str) = std::fs::read_to_string(&config_path) {
-            serde_json::from_str::<serde_json::Value>(&config_str).unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
+            serde_json::from_str::<serde_json::Value>(&config_str)
+                .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
         } else {
             serde_json::Value::Object(serde_json::Map::new())
         }
@@ -402,13 +466,19 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
         serde_json::Value::Object(serde_json::Map::new())
     };
 
-    let already_migrated = config.get("backups_migrated_v2").and_then(|v| v.as_bool()).unwrap_or(false);
+    let already_migrated = config
+        .get("backups_migrated_v2")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     if already_migrated {
         return;
     }
 
-    let existing_custom_path = config.get("backup_dir").and_then(|v| v.as_str()).map(|s| s.to_string());
-    
+    let existing_custom_path = config
+        .get("backup_dir")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
     let target_dir = match existing_custom_path {
         Some(ref p) => {
             let pbuf = std::path::PathBuf::from(p);
@@ -423,13 +493,11 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
                     Err(_) => home_dir.join("Comparetica_backups"),
                 }
             }
-        },
-        None => {
-            match ensure_backup_folder_setup(&home_dir) {
-                Ok(dir) => dir,
-                Err(_) => home_dir.join("Comparetica_backups"),
-            }
         }
+        None => match ensure_backup_folder_setup(&home_dir) {
+            Ok(dir) => dir,
+            Err(_) => home_dir.join("Comparetica_backups"),
+        },
     };
 
     // Mover copias de seguridad existentes en la raíz del usuario a la carpeta Comparetica_backups
@@ -438,7 +506,10 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
             let path = entry.path();
             if path.is_file() {
                 if let Some(filename) = path.file_name().and_then(|f| f.to_str()) {
-                    if (filename.starts_with("comparetica_auto_backup_") || filename.starts_with("comparetica_backup_")) && (filename.ends_with(".bak") || filename.ends_with(".db")) {
+                    if (filename.starts_with("comparetica_auto_backup_")
+                        || filename.starts_with("comparetica_backup_"))
+                        && (filename.ends_with(".bak") || filename.ends_with(".db"))
+                    {
                         let new_location = target_dir.join(filename);
                         if !new_location.exists() {
                             let _ = std::fs::rename(&path, &new_location);
@@ -450,8 +521,14 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
     }
 
     if let Some(obj) = config.as_object_mut() {
-        obj.insert("backup_dir".to_string(), serde_json::Value::String(target_dir.to_string_lossy().to_string()));
-        obj.insert("backups_migrated_v2".to_string(), serde_json::Value::Bool(true));
+        obj.insert(
+            "backup_dir".to_string(),
+            serde_json::Value::String(target_dir.to_string_lossy().to_string()),
+        );
+        obj.insert(
+            "backups_migrated_v2".to_string(),
+            serde_json::Value::Bool(true),
+        );
     }
 
     if let Ok(config_str) = serde_json::to_string_pretty(&config) {
@@ -461,9 +538,15 @@ fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn setup_backup_directory(app_handle: tauri::AppHandle, parent_path: Option<String>) -> Result<String, String> {
+fn setup_backup_directory(
+    app_handle: tauri::AppHandle,
+    parent_path: Option<String>,
+) -> Result<String, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
 
     let parent_dir = match parent_path {
@@ -481,14 +564,21 @@ fn setup_backup_directory(app_handle: tauri::AppHandle, parent_path: Option<Stri
     let config_path = app_data_dir.join("config.json");
     let mut config = if config_path.exists() {
         let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str).unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
+        serde_json::from_str(&config_str)
+            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
     } else {
         serde_json::Value::Object(serde_json::Map::new())
     };
 
     if let Some(obj) = config.as_object_mut() {
-        obj.insert("backup_dir".to_string(), serde_json::Value::String(path_str.clone()));
-        obj.insert("backups_migrated_v2".to_string(), serde_json::Value::Bool(true));
+        obj.insert(
+            "backup_dir".to_string(),
+            serde_json::Value::String(path_str.clone()),
+        );
+        obj.insert(
+            "backups_migrated_v2".to_string(),
+            serde_json::Value::Bool(true),
+        );
     }
 
     let config_str = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
@@ -502,13 +592,19 @@ fn setup_backup_directory(app_handle: tauri::AppHandle, parent_path: Option<Stri
 fn get_default_backup_path(app_handle: tauri::AppHandle) -> Result<String, String> {
     use tauri::Manager;
     let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-    Ok(home_dir.join("Comparetica_backups").to_string_lossy().to_string())
+    Ok(home_dir
+        .join("Comparetica_backups")
+        .to_string_lossy()
+        .to_string())
 }
 
 #[tauri::command]
 fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<String, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let config_path = app_data_dir.join("config.json");
 
     if config_path.exists() {
@@ -533,8 +629,7 @@ fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<String, String> 
 
 #[tauri::command]
 fn select_backup_directory() -> Result<String, String> {
-    let folder_path = rfd::FileDialog::new()
-        .pick_folder();
+    let folder_path = rfd::FileDialog::new().pick_folder();
 
     if let Some(folder_path) = folder_path {
         Ok(folder_path.to_string_lossy().to_string())
@@ -546,7 +641,10 @@ fn select_backup_directory() -> Result<String, String> {
 #[tauri::command]
 fn get_backup_retention(app_handle: tauri::AppHandle) -> Result<u32, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let config_path = app_data_dir.join("config.json");
 
     if config_path.exists() {
@@ -564,23 +662,30 @@ fn get_backup_retention(app_handle: tauri::AppHandle) -> Result<u32, String> {
 #[tauri::command]
 fn set_backup_retention(app_handle: tauri::AppHandle, days: u32) -> Result<u32, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
 
     if !app_data_dir.exists() {
         std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
     }
 
     let config_path = app_data_dir.join("config.json");
-    
+
     let mut config = if config_path.exists() {
         let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str).unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
+        serde_json::from_str(&config_str)
+            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
     } else {
         serde_json::Value::Object(serde_json::Map::new())
     };
 
     if let Some(obj) = config.as_object_mut() {
-        obj.insert("retention_days".to_string(), serde_json::Value::Number(serde_json::Number::from(days)));
+        obj.insert(
+            "retention_days".to_string(),
+            serde_json::Value::Number(serde_json::Number::from(days)),
+        );
     }
 
     let config_str = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
@@ -600,14 +705,25 @@ fn delete_all_logos(app_data_dir: &std::path::Path) {
 }
 
 #[tauri::command]
-fn save_company_logo(app_handle: tauri::AppHandle, base64_data: String, extension: String) -> Result<String, String> {
+fn save_company_logo(
+    app_handle: tauri::AppHandle,
+    base64_data: String,
+    extension: String,
+) -> Result<String, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     save_company_logo_file(&app_data_dir, &base64_data, &extension)
 }
 
-fn save_company_logo_file(app_data_dir: &std::path::Path, base64_data: &str, extension: &str) -> Result<String, String> {
-    use base64::{Engine as _, engine::general_purpose};
+fn save_company_logo_file(
+    app_data_dir: &std::path::Path,
+    base64_data: &str,
+    extension: &str,
+) -> Result<String, String> {
+    use base64::{engine::general_purpose, Engine as _};
     use std::fs;
     use std::io::Write;
 
@@ -621,13 +737,18 @@ fn save_company_logo_file(app_data_dir: &std::path::Path, base64_data: &str, ext
     let bytes = general_purpose::STANDARD
         .decode(base64_data)
         .map_err(|e| e.to_string())?;
-    if bytes.len() < 33 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[8..16] != b"\x00\x00\x00\x0dIHDR" {
+    if bytes.len() < 33
+        || &bytes[..8] != b"\x89PNG\r\n\x1a\n"
+        || &bytes[8..16] != b"\x00\x00\x00\x0dIHDR"
+    {
         return Err("El logotipo optimizado no es un PNG válido.".to_string());
     }
     let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
     if width == 0 || height == 0 || width.max(height) > 512 {
-        return Err("El PNG optimizado debe tener un máximo de 512 px en su lado mayor.".to_string());
+        return Err(
+            "El PNG optimizado debe tener un máximo de 512 px en su lado mayor.".to_string(),
+        );
     }
     fs::create_dir_all(app_data_dir).map_err(|e| e.to_string())?;
 
@@ -662,12 +783,15 @@ fn save_company_logo_file(app_data_dir: &std::path::Path, base64_data: &str, ext
 
 #[tauri::command]
 fn get_company_logo(app_handle: tauri::AppHandle) -> Result<Option<String>, String> {
-    use base64::{Engine as _, engine::general_purpose};
+    use base64::{engine::general_purpose, Engine as _};
     use std::fs;
     use tauri::Manager;
 
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
-    
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+
     let extensions = [
         ("svg", "image/svg+xml"),
         ("png", "image/png"),
@@ -692,7 +816,10 @@ fn get_company_logo(app_handle: tauri::AppHandle) -> Result<Option<String>, Stri
 #[tauri::command]
 fn get_company_config(app_handle: tauri::AppHandle) -> Result<serde_json::Value, String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let config_path = app_data_dir.join("config.json");
 
     if config_path.exists() {
@@ -710,18 +837,27 @@ fn get_company_config(app_handle: tauri::AppHandle) -> Result<serde_json::Value,
 #[tauri::command]
 fn delete_company_logo(app_handle: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     delete_all_logos(&app_data_dir);
     Ok(())
 }
 
 #[tauri::command]
-fn factory_reset(app_handle: tauri::AppHandle, state: tauri::State<'_, db::SharedDbState>) -> Result<String, String> {
+fn factory_reset(
+    app_handle: tauri::AppHandle,
+    state: tauri::State<'_, db::SharedDbState>,
+) -> Result<String, String> {
     use std::fs;
     use tauri::Manager;
-    
-    let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
-    
+
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
+
     // 1. Cerrar conexión en memoria y limpiar clave MDK en la sesión de Rust
     {
         let mut db_state = state.lock().map_err(|e| e.to_string())?;
@@ -735,7 +871,7 @@ fn factory_reset(app_handle: tauri::AppHandle, state: tauri::State<'_, db::Share
     if config_path.exists() {
         let _ = fs::remove_file(&config_path);
     }
-    
+
     let db_path = app_data_dir.join("comparetica.db");
     let db_enc = app_data_dir.join("comparetica.db.enc");
     let vault = app_data_dir.join("vault.json");
@@ -772,11 +908,15 @@ fn relaunch_application(app_handle: &tauri::AppHandle) -> Result<(), String> {
     #[cfg(not(dev))]
     {
         use std::sync::atomic::Ordering;
-        if RELAUNCHING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+        if RELAUNCHING
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
             return Ok(());
         }
 
-        let current_exe = std::env::current_exe().map_err(|e| format!("No se pudo obtener el ejecutable actual: {}", e))?;
+        let current_exe = std::env::current_exe()
+            .map_err(|e| format!("No se pudo obtener el ejecutable actual: {}", e))?;
         let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
 
         #[cfg(windows)]
@@ -865,9 +1005,10 @@ fn open_email_with_attachment(
     let random_id = rand::random::<u128>();
     let eml_filename = format!("comparativa_correo_{}.eml", random_id);
     let eml_path = temp_dir.join(&eml_filename);
-    
+
     let mut file = File::create_new(&eml_path).map_err(|e| e.to_string())?;
-    file.write_all(eml_content.as_bytes()).map_err(|e| e.to_string())?;
+    file.write_all(eml_content.as_bytes())
+        .map_err(|e| e.to_string())?;
 
     drop(file);
     open::that_detached(&eml_path).map_err(|e| e.to_string())?;
@@ -878,7 +1019,7 @@ fn open_email_with_attachment(
 #[tauri::command]
 fn get_about_info(app_handle: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let app_version = app_handle.package_info().version.to_string();
-    
+
     let node_version = option_env!("BUILD_NODE");
     let rust_version = option_env!("BUILD_RUSTC");
     let tauri_version = tauri::VERSION.to_string();
@@ -903,7 +1044,8 @@ mod company_logo_tests {
 
     impl TestDirectory {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!("comparetica_logo_test_{}", rand::random::<u64>()));
+            let path = std::env::temp_dir()
+                .join(format!("comparetica_logo_test_{}", rand::random::<u64>()));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -941,7 +1083,11 @@ mod company_logo_tests {
         fs::write(&previous, b"previous logo").unwrap();
         let data = general_purpose::STANDARD.encode(b"new raster logo");
         for extension in ["svg", "jpg", "jpeg", "webp", "avif"] {
-            assert!(save_company_logo_file(&dir.0, &data, extension).is_err(), "{} must be rejected", extension);
+            assert!(
+                save_company_logo_file(&dir.0, &data, extension).is_err(),
+                "{} must be rejected",
+                extension
+            );
             assert_eq!(fs::read(&previous).unwrap(), b"previous logo");
             assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
         }
@@ -965,8 +1111,14 @@ mod company_logo_tests {
         fs::write(dir.0.join("logo.png"), b"previous png").unwrap();
         fs::write(dir.0.join("logo.svg"), b"previous svg source").unwrap();
         fs::write(dir.0.join("keep.txt"), b"unrelated file").unwrap();
-        assert_eq!(save_company_logo_file(&dir.0, PNG_DATA, "PNG").unwrap(), "logo.png");
-        assert_eq!(fs::read(dir.0.join("logo.png")).unwrap(), general_purpose::STANDARD.decode(PNG_DATA).unwrap());
+        assert_eq!(
+            save_company_logo_file(&dir.0, PNG_DATA, "PNG").unwrap(),
+            "logo.png"
+        );
+        assert_eq!(
+            fs::read(dir.0.join("logo.png")).unwrap(),
+            general_purpose::STANDARD.decode(PNG_DATA).unwrap()
+        );
         assert_eq!(fs::read(dir.0.join("keep.txt")).unwrap(), b"unrelated file");
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
     }
@@ -975,8 +1127,14 @@ mod company_logo_tests {
     fn an_existing_logo_can_be_replaced_with_the_same_format() {
         let dir = TestDirectory::new();
         fs::write(dir.0.join("logo.png"), b"previous logo").unwrap();
-        assert_eq!(save_company_logo_file(&dir.0, PNG_DATA, "png").unwrap(), "logo.png");
-        assert_eq!(fs::read(dir.0.join("logo.png")).unwrap(), general_purpose::STANDARD.decode(PNG_DATA).unwrap());
+        assert_eq!(
+            save_company_logo_file(&dir.0, PNG_DATA, "png").unwrap(),
+            "logo.png"
+        );
+        assert_eq!(
+            fs::read(dir.0.join("logo.png")).unwrap(),
+            general_purpose::STANDARD.decode(PNG_DATA).unwrap()
+        );
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
     }
 
@@ -988,8 +1146,16 @@ mod company_logo_tests {
         assert!(save_company_logo_file(&dir.0, &invalid, "png").is_err());
         let mut oversized = general_purpose::STANDARD.decode(PNG_DATA).unwrap();
         oversized[16..20].copy_from_slice(&513_u32.to_be_bytes());
-        assert!(save_company_logo_file(&dir.0, &general_purpose::STANDARD.encode(oversized), "png").is_err());
-        assert_eq!(fs::read(dir.0.join("logo.svg")).unwrap(), b"previous source");
+        assert!(save_company_logo_file(
+            &dir.0,
+            &general_purpose::STANDARD.encode(oversized),
+            "png"
+        )
+        .is_err());
+        assert_eq!(
+            fs::read(dir.0.join("logo.svg")).unwrap(),
+            b"previous source"
+        );
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
     }
 }

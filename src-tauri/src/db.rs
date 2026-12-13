@@ -1,17 +1,17 @@
+use aes_gcm::{
+    aead::{Aead, KeyInit},
+    Aes256Gcm, Nonce,
+};
+use argon2::{Algorithm, Argon2, Params, Version};
+use base64::{engine::general_purpose, Engine as _};
+use rand::{rng, Rng};
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use base64::{Engine as _, engine::general_purpose};
-use argon2::{Argon2, Algorithm, Version, Params};
-use aes_gcm::{
-    aead::{Aead, KeyInit},
-    Aes256Gcm, Nonce
-};
-use rand::{Rng, rng};
-use rusqlite::{Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, Map};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ClienteImportRow {
@@ -88,7 +88,9 @@ fn derive_key(secret: &str, salt: &[u8]) -> Result<[u8; 32], String> {
     let params = Params::new(65536, 3, 1, Some(32)).map_err(|e| e.to_string())?;
     let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
     let mut key = [0u8; 32];
-    argon2.hash_password_into(secret.as_bytes(), salt, &mut key).map_err(|e| e.to_string())?;
+    argon2
+        .hash_password_into(secret.as_bytes(), salt, &mut key)
+        .map_err(|e| e.to_string())?;
     Ok(key)
 }
 
@@ -97,8 +99,10 @@ fn encrypt_bytes(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let mut nonce_bytes = [0u8; 12];
     rng().fill_bytes(&mut nonce_bytes);
     let nonce = Nonce::from(nonce_bytes);
-    let ciphertext = cipher.encrypt(&nonce, plaintext).map_err(|e| e.to_string())?;
-    
+    let ciphertext = cipher
+        .encrypt(&nonce, plaintext)
+        .map_err(|e| e.to_string())?;
+
     let mut combined = Vec::with_capacity(12 + ciphertext.len());
     combined.extend_from_slice(&nonce_bytes);
     combined.extend_from_slice(&ciphertext);
@@ -112,7 +116,9 @@ fn decrypt_bytes(key: &[u8; 32], combined: &[u8]) -> Result<Vec<u8>, String> {
     let (nonce_bytes, ciphertext) = combined.split_at(12);
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| e.to_string())?;
     let nonce = Nonce::try_from(nonce_bytes).map_err(|_| "Datos cifrados inválidos".to_string())?;
-    cipher.decrypt(&nonce, ciphertext).map_err(|_| "Contraseña o clave incorrecta".to_string())
+    cipher
+        .decrypt(&nonce, ciphertext)
+        .map_err(|_| "Contraseña o clave incorrecta".to_string())
 }
 
 fn encrypt_aes_gcm(key: &[u8; 32], plaintext: &[u8]) -> Result<String, String> {
@@ -121,7 +127,9 @@ fn encrypt_aes_gcm(key: &[u8; 32], plaintext: &[u8]) -> Result<String, String> {
 }
 
 fn decrypt_aes_gcm(key: &[u8; 32], encoded: &str) -> Result<Vec<u8>, String> {
-    let combined = general_purpose::STANDARD.decode(encoded).map_err(|e| e.to_string())?;
+    let combined = general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|e| e.to_string())?;
     decrypt_bytes(key, &combined)
 }
 
@@ -133,8 +141,12 @@ fn write_synced(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
 
 fn copy_synced(source: &std::path::Path, destination: &std::path::Path) -> Result<(), String> {
     fs::copy(source, destination).map_err(|e| e.to_string())?;
-    fs::OpenOptions::new().write(true).open(destination).map_err(|e| e.to_string())?
-        .sync_all().map_err(|e| e.to_string())
+    fs::OpenOptions::new()
+        .write(true)
+        .open(destination)
+        .map_err(|e| e.to_string())?
+        .sync_all()
+        .map_err(|e| e.to_string())
 }
 
 fn deserialize_into_conn(conn: &mut Connection, bytes: &[u8]) -> Result<(), String> {
@@ -143,10 +155,13 @@ fn deserialize_into_conn(conn: &mut Connection, bytes: &[u8]) -> Result<(), Stri
 }
 
 fn check_integrity(conn: &Connection) -> Result<(), String> {
-    let integrity: String = conn.query_row("PRAGMA integrity_check;", [], |row| row.get(0))
+    let integrity: String = conn
+        .query_row("PRAGMA integrity_check;", [], |row| row.get(0))
         .map_err(|e| format!("No se pudo comprobar la integridad de la copia: {e}"))?;
     if integrity != "ok" {
-        return Err(format!("La base de la copia no supera la comprobación de integridad: {integrity}"));
+        return Err(format!(
+            "La base de la copia no supera la comprobación de integridad: {integrity}"
+        ));
     }
     Ok(())
 }
@@ -226,7 +241,10 @@ impl DbState {
         if encrypted {
             let meta = fs::metadata(&enc_path).map_err(|e| e.to_string())?;
             if meta.len() == 0 {
-                return Err("El archivo de base de datos cifrada existe pero está vacío (0 bytes).".to_string());
+                return Err(
+                    "El archivo de base de datos cifrada existe pero está vacío (0 bytes)."
+                        .to_string(),
+                );
             }
 
             let enc_bytes = fs::read(&enc_path).map_err(|e| e.to_string())?;
@@ -235,21 +253,25 @@ impl DbState {
             if db_bytes.is_empty() {
                 return Err("El contenido descifrado de la base de datos está vacío.".to_string());
             }
-            
+
             deserialize_into_conn(&mut conn, &db_bytes)?;
         } else if migrating {
             // Migrar base de datos legacy en texto plano
             let disk_conn = Connection::open(&legacy_path).map_err(|e| e.to_string())?;
             {
-                let backup = rusqlite::backup::Backup::new(&disk_conn, &mut conn).map_err(|e| e.to_string())?;
-                backup.run_to_completion(5, std::time::Duration::from_millis(10), None).map_err(|e| e.to_string())?;
+                let backup = rusqlite::backup::Backup::new(&disk_conn, &mut conn)
+                    .map_err(|e| e.to_string())?;
+                backup
+                    .run_to_completion(5, std::time::Duration::from_millis(10), None)
+                    .map_err(|e| e.to_string())?;
             }
         }
 
         self.install_connection(conn, mdk)?;
         if migrating {
-            fs::remove_file(&legacy_path)
-                .map_err(|e| format!("Datos cifrados. No se pudo retirar el original sin cifrar: {e}"))?;
+            fs::remove_file(&legacy_path).map_err(|e| {
+                format!("Datos cifrados. No se pudo retirar el original sin cifrar: {e}")
+            })?;
         }
         Ok(())
     }
@@ -275,32 +297,41 @@ impl DbState {
             None => return Ok(()),
         };
 
-        let db_bytes = conn.serialize("main")
+        let db_bytes = conn
+            .serialize("main")
             .map_err(|e| format!("Error al serializar base de datos desde memoria: {}", e))?;
 
         let enc_bytes = encrypt_bytes(mdk, &db_bytes)?;
-        
+
         let final_path = self.enc_db_path();
         let tmp_path = final_path.with_extension("enc.tmp");
 
         // Escritura forzada y sincronizada en archivo temporal adyacente
         {
-            let mut file = fs::File::create(&tmp_path).map_err(|e| format!("Error al crear archivo temporal de persistencia: {}", e))?;
-            file.write_all(&enc_bytes).map_err(|e| format!("Error al escribir datos cifrados temporales: {}", e))?;
-            file.sync_all().map_err(|e| format!("Error al sincronizar datos a disco: {}", e))?;
+            let mut file = fs::File::create(&tmp_path)
+                .map_err(|e| format!("Error al crear archivo temporal de persistencia: {}", e))?;
+            file.write_all(&enc_bytes)
+                .map_err(|e| format!("Error al escribir datos cifrados temporales: {}", e))?;
+            file.sync_all()
+                .map_err(|e| format!("Error al sincronizar datos a disco: {}", e))?;
         }
 
         // Reemplazo atómico a nivel de sistema de archivos
         if let Err(e) = fs::rename(&tmp_path, &final_path) {
             let _ = fs::remove_file(&tmp_path);
-            return Err(format!("Error en reemplazo atómico de base de datos cifrada: {}", e));
+            return Err(format!(
+                "Error en reemplazo atómico de base de datos cifrada: {}",
+                e
+            ));
         }
 
         Ok(())
     }
 
     pub fn backup_bundle(&self) -> Result<Vec<u8>, String> {
-        let vault = self.load_vault()?.filter(|v| v.is_initialized)
+        let vault = self
+            .load_vault()?
+            .filter(|v| v.is_initialized)
             .ok_or_else(|| "No existe una bóveda inicializada para la copia.".to_string())?;
         let encrypted = fs::read(self.enc_db_path()).map_err(|e| e.to_string())?;
         if encrypted.is_empty() {
@@ -309,11 +340,15 @@ impl DbState {
         serde_json::to_vec_pretty(&serde_json::json!({
             "db_enc": general_purpose::STANDARD.encode(encrypted),
             "vault": vault,
-        })).map_err(|e| e.to_string())
+        }))
+        .map_err(|e| e.to_string())
     }
 
     pub fn import_legacy_sqlite(&mut self, bytes: &[u8]) -> Result<String, String> {
-        let is_initialized = self.load_vault()?.map(|v| v.is_initialized).unwrap_or(false);
+        let is_initialized = self
+            .load_vault()?
+            .map(|v| v.is_initialized)
+            .unwrap_or(false);
 
         if is_initialized && self.conn.is_none() {
             return Err("Debes desbloquear la aplicación con tu Contraseña Maestra antes de importar una copia de seguridad sin cifrar.".to_string());
@@ -330,35 +365,48 @@ impl DbState {
             // Primer uso. El original anterior se mantiene si falla la escritura.
             let legacy_path = self.legacy_db_path();
             let tmp = legacy_path.with_extension("db.tmp");
-            write_synced(&tmp, bytes).and_then(|_| {
-                fs::rename(&tmp, &legacy_path).map_err(|e| e.to_string())
-            }).inspect_err(|_| { let _ = fs::remove_file(&tmp); })?;
+            write_synced(&tmp, bytes)
+                .and_then(|_| fs::rename(&tmp, &legacy_path).map_err(|e| e.to_string()))
+                .inspect_err(|_| {
+                    let _ = fs::remove_file(&tmp);
+                })?;
             Ok("Copia de seguridad antigua importada. Al configurar tu Contraseña Maestra, la base de datos se cifrará automáticamente.".to_string())
         }
     }
 
-    fn validate_encrypted_backup(&self, db_bytes: &[u8], vault_bytes: &[u8], password: &str) -> Result<(), String> {
+    fn validate_encrypted_backup(
+        &self,
+        db_bytes: &[u8],
+        vault_bytes: &[u8],
+        password: &str,
+    ) -> Result<(), String> {
         let vault: VaultConfig = serde_json::from_slice(vault_bytes)
             .map_err(|_| "La bóveda de la copia no tiene un formato válido".to_string())?;
         if !vault.is_initialized {
             return Err("La bóveda de la copia no está inicializada".to_string());
         }
-        let recovery_salt = general_purpose::STANDARD.decode(&vault.salt_recovery)
+        let recovery_salt = general_purpose::STANDARD
+            .decode(&vault.salt_recovery)
             .map_err(|_| "La sal de recuperación de la copia es inválida".to_string())?;
-        let encrypted_recovery_key = general_purpose::STANDARD.decode(&vault.encrypted_mdk_recovery)
+        let encrypted_recovery_key = general_purpose::STANDARD
+            .decode(&vault.encrypted_mdk_recovery)
             .map_err(|_| "La clave de recuperación cifrada es inválida".to_string())?;
         if recovery_salt.len() != 32 || encrypted_recovery_key.len() != 60 {
             return Err("Los datos de recuperación de la copia están incompletos".to_string());
         }
-        let salt = general_purpose::STANDARD.decode(&vault.salt_password)
+        let salt = general_purpose::STANDARD
+            .decode(&vault.salt_password)
             .map_err(|_| "La bóveda de la copia contiene una sal inválida".to_string())?;
         let key = derive_key(password, &salt)?;
-        let mdk_bytes = decrypt_aes_gcm(&key, &vault.encrypted_mdk_password)
-            .map_err(|_| "La contraseña de la copia es incorrecta o la bóveda está dañada".to_string())?;
-        let mdk: [u8; 32] = mdk_bytes.try_into()
+        let mdk_bytes = decrypt_aes_gcm(&key, &vault.encrypted_mdk_password).map_err(|_| {
+            "La contraseña de la copia es incorrecta o la bóveda está dañada".to_string()
+        })?;
+        let mdk: [u8; 32] = mdk_bytes
+            .try_into()
             .map_err(|_| "La clave de la copia tiene una longitud inválida".to_string())?;
-        let plaintext = decrypt_bytes(&mdk, db_bytes)
-            .map_err(|_| "La base cifrada de la copia está dañada o no corresponde a la bóveda".to_string())?;
+        let plaintext = decrypt_bytes(&mdk, db_bytes).map_err(|_| {
+            "La base cifrada de la copia está dañada o no corresponde a la bóveda".to_string()
+        })?;
         if !plaintext.starts_with(b"SQLite format 3\0") {
             return Err("La copia no contiene una base SQLite válida".to_string());
         }
@@ -372,12 +420,16 @@ impl DbState {
         if !marker.exists() {
             return Ok(());
         }
-        let journal: RestoreJournal = serde_json::from_slice(&fs::read(&marker).map_err(|e| e.to_string())?)
-            .map_err(|e| format!("Registro de restauración inválido: {}", e))?;
+        let journal: RestoreJournal =
+            serde_json::from_slice(&fs::read(&marker).map_err(|e| e.to_string())?)
+                .map_err(|e| format!("Registro de restauración inválido: {}", e))?;
         let db_old = self.app_data_dir.join("comparetica.db.enc.restore-old");
         let vault_old = self.app_data_dir.join("vault.json.restore-old");
         if (journal.had_db && !db_old.exists()) || (journal.had_vault && !vault_old.exists()) {
-            return Err("No se puede recuperar la restauración interrumpida: faltan archivos originales".to_string());
+            return Err(
+                "No se puede recuperar la restauración interrumpida: faltan archivos originales"
+                    .to_string(),
+            );
         }
         if journal.had_db {
             copy_synced(&db_old, &self.enc_db_path())?;
@@ -394,7 +446,10 @@ impl DbState {
         let _ = fs::remove_file(vault_old);
         let _ = fs::remove_file(self.app_data_dir.join("comparetica.db.enc.restore-new"));
         let _ = fs::remove_file(self.app_data_dir.join("vault.json.restore-new"));
-        let _ = fs::remove_file(self.app_data_dir.join("restore-in-progress.json.restore-new"));
+        let _ = fs::remove_file(
+            self.app_data_dir
+                .join("restore-in-progress.json.restore-new"),
+        );
         Ok(())
     }
 
@@ -415,7 +470,12 @@ impl DbState {
         Ok(())
     }
 
-    pub fn restore_encrypted_backup(&mut self, db_bytes: &[u8], vault_bytes: &[u8], password: &str) -> Result<(), String> {
+    pub fn restore_encrypted_backup(
+        &mut self,
+        db_bytes: &[u8],
+        vault_bytes: &[u8],
+        password: &str,
+    ) -> Result<(), String> {
         self.validate_encrypted_backup(db_bytes, vault_bytes, password)?;
         fs::create_dir_all(&self.app_data_dir).map_err(|e| e.to_string())?;
 
@@ -426,10 +486,15 @@ impl DbState {
         let db_old = self.app_data_dir.join("comparetica.db.enc.restore-old");
         let vault_old = self.app_data_dir.join("vault.json.restore-old");
         let marker = self.app_data_dir.join("restore-in-progress.json");
-        let marker_new = self.app_data_dir.join("restore-in-progress.json.restore-new");
+        let marker_new = self
+            .app_data_dir
+            .join("restore-in-progress.json.restore-new");
 
         if marker.exists() {
-            return Err("Hay una restauración pendiente de recuperación; reinicia la aplicación".to_string());
+            return Err(
+                "Hay una restauración pendiente de recuperación; reinicia la aplicación"
+                    .to_string(),
+            );
         }
         for path in [&db_new, &vault_new, &db_old, &vault_old, &marker_new] {
             if path.exists() {
@@ -439,7 +504,10 @@ impl DbState {
 
         write_synced(&db_new, db_bytes)?;
         write_synced(&vault_new, vault_bytes)?;
-        let journal = RestoreJournal { had_db: db_path.exists(), had_vault: vault_path.exists() };
+        let journal = RestoreJournal {
+            had_db: db_path.exists(),
+            had_vault: vault_path.exists(),
+        };
         if journal.had_db {
             copy_synced(&db_path, &db_old)?;
         }
@@ -455,14 +523,26 @@ impl DbState {
             .map_err(|e| e.to_string());
         if let Err(error) = swap_result {
             return match self.recover_interrupted_restore() {
-                Ok(()) => Err(format!("No se pudo instalar la copia; se conservaron los datos anteriores: {}", error)),
-                Err(recovery_error) => Err(format!("Falló la restauración y la recuperación: {}; {}", error, recovery_error)),
+                Ok(()) => Err(format!(
+                    "No se pudo instalar la copia; se conservaron los datos anteriores: {}",
+                    error
+                )),
+                Err(recovery_error) => Err(format!(
+                    "Falló la restauración y la recuperación: {}; {}",
+                    error, recovery_error
+                )),
             };
         }
         if let Err(error) = fs::remove_file(&marker) {
             return match self.recover_interrupted_restore() {
-                Ok(()) => Err(format!("No se pudo completar la restauración; se conservaron los datos anteriores: {}", error)),
-                Err(recovery_error) => Err(format!("Falló la finalización y la recuperación: {}; {}", error, recovery_error)),
+                Ok(()) => Err(format!(
+                    "No se pudo completar la restauración; se conservaron los datos anteriores: {}",
+                    error
+                )),
+                Err(recovery_error) => Err(format!(
+                    "Falló la finalización y la recuperación: {}; {}",
+                    error, recovery_error
+                )),
             };
         }
         let _ = fs::remove_file(db_old);
@@ -478,7 +558,9 @@ impl DbState {
         }
 
         if self.enc_db_path().exists() || self.get_status()?.is_initialized {
-            return Err("Ya hay una bóveda configurada. Inicia sesión o recupera el acceso.".to_string());
+            return Err(
+                "Ya hay una bóveda configurada. Inicia sesión o recupera el acceso.".to_string(),
+            );
         }
 
         let mut salt_p = [0u8; 32];
@@ -510,8 +592,12 @@ impl DbState {
     }
 
     pub fn login(&mut self, password: &str) -> Result<(), String> {
-        let vault = self.load_vault()?.ok_or_else(|| "La bóveda no está configurada".to_string())?;
-        let salt_p = general_purpose::STANDARD.decode(&vault.salt_password).map_err(|e| e.to_string())?;
+        let vault = self
+            .load_vault()?
+            .ok_or_else(|| "La bóveda no está configurada".to_string())?;
+        let salt_p = general_purpose::STANDARD
+            .decode(&vault.salt_password)
+            .map_err(|e| e.to_string())?;
         let key_p = derive_key(password, &salt_p)?;
 
         let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password)?;
@@ -534,14 +620,22 @@ impl DbState {
         Ok(())
     }
 
-    pub fn recover_access(&mut self, recovery_key: &str, new_password: &str) -> Result<String, String> {
+    pub fn recover_access(
+        &mut self,
+        recovery_key: &str,
+        new_password: &str,
+    ) -> Result<String, String> {
         if new_password.trim().len() < 6 {
             return Err("La nueva contraseña debe tener al menos 6 caracteres".to_string());
         }
 
-        let vault = self.load_vault()?.ok_or_else(|| "La bóveda no está configurada".to_string())?;
+        let vault = self
+            .load_vault()?
+            .ok_or_else(|| "La bóveda no está configurada".to_string())?;
         let clean_recovery_key = recovery_key.trim().to_uppercase().replace(" ", "");
-        let salt_r = general_purpose::STANDARD.decode(&vault.salt_recovery).map_err(|e| e.to_string())?;
+        let salt_r = general_purpose::STANDARD
+            .decode(&vault.salt_recovery)
+            .map_err(|e| e.to_string())?;
         let key_r = derive_key(&clean_recovery_key, &salt_r)?;
 
         let mdk_bytes = decrypt_aes_gcm(&key_r, &vault.encrypted_mdk_recovery)?;
@@ -579,7 +673,11 @@ impl DbState {
         Ok(new_recovery_key)
     }
 
-    pub fn change_password(&mut self, current_password: &str, new_password: &str) -> Result<String, String> {
+    pub fn change_password(
+        &mut self,
+        current_password: &str,
+        new_password: &str,
+    ) -> Result<String, String> {
         if new_password.trim().len() < 6 {
             return Err("La nueva contraseña debe tener al menos 6 caracteres".to_string());
         }
@@ -588,8 +686,12 @@ impl DbState {
             None => return Err("La aplicación está bloqueada".to_string()),
         };
 
-        let vault = self.load_vault()?.ok_or_else(|| "La bóveda no está configurada".to_string())?;
-        let salt_p = general_purpose::STANDARD.decode(&vault.salt_password).map_err(|e| e.to_string())?;
+        let vault = self
+            .load_vault()?
+            .ok_or_else(|| "La bóveda no está configurada".to_string())?;
+        let salt_p = general_purpose::STANDARD
+            .decode(&vault.salt_password)
+            .map_err(|e| e.to_string())?;
         let key_p = derive_key(current_password, &salt_p)?;
 
         // Verificar contraseña actual
@@ -621,11 +723,16 @@ impl DbState {
     }
 
     fn init_schema(&mut self) -> Result<(), String> {
-        let conn = self.conn.as_ref().ok_or_else(|| "BD no conectada".to_string())?;
-        
-        conn.execute("PRAGMA foreign_keys = ON;", []).map_err(|e| e.to_string())?;
+        let conn = self
+            .conn
+            .as_ref()
+            .ok_or_else(|| "BD no conectada".to_string())?;
 
-        conn.execute("
+        conn.execute("PRAGMA foreign_keys = ON;", [])
+            .map_err(|e| e.to_string())?;
+
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS agentes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nombre TEXT NOT NULL,
@@ -634,9 +741,13 @@ impl DbState {
                 activo INTEGER DEFAULT 1,
                 creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS clientes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nombre_empresa TEXT NOT NULL,
@@ -650,34 +761,58 @@ impl DbState {
                 bloqueado_hasta DATE,
                 creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
         // Migración defensiva: asegurar que las columnas nuevas existan en bases de datos existentes
         let client_cols: Vec<String> = {
-            let mut stmt = conn.prepare("PRAGMA table_info(clientes);").map_err(|e| e.to_string())?;
-            let rows = stmt.query_map([], |row| row.get::<_, String>(1)).map_err(|e| e.to_string())?;
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(clientes);")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| e.to_string())?;
             rows.filter_map(|r| r.ok()).collect()
         };
         if !client_cols.contains(&"agente_id".to_string()) {
-            conn.execute("ALTER TABLE clientes ADD COLUMN agente_id INTEGER REFERENCES agentes(id);", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE clientes ADD COLUMN agente_id INTEGER REFERENCES agentes(id);",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !client_cols.contains(&"estado".to_string()) {
-            conn.execute("ALTER TABLE clientes ADD COLUMN estado TEXT NOT NULL DEFAULT 'activo';", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE clientes ADD COLUMN estado TEXT NOT NULL DEFAULT 'activo';",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !client_cols.contains(&"bloqueado_en".to_string()) {
-            conn.execute("ALTER TABLE clientes ADD COLUMN bloqueado_en TIMESTAMP;", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE clientes ADD COLUMN bloqueado_en TIMESTAMP;",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !client_cols.contains(&"bloqueado_hasta".to_string()) {
-            conn.execute("ALTER TABLE clientes ADD COLUMN bloqueado_hasta DATE;", []).map_err(|e| e.to_string())?;
+            conn.execute("ALTER TABLE clientes ADD COLUMN bloqueado_hasta DATE;", [])
+                .map_err(|e| e.to_string())?;
         }
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS comercializadoras (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nombre TEXT NOT NULL UNIQUE,
                 creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
         conn.execute("
             CREATE TABLE IF NOT EXISTS tarifas_luz (
@@ -725,7 +860,8 @@ impl DbState {
             );
         ", []).map_err(|e| e.to_string())?;
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS comparativas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 cliente_nombre TEXT NOT NULL,
@@ -749,40 +885,65 @@ impl DbState {
                 FOREIGN KEY (tarifa_luz_propuesta_id) REFERENCES tarifas_luz(id) ON DELETE SET NULL,
                 FOREIGN KEY (tarifa_gas_propuesta_id) REFERENCES tarifas_gas(id) ON DELETE SET NULL
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
         // Migración defensiva: asegurar columnas necesarias en comparativas
         let comp_cols: Vec<String> = {
-            let mut stmt = conn.prepare("PRAGMA table_info(comparativas);").map_err(|e| e.to_string())?;
-            let rows = stmt.query_map([], |row| row.get::<_, String>(1)).map_err(|e| e.to_string())?;
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(comparativas);")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| e.to_string())?;
             rows.filter_map(|r| r.ok()).collect()
         };
         if !comp_cols.contains(&"ahorro_gas_anual".to_string()) {
-            conn.execute("ALTER TABLE comparativas ADD COLUMN ahorro_gas_anual REAL DEFAULT 0.0;", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE comparativas ADD COLUMN ahorro_gas_anual REAL DEFAULT 0.0;",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"comision_total".to_string()) {
-            conn.execute("ALTER TABLE comparativas ADD COLUMN comision_total REAL DEFAULT 0.0;", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE comparativas ADD COLUMN comision_total REAL DEFAULT 0.0;",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"estado".to_string()) {
             conn.execute("ALTER TABLE comparativas ADD COLUMN estado TEXT NOT NULL DEFAULT 'Pendiente de aceptación';", []).map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"estado_cambiado_en".to_string()) {
-            conn.execute("ALTER TABLE comparativas ADD COLUMN estado_cambiado_en TEXT;", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE comparativas ADD COLUMN estado_cambiado_en TEXT;",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"estado_cobro".to_string()) {
             conn.execute("ALTER TABLE comparativas ADD COLUMN estado_cobro TEXT NOT NULL DEFAULT 'Pendiente';", []).map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"fecha_cobro".to_string()) {
-            conn.execute("ALTER TABLE comparativas ADD COLUMN fecha_cobro TEXT;", []).map_err(|e| e.to_string())?;
+            conn.execute("ALTER TABLE comparativas ADD COLUMN fecha_cobro TEXT;", [])
+                .map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"estado_contrato".to_string()) {
             conn.execute("ALTER TABLE comparativas ADD COLUMN estado_contrato TEXT NOT NULL DEFAULT 'Pendiente';", []).map_err(|e| e.to_string())?;
         }
         if !comp_cols.contains(&"motivo_rechazo_scoring".to_string()) {
-            conn.execute("ALTER TABLE comparativas ADD COLUMN motivo_rechazo_scoring TEXT DEFAULT '';", []).map_err(|e| e.to_string())?;
+            conn.execute(
+                "ALTER TABLE comparativas ADD COLUMN motivo_rechazo_scoring TEXT DEFAULT '';",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
         }
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS renovaciones (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 cliente_id INTEGER NOT NULL,
@@ -800,9 +961,13 @@ impl DbState {
                 actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS puntos_suministro (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 cliente_id INTEGER NOT NULL,
@@ -813,10 +978,14 @@ impl DbState {
                 creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
         // Migración automática: Copiar CUPS de clientes a puntos_suministro si aún no existen
-        conn.execute("
+        conn.execute(
+            "
             INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia)
             SELECT c.id, c.cups, 'Principal', 'LUZ'
             FROM clientes c
@@ -824,29 +993,41 @@ impl DbState {
               AND NOT EXISTS (
                   SELECT 1 FROM puntos_suministro ps WHERE ps.cliente_id = c.id AND ps.cups = c.cups
               );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
-        conn.execute("
+        conn.execute(
+            "
             CREATE TABLE IF NOT EXISTS ajustes (
                 clave TEXT PRIMARY KEY,
                 valor TEXT NOT NULL,
                 actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
-        ", []).map_err(|e| e.to_string())?;
+        ",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
 
         Ok(())
     }
 
     pub fn select(&self, query: &str, params: Vec<Value>) -> Result<Vec<Value>, String> {
-        let conn = self.conn.as_ref().ok_or_else(|| "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string())?;
-        
+        let conn = self.conn.as_ref().ok_or_else(|| {
+            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
+        })?;
+
         let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
         let col_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
 
         let rusqlite_params = params_to_rusqlite(&params);
-        let param_refs: Vec<&dyn rusqlite::ToSql> = rusqlite_params.iter().map(|p| p.as_ref()).collect();
+        let param_refs: Vec<&dyn rusqlite::ToSql> =
+            rusqlite_params.iter().map(|p| p.as_ref()).collect();
 
-        let mut rows = stmt.query(param_refs.as_slice()).map_err(|e| e.to_string())?;
+        let mut rows = stmt
+            .query(param_refs.as_slice())
+            .map_err(|e| e.to_string())?;
         let mut results = Vec::new();
 
         while let Some(row) = rows.next().map_err(|e| e.to_string())? {
@@ -854,12 +1035,18 @@ impl DbState {
             for (idx, name) in col_names.iter().enumerate() {
                 let val: Value = match row.get_ref(idx).map_err(|e| e.to_string())? {
                     rusqlite::types::ValueRef::Null => Value::Null,
-                    rusqlite::types::ValueRef::Integer(i) => Value::Number(serde_json::Number::from(i)),
+                    rusqlite::types::ValueRef::Integer(i) => {
+                        Value::Number(serde_json::Number::from(i))
+                    }
                     rusqlite::types::ValueRef::Real(f) => serde_json::Number::from_f64(f)
                         .map(Value::Number)
                         .unwrap_or(Value::Null),
-                    rusqlite::types::ValueRef::Text(t) => Value::String(String::from_utf8_lossy(t).to_string()),
-                    rusqlite::types::ValueRef::Blob(b) => Value::String(general_purpose::STANDARD.encode(b)),
+                    rusqlite::types::ValueRef::Text(t) => {
+                        Value::String(String::from_utf8_lossy(t).to_string())
+                    }
+                    rusqlite::types::ValueRef::Blob(b) => {
+                        Value::String(general_purpose::STANDARD.encode(b))
+                    }
                 };
                 map.insert(name.clone(), val);
             }
@@ -870,34 +1057,55 @@ impl DbState {
     }
 
     pub fn execute(&mut self, query: &str, params: Vec<Value>) -> Result<Value, String> {
-        let conn = self.conn.as_ref().ok_or_else(|| "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string())?;
+        let conn = self.conn.as_ref().ok_or_else(|| {
+            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
+        })?;
 
         let rusqlite_params = params_to_rusqlite(&params);
-        let param_refs: Vec<&dyn rusqlite::ToSql> = rusqlite_params.iter().map(|p| p.as_ref()).collect();
+        let param_refs: Vec<&dyn rusqlite::ToSql> =
+            rusqlite_params.iter().map(|p| p.as_ref()).collect();
 
-        let rows_affected = conn.execute(query, param_refs.as_slice()).map_err(|e| e.to_string())?;
+        let rows_affected = conn
+            .execute(query, param_refs.as_slice())
+            .map_err(|e| e.to_string())?;
         let last_insert_id = conn.last_insert_rowid();
 
         self.persist_db()?;
 
         let mut res = Map::new();
-        res.insert("rowsAffected".to_string(), Value::Number(serde_json::Number::from(rows_affected)));
-        res.insert("lastInsertId".to_string(), Value::Number(serde_json::Number::from(last_insert_id)));
+        res.insert(
+            "rowsAffected".to_string(),
+            Value::Number(serde_json::Number::from(rows_affected)),
+        );
+        res.insert(
+            "lastInsertId".to_string(),
+            Value::Number(serde_json::Number::from(last_insert_id)),
+        );
 
         Ok(Value::Object(res))
     }
 
-    pub fn import_clientes_batch(&mut self, rows: Vec<ClienteImportRow>, update_existing: bool) -> Result<(usize, usize, usize), String> {
-        let conn = self.conn.as_mut().ok_or_else(|| "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string())?;
+    pub fn import_clientes_batch(
+        &mut self,
+        rows: Vec<ClienteImportRow>,
+        update_existing: bool,
+    ) -> Result<(usize, usize, usize), String> {
+        let conn = self.conn.as_mut().ok_or_else(|| {
+            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
+        })?;
 
         let mut added = 0;
         let mut updated = 0;
         let mut skipped = 0;
 
-        let tx = conn.transaction().map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
 
         {
-            let mut select_stmt = tx.prepare("SELECT id FROM clientes WHERE cif = ?;").map_err(|e| e.to_string())?;
+            let mut select_stmt = tx
+                .prepare("SELECT id FROM clientes WHERE cif = ?;")
+                .map_err(|e| e.to_string())?;
             let mut insert_stmt = tx.prepare("INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id) VALUES (?, ?, ?, ?, ?, ?);").map_err(|e| e.to_string())?;
             let mut update_stmt = tx.prepare("UPDATE clientes SET nombre_empresa = ?, representante = ?, cups = ?, email = ?, agente_id = COALESCE(?, agente_id) WHERE id = ?;").map_err(|e| e.to_string())?;
             let mut insert_ps_stmt = tx.prepare("INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia) SELECT ?, ?, 'Principal', 'LUZ' WHERE NOT EXISTS (SELECT 1 FROM puntos_suministro WHERE cliente_id = ? AND cups = ?);").map_err(|e| e.to_string())?;
@@ -911,22 +1119,28 @@ impl DbState {
                     continue;
                 }
 
-                let existing_id: Option<i64> = select_stmt.query_row([cif], |r| r.get(0)).optional().map_err(|e| e.to_string())?;
+                let existing_id: Option<i64> = select_stmt
+                    .query_row([cif], |r| r.get(0))
+                    .optional()
+                    .map_err(|e| e.to_string())?;
                 let cups_clean = row.cups.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
                 if let Some(id) = existing_id {
                     if update_existing {
-                        update_stmt.execute(rusqlite::params![
-                            nombre_empresa,
-                            row.representante.as_deref().map(str::trim),
-                            row.cups.as_deref().map(str::trim),
-                            row.email.as_deref().map(str::trim),
-                            row.agente_id,
-                            id
-                        ]).map_err(|e| e.to_string())?;
+                        update_stmt
+                            .execute(rusqlite::params![
+                                nombre_empresa,
+                                row.representante.as_deref().map(str::trim),
+                                row.cups.as_deref().map(str::trim),
+                                row.email.as_deref().map(str::trim),
+                                row.agente_id,
+                                id
+                            ])
+                            .map_err(|e| e.to_string())?;
 
                         if let Some(cups_str) = cups_clean {
-                            let _ = insert_ps_stmt.execute(rusqlite::params![id, cups_str, id, cups_str]);
+                            let _ = insert_ps_stmt
+                                .execute(rusqlite::params![id, cups_str, id, cups_str]);
                         }
 
                         updated += 1;
@@ -934,18 +1148,21 @@ impl DbState {
                         skipped += 1;
                     }
                 } else {
-                    insert_stmt.execute(rusqlite::params![
-                        nombre_empresa,
-                        cif,
-                        row.representante.as_deref().map(str::trim),
-                        row.cups.as_deref().map(str::trim),
-                        row.email.as_deref().map(str::trim),
-                        row.agente_id
-                    ]).map_err(|e| e.to_string())?;
+                    insert_stmt
+                        .execute(rusqlite::params![
+                            nombre_empresa,
+                            cif,
+                            row.representante.as_deref().map(str::trim),
+                            row.cups.as_deref().map(str::trim),
+                            row.email.as_deref().map(str::trim),
+                            row.agente_id
+                        ])
+                        .map_err(|e| e.to_string())?;
 
                     let new_id = tx.last_insert_rowid();
                     if let Some(cups_str) = cups_clean {
-                        let _ = insert_ps_stmt.execute(rusqlite::params![new_id, cups_str, new_id, cups_str]);
+                        let _ = insert_ps_stmt
+                            .execute(rusqlite::params![new_id, cups_str, new_id, cups_str]);
                     }
 
                     added += 1;
@@ -953,18 +1170,27 @@ impl DbState {
             }
         }
 
-        tx.commit().map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
+        tx.commit()
+            .map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
 
-        self.persist_db().map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
+        self.persist_db()
+            .map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
 
         Ok((added, updated, skipped))
     }
 
-    pub fn import_renovaciones_batch(&mut self, rows: Vec<RenovacionImportRow>) -> Result<usize, String> {
-        let conn = self.conn.as_mut().ok_or_else(|| "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string())?;
+    pub fn import_renovaciones_batch(
+        &mut self,
+        rows: Vec<RenovacionImportRow>,
+    ) -> Result<usize, String> {
+        let conn = self.conn.as_mut().ok_or_else(|| {
+            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
+        })?;
 
         let mut count = 0;
-        let tx = conn.transaction().map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
 
         {
             let mut insert_stmt = tx.prepare("
@@ -974,53 +1200,66 @@ impl DbState {
 
             for row in rows {
                 let tipo = row.tipo_energia.as_deref().unwrap_or("Luz");
-                let comercializadora = row.comercializadora_actual.as_deref().unwrap_or("Importado CSV");
+                let comercializadora = row
+                    .comercializadora_actual
+                    .as_deref()
+                    .unwrap_or("Importado CSV");
                 let tarifa = row.tarifa_actual.as_deref().unwrap_or("Tarifa CSV");
                 let duracion = row.duracion_meses.unwrap_or(12);
-                let notas = row.notas.as_deref().unwrap_or("Importado automáticamente desde CSV");
+                let notas = row
+                    .notas
+                    .as_deref()
+                    .unwrap_or("Importado automáticamente desde CSV");
 
-                insert_stmt.execute(rusqlite::params![
-                    row.cliente_id,
-                    tipo,
-                    row.cups.as_deref().map(str::trim),
-                    comercializadora,
-                    tarifa,
-                    row.fecha_firma.trim(),
-                    duracion,
-                    row.fecha_vencimiento.trim(),
-                    notas
-                ]).map_err(|e| e.to_string())?;
+                insert_stmt
+                    .execute(rusqlite::params![
+                        row.cliente_id,
+                        tipo,
+                        row.cups.as_deref().map(str::trim),
+                        comercializadora,
+                        tarifa,
+                        row.fecha_firma.trim(),
+                        duracion,
+                        row.fecha_vencimiento.trim(),
+                        notas
+                    ])
+                    .map_err(|e| e.to_string())?;
 
                 count += 1;
             }
         }
 
-        tx.commit().map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
+        tx.commit()
+            .map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
 
-        self.persist_db().map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
+        self.persist_db()
+            .map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
 
         Ok(count)
     }
 }
 
 fn params_to_rusqlite(params: &[Value]) -> Vec<Box<dyn rusqlite::ToSql>> {
-    params.iter().map(|v| -> Box<dyn rusqlite::ToSql> {
-        match v {
-            Value::Null => Box::new(rusqlite::types::Null),
-            Value::Bool(b) => Box::new(*b),
-            Value::Number(n) => {
-                if let Some(i) = n.as_i64() {
-                    Box::new(i)
-                } else if let Some(f) = n.as_f64() {
-                    Box::new(f)
-                } else {
-                    Box::new(n.to_string())
+    params
+        .iter()
+        .map(|v| -> Box<dyn rusqlite::ToSql> {
+            match v {
+                Value::Null => Box::new(rusqlite::types::Null),
+                Value::Bool(b) => Box::new(*b),
+                Value::Number(n) => {
+                    if let Some(i) = n.as_i64() {
+                        Box::new(i)
+                    } else if let Some(f) = n.as_f64() {
+                        Box::new(f)
+                    } else {
+                        Box::new(n.to_string())
+                    }
                 }
+                Value::String(s) => Box::new(s.clone()),
+                _ => Box::new(v.to_string()),
             }
-            Value::String(s) => Box::new(s.clone()),
-            _ => Box::new(v.to_string()),
-        }
-    }).collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1048,13 +1287,17 @@ mod tests {
             .unwrap()
             .as_nanos();
         let random_suffix: u64 = rand::random();
-        let path = std::env::temp_dir().join(format!("comparetica_test_{}_{}_{}", test_name, nanos, random_suffix));
+        let path = std::env::temp_dir().join(format!(
+            "comparetica_test_{}_{}_{}",
+            test_name, nanos, random_suffix
+        ));
         let _ = fs::create_dir_all(&path);
         path
     }
 
     const SQLITE_032_PASSWORD: &str = "FixturePassword032!";
-    const SQLITE_032_DATABASE: &[u8] = include_bytes!("../tests/fixtures/rusqlite-0.32.1/database.enc");
+    const SQLITE_032_DATABASE: &[u8] =
+        include_bytes!("../tests/fixtures/rusqlite-0.32.1/database.enc");
     const SQLITE_032_VAULT: &[u8] = include_bytes!("../tests/fixtures/rusqlite-0.32.1/vault.json");
 
     #[test]
@@ -1065,8 +1308,14 @@ mod tests {
         assert!(state.backup_bundle().is_err());
         fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
         let bundle: Value = serde_json::from_slice(&state.backup_bundle().unwrap()).unwrap();
-        assert_eq!(bundle["vault"], serde_json::from_slice::<Value>(SQLITE_032_VAULT).unwrap());
-        assert_eq!(bundle["db_enc"], general_purpose::STANDARD.encode(SQLITE_032_DATABASE));
+        assert_eq!(
+            bundle["vault"],
+            serde_json::from_slice::<Value>(SQLITE_032_VAULT).unwrap()
+        );
+        assert_eq!(
+            bundle["db_enc"],
+            general_purpose::STANDARD.encode(SQLITE_032_DATABASE)
+        );
         fs::write(state.vault_path(), b"{").unwrap();
         assert!(state.backup_bundle().is_err());
         fs::remove_dir_all(dir).unwrap();
@@ -1089,7 +1338,10 @@ mod tests {
         assert!(state.enc_db_path().is_file());
         state.logout().unwrap();
         state.open_db([4; 32]).unwrap();
-        assert_eq!(state.select("SELECT id FROM clientes", vec![]).unwrap()[0]["id"], 73);
+        assert_eq!(
+            state.select("SELECT id FROM clientes", vec![]).unwrap()[0]["id"],
+            73
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1103,7 +1355,10 @@ mod tests {
         fs::create_dir(&blocker).unwrap();
         let bytes = include_bytes!("../tests/fixtures/rusqlite-0.32.1/legacy.sqlite");
         assert!(state.import_legacy_sqlite(bytes).is_err());
-        assert!(state.select("SELECT id FROM clientes", vec![]).unwrap().is_empty());
+        assert!(state
+            .select("SELECT id FROM clientes", vec![])
+            .unwrap()
+            .is_empty());
         assert_eq!(fs::read(state.enc_db_path()).unwrap(), original);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -1125,12 +1380,20 @@ mod tests {
             let status = state.get_status().unwrap();
             assert!(status.is_initialized);
             assert!(!status.is_unlocked);
-            assert!(state.select("SELECT * FROM logout_probe", vec![]).unwrap_err().contains("bloqueada"));
-            assert!(state.execute("DELETE FROM logout_probe", vec![]).unwrap_err().contains("bloqueada"));
+            assert!(state
+                .select("SELECT * FROM logout_probe", vec![])
+                .unwrap_err()
+                .contains("bloqueada"));
+            assert!(state
+                .execute("DELETE FROM logout_probe", vec![])
+                .unwrap_err()
+                .contains("bloqueada"));
             assert!(state.login("WrongPassword2026!").is_err());
             assert!(!state.get_status().unwrap().is_unlocked);
             state.login("LogoutPassword2026!").unwrap();
-            let rows = state.select("SELECT value FROM logout_probe", vec![]).unwrap();
+            let rows = state
+                .select("SELECT value FROM logout_probe", vec![])
+                .unwrap();
             assert_eq!(rows[0]["value"], "saved before logout");
             assert_eq!(fs::read(state.vault_path()).unwrap(), vault_before);
         }
@@ -1153,7 +1416,12 @@ mod tests {
         assert!(state.logout().is_err());
         assert!(state.conn.is_some());
         assert!(state.mdk.is_some());
-        assert_eq!(state.select("SELECT value FROM logout_probe", vec![]).unwrap()[0]["value"], "not yet saved");
+        assert_eq!(
+            state
+                .select("SELECT value FROM logout_probe", vec![])
+                .unwrap()[0]["value"],
+            "not yet saved"
+        );
 
         state.app_data_dir = dir.clone();
         state.logout().unwrap();
@@ -1183,9 +1451,14 @@ mod tests {
             assert_eq!(groups[0], "RC");
             for group in &groups[1..] {
                 assert_eq!(group.len(), 4);
-                assert!(group.bytes().all(|byte| UNAMBIGUOUS_ALPHABET.contains(&byte)));
+                assert!(group
+                    .bytes()
+                    .all(|byte| UNAMBIGUOUS_ALPHABET.contains(&byte)));
             }
-            assert!(seen.insert(key), "Cada clave de recuperación debe ser nueva");
+            assert!(
+                seen.insert(key),
+                "Cada clave de recuperación debe ser nueva"
+            );
         }
     }
 
@@ -1197,19 +1470,32 @@ mod tests {
         let second = encrypt_bytes(&key, payload).unwrap();
         assert_eq!(first.len(), 12 + payload.len() + 16);
         assert_eq!(second.len(), 12 + payload.len() + 16);
-        assert_ne!(&first[..12], &second[..12], "Cada cifrado debe usar un nonce nuevo");
+        assert_ne!(
+            &first[..12],
+            &second[..12],
+            "Cada cifrado debe usar un nonce nuevo"
+        );
         assert_eq!(decrypt_bytes(&key, &first).unwrap(), payload);
         assert_eq!(decrypt_bytes(&key, &second).unwrap(), payload);
     }
 
     #[test]
     fn test_key_derivation_matches_argon2_053_vectors() {
-        let fixture: Value = serde_json::from_str(include_str!("../tests/fixtures/argon2-0.5.3/derived-keys.json")).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/argon2-0.5.3/derived-keys.json"
+        ))
+        .unwrap();
         for vector in fixture["vectors"].as_array().unwrap() {
-            let salt = general_purpose::STANDARD.decode(vector["salt_base64"].as_str().unwrap()).unwrap();
+            let salt = general_purpose::STANDARD
+                .decode(vector["salt_base64"].as_str().unwrap())
+                .unwrap();
             let key = derive_key(vector["secret"].as_str().unwrap(), &salt).unwrap();
-            assert_eq!(general_purpose::STANDARD.encode(key), vector["derived_key_base64"].as_str().unwrap(),
-                "La derivación debe conservar la clave de {}", vector["name"].as_str().unwrap());
+            assert_eq!(
+                general_purpose::STANDARD.encode(key),
+                vector["derived_key_base64"].as_str().unwrap(),
+                "La derivación debe conservar la clave de {}",
+                vector["name"].as_str().unwrap()
+            );
         }
     }
 
@@ -1218,22 +1504,35 @@ mod tests {
         let dir = setup_test_dir("pre_upgrade_password_change");
         fs::write(dir.join("comparetica.db.enc"), SQLITE_032_DATABASE).unwrap();
         fs::write(dir.join("vault.json"), SQLITE_032_VAULT).unwrap();
-        let metadata: Value = serde_json::from_str(include_str!("../tests/fixtures/rusqlite-0.32.1/metadata.json")).unwrap();
+        let metadata: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/rusqlite-0.32.1/metadata.json"
+        ))
+        .unwrap();
         let old_recovery = metadata["recovery_key"].as_str().unwrap();
         let mut state = DbState::new(dir.clone());
         state.login(SQLITE_032_PASSWORD).unwrap();
-        assert!(state.change_password("WrongCurrentPassword!", "MigratedPassword2026!").is_err());
+        assert!(state
+            .change_password("WrongCurrentPassword!", "MigratedPassword2026!")
+            .is_err());
         assert_eq!(fs::read(state.vault_path()).unwrap(), SQLITE_032_VAULT);
-        let new_recovery = state.change_password(SQLITE_032_PASSWORD, "MigratedPassword2026!").unwrap();
+        let new_recovery = state
+            .change_password(SQLITE_032_PASSWORD, "MigratedPassword2026!")
+            .unwrap();
         assert_ne!(new_recovery, old_recovery);
         drop(state);
 
         let mut reopened = DbState::new(dir.clone());
         assert!(reopened.login(SQLITE_032_PASSWORD).is_err());
-        assert!(reopened.recover_access(old_recovery, "IncorrectRotation2026!").is_err());
+        assert!(reopened
+            .recover_access(old_recovery, "IncorrectRotation2026!")
+            .is_err());
         reopened.login("MigratedPassword2026!").unwrap();
-        assert_eq!(reopened.select("SELECT nombre_empresa FROM clientes;", vec![]).unwrap(),
-            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]);
+        assert_eq!(
+            reopened
+                .select("SELECT nombre_empresa FROM clientes;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]
+        );
         drop(reopened);
         let _ = fs::remove_dir_all(dir);
     }
@@ -1241,28 +1540,54 @@ mod tests {
     #[test]
     fn test_pre_upgrade_backup_recovery_preserves_data_in_new_backups() {
         let dir = setup_test_dir("pre_upgrade_backup_recovery");
-        let metadata: Value = serde_json::from_str(include_str!("../tests/fixtures/rusqlite-0.32.1/metadata.json")).unwrap();
+        let metadata: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/rusqlite-0.32.1/metadata.json"
+        ))
+        .unwrap();
         let old_recovery = metadata["recovery_key"].as_str().unwrap();
         let mut state = DbState::new(dir.clone());
-        state.restore_encrypted_backup(SQLITE_032_DATABASE, SQLITE_032_VAULT, SQLITE_032_PASSWORD).unwrap();
-        assert!(state.recover_access("RC-AAAA-AAAA-AAAA-AAAA", "RecoveredPassword2026!").is_err());
+        state
+            .restore_encrypted_backup(SQLITE_032_DATABASE, SQLITE_032_VAULT, SQLITE_032_PASSWORD)
+            .unwrap();
+        assert!(state
+            .recover_access("RC-AAAA-AAAA-AAAA-AAAA", "RecoveredPassword2026!")
+            .is_err());
         assert_eq!(fs::read(state.vault_path()).unwrap(), SQLITE_032_VAULT);
         assert_eq!(fs::read(state.enc_db_path()).unwrap(), SQLITE_032_DATABASE);
-        let new_recovery = state.recover_access(old_recovery, "RecoveredPassword2026!").unwrap();
+        let new_recovery = state
+            .recover_access(old_recovery, "RecoveredPassword2026!")
+            .unwrap();
         assert_ne!(new_recovery, old_recovery);
-        assert_eq!(state.select("SELECT nombre_empresa FROM clientes;", vec![]).unwrap(),
-            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]);
-        state.execute("UPDATE clientes SET email = ?;", vec![serde_json::json!("recovered@example.invalid")]).unwrap();
+        assert_eq!(
+            state
+                .select("SELECT nombre_empresa FROM clientes;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]
+        );
+        state
+            .execute(
+                "UPDATE clientes SET email = ?;",
+                vec![serde_json::json!("recovered@example.invalid")],
+            )
+            .unwrap();
         let new_database = fs::read(state.enc_db_path()).unwrap();
         let new_vault = fs::read(state.vault_path()).unwrap();
         drop(state);
 
         let target = setup_test_dir("post_upgrade_backup_restore");
         let mut restored = DbState::new(target.clone());
-        restored.restore_encrypted_backup(&new_database, &new_vault, "RecoveredPassword2026!").unwrap();
+        restored
+            .restore_encrypted_backup(&new_database, &new_vault, "RecoveredPassword2026!")
+            .unwrap();
         restored.login("RecoveredPassword2026!").unwrap();
-        assert_eq!(restored.select("SELECT nombre_empresa, email FROM clientes;", vec![]).unwrap(),
-            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL", "email": "recovered@example.invalid"})]);
+        assert_eq!(
+            restored
+                .select("SELECT nombre_empresa, email FROM clientes;", vec![])
+                .unwrap(),
+            vec![
+                serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL", "email": "recovered@example.invalid"})
+            ]
+        );
         drop(restored);
         let _ = fs::remove_dir_all(dir);
         let _ = fs::remove_dir_all(target);
@@ -1276,32 +1601,65 @@ mod tests {
 
         let mut state = DbState::new(dir.clone());
         state.login(SQLITE_032_PASSWORD).unwrap();
-        let clients = state.select("SELECT nombre_empresa, cif, email, agente_id, estado FROM clientes;", vec![]).unwrap();
-        assert_eq!(clients, vec![serde_json::json!({
-            "nombre_empresa": "Cliente Compatibilidad SL", "cif": "B12345674",
-            "email": "fixture@example.invalid", "agente_id": null, "estado": "activo"
-        })]);
-        let tariffs = state.select("SELECT nombre, termino_fijo, termino_variable, notas FROM tarifas_gas;", vec![]).unwrap();
-        assert_eq!(tariffs, vec![serde_json::json!({
-            "nombre": "Gas Compatibilidad", "termino_fijo": 12.5,
-            "termino_variable": 0.065125, "notas": "Acentos: energía; prueba"
-        })]);
+        let clients = state
+            .select(
+                "SELECT nombre_empresa, cif, email, agente_id, estado FROM clientes;",
+                vec![],
+            )
+            .unwrap();
+        assert_eq!(
+            clients,
+            vec![serde_json::json!({
+                "nombre_empresa": "Cliente Compatibilidad SL", "cif": "B12345674",
+                "email": "fixture@example.invalid", "agente_id": null, "estado": "activo"
+            })]
+        );
+        let tariffs = state
+            .select(
+                "SELECT nombre, termino_fijo, termino_variable, notas FROM tarifas_gas;",
+                vec![],
+            )
+            .unwrap();
+        assert_eq!(
+            tariffs,
+            vec![serde_json::json!({
+                "nombre": "Gas Compatibilidad", "termino_fijo": 12.5,
+                "termino_variable": 0.065125, "notas": "Acentos: energía; prueba"
+            })]
+        );
 
-        let updated = state.execute("UPDATE clientes SET email = ? WHERE cif = ?;", vec![
-            serde_json::json!("updated@example.invalid"), serde_json::json!("B12345674")
-        ]).unwrap();
+        let updated = state
+            .execute(
+                "UPDATE clientes SET email = ? WHERE cif = ?;",
+                vec![
+                    serde_json::json!("updated@example.invalid"),
+                    serde_json::json!("B12345674"),
+                ],
+            )
+            .unwrap();
         assert_eq!(updated["rowsAffected"], 1);
-        state.execute("UPDATE tarifas_gas SET termino_variable = ? WHERE id = ?;", vec![
-            serde_json::json!(0.075), serde_json::json!(1)
-        ]).unwrap();
+        state
+            .execute(
+                "UPDATE tarifas_gas SET termino_variable = ? WHERE id = ?;",
+                vec![serde_json::json!(0.075), serde_json::json!(1)],
+            )
+            .unwrap();
         drop(state);
 
         let mut reopened = DbState::new(dir.clone());
         reopened.login(SQLITE_032_PASSWORD).unwrap();
-        assert_eq!(reopened.select("SELECT email FROM clientes;", vec![]).unwrap(),
-            vec![serde_json::json!({"email": "updated@example.invalid"})]);
-        assert_eq!(reopened.select("SELECT termino_variable FROM tarifas_gas;", vec![]).unwrap(),
-            vec![serde_json::json!({"termino_variable": 0.075})]);
+        assert_eq!(
+            reopened
+                .select("SELECT email FROM clientes;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"email": "updated@example.invalid"})]
+        );
+        assert_eq!(
+            reopened
+                .select("SELECT termino_variable FROM tarifas_gas;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"termino_variable": 0.075})]
+        );
         drop(reopened);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1311,18 +1669,33 @@ mod tests {
         let dir = setup_test_dir("rusqlite_032_restore");
         let mut state = DbState::new(dir.clone());
         state.setup_master_password("TargetPassword032!").unwrap();
-        state.execute("INSERT INTO comercializadoras (nombre) VALUES ('Datos a reemplazar');", vec![]).unwrap();
+        state
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Datos a reemplazar');",
+                vec![],
+            )
+            .unwrap();
 
-        state.restore_encrypted_backup(SQLITE_032_DATABASE, SQLITE_032_VAULT, SQLITE_032_PASSWORD).unwrap();
+        state
+            .restore_encrypted_backup(SQLITE_032_DATABASE, SQLITE_032_VAULT, SQLITE_032_PASSWORD)
+            .unwrap();
         assert!(!state.get_status().unwrap().is_unlocked);
         drop(state);
 
         let mut reopened = DbState::new(dir.clone());
         reopened.login(SQLITE_032_PASSWORD).unwrap();
-        assert_eq!(reopened.select("SELECT nombre FROM comercializadoras;", vec![]).unwrap(),
-            vec![serde_json::json!({"nombre": "Energía Compatibilidad"})]);
-        assert_eq!(reopened.select("SELECT nombre_empresa FROM clientes;", vec![]).unwrap(),
-            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]);
+        assert_eq!(
+            reopened
+                .select("SELECT nombre FROM comercializadoras;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"nombre": "Energía Compatibilidad"})]
+        );
+        assert_eq!(
+            reopened
+                .select("SELECT nombre_empresa FROM clientes;", vec![])
+                .unwrap(),
+            vec![serde_json::json!({"nombre_empresa": "Cliente Compatibilidad SL"})]
+        );
         drop(reopened);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1332,16 +1705,28 @@ mod tests {
         let dir = setup_test_dir("rusqlite_032_legacy_import");
         let mut state = DbState::new(dir.clone());
         state.setup_master_password(SQLITE_032_PASSWORD).unwrap();
-        state.import_legacy_sqlite(include_bytes!("../tests/fixtures/rusqlite-0.32.1/legacy.sqlite")).unwrap();
+        state
+            .import_legacy_sqlite(include_bytes!(
+                "../tests/fixtures/rusqlite-0.32.1/legacy.sqlite"
+            ))
+            .unwrap();
         drop(state);
 
         let mut reopened = DbState::new(dir.clone());
         reopened.login(SQLITE_032_PASSWORD).unwrap();
-        let clients = reopened.select("SELECT id, nombre_empresa, email, agente_id, estado, bloqueado_en FROM clientes;", vec![]).unwrap();
-        assert_eq!(clients, vec![serde_json::json!({
-            "id": 73, "nombre_empresa": "Cliente Legacy SL", "email": "legacy@example.invalid",
-            "agente_id": null, "estado": "activo", "bloqueado_en": null
-        })]);
+        let clients = reopened
+            .select(
+                "SELECT id, nombre_empresa, email, agente_id, estado, bloqueado_en FROM clientes;",
+                vec![],
+            )
+            .unwrap();
+        assert_eq!(
+            clients,
+            vec![serde_json::json!({
+                "id": 73, "nombre_empresa": "Cliente Legacy SL", "email": "legacy@example.invalid",
+                "agente_id": null, "estado": "activo", "bloqueado_en": null
+            })]
+        );
         assert!(dir.join("comparetica.db.enc").exists());
         assert!(!dir.join("comparetica.db").exists());
         drop(reopened);
@@ -1353,13 +1738,18 @@ mod tests {
         let dir = setup_test_dir("vault_and_login_lifecycle");
 
         let mut db = DbState::new(dir.clone());
-        let recovery_key = db.setup_master_password("PasswordSegura123").expect("Setup master password failed");
+        let recovery_key = db
+            .setup_master_password("PasswordSegura123")
+            .expect("Setup master password failed");
         let original = fs::read(db.vault_path()).unwrap();
         assert!(db.setup_master_password("OtraClave456").is_err());
         assert_eq!(fs::read(db.vault_path()).unwrap(), original);
 
         // Verifies recovery key starts with "RC-"
-        assert!(recovery_key.starts_with("RC-"), "Recovery key must start with RC-");
+        assert!(
+            recovery_key.starts_with("RC-"),
+            "Recovery key must start with RC-"
+        );
 
         // Verifies status is initialized and unlocked
         let status = db.get_status().expect("get_status failed");
@@ -1373,18 +1763,36 @@ mod tests {
 
         // Verifies status before login is initialized but NOT unlocked
         let status_before = db_restarted.get_status().expect("get_status failed");
-        assert!(status_before.is_initialized, "Expected vault to remain initialized");
-        assert!(!status_before.is_unlocked, "Expected vault to be locked before login");
+        assert!(
+            status_before.is_initialized,
+            "Expected vault to remain initialized"
+        );
+        assert!(
+            !status_before.is_unlocked,
+            "Expected vault to be locked before login"
+        );
 
         // Verifies login with a wrong password fails (is_err())
-        assert!(db_restarted.login("ContrasenaIncorrecta123").is_err(), "Login with wrong password should fail");
+        assert!(
+            db_restarted.login("ContrasenaIncorrecta123").is_err(),
+            "Login with wrong password should fail"
+        );
         let status_after_wrong = db_restarted.get_status().expect("get_status failed");
-        assert!(!status_after_wrong.is_unlocked, "Expected vault to stay locked after failed login");
+        assert!(
+            !status_after_wrong.is_unlocked,
+            "Expected vault to stay locked after failed login"
+        );
 
         // Verifies login with the correct password succeeds and unlocks the DB
-        assert!(db_restarted.login("PasswordSegura123").is_ok(), "Login with correct password should succeed");
+        assert!(
+            db_restarted.login("PasswordSegura123").is_ok(),
+            "Login with correct password should succeed"
+        );
         let status_after_correct = db_restarted.get_status().expect("get_status failed");
-        assert!(status_after_correct.is_unlocked, "Expected vault to be unlocked after successful login");
+        assert!(
+            status_after_correct.is_unlocked,
+            "Expected vault to be unlocked after successful login"
+        );
 
         drop(db_restarted);
         let _ = fs::remove_dir_all(&dir);
@@ -1396,35 +1804,60 @@ mod tests {
 
         // Sets up master password and gets initial recovery key
         let mut db = DbState::new(dir.clone());
-        let initial_recovery_key = db.setup_master_password("PasswordSegura123").expect("Setup master password failed");
-        assert!(initial_recovery_key.starts_with("RC-"), "Recovery key must start with RC-");
+        let initial_recovery_key = db
+            .setup_master_password("PasswordSegura123")
+            .expect("Setup master password failed");
+        assert!(
+            initial_recovery_key.starts_with("RC-"),
+            "Recovery key must start with RC-"
+        );
 
         drop(db);
 
         // Recreates DbState and calls recover_access with the original recovery key and a new password ("NuevaPassword456")
         let mut db_recovered = DbState::new(dir.clone());
-        let new_recovery_key = db_recovered.recover_access(&initial_recovery_key, "NuevaPassword456")
+        let new_recovery_key = db_recovered
+            .recover_access(&initial_recovery_key, "NuevaPassword456")
             .expect("recover_access failed");
 
         // Asserts that a new recovery key is returned and is different from the original
-        assert!(new_recovery_key.starts_with("RC-"), "New recovery key must start with RC-");
-        assert_ne!(new_recovery_key, initial_recovery_key, "New recovery key must differ from the original key");
+        assert!(
+            new_recovery_key.starts_with("RC-"),
+            "New recovery key must start with RC-"
+        );
+        assert_ne!(
+            new_recovery_key, initial_recovery_key,
+            "New recovery key must differ from the original key"
+        );
 
         drop(db_recovered);
 
         // Asserts that the original recovery key can no longer be used (rotation / invalidation)
         let mut db_verify = DbState::new(dir.clone());
-        let old_recovery_attempt = db_verify.recover_access(&initial_recovery_key, "TerceraPassword789");
-        assert!(old_recovery_attempt.is_err(), "Old recovery key must be invalidated");
+        let old_recovery_attempt =
+            db_verify.recover_access(&initial_recovery_key, "TerceraPassword789");
+        assert!(
+            old_recovery_attempt.is_err(),
+            "Old recovery key must be invalidated"
+        );
 
         // Old password must also fail
-        assert!(db_verify.login("PasswordSegura123").is_err(), "Old master password must fail");
+        assert!(
+            db_verify.login("PasswordSegura123").is_err(),
+            "Old master password must fail"
+        );
 
         // Asserts that login with the new password succeeds
         let new_login_result = db_verify.login("NuevaPassword456");
-        assert!(new_login_result.is_ok(), "Login with new password must succeed");
+        assert!(
+            new_login_result.is_ok(),
+            "Login with new password must succeed"
+        );
         let status = db_verify.get_status().expect("get_status failed");
-        assert!(status.is_unlocked, "Database should be unlocked after login with new password");
+        assert!(
+            status.is_unlocked,
+            "Database should be unlocked after login with new password"
+        );
 
         drop(db_verify);
         let _ = fs::remove_dir_all(&dir);
@@ -1436,17 +1869,22 @@ mod tests {
 
         // Sets up master password
         let mut db = DbState::new(dir.clone());
-        let _recovery = db.setup_master_password("PasswordSegura123").expect("Setup master password failed");
+        let _recovery = db
+            .setup_master_password("PasswordSegura123")
+            .expect("Setup master password failed");
 
         // Executes an INSERT query:
         // INSERT INTO comercializadoras (nombre) VALUES (?); with param Comercializadora Test S.L.
         // Asserts rowsAffected == 1
-        let insert_res = db.execute(
-            "INSERT INTO comercializadoras (nombre) VALUES (?);",
-            vec![serde_json::json!("Comercializadora Test S.L.")]
-        ).expect("INSERT into comercializadoras failed");
+        let insert_res = db
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES (?);",
+                vec![serde_json::json!("Comercializadora Test S.L.")],
+            )
+            .expect("INSERT into comercializadoras failed");
 
-        let rows_affected = insert_res.get("rowsAffected")
+        let rows_affected = insert_res
+            .get("rowsAffected")
             .and_then(|v| v.as_i64())
             .expect("rowsAffected must be an integer");
         assert_eq!(rows_affected, 1, "Expected exactly 1 row affected");
@@ -1455,18 +1893,23 @@ mod tests {
 
         // Simulates app restart: recreates DbState on same dir, logs in with master password
         let mut db_restart = DbState::new(dir.clone());
-        db_restart.login("PasswordSegura123").expect("Login after restart failed");
+        db_restart
+            .login("PasswordSegura123")
+            .expect("Login after restart failed");
 
         // Executes SELECT query:
         // SELECT nombre FROM comercializadoras WHERE nombre = ?; with param Comercializadora Test S.L.
         // Asserts 1 row returned and nombre matches
-        let select_res = db_restart.select(
-            "SELECT nombre FROM comercializadoras WHERE nombre = ?;",
-            vec![serde_json::json!("Comercializadora Test S.L.")]
-        ).expect("SELECT from comercializadoras failed");
+        let select_res = db_restart
+            .select(
+                "SELECT nombre FROM comercializadoras WHERE nombre = ?;",
+                vec![serde_json::json!("Comercializadora Test S.L.")],
+            )
+            .expect("SELECT from comercializadoras failed");
 
         assert_eq!(select_res.len(), 1, "Expected exactly 1 record returned");
-        let returned_nombre = select_res[0].get("nombre")
+        let returned_nombre = select_res[0]
+            .get("nombre")
             .and_then(|v| v.as_str())
             .expect("nombre should be a string");
         assert_eq!(returned_nombre, "Comercializadora Test S.L.");
@@ -1489,13 +1932,30 @@ mod tests {
         let enc_file = test_dir.join("comparetica.db.enc");
         let tmp_file = test_dir.join("comparetica.db.enc.tmp");
 
-        assert!(enc_file.exists(), "comparetica.db.enc debe existir tras setup");
-        assert!(!tmp_file.exists(), "comparetica.db.enc.tmp no debe quedar en disco tras persistir");
-        assert!(fs::metadata(&enc_file).unwrap().len() > 0, "El archivo cifrado no debe estar vacío");
+        assert!(
+            enc_file.exists(),
+            "comparetica.db.enc debe existir tras setup"
+        );
+        assert!(
+            !tmp_file.exists(),
+            "comparetica.db.enc.tmp no debe quedar en disco tras persistir"
+        );
+        assert!(
+            fs::metadata(&enc_file).unwrap().len() > 0,
+            "El archivo cifrado no debe estar vacío"
+        );
 
         // 2. Insertar registros y re-persistir asegurando atomicidad
-        state.execute("INSERT INTO comercializadoras (nombre) VALUES ('Test Atomic S.L.');", vec![]).unwrap();
-        assert!(!tmp_file.exists(), "El archivo temporal no debe existir tras execute");
+        state
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Test Atomic S.L.');",
+                vec![],
+            )
+            .unwrap();
+        assert!(
+            !tmp_file.exists(),
+            "El archivo temporal no debe existir tras execute"
+        );
 
         // 3. Crear artificialmente un .enc.tmp huérfano y verificar que open_db lo limpia
         fs::write(&tmp_file, b"stale tmp file").unwrap();
@@ -1503,7 +1963,9 @@ mod tests {
 
         // Cargar vault y abrir db para probar limpieza de .tmp
         let vault = state.load_vault().unwrap().unwrap();
-        let salt_p = general_purpose::STANDARD.decode(&vault.salt_password).unwrap();
+        let salt_p = general_purpose::STANDARD
+            .decode(&vault.salt_password)
+            .unwrap();
         let key_p = derive_key(pwd, &salt_p).unwrap();
         let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
         let mut mdk = [0u8; 32];
@@ -1511,10 +1973,14 @@ mod tests {
 
         let mut fresh_state = DbState::new(test_dir.clone());
         fresh_state.open_db(mdk).unwrap();
-        assert!(!tmp_file.exists(), "open_db debe limpiar cualquier .enc.tmp huérfano existente");
+        assert!(
+            !tmp_file.exists(),
+            "open_db debe limpiar cualquier .enc.tmp huérfano existente"
+        );
 
         // 4. Simular un archivo de 0 bytes en un directorio limpio y verificar rechazo explícito
-        let empty_test_dir = std::env::temp_dir().join(format!("comparetica_test_empty_{}", test_id));
+        let empty_test_dir =
+            std::env::temp_dir().join(format!("comparetica_test_empty_{}", test_id));
         let _ = fs::create_dir_all(&empty_test_dir);
         let empty_enc = empty_test_dir.join("comparetica.db.enc");
         fs::write(&empty_enc, b"").unwrap();
@@ -1523,9 +1989,16 @@ mod tests {
         let fake_mdk = [7u8; 32];
         let open_res = empty_state.open_db(fake_mdk);
 
-        assert!(open_res.is_err(), "open_db debe fallar si el archivo cifrado tiene 0 bytes");
+        assert!(
+            open_res.is_err(),
+            "open_db debe fallar si el archivo cifrado tiene 0 bytes"
+        );
         let err_msg = open_res.err().unwrap();
-        assert!(err_msg.contains("0 bytes"), "El mensaje de error debe indicar archivo vacío: {}", err_msg);
+        assert!(
+            err_msg.contains("0 bytes"),
+            "El mensaje de error debe indicar archivo vacío: {}",
+            err_msg
+        );
 
         let _ = fs::remove_dir_all(test_dir);
         let _ = fs::remove_dir_all(empty_test_dir);
@@ -1546,15 +2019,28 @@ mod tests {
             "INSERT INTO ajustes (clave, valor) VALUES ('company_config', '{\"nombre\":\"Test S.L.\"}');",
             vec![]
         );
-        assert!(insert_res.is_ok(), "Debe permitir insertar en la tabla ajustes");
+        assert!(
+            insert_res.is_ok(),
+            "Debe permitir insertar en la tabla ajustes"
+        );
 
-        let rows = state.select("SELECT valor FROM ajustes WHERE clave = 'company_config';", vec![]).unwrap();
+        let rows = state
+            .select(
+                "SELECT valor FROM ajustes WHERE clave = 'company_config';",
+                vec![],
+            )
+            .unwrap();
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].get("valor").unwrap().as_str(), Some("{\"nombre\":\"Test S.L.\"}"));
+        assert_eq!(
+            rows[0].get("valor").unwrap().as_str(),
+            Some("{\"nombre\":\"Test S.L.\"}")
+        );
 
         // 2. Probar persistencia y recuperación tras reinicio de estado
         let vault = state.load_vault().unwrap().unwrap();
-        let salt_p = general_purpose::STANDARD.decode(&vault.salt_password).unwrap();
+        let salt_p = general_purpose::STANDARD
+            .decode(&vault.salt_password)
+            .unwrap();
         let key_p = derive_key(pwd, &salt_p).unwrap();
         let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
         let mut mdk = [0u8; 32];
@@ -1565,9 +2051,17 @@ mod tests {
         let mut restarted_state = DbState::new(test_dir.clone());
         restarted_state.open_db(mdk).unwrap();
 
-        let recovered_rows = restarted_state.select("SELECT valor FROM ajustes WHERE clave = 'company_config';", vec![]).unwrap();
+        let recovered_rows = restarted_state
+            .select(
+                "SELECT valor FROM ajustes WHERE clave = 'company_config';",
+                vec![],
+            )
+            .unwrap();
         assert_eq!(recovered_rows.len(), 1);
-        assert_eq!(recovered_rows[0].get("valor").unwrap().as_str(), Some("{\"nombre\":\"Test S.L.\"}"));
+        assert_eq!(
+            recovered_rows[0].get("valor").unwrap().as_str(),
+            Some("{\"nombre\":\"Test S.L.\"}")
+        );
 
         let _ = fs::remove_dir_all(test_dir);
     }
@@ -1579,21 +2073,27 @@ mod tests {
         rng().fill_bytes(&mut test_key);
         let sample_payload = b"Prueba de cifrado directo en bytes sin Base64";
 
-        let encrypted_bytes = encrypt_bytes(&test_key, sample_payload).expect("encrypt_bytes debe tener éxito");
+        let encrypted_bytes =
+            encrypt_bytes(&test_key, sample_payload).expect("encrypt_bytes debe tener éxito");
         // Debe tener 12 bytes de nonce + ciphertext (payload + 16 bytes de tag Poly1305/GCM)
         assert_eq!(encrypted_bytes.len(), 12 + sample_payload.len() + 16);
 
-        let decrypted_bytes = decrypt_bytes(&test_key, &encrypted_bytes).expect("decrypt_bytes debe tener éxito");
+        let decrypted_bytes =
+            decrypt_bytes(&test_key, &encrypted_bytes).expect("decrypt_bytes debe tener éxito");
         assert_eq!(decrypted_bytes, sample_payload);
 
         // Corrupción de datos debe provocar fallo en decrypt_bytes
         let mut corrupted_bytes = encrypted_bytes.clone();
         corrupted_bytes[15] ^= 0xFF;
-        assert!(decrypt_bytes(&test_key, &corrupted_bytes).is_err(), "Datos alterados deben fallar el descifrado");
+        assert!(
+            decrypt_bytes(&test_key, &corrupted_bytes).is_err(),
+            "Datos alterados deben fallar el descifrado"
+        );
 
         // 2. Verificar importación de SQLite legacy 100% en memoria
         let test_id = Uuid::new_v4().to_string();
-        let test_dir = std::env::temp_dir().join(format!("comparetica_test_legacy_import_{}", test_id));
+        let test_dir =
+            std::env::temp_dir().join(format!("comparetica_test_legacy_import_{}", test_id));
         let _ = fs::create_dir_all(&test_dir);
 
         let mut state = DbState::new(test_dir.clone());
@@ -1602,27 +2102,50 @@ mod tests {
 
         // Crear una base de datos SQLite legacy en memoria y serializarla a bytes
         let mut legacy_conn = Connection::open_in_memory().unwrap();
-        legacy_conn.execute("CREATE TABLE legacy_clientes (id INTEGER PRIMARY KEY, nombre TEXT);", []).unwrap();
-        legacy_conn.execute("INSERT INTO legacy_clientes (nombre) VALUES ('Cliente Migrado SL');", []).unwrap();
+        legacy_conn
+            .execute(
+                "CREATE TABLE legacy_clientes (id INTEGER PRIMARY KEY, nombre TEXT);",
+                [],
+            )
+            .unwrap();
+        legacy_conn
+            .execute(
+                "INSERT INTO legacy_clientes (nombre) VALUES ('Cliente Migrado SL');",
+                [],
+            )
+            .unwrap();
         let legacy_bytes = legacy_conn.serialize("main").unwrap().to_vec();
         drop(legacy_conn);
 
         // Importar usando el método optimizado en memoria
         let import_res = state.import_legacy_sqlite(&legacy_bytes);
-        assert!(import_res.is_ok(), "import_legacy_sqlite debe importar con éxito");
+        assert!(
+            import_res.is_ok(),
+            "import_legacy_sqlite debe importar con éxito"
+        );
 
         // Verificar que NUNCA se creó temp_legacy_import.db en disco
         let temp_legacy_file = test_dir.join("temp_legacy_import.db");
-        assert!(!temp_legacy_file.exists(), "temp_legacy_import.db no debe existir en disco");
+        assert!(
+            !temp_legacy_file.exists(),
+            "temp_legacy_import.db no debe existir en disco"
+        );
 
         // Verificar que los datos legacy están disponibles en la conexión activa
-        let rows = state.select("SELECT nombre FROM legacy_clientes;", vec![]).unwrap();
+        let rows = state
+            .select("SELECT nombre FROM legacy_clientes;", vec![])
+            .unwrap();
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].get("nombre").unwrap().as_str(), Some("Cliente Migrado SL"));
+        assert_eq!(
+            rows[0].get("nombre").unwrap().as_str(),
+            Some("Cliente Migrado SL")
+        );
 
         // 3. Verificar persistencia cifrada directa tras importación
         let vault = state.load_vault().unwrap().unwrap();
-        let salt_p = general_purpose::STANDARD.decode(&vault.salt_password).unwrap();
+        let salt_p = general_purpose::STANDARD
+            .decode(&vault.salt_password)
+            .unwrap();
         let key_p = derive_key(pwd, &salt_p).unwrap();
         let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
         let mut mdk = [0u8; 32];
@@ -1634,9 +2157,14 @@ mod tests {
         let mut reopened_state = DbState::new(test_dir.clone());
         reopened_state.open_db(mdk).unwrap();
 
-        let reopened_rows = reopened_state.select("SELECT nombre FROM legacy_clientes;", vec![]).unwrap();
+        let reopened_rows = reopened_state
+            .select("SELECT nombre FROM legacy_clientes;", vec![])
+            .unwrap();
         assert_eq!(reopened_rows.len(), 1);
-        assert_eq!(reopened_rows[0].get("nombre").unwrap().as_str(), Some("Cliente Migrado SL"));
+        assert_eq!(
+            reopened_rows[0].get("nombre").unwrap().as_str(),
+            Some("Cliente Migrado SL")
+        );
 
         let _ = fs::remove_dir_all(test_dir);
     }
@@ -1672,11 +2200,25 @@ mod tests {
         );
         assert!(update_res.is_ok(), "Debe actualizar estado y fechas LOPD");
 
-        let updated_rows = state.select("SELECT estado, bloqueado_en, bloqueado_hasta FROM clientes WHERE id = ?;", vec![serde_json::Value::from(client_id)]).unwrap();
+        let updated_rows = state
+            .select(
+                "SELECT estado, bloqueado_en, bloqueado_hasta FROM clientes WHERE id = ?;",
+                vec![serde_json::Value::from(client_id)],
+            )
+            .unwrap();
         assert_eq!(updated_rows.len(), 1);
-        assert_eq!(updated_rows[0].get("estado").unwrap().as_str(), Some("bloqueado"));
-        assert_eq!(updated_rows[0].get("bloqueado_en").unwrap().as_str(), Some("2026-09-20T00:00:00Z"));
-        assert_eq!(updated_rows[0].get("bloqueado_hasta").unwrap().as_str(), Some("2032-09-20"));
+        assert_eq!(
+            updated_rows[0].get("estado").unwrap().as_str(),
+            Some("bloqueado")
+        );
+        assert_eq!(
+            updated_rows[0].get("bloqueado_en").unwrap().as_str(),
+            Some("2026-09-20T00:00:00Z")
+        );
+        assert_eq!(
+            updated_rows[0].get("bloqueado_hasta").unwrap().as_str(),
+            Some("2032-09-20")
+        );
 
         let _ = fs::remove_dir_all(test_dir);
     }
@@ -1688,13 +2230,23 @@ mod tests {
 
         let mut source = DbState::new(source_dir.clone());
         source.setup_master_password("SourcePassword123").unwrap();
-        source.execute("INSERT INTO comercializadoras (nombre) VALUES ('Source');", vec![]).unwrap();
+        source
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
+                vec![],
+            )
+            .unwrap();
         let backup_db = fs::read(source.enc_db_path()).unwrap();
         let backup_vault = fs::read(source.vault_path()).unwrap();
 
         let mut target = DbState::new(target_dir.clone());
         target.setup_master_password("TargetPassword123").unwrap();
-        target.execute("INSERT INTO comercializadoras (nombre) VALUES ('Target');", vec![]).unwrap();
+        target
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
+                vec![],
+            )
+            .unwrap();
         let original_db = fs::read(target.enc_db_path()).unwrap();
         let original_vault = fs::read(target.vault_path()).unwrap();
 
@@ -1702,7 +2254,9 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
         assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
-        let rows = target.select("SELECT nombre FROM comercializadoras;", vec![]).unwrap();
+        let rows = target
+            .select("SELECT nombre FROM comercializadoras;", vec![])
+            .unwrap();
         assert_eq!(rows[0]["nombre"], "Target");
 
         drop(target);
@@ -1728,7 +2282,8 @@ mod tests {
         let original_db = fs::read(target.enc_db_path()).unwrap();
         let original_vault = fs::read(target.vault_path()).unwrap();
 
-        let result = target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123");
+        let result =
+            target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123");
         assert!(result.is_err());
         assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
         assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
@@ -1747,7 +2302,8 @@ mod tests {
         let mut source = DbState::new(source_dir.clone());
         source.setup_master_password("SourcePassword123").unwrap();
         let backup_db = fs::read(source.enc_db_path()).unwrap();
-        let mut vault: serde_json::Value = serde_json::from_slice(&fs::read(source.vault_path()).unwrap()).unwrap();
+        let mut vault: serde_json::Value =
+            serde_json::from_slice(&fs::read(source.vault_path()).unwrap()).unwrap();
         vault["salt_recovery"] = serde_json::Value::String("not base64".to_string());
         let backup_vault = serde_json::to_vec(&vault).unwrap();
 
@@ -1756,7 +2312,9 @@ mod tests {
         let original_db = fs::read(target.enc_db_path()).unwrap();
         let original_vault = fs::read(target.vault_path()).unwrap();
 
-        assert!(target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123").is_err());
+        assert!(target
+            .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+            .is_err());
         assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
         assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
 
@@ -1773,22 +2331,36 @@ mod tests {
 
         let mut source = DbState::new(source_dir.clone());
         source.setup_master_password("SourcePassword123").unwrap();
-        source.execute("INSERT INTO comercializadoras (nombre) VALUES ('Source');", vec![]).unwrap();
+        source
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
+                vec![],
+            )
+            .unwrap();
         let backup_db = fs::read(source.enc_db_path()).unwrap();
         let backup_vault = fs::read(source.vault_path()).unwrap();
 
         let mut target = DbState::new(target_dir.clone());
         target.setup_master_password("TargetPassword123").unwrap();
-        target.execute("INSERT INTO comercializadoras (nombre) VALUES ('Target');", vec![]).unwrap();
+        target
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
+                vec![],
+            )
+            .unwrap();
 
-        target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123").unwrap();
+        target
+            .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+            .unwrap();
         assert!(!target.get_status().unwrap().is_unlocked);
         drop(target);
 
         let mut reopened = DbState::new(target_dir.clone());
         assert!(reopened.login("TargetPassword123").is_err());
         reopened.login("SourcePassword123").unwrap();
-        let rows = reopened.select("SELECT nombre FROM comercializadoras;", vec![]).unwrap();
+        let rows = reopened
+            .select("SELECT nombre FROM comercializadoras;", vec![])
+            .unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0]["nombre"], "Source");
 
@@ -1804,18 +2376,27 @@ mod tests {
         let target_dir = setup_test_dir("restore_target_first_run");
         let mut source = DbState::new(source_dir.clone());
         source.setup_master_password("SourcePassword123").unwrap();
-        source.execute("INSERT INTO comercializadoras (nombre) VALUES ('Source');", vec![]).unwrap();
+        source
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
+                vec![],
+            )
+            .unwrap();
         let backup_db = fs::read(source.enc_db_path()).unwrap();
         let backup_vault = fs::read(source.vault_path()).unwrap();
 
         let mut target = DbState::new(target_dir.clone());
-        target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123").unwrap();
+        target
+            .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+            .unwrap();
         assert!(!target_dir.join("restore-in-progress.json").exists());
         drop(target);
 
         let mut reopened = DbState::new(target_dir.clone());
         reopened.login("SourcePassword123").unwrap();
-        let rows = reopened.select("SELECT nombre FROM comercializadoras;", vec![]).unwrap();
+        let rows = reopened
+            .select("SELECT nombre FROM comercializadoras;", vec![])
+            .unwrap();
         assert_eq!(rows[0]["nombre"], "Source");
 
         drop(reopened);
@@ -1829,14 +2410,27 @@ mod tests {
         let target_dir = setup_test_dir("restore_interrupted");
         let mut target = DbState::new(target_dir.clone());
         target.setup_master_password("TargetPassword123").unwrap();
-        target.execute("INSERT INTO comercializadoras (nombre) VALUES ('Target');", vec![]).unwrap();
+        target
+            .execute(
+                "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
+                vec![],
+            )
+            .unwrap();
         let original_db = fs::read(target.enc_db_path()).unwrap();
         let original_vault = fs::read(target.vault_path()).unwrap();
         drop(target);
 
-        fs::write(target_dir.join("comparetica.db.enc.restore-old"), &original_db).unwrap();
+        fs::write(
+            target_dir.join("comparetica.db.enc.restore-old"),
+            &original_db,
+        )
+        .unwrap();
         fs::write(target_dir.join("vault.json.restore-old"), &original_vault).unwrap();
-        fs::write(target_dir.join("restore-in-progress.json"), br#"{"had_db":true,"had_vault":true}"#).unwrap();
+        fs::write(
+            target_dir.join("restore-in-progress.json"),
+            br#"{"had_db":true,"had_vault":true}"#,
+        )
+        .unwrap();
         fs::write(target_dir.join("comparetica.db.enc"), b"partially replaced").unwrap();
 
         let mut recovered = DbState::new(target_dir.clone());
@@ -1845,7 +2439,9 @@ mod tests {
         assert_eq!(fs::read(recovered.vault_path()).unwrap(), original_vault);
         assert!(!target_dir.join("restore-in-progress.json").exists());
         recovered.login("TargetPassword123").unwrap();
-        let rows = recovered.select("SELECT nombre FROM comercializadoras;", vec![]).unwrap();
+        let rows = recovered
+            .select("SELECT nombre FROM comercializadoras;", vec![])
+            .unwrap();
         assert_eq!(rows[0]["nombre"], "Target");
 
         drop(recovered);
@@ -1863,7 +2459,11 @@ mod tests {
 
         fs::write(dir.join("comparetica.db.enc.restore-old"), original_db).unwrap();
         fs::write(dir.join("vault.json.restore-old"), original_vault).unwrap();
-        fs::write(dir.join("restore-in-progress.json"), br#"{"had_db":true,"had_vault":true}"#).unwrap();
+        fs::write(
+            dir.join("restore-in-progress.json"),
+            br#"{"had_db":true,"had_vault":true}"#,
+        )
+        .unwrap();
 
         let state = DbState::new(dir.clone());
         state.discard_restore_artifacts().unwrap();
