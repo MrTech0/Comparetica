@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.2.2 · Cuatro paletas verificadas en modos claro, oscuro y automático |
+| Último paso completado | 2.3 · Flujo de CI implementado y verificado localmente en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 2.3 · Automatizar los controles en GitHub Actions |
-| Autorización | Pendiente. Preguntar antes de empezar 2.3. La propuesta 2.3.1 se autoriza por separado |
+| Siguiente paso | 2.3.1 · Compatibilidad de la publicación con la protección de `main` |
+| Autorización | Pendiente. Preguntar antes de empezar 2.3.1 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -52,7 +52,7 @@
 - [x] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
 - [x] **2.2.1** Cerrar explícitamente el contenedor principal de `src/index.html`. Verificar la estructura de la página, la posición de los diálogos, el bloqueo de la interfaz y el aspecto antes y después.
 - [x] **2.2.2** Corregir los selectores de los temas oscuros de `src/styles/main.css` y comprobar los modos claro, oscuro y automático.
-- [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para ramas y solicitudes de integración, incluidas las de Dependabot. Ejecutar pruebas de JavaScript y Rust, Oxlint, Oxfmt, Clippy y rustfmt. Usar permisos de lectura, sin secretos de publicación ni duplicar el CodeQL de GitHub. Verificar que no publica versiones ni modifica `updates/`.
+- [x] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para ramas y solicitudes de integración, incluidas las de Dependabot. Ejecutar pruebas de JavaScript y Rust, Oxlint, Oxfmt, Clippy y rustfmt. Usar permisos de lectura, sin secretos de publicación ni duplicar el CodeQL de GitHub. Verificar que no publica versiones ni modifica `updates/`.
 - [ ] **2.3.1** Propuesta pendiente de autorización independiente antes de la próxima publicación. Adaptar el paso que actualiza `updates/latest.json` en `publish.yml` a la protección de `main`. Verificar el recorrido de revisión y la coherencia de los metadatos con datos de prueba, sin publicar, crear etiquetas ni debilitar las protecciones.
 
 ### 3 · Compilación del frontend
@@ -104,7 +104,9 @@ pnpm format:check
 pnpm lint
 node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
 pnpm test
-cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo +stable fmt --manifest-path src-tauri/Cargo.toml --all --check
+cargo +stable clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+cargo +stable test --locked --manifest-path src-tauri/Cargo.toml
 git diff --check
 git diff --cached --check
 ```
@@ -192,6 +194,21 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - La regla de `main` exige una revisión aprobada y conversaciones resueltas. Descarta las aprobaciones obsoletas, no impone comprobaciones de estado y no se aplica obligatoriamente a administradores. Para integrar esta rama, prever una solicitud de integración con revisión. La publicación y la integración siguen fuera del alcance autorizado.
 - [El flujo de publicación](../../../.github/workflows/publish.yml) se activa con etiquetas `v*`. Crea la publicación antes del envío directo a `main` con `GITHUB_TOKEN`. Si GitHub rechaza ese envío, la publicación puede quedar disponible con los metadatos del actualizador desfasados. Revisarlo en 2.3.1 antes de otra versión. No se intentó publicar ni enviar cambios.
 - Referencias consultadas en la [documentación de gh-secure](https://github.com/GitHubSecurityLab/gh-secure#security-features) y las [reglas de ramas protegidas de GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-pull-request-reviews-before-merging).
+
+### 2026-12-13 · Paso 2.3 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `60e0888`. Se mantienen sin cambios `publish.yml`, `updates/`, las protecciones de GitHub y la versión de la aplicación.
+- El único flujo anterior del repositorio era `publish.yml`. Se verificaron los commits de `actions/checkout` v7.0.1 y `pnpm/setup` v3.2.0 y el SHA-256 de actionlint 1.7.12. Las herramientas de validación son temporales.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml --all --check` falló en la revisión inicial con Rust 1.99.1 local y 1.100.1 estable instalado en una carpeta temporal. La versión estable señaló 203 diferencias de formato en `db.rs` (137), `dropped_files.rs` (9) y `lib.rs` (57).
+- Antes de modificar Rust pasaron las 53 pruebas nativas y Clippy con `--all-targets -- -D warnings`. Tras aplicar `cargo +stable fmt`, los seis archivos Rust coincidieron byte por byte con el resultado del mismo comando en una copia limpia de `60e0888`. Solo cambiaron los tres archivos señalados. Se repitieron rustfmt y Clippy sin errores.
+- En la copia limpia se instalaron los 31 paquetes con `pnpm install --frozen-lockfile --ignore-scripts`. Oxfmt y Oxlint pasaron en los 63 archivos y las 319 pruebas de JavaScript pasaron en la copia y en la rama con el código Rust formateado.
+- `.github/workflows/ci.yml` pasó actionlint y una comprobación local de la estructura YAML. Se rechazaron ocho variantes incorrectas en memoria, incluidas las que admitían etiquetas, permisos de escritura o ejecución privilegiada en solicitudes externas. Las pruebas de política fueron temporales.
+- Las 53 pruebas de Rust volvieron a pasar tras el formato. El commit local `08059ad` contiene exclusivamente los cambios de rustfmt. Una extracción nueva del índice de Git con `core.autocrlf=true` pasó también rustfmt, actionlint y las comprobaciones de estructura YAML.
+- El [flujo de CI](../../../.github/workflows/ci.yml) ejecuta JavaScript y Rust por separado en Windows para envíos a ramas y solicitudes de integración, incluidas las de Dependabot. Un nuevo cambio cancela la ejecución anterior de CI de la misma rama o solicitud. Los envíos de etiquetas se excluyen. Se conserva el CodeQL existente.
+- El repositorio permite ambas acciones. Están [fijadas por SHA completo](https://docs.github.com/en/actions/reference/security/secure-use), con `contents: read`, sin credenciales persistentes del checkout ni secretos de publicación. La instalación de CI usa el pnpm de `package.json` y Node LTS y omite los scripts de instalación. El trabajo de Rust instala el canal estable con rustfmt y Clippy.
+- Comprobación final en la extracción de Windows con Node 26.15.0, pnpm 12.29.0 y Rust 1.100.1. Pasaron los controles de formato y análisis, las 319 pruebas de JavaScript y las 53 de Rust, sin omisiones. Se mantuvieron idénticos los SHA-256 de `publish.yml`, `updates/latest.json`, los dos archivos de bloqueo y los tres manifiestos de versión. Git confirmó que `updates/` no cambió.
+- Se ejecutaron localmente los comandos de los dos trabajos. La primera ejecución en GitHub queda pendiente de un envío autorizado de la rama. Cuando se realice, revisar los trabajos JavaScript y Rust, el estado independiente de CodeQL y la ausencia de una ejecución de publicación. No se envió la rama ni se cambiaron los controles obligatorios de `main`.
+- Commit local `ci: check JavaScript and Rust on branches and pull requests (step 2.3)`. Esperar autorización para 2.3.1 antes de adaptar la actualización de `updates/latest.json` a la protección de `main`.
 
 ### Plantilla para la siguiente entrada
 
