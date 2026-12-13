@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.3 · Flujo de CI implementado y verificado localmente en Windows |
+| Último paso completado | 2.3.1 · Publicación tras revisión de metadatos verificada en local |
 | Paso en curso | Ninguno |
-| Siguiente paso | 2.3.1 · Compatibilidad de la publicación con la protección de `main` |
-| Autorización | Pendiente. Preguntar antes de empezar 2.3.1 |
+| Siguiente paso | 3.1 · Integrar Vite en el frontend y Tauri |
+| Autorización | Pendiente. Preguntar antes de empezar 3.1 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -53,7 +53,7 @@
 - [x] **2.2.1** Cerrar explícitamente el contenedor principal de `src/index.html`. Verificar la estructura de la página, la posición de los diálogos, el bloqueo de la interfaz y el aspecto antes y después.
 - [x] **2.2.2** Corregir los selectores de los temas oscuros de `src/styles/main.css` y comprobar los modos claro, oscuro y automático.
 - [x] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para ramas y solicitudes de integración, incluidas las de Dependabot. Ejecutar pruebas de JavaScript y Rust, Oxlint, Oxfmt, Clippy y rustfmt. Usar permisos de lectura, sin secretos de publicación ni duplicar el CodeQL de GitHub. Verificar que no publica versiones ni modifica `updates/`.
-- [ ] **2.3.1** Propuesta pendiente de autorización independiente antes de la próxima publicación. Adaptar el paso que actualiza `updates/latest.json` en `publish.yml` a la protección de `main`. Verificar el recorrido de revisión y la coherencia de los metadatos con datos de prueba, sin publicar, crear etiquetas ni debilitar las protecciones.
+- [x] **2.3.1** Antes de la próxima publicación, adaptar el paso que actualiza `updates/latest.json` en `publish.yml` a la protección de `main`. Verificar el recorrido de revisión y la coherencia de los metadatos con datos de prueba, sin publicar, crear etiquetas ni debilitar las protecciones.
 
 ### 3 · Compilación del frontend
 
@@ -209,6 +209,20 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Comprobación final en la extracción de Windows con Node 26.15.0, pnpm 12.29.0 y Rust 1.100.1. Pasaron los controles de formato y análisis, las 319 pruebas de JavaScript y las 53 de Rust, sin omisiones. Se mantuvieron idénticos los SHA-256 de `publish.yml`, `updates/latest.json`, los dos archivos de bloqueo y los tres manifiestos de versión. Git confirmó que `updates/` no cambió.
 - Se ejecutaron localmente los comandos de los dos trabajos. La primera ejecución en GitHub queda pendiente de un envío autorizado de la rama. Cuando se realice, revisar los trabajos JavaScript y Rust, el estado independiente de CodeQL y la ausencia de una ejecución de publicación. No se envió la rama ni se cambiaron los controles obligatorios de `main`.
 - Commit local `ci: check JavaScript and Rust on branches and pull requests (step 2.3)`. Esperar autorización para 2.3.1 antes de adaptar la actualización de `updates/latest.json` a la protección de `main`.
+
+### 2026-12-13 · Paso 2.3.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `f6c1ced`. Trabajar solo en local, sin crear etiquetas, publicaciones ni solicitudes reales y sin modificar los ajustes de GitHub.
+- GitHub confirma una revisión obligatoria y conversaciones resueltas en `main`. El permiso [para crear y aprobar solicitudes con GitHub Actions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#preventing-github-actions-from-creating-or-approving-pull-requests) está desactivado. Se mantiene la configuración. El bot prepara una rama y el resumen enlaza el formulario que abre una persona.
+- El flujo anterior publicaba antes de intentar escribir en `main`. El script original no separaba la preparación de la publicación y las pruebas nuevas fallaron al intentar acceder a las funciones de ambas fases.
+- Se modificaron `.github/workflows/publish.yml` y `scripts/update-latest-json.js`. Las nueve primeras pruebas de `test/release_update.test.js` pasaron con archivos ficticios y respuestas simuladas, incluidas una subida parcial, una etiqueta movida, una versión obsoleta y un error de creación de rama. Oxlint y actionlint pasaron.
+- El flujo procesa etiquetas `v*` y [solicitudes cerradas por integración](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#running-your-pull_request-workflow-when-a-pull-request-merges) en `main` que cambian `updates/latest.json`. La solicitud debe proceder de `updates/vX.Y.Z` del mismo repositorio. Los envíos directos a `main` y los cierres sin integración no publican. Se comprobó la estructura YAML y el aislamiento de las claves de firma.
+- `RELEASE_CHECKLIST.md` documenta los dos trabajos, el enlace para abrir la solicitud, las comprobaciones y la recuperación. El borrador puede dejar un breve intervalo entre la integración del JSON y la disponibilidad del MSI. Comprobar el segundo trabajo antes de anunciar la versión.
+- La firma del JSON actual coincide por SHA-256 con la del archivo público de 0.3.0. Al revisar [GitHub CLI 2.106.1](https://github.com/cli/cli/blob/v2.106.1/pkg/cmd/release/edit/edit.go) se comprobó que `gh release edit` solo verifica la etiqueta si se facilita también `--tag`. Dos pruebas detectaron la omisión y las once específicas pasaron tras indicar la misma etiqueta y usar referencias completas.
+- El instalador se compila con la CLI de Tauri fijada en el proyecto. El script toma la versión del código etiquetado, conserva la URL de actualización y los tres destinos de Windows y añade `source_commit` y `msi_sha256` para comprobar el origen y la integridad. Se contrastan las huellas SHA-256 del MSI, la firma y el JSON con GitHub antes de proponer la rama y de publicar el borrador.
+- Verificación final en Windows. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm test` (330 pruebas, 11 nuevas), actionlint 1.7.12 para ambos flujos y las 53 pruebas de Rust sin conexión. Una prueba adicional en una copia temporal deserializó el JSON real de 0.3.0 y el JSON de prueba con `tauri_plugin_updater::RemoteRelease` 2.14.1. Resolvió las direcciones y firmas de los tres destinos.
+- La validación fue local con GitHub simulado y consultas externas de solo lectura. Quedan para el próximo lanzamiento autorizado la compilación firmada, el recorrido de revisión y publicación en GitHub y la instalación desde una versión anterior. No se usaron claves de firma ni se modificaron `updates/`, la versión, las protecciones o la rama `main`.
+- Commit local `ci: publish signed updates after the metadata review merges (step 2.3.1)`. Siguiente paso pendiente de autorización, 3.1 para integrar Vite en el frontend y Tauri.
 
 ### Plantilla para la siguiente entrada
 

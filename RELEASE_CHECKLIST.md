@@ -1,78 +1,32 @@
-# Lista de Comprobaciones para Lanzamiento de Releases (Release Checklist)
+# Publicar Comparetica para Windows
 
-Esta guía detalla los pasos obligatorios que deben seguirse antes, durante y después de publicar una nueva versión de **Comparetica** para asegurar que no se olvide ningún paso y que las actualizaciones automáticas funcionen correctamente para todos los usuarios.
+El flujo [publish](.github/workflows/publish.yml) prepara un borrador al subir una etiqueta estable. Una persona abre la solicitud de integración de los metadatos. Tras la revisión y la integración en `main`, el flujo comprueba los archivos y publica ese mismo borrador. El actualizador de las instalaciones anteriores conserva la dirección de [updates/latest.json](updates/latest.json).
 
----
+## 1. Preparar la versión
 
-## 📋 Lista de Comprobaciones
+- [ ] Trabajar en una rama. Actualizar la misma versión `X.Y.Z` en `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` y la entrada de `comparetica` en `src-tauri/Cargo.lock`.
+- [ ] Escribir las novedades en `RELEASE_NOTES.md`. El actualizador resume las líneas de texto sin encabezados en un máximo de 200 caracteres.
+- [ ] Mantener `updates/latest.json` en la versión publicada. El instalador firmado se genera más adelante.
+- [ ] Integrar la preparación mediante una solicitud revisada. Comprobar CI y CodeQL. Confirmar que no haya otra versión pendiente y que las claves de firma sigan configuradas en GitHub Actions.
+- [ ] Cuando se haya autorizado el lanzamiento, crear y subir únicamente la etiqueta `vX.Y.Z` del commit revisado que está en la punta de `main`. Comprobar antes que la versión sea superior a la publicada y que la etiqueta no exista. No mover ni reutilizar etiquetas.
 
-### 1. 🛠️ Fase de Pre-Lanzamiento (Preparación)
-- [ ] **Incrementar la versión**: Asegurar que la nueva versión (ej. `0.1.8`) esté declarada idénticamente en:
-  - `src-tauri/Cargo.toml` (`version = "X.Y.Z"`)
-  - `src-tauri/Cargo.lock` (paquete `comparetica`)
-  - `src-tauri/tauri.conf.json` (`"version": "X.Y.Z"`)
-- [ ] **Escribir Notas de Versión**: Rellenar el archivo `RELEASE_NOTES.md` con un listado limpio de los cambios introducidos en la versión actual.
-- [ ] **Commit y Push**: Subir los cambios de la versión y las notas a la rama principal:
-  ```powershell
-  $env:GITHUB_TOKEN=""; git add .
-  $env:GITHUB_TOKEN=""; git commit -m "Bump version to vX.Y.Z for release"
-  $env:GITHUB_TOKEN=""; git push origin main
-  ```
+## 2. Revisar el borrador y abrir la solicitud
 
----
+- [ ] Seguir el trabajo `prepare-update` en Actions. Antes de firmar, exige que la etiqueta coincida con la versión de Tauri y con `main`. Ejecuta las pruebas y compila el MSI con las dependencias bloqueadas.
+- [ ] Confirmar que el borrador contiene `Comparetica_X.Y.Z_x64.msi`, su `.msi.sig` y `latest.json`. La fecha del JSON corresponde a la preparación del borrador. El script comprueba las huellas SHA-256 devueltas por GitHub.
+- [ ] Abrir el enlace del resumen de Actions. Si falta, comparar `updates/vX.Y.Z` con `main` en GitHub. Crear la solicitud desde esa rama del mismo repositorio. El bot carece de permiso para abrirla y aprobarla.
+- [ ] Verificar que la única diferencia sea `updates/latest.json` y que coincida con el JSON del borrador. Revisar la versión, las notas, el commit de la etiqueta, el SHA-256 del MSI y las URL de los tres destinos de Windows. La firma de cada destino debe coincidir con el contenido del archivo `.sig`.
+- [ ] Esperar los controles de la solicitud, obtener la revisión aprobada y resolver las conversaciones. Integrar mediante GitHub. Conservar los archivos del borrador sin cambios hasta terminar.
 
-### 2. 🚀 Fase de Lanzamiento (Tagging)
-- [ ] **Crear Etiqueta de Versión**: Crear la etiqueta de Git apuntando al último commit de `main`:
-  ```powershell
-  git tag vX.Y.Z
-  ```
-- [ ] **Subir Etiqueta**: Subir la etiqueta para disparar la GitHub Action automatizada:
-  ```powershell
-  $env:GITHUB_TOKEN=""; git push origin vX.Y.Z
-  ```
+## 3. Confirmar la publicación
 
----
+- [ ] Comprobar el trabajo `publish-reviewed-update` de la solicitud integrada. Verifica la rama, el JSON vigente en `main`, el commit etiquetado y las huellas de los tres archivos antes de hacer público el borrador. Una solicitud cerrada sin integrar no publica.
+- [ ] Hasta que ese trabajo termine, el JSON integrado puede apuntar brevemente a un instalador que aún no está disponible. Antes de anunciar la versión, confirmar que GitHub la muestra como última publicación y que se descargan el MSI y su firma.
+- [ ] Comparar el JSON que sirve [el endpoint de actualización](https://raw.githubusercontent.com/MrTech0/Comparetica/main/updates/latest.json) con el publicado. Tener en cuenta la caché. Desde una instalación anterior en un perfil de prueba, verificar la detección de la versión, las notas, la descarga, la firma y el reinicio.
 
-### 3. ⏳ Fase de Seguimiento del Pipeline
-- [ ] **Verificar Compilación**: Monitorear el progreso en la pestaña **Actions** de GitHub o a través de la CLI:
-  ```powershell
-  $env:GITHUB_TOKEN=""; gh run list --limit 3
-  ```
-- [ ] **Comprobar Release Creada**: Confirmar que la compilación en Windows finalice sin errores y cree la Release en GitHub con los dos assets:
-  - `Comparetica_X.Y.Z_x64.msi` (Instalador)
-  - `Comparetica_X.Y.Z_x64.msi.sig` (Firma digital)
+## Recuperar una ejecución interrumpida
 
----
-
-### 4. 🔄 Fase Post-Lanzamiento (Actualizador Tauri - CRÍTICO)
-> [!IMPORTANT]
-> **Si no se realiza esta fase, los usuarios con la versión anterior nunca recibirán la notificación de actualización.**
-
-- [ ] **Descargar Firma Digital**: Descargar el archivo `.sig` generado por la compilación automatizada:
-  ```powershell
-  $env:GITHUB_TOKEN=""; gh release download vX.Y.Z --pattern "*.sig" --dir .
-  ```
-- [ ] **Leer Firma**: Abrir el archivo `.sig` descargado para obtener el texto cifrado de la firma.
-- [ ] **Actualizar `updates/latest.json`**: Editar el archivo metadata del actualizador en `updates/latest.json` con la información de la nueva versión:
-  - `"version"`: `"X.Y.Z"` (la versión exacta recién publicada)
-  - `"pub_date"`: `"YYYY-MM-DDTHH:MM:SSZ"` (fecha y hora en que se publicó la Release)
-  - `"signature"`: `"TEXTO_DE_LA_FIRMA_DESCARGADA"` (copiar toda la cadena de texto del archivo `.sig`)
-  - `"url"`: `"https://github.com/MrTech0/Comparetica/releases/download/vX.Y.Z/Comparetica_X.Y.Z_x64.msi"` (verificar que el tag y el nombre del archivo coincidan)
-- [ ] **Subir Cambios a GitHub**: Guardar el archivo `latest.json`, hacer commit y subirlo a la rama `main` para que raw.githubusercontent.com empiece a servir la nueva metadata:
-  ```powershell
-  $env:GITHUB_TOKEN=""; git add updates/latest.json
-  $env:GITHUB_TOKEN=""; git commit -m "Update updates/latest.json metadata for vX.Y.Z release"
-  $env:GITHUB_TOKEN=""; git push origin main
-  ```
-- [ ] **Limpiar Archivo Temporal**: Eliminar el archivo de firma descargado localmente para mantener el directorio limpio:
-  ```powershell
-  Remove-Item Comparetica_X.Y.Z_x64.msi.sig
-  ```
-
----
-
-### 5. 🔍 Fase de Verificación Final
-- [ ] **Prueba de Actualización**: Abrir una instancia instalada de la aplicación con la versión anterior (ej. 0.1.7) en tu ordenador y forzar la búsqueda de actualizaciones. Comprobar que:
-  - Se detecta la versión `X.Y.Z`.
-  - Se muestra el listado correcto de novedades en la ventana modal.
-  - La descarga y reinicio de la aplicación se realizan con éxito sin errores de firma.
+- **Antes de crear el borrador**, corregir la causa del fallo. Reintentar el trabajo solo si la etiqueta sigue correspondiendo al mismo commit de `main`.
+- **Con un borrador y sin solicitud**, comprobar primero si existe la rama `updates/vX.Y.Z`. Si está completa, usar el enlace de comparación. Si falló la creación de la rama, recuperar el archivo `latest.json` del borrador verificado en una rama del mismo nombre basada en el commit etiquetado. Confirmar los tres archivos y sus huellas antes de solicitar revisión. Si falta algún archivo o hay dudas sobre el origen, detenerse y revisar el borrador sin publicarlo.
+- **Después de integrar**, ante un fallo temporal, reintentar el trabajo de publicación de la misma solicitud desde Actions. Si ya se publicó y los archivos coinciden, el script termina sin volver a publicar. Si falla una verificación, investigar la discrepancia. Si no se puede recuperar de inmediato, restaurar el último JSON válido mediante otra solicitud revisada desde una rama de recuperación fuera de `updates/v*`.
+- Evitar envíos directos a `main`, cambios de protección, sustitución de firmas y publicación manual de borradores sin verificar.

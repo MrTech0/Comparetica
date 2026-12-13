@@ -1,80 +1,79 @@
-name: 'publish'
+name: publish
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+  pull_request:
+    types: [closed]
+    branches: [main]
+    paths: ['updates/latest.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  publish-tauri:
-    permissions:
-      contents: write
+  prepare-update:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Require a version tag on the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $main = gh api "repos/$env:GITHUB_REPOSITORY/commits/refs/heads/main" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $main -ne (git rev-parse HEAD)) { throw 'La etiqueta debe apuntar a main.' }
+          $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Etiqueta no válida.' }
 
-      - name: Setup Node.js, pnpm and dependencies
-        uses: pnpm/setup@v3.2.0
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@lts
-          cache: true
-          require-lockfile: true
+          install: false
+          cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: pnpm test
+      - run: cargo +stable test --locked --manifest-path src-tauri/Cargo.toml
 
-      - name: Test before packaging
-        run: |
-          pnpm test
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked --manifest-path src-tauri/Cargo.toml
-
-      - name: Prepare Release Notes
-        shell: bash
-        run: |
-          if [ ! -f ./RELEASE_NOTES.md ]; then
-            echo "Release auto-generada y firmada criptográficamente por el pipeline de GitHub Actions." > ./RELEASE_NOTES.md
-          fi
-
-      - name: Build Tauri App
-        uses: tauri-apps/tauri-action@action-v1.0.0
+      - name: Build and sign the Windows installer
+        run: pnpm exec tauri build --bundles msi -- --locked
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-      - name: Rename Installer and Signature (Remove _en-US)
-        shell: bash
-        run: |
-          cd src-tauri/target/release/bundle/msi/
-          for f in *en-US*; do
-            mv "$f" "${f//_en-US/}"
-          done
-
-      - name: Create Release and Upload Assets
-        shell: bash
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            src-tauri/target/release/bundle/msi/Comparetica_*_x64.msi \
-            src-tauri/target/release/bundle/msi/Comparetica_*_x64.msi.sig \
-            --title "Comparetica $GITHUB_REF_NAME" \
-            --notes-file ./RELEASE_NOTES.md
+      - name: Prepare the draft and the metadata review branch
+        run: node scripts/update-latest-json.js prepare
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
 
-      - name: Commit and Push updates/latest.json
-        shell: bash
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git checkout main
-          git pull origin main
-          node scripts/update-latest-json.js
-          git add updates/latest.json
-          git commit -m "Update updates/latest.json metadata for $GITHUB_REF_NAME release [skip ci]" || echo "No hay cambios en latest.json"
-          git push origin main
+  publish-reviewed-update:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'updates/v')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@lts
+          install: false
+          cache: false
+      - name: Verify the reviewed metadata and publish the existing draft
+        run: node scripts/update-latest-json.js publish
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+          GH_TOKEN: ${{ github.token }}
