@@ -500,7 +500,6 @@ header.app-header {
   --color-primary-container: hsl(140, 80%, 90%);
   --color-on-primary-container: hsl(140, 80%, 10%);
 }
-[data-color-theme="green"][data-theme="dark"],
 @media (prefers-color-scheme: dark) {
   :root[data-color-theme="green"]:not([data-theme="light"]) {
     --color-primary: hsl(140, 70%, 65%);
@@ -520,7 +519,6 @@ header.app-header {
   --color-primary-container: hsl(0, 75%, 90%);
   --color-on-primary-container: hsl(0, 75%, 15%);
 }
-[data-color-theme="red"][data-theme="dark"],
 @media (prefers-color-scheme: dark) {
   :root[data-color-theme="red"]:not([data-theme="light"]) {
     --color-primary: hsl(0, 85%, 75%);
@@ -540,7 +538,6 @@ header.app-header {
   --color-primary-container: hsl(42, 95%, 88%);
   --color-on-primary-container: hsl(42, 95%, 12%);
 }
-[data-color-theme="yellow"][data-theme="dark"],
 @media (prefers-color-scheme: dark) {
   :root[data-color-theme="yellow"]:not([data-theme="light"]) {
     --color-primary: hsl(42, 90%, 65%);
@@ -560,7 +557,6 @@ header.app-header {
   --color-primary-container: hsl(220, 85%, 90%);
   --color-on-primary-container: hsl(220, 85%, 15%);
 }
-[data-color-theme="blue"][data-theme="dark"],
 @media (prefers-color-scheme: dark) {
   :root[data-color-theme="blue"]:not([data-theme="light"]) {
     --color-primary: hsl(220, 90%, 70%);

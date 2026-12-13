@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.2.1 · Cierre de `#app-container` corregido y verificado |
+| Último paso completado | 2.2.2 · Cuatro paletas verificadas en modos claro, oscuro y automático |
 | Paso en curso | Ninguno |
-| Siguiente paso | 2.2.2 · Corregir y comprobar los temas oscuros en CSS |
-| Autorización | Pendiente. Preguntar antes de empezar 2.2.2 |
+| Siguiente paso | 2.3 · Automatizar los controles en GitHub Actions |
+| Autorización | Pendiente. Preguntar antes de empezar 2.3. La propuesta 2.3.1 se autoriza por separado |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -51,8 +51,9 @@
 - [x] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
 - [x] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
 - [x] **2.2.1** Cerrar explícitamente el contenedor principal de `src/index.html`. Verificar la estructura de la página, la posición de los diálogos, el bloqueo de la interfaz y el aspecto antes y después.
-- [ ] **2.2.2** Corregir los selectores de los temas oscuros de `src/styles/main.css` y comprobar los modos claro, oscuro y automático. Pendiente de autorización.
-- [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para cambios de rama y solicitudes de integración. Ejecutar controles de JavaScript y Rust, incluyendo pruebas, Clippy y rustfmt. Verificar que no publica versiones ni modifica `updates/`.
+- [x] **2.2.2** Corregir los selectores de los temas oscuros de `src/styles/main.css` y comprobar los modos claro, oscuro y automático.
+- [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para ramas y solicitudes de integración, incluidas las de Dependabot. Ejecutar pruebas de JavaScript y Rust, Oxlint, Oxfmt, Clippy y rustfmt. Usar permisos de lectura, sin secretos de publicación ni duplicar el CodeQL de GitHub. Verificar que no publica versiones ni modifica `updates/`.
+- [ ] **2.3.1** Propuesta pendiente de autorización independiente antes de la próxima publicación. Adaptar el paso que actualiza `updates/latest.json` en `publish.yml` a la protección de `main`. Verificar el recorrido de revisión y la coherencia de los metadatos con datos de prueba, sin publicar, crear etiquetas ni debilitar las protecciones.
 
 ### 3 · Compilación del frontend
 
@@ -173,6 +174,24 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Verificación final con Playwright temporal y Edge 159 en un perfil aislado con renderizado por software. En 800 × 600 y 1366 × 850 se compararon el acceso, la renovación abierta y la vista tras cerrarla. Para cada estado se esperó a obtener cuatro capturas consecutivas idénticas. Las seis parejas de imágenes coincidieron byte por byte entre versiones.
 - Se comprobó que la navegación no admite el foco antes de entrar, que se desbloquea al acceder y que el formulario permite enfocar el buscador y cerrar con Escape y con Cancelar. Se usaron los módulos y estilos de la aplicación con fuentes del sistema, datos ficticios y servicios externos y de Tauri simulados. No se abrió la base real ni se ejecutó el binario nativo.
 - Commit local `fix: close the application container after the renewal dialog (step 2.2.1)`. Esperar autorización para 2.2.2 antes de corregir los cuatro selectores de tema oscuro en `src/styles/main.css`.
+
+### 2026-12-13 · Paso 2.2.2 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `e22119a`. El usuario comunica que ha activado [gh-secure](https://github.com/GitHubSecurityLab/gh-secure) en el repositorio.
+- Antes de corregir, `node --test test/runtime_assets.test.js` dejó cinco pruebas correctas y la nueva prueba de sintaxis de CSS falló en el primer `@media` afectado (línea 504 de `src/styles/main.css`). Se usa la API local de Oxfmt en memoria sin reformatear la hoja.
+- Edge descartaba las cuatro reglas automáticas. De 24 combinaciones de paleta, preferencia del sistema y selección de tema, fallaban tres. Sin `data-theme` y con el sistema oscuro, verde, rojo y amarillo heredaban el azul predeterminado. El azul coincidía por defecto.
+- Se retiraron únicamente los cuatro selectores que terminaban en coma antes de `@media`. Se conservaron los colores y las reglas de selección manual. Edge reconoció las cuatro reglas automáticas y pasó las 24 combinaciones. Se verificaron el color principal, el fondo del contenedor y el texto sobre ese fondo.
+- En la pantalla de Apariencia de la aplicación se comprobaron 32 selecciones en Edge 159 con Playwright temporal. Se probaron las cuatro paletas con ambos temas manuales, preferencias de sistema clara y oscura y ventanas de 800 × 600 y 1366 × 850. El color de la pestaña activa, el indicador de selección y las preferencias guardadas fueron correctos. Las ocho recargas conservaron el tema y el color elegidos.
+- En CSS, automático significa que el elemento raíz carece de `data-theme`. El JavaScript actual toma el modo del sistema al arrancar sin preferencia y lo guarda. Este paso no añade un selector automático ni seguimiento continuo del sistema. Se usaron perfiles temporales, fuentes del sistema y servicios simulados, sin abrir la aplicación nativa ni la base de datos real.
+- `pnpm test` pasó las 319 pruebas, incluida la nueva de sintaxis de CSS. `pnpm format:check` y `pnpm lint --format=json` pasaron en los 63 archivos de JavaScript. No se modificaron las dependencias, la versión ni los flujos de GitHub.
+- Commit local `fix: restore automatic dark palettes for all four color themes (step 2.2.2)`. Esperar autorización para 2.3. Revisar también el impacto de gh-secure descrito a continuación antes de decidir sobre 2.3.1.
+
+### 2026-12-13 · Impacto de gh-secure en el plan
+
+- Se consultó la configuración de GitHub en modo de solo lectura. Están activos el análisis de secretos con protección de envíos, las alertas y actualizaciones de seguridad de Dependabot, la notificación privada de vulnerabilidades y CodeQL predeterminado. Se comprobaron análisis de JavaScript/TypeScript y GitHub Actions en `main`. Mantener los controles de Rust y las pruebas funcionales de 2.3. No se modificaron los ajustes ni los flujos de GitHub.
+- La regla de `main` exige una revisión aprobada y conversaciones resueltas. Descarta las aprobaciones obsoletas, no impone comprobaciones de estado y no se aplica obligatoriamente a administradores. Para integrar esta rama, prever una solicitud de integración con revisión. La publicación y la integración siguen fuera del alcance autorizado.
+- [El flujo de publicación](../../../.github/workflows/publish.yml) se activa con etiquetas `v*`. Crea la publicación antes del envío directo a `main` con `GITHUB_TOKEN`. Si GitHub rechaza ese envío, la publicación puede quedar disponible con los metadatos del actualizador desfasados. Revisarlo en 2.3.1 antes de otra versión. No se intentó publicar ni enviar cambios.
+- Referencias consultadas en la [documentación de gh-secure](https://github.com/GitHubSecurityLab/gh-secure#security-features) y las [reglas de ramas protegidas de GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-pull-request-reviews-before-merging).
 
 ### Plantilla para la siguiente entrada
 

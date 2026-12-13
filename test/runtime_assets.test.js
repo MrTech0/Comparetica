@@ -13,6 +13,12 @@ test('la página principal se analiza sin errores de sintaxis HTML', async () =>
   assert.deepEqual(errors, []);
 });
 
+test('la hoja de estilos principal se analiza sin errores de sintaxis CSS', async () => {
+  const file = 'src/styles/main.css';
+  const { errors } = await format(file, read(file));
+  assert.deepEqual(errors, []);
+});
+
 test('el PDF sin conexión se genera con la misma biblioteca que se prueba en Node', () => {
   const dist = dirname(createRequire(import.meta.url).resolve('jspdf'));
   const bundle = 'jspdf.umd.min.js';
