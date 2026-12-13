@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.2 · Oxfmt configurado y verificado para JavaScript y TypeScript |
+| Último paso completado | 2.2.1 · Cierre de `#app-container` corregido y verificado |
 | Paso en curso | Ninguno |
-| Siguiente paso | 2.3 · Automatizar los controles en GitHub Actions |
-| Autorización | Pendiente. Preguntar antes de empezar 2.3 o de corregir los hallazgos de HTML y CSS |
+| Siguiente paso | 2.2.2 · Corregir y comprobar los temas oscuros en CSS |
+| Autorización | Pendiente. Preguntar antes de empezar 2.2.2 |
 | Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -50,6 +50,8 @@
 
 - [x] **2.1** Incorporar Oxlint al proyecto y un comando de análisis en `package.json`. Clasificar los avisos y comprobar que el análisis se puede repetir desde una instalación limpia. Mantener la política de retención al revisar `purgeOldData`.
 - [x] **2.2** Incorporar Oxfmt con una configuración explícita. Excluir bibliotecas distribuidas y archivos generados. Separar el cambio de formato de los cambios funcionales. Verificar el formato dos veces y ejecutar la suite.
+- [x] **2.2.1** Cerrar explícitamente el contenedor principal de `src/index.html`. Verificar la estructura de la página, la posición de los diálogos, el bloqueo de la interfaz y el aspecto antes y después.
+- [ ] **2.2.2** Corregir los selectores de los temas oscuros de `src/styles/main.css` y comprobar los modos claro, oscuro y automático. Pendiente de autorización.
 - [ ] **2.3** Añadir un flujo de comprobación en `.github/workflows/` para cambios de rama y solicitudes de integración. Ejecutar controles de JavaScript y Rust, incluyendo pruebas, Clippy y rustfmt. Verificar que no publica versiones ni modifica `updates/`.
 
 ### 3 · Compilación del frontend
@@ -160,6 +162,17 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Pasaron `pnpm format:check`, `pnpm lint` (98 reglas y cero avisos) y `pnpm test` (317 de 317). `pnpm audit` no encontró vulnerabilidades conocidas.
 - En una copia limpia extraída con `core.autocrlf=true`, los 63 archivos de JavaScript conservaron LF. Tras `pnpm install --offline --frozen-lockfile` pasaron los controles de formato, Oxlint y las 317 pruebas. Un archivo TypeScript de prueba provocó la salida 1 de `format:check` sin escritura. `pnpm format` lo corrigió y mantuvo idénticos los 173 archivos originales y los seis archivos de prueba excluidos.
 - El commit local `style: format application JS, scripts and tests with Oxfmt (step 2.2)` contiene el reformateo y el cierre de este paso. No se repitieron las pruebas nativas de Rust. El siguiente paso previsto es 2.3. Las correcciones de HTML y CSS quedan documentadas como propuestas independientes, sin autorización para realizarlas todavía.
+
+### 2026-12-13 · Paso 2.2.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `93b9af9`.
+- Reproducido el error al llegar a `</body>` en la línea 2895. Se añadió una prueba en `test/runtime_assets.test.js` que analiza el HTML completo con Oxfmt en memoria sin exigir un cambio de formato. Antes de la corrección fallaba solo esta prueba del archivo y las otras cuatro pasaban.
+- Se añadió un único `</div>` en `src/index.html`, después de `#dialog-renewal-form`. Los 25 diálogos de la aplicación quedan dentro de `#app-container` y sujetos al bloqueo de acceso con `inert`. El acceso y el diálogo de contraseña de la copia permanecen fuera del contenedor.
+- Tras el cambio, las 26 pruebas de recursos, cierre de sesión y renovaciones pasaron. `pnpm test` pasó las 318 pruebas, una más que en el paso anterior. `pnpm format:check` y `pnpm lint --format=json` pasaron en los 63 archivos de JavaScript. No se modificaron los estilos, las dependencias ni la versión.
+- El árbol de elementos y las seis comparaciones de capturas entre `93b9af9` y el cambio coincidieron en Edge al dejar terminar las transiciones. En capturas repetidas del formulario original a 1366 × 850 se detectaron pequeñas variaciones de color en tres píxeles.
+- Verificación final con Playwright temporal y Edge 159 en un perfil aislado con renderizado por software. En 800 × 600 y 1366 × 850 se compararon el acceso, la renovación abierta y la vista tras cerrarla. Para cada estado se esperó a obtener cuatro capturas consecutivas idénticas. Las seis parejas de imágenes coincidieron byte por byte entre versiones.
+- Se comprobó que la navegación no admite el foco antes de entrar, que se desbloquea al acceder y que el formulario permite enfocar el buscador y cerrar con Escape y con Cancelar. Se usaron los módulos y estilos de la aplicación con fuentes del sistema, datos ficticios y servicios externos y de Tauri simulados. No se abrió la base real ni se ejecutó el binario nativo.
+- Commit local `fix: close the application container after the renewal dialog (step 2.2.1)`. Esperar autorización para 2.2.2 antes de corregir los cuatro selectores de tema oscuro en `src/styles/main.css`.
 
 ### Plantilla para la siguiente entrada
 

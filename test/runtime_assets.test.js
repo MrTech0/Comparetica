@@ -3,9 +3,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { format } from 'oxfmt';
 
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const html = read('src/index.html');
+
+test('la página principal se analiza sin errores de sintaxis HTML', async () => {
+  const { errors } = await format('src/index.html', html, { embeddedLanguageFormatting: 'off' });
+  assert.deepEqual(errors, []);
+});
 
 test('el PDF sin conexión se genera con la misma biblioteca que se prueba en Node', () => {
   const dist = dirname(createRequire(import.meta.url).resolve('jspdf'));
