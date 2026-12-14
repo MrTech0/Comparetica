@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { loadViewScript } from '../test-support/view_script.js';
-import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.js';
+import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.ts';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
 const viewScript = loadViewScript('history.js');
@@ -164,6 +164,10 @@ async function mount(t, overrides = {}, updateContract) {
       if (updateContract) await updateContract(id, value);
       record.estado_contrato = value;
       record.motivo_rechazo_scoring = reason;
+    },
+    cancelarFirmaPorRenovacion: async () => {
+      record.estado_contrato = 'En trámite';
+      record.motivo_rechazo_scoring = '';
     },
     updateComparativaCobro: async (id, value, date) => {
       collectionChanges.push({ id, value, date });
@@ -328,6 +332,51 @@ test('cancelling a renewal after reloading the signed row restores the editable 
   assert.ok(contract, 'the current row must become editable again');
   contract.querySelector('.status-select-trigger').onclick(f.event);
   assert.equal(contract.classList.contains('open'), true);
+});
+
+for (const target of ['En trámite', 'Rechazado por Scoring']) {
+  test(`a stale ${target} action reloads a contract signed in the meantime`, async t => {
+    const f = await mount(t, { estado: 'Aceptada' }, async () => {
+      f.record.estado_contrato = 'Firmado y Activado';
+      throw new Error('CONTRACT_STATUS_LOCKED');
+    });
+    await f.choose('contract', target);
+    if (target === 'Rechazado por Scoring') {
+      await f.nodes.get('btn-scoring-recompare').onclick(f.event);
+      assert.equal(f.nodes.get('dialog-scoring-rejection').classList.contains('active'), false);
+      assert.equal(f.recomparisons.length, 0);
+    }
+    assert.equal(f.select('contract'), null);
+    assert.equal(f.row().querySelector('.btn-manage-cobro').disabled, false);
+    assert.equal(f.toasts.at(-1).type, 'error');
+  });
+}
+
+test('a failed renewal cancellation reloads the stored signature and reports the error', async t => {
+  const f = await mount(t, { estado: 'Aceptada' });
+  await f.choose('contract', 'Firmado y Activado');
+  f.browser.cancelarFirmaPorRenovacion = async () => {
+    throw new Error('CONTRACT_STATUS_LOCKED');
+  };
+  await f.renewals[0].onCancelled();
+  assert.equal(f.record.estado_contrato, 'Firmado y Activado');
+  assert.equal(f.select('contract'), null);
+  assert.equal(f.locked(), true);
+  assert.equal(f.toasts.at(-1).type, 'error');
+});
+
+test('reloading a recorded payment keeps the date and disables the collection action', async t => {
+  const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado', estado_cobro: 'Pendiente' });
+  f.row().querySelector('.btn-manage-cobro').onclick();
+  f.nodes.get('dialog-cobro-date').value = '2026-10-03';
+  await f.nodes.get('form-mark-cobro').onsubmit(f.event);
+  await f.reload();
+  const control = f.row().querySelector('.btn-manage-cobro');
+  assert.equal(control.disabled, true);
+  control.onclick();
+  assert.equal(f.nodes.get('dialog-mark-cobro').classList.contains('active'), false);
+  assert.equal(f.record.fecha_cobro, '2026-10-03');
+  assert.equal(f.collectionChanges.length, 1);
 });
 
 test('changing an accepted contract to En trámite keeps the row in place without showing a loading placeholder', async t => {

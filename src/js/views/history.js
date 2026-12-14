@@ -4,6 +4,7 @@ import {
   updateComparativaEstado,
   updateComparativaCobro,
   updateComparativaContrato,
+  cancelarFirmaPorRenovacion,
 } from '../db.js';
 import { generatePDFReport } from '../pdf.js';
 import { loadClientsTable } from './clients.js';
@@ -12,7 +13,7 @@ import { relaunchComparisonForScoring } from './calculator_view.js';
 import { invoke } from '../ipc.js';
 import { showToast, showConfirm } from '../ui.js';
 import { onAppEvent, APP_EVENTS } from '../events.js';
-import { getComparisonStatusLock, canManageCommissionCollection } from '../comparison_status.js';
+import { getComparisonStatusLock, canManageCommissionCollection } from '../comparison_status.ts';
 
 let activeLockTimers = [];
 let isCobroDialogInitialized = false;
@@ -104,6 +105,7 @@ async function refreshHistory() {
   await loadHistoryTable();
 }
 
+/** @type {import('../comparison_status.ts').Comparativa[]} */
 let cachedHistory = [];
 let currentHistoryDateSort = 'desc'; // 'desc' (más reciente a más antigua) | 'asc' (más antigua a más reciente)
 let currentHistorySavingsSort = null; // 'desc' (mayor a menor) | 'asc' (menor a mayor) | null
@@ -975,21 +977,24 @@ function applyHistoryFilter() {
           }
           pendingHistoryChanges.add(c.id);
           lockStatus('pending');
+          let stale = false;
           try {
             await updateComparativaContrato(c.id, targetValue, '');
             c.estado_contrato = targetValue;
-            const foundInCache = cachedHistory.find(item => item.id === c.id);
-            if (foundInCache) foundInCache.estado_contrato = targetValue;
+            c.motivo_rechazo_scoring = '';
+            const found = cachedHistory.find(item => item.id === c.id);
+            if (found) {
+              found.estado_contrato = targetValue;
+              found.motivo_rechazo_scoring = '';
+            }
           } catch (err) {
-            pendingHistoryChanges.delete(c.id);
-            console.error(err);
-            showToast('Error al actualizar el estado del contrato.', 'error');
-            refreshHistoryContract(c);
+            stale = reportContractError(err);
             return;
           } finally {
             pendingHistoryChanges.delete(c.id);
+            if (stale) await loadHistoryTable();
+            else refreshHistoryContract(c);
           }
-          refreshHistoryContract(c);
 
           if (targetValue === 'Firmado y Activado') {
             openNewRenewalDialogFromHistory(c, {
@@ -1000,14 +1005,7 @@ function applyHistoryFilter() {
                 showToast('Contrato firmado y activado. Renovación registrada.', 'success');
                 refreshHistoryContract(c);
               },
-              onCancelled: async () => {
-                await updateComparativaContrato(c.id, 'En trámite', '');
-                c.estado_contrato = 'En trámite';
-                const found = cachedHistory.find(item => item.id === c.id);
-                if (found) found.estado_contrato = 'En trámite';
-                showToast("Renovación no guardada: el contrato ha vuelto a 'En trámite'.", 'info');
-                refreshHistoryContract(c);
-              },
+              onCancelled: () => cancelHistoryRenewal(c),
             });
           } else {
             showToast(`Estado de contrato actualizado a: ${targetValue}`, 'success');
@@ -1053,6 +1051,41 @@ function applyHistoryFilter() {
   });
 }
 
+function reportContractError(error) {
+  console.error(error);
+  const stale = error.message === 'CONTRACT_STATUS_LOCKED';
+  showToast(
+    stale
+      ? 'El contrato ya no se puede modificar. Revisa el historial.'
+      : 'Error al actualizar el estado del contrato.',
+    'error',
+  );
+  return stale;
+}
+
+// La cancelación de la renovación recién abierta es la única vuelta atrás tras una firma.
+async function cancelHistoryRenewal(c) {
+  if (pendingHistoryChanges.has(c.id)) return;
+  pendingHistoryChanges.add(c.id);
+  refreshHistoryContract(c);
+  let cancelled = false;
+  try {
+    await cancelarFirmaPorRenovacion(c.id);
+    c.estado_contrato = 'En trámite';
+    const found = cachedHistory.find(item => item.id === c.id);
+    if (found) found.estado_contrato = 'En trámite';
+    cancelled = true;
+    showToast("Renovación no guardada: el contrato ha vuelto a 'En trámite'.", 'info');
+  } catch (err) {
+    console.error(err);
+    showToast('No se pudo devolver el contrato a «En trámite». Revisa su estado en el historial.', 'error');
+  } finally {
+    pendingHistoryChanges.delete(c.id);
+  }
+  if (cancelled) refreshHistoryContract(c);
+  else await loadHistoryTable();
+}
+
 function openScoringRejectionDialog(c) {
   const dialog = document.getElementById('dialog-scoring-rejection');
   if (!dialog) return;
@@ -1083,6 +1116,7 @@ function openScoringRejectionDialog(c) {
     if (btnSaveOnly) btnSaveOnly.disabled = true;
     if (btnRecompare) btnRecompare.disabled = true;
     refreshHistoryContract(c);
+    let stale = false;
     try {
       const reason = reasonEl ? reasonEl.value.trim() : '';
       await updateComparativaContrato(c.id, 'Rechazado por Scoring', reason);
@@ -1096,14 +1130,15 @@ function openScoringRejectionDialog(c) {
       closeDialog();
       return true;
     } catch (err) {
-      console.error(err);
-      showToast('Error al actualizar el estado del contrato.', 'error');
+      stale = reportContractError(err);
+      if (stale) closeDialog();
       return false;
     } finally {
       pendingHistoryChanges.delete(c.id);
       if (btnSaveOnly) btnSaveOnly.disabled = false;
       if (btnRecompare) btnRecompare.disabled = false;
-      refreshHistoryContract(c);
+      if (stale) await loadHistoryTable();
+      else refreshHistoryContract(c);
     }
   };
 

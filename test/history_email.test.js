@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { loadViewScript } from '../test-support/view_script.js';
-import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.js';
+import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.ts';
 
 const viewScript = loadViewScript('history.js');
 const backend = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');

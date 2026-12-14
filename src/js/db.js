@@ -1,7 +1,13 @@
 // src/js/db.js
 import { invoke } from './ipc.js';
-import { COMPARISON_STATUS_GRACE_MS, CONTRACT_STATUSES_LOCKING_COMPARISON } from './comparison_status.js';
+import {
+  COMPARISON_STATUS_GRACE_MS,
+  CONTRACT_STATUSES_LOCKING_COMPARISON,
+  isComparisonStatus,
+  isContractStatus,
+} from './comparison_status.ts';
 
+/** @import { Comparativa, EstadoComparativa, EstadoContrato } from './comparison_status.ts' */
 /** @import { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from './domain/clients.ts' */
 /** @import { EntradaSuministro, RegistroSuministro } from './domain/supplies.ts' */
 /** @import { TarifaGas, TarifaLuz } from './domain/tariffs.ts' */
@@ -427,7 +433,7 @@ export async function addComparativa(
 
 /**
  * Obtiene el listado del historial de comparativas con nombres de comercializadoras y tarifas.
- * @returns {Promise<Array<Object>>} Listado del historial ordenado por fecha descendente.
+ * @returns {Promise<Comparativa[]>} Listado del historial ordenado por fecha descendente.
  */
 export async function getComparativas() {
   const db = await getDb();
@@ -992,10 +998,11 @@ export async function deleteCliente(id) {
 /**
  * Actualiza el estado de aceptación de una comparativa.
  * @param {number} id - ID de la comparativa.
- * @param {string} nuevoEstado - 'Pendiente de aceptación', 'Aceptada' o 'Rechazada'.
+ * @param {EstadoComparativa} nuevoEstado
  * @returns {Promise<Object>} Resultado de la actualización.
  */
 export async function updateComparativaEstado(id, nuevoEstado) {
+  if (!isComparisonStatus(nuevoEstado)) throw new Error('INVALID_COMPARISON_STATUS');
   const db = await getDb();
   const now = Date.now();
   const cambiadoEn = nuevoEstado === 'Pendiente de aceptación' ? null : new Date(now).toISOString();
@@ -1021,17 +1028,37 @@ export async function updateComparativaEstado(id, nuevoEstado) {
 /**
  * Actualiza el estado de tramitación del contrato de una comparativa y el motivo de rechazo por scoring si aplica.
  * @param {number} id - ID de la comparativa.
- * @param {string} estadoContrato - 'Pendiente', 'En trámite', 'Firmado y Activado' o 'Rechazado por Scoring'.
+ * @param {EstadoContrato} estadoContrato
  * @param {string} [motivoRechazoScoring=''] - Motivo opcional del rechazo por scoring.
  * @returns {Promise<Object>} Resultado de la actualización.
  */
 export async function updateComparativaContrato(id, estadoContrato, motivoRechazoScoring = '') {
+  if (!isContractStatus(estadoContrato)) throw new Error('INVALID_CONTRACT_STATUS');
   const db = await getDb();
-  return await db.execute('UPDATE comparativas SET estado_contrato = $1, motivo_rechazo_scoring = $2 WHERE id = $3;', [
-    estadoContrato,
-    motivoRechazoScoring || '',
-    id,
-  ]);
+  // Una fila del historial puede haber cambiado mientras el selector o el diálogo estaban abiertos.
+  const result = await db.execute(
+    `UPDATE comparativas SET estado_contrato = $1, motivo_rechazo_scoring = $2
+     WHERE id = $3 AND estado = 'Aceptada' AND COALESCE(estado_contrato, 'Pendiente') <> 'Firmado y Activado';`,
+    [estadoContrato, motivoRechazoScoring || '', id],
+  );
+  if (result.rowsAffected === 0) throw new Error('CONTRACT_STATUS_LOCKED');
+  return result;
+}
+
+/**
+ * Al cancelar la renovación recién abierta, solo se puede deshacer una firma sin cobro.
+ * @param {number} id
+ */
+export async function cancelarFirmaPorRenovacion(id) {
+  const db = await getDb();
+  const result = await db.execute(
+    `UPDATE comparativas SET estado_contrato = 'En trámite', motivo_rechazo_scoring = ''
+     WHERE id = $1 AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
+       AND COALESCE(estado_cobro, 'Pendiente') = 'Pendiente';`,
+    [id],
+  );
+  if (result.rowsAffected === 0) throw new Error('CONTRACT_STATUS_LOCKED');
+  return result;
 }
 
 /**
@@ -1075,7 +1102,7 @@ export async function syncPuntosSuministroCliente(clienteId, puntosArray) {
 /**
  * Registra un cobro definitivo de una comparativa pendiente de cobro.
  * @param {number} id - ID de la comparativa.
- * @param {string} estadoCobro - 'Cobrado'.
+ * @param {'Cobrado'} estadoCobro
  * @param {string|null} fechaCobro - Fecha de cobro (YYYY-MM-DD o ISO string).
  * @returns {Promise<Object>} Resultado de la actualización.
  */
@@ -1084,7 +1111,7 @@ export async function updateComparativaCobro(id, estadoCobro, fechaCobro = null)
   const result = await db.execute(
     `UPDATE comparativas SET estado_cobro = $1, fecha_cobro = $2
      WHERE id = $3 AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
-       AND $1 = 'Cobrado' AND COALESCE(estado_cobro, 'Pendiente') != 'Cobrado';`,
+       AND $1 = 'Cobrado' AND COALESCE(estado_cobro, 'Pendiente') = 'Pendiente';`,
     [estadoCobro, fechaCobro, id],
   );
   if (result.rowsAffected === 0) throw new Error('COMMISSION_COLLECTION_LOCKED');

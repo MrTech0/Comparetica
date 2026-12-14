@@ -90,6 +90,10 @@ La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. L
 
 El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.js test/calculator_supplies.test.js`.
 
+El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un rechazo durante cinco segundos desde el último cambio guardado. Un contrato en trámite, firmado o rechazado por scoring bloquea la decisión de inmediato. Solo se puede tramitar una comparativa aceptada. Una firma bloquea el contrato. Si se cancela la renovación que acaba de abrirse, vuelve a «En trámite» siempre que la comisión siga pendiente. El cobro solo se puede registrar una vez y exige un contrato firmado y activado.
+
+Para probar los límites del plazo, la reapertura de SQLite y las operaciones irreversibles, ejecuta `node --test test/comparison_status_persistence.test.js test/history_status_lock.test.js`.
+
 Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
 [CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
@@ -161,6 +165,7 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── events.js                  # Eventos internos de la interfaz
 │       ├── ui.js                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
+│       ├── comparison_status.ts       # Estados y bloqueos de comparativas, contratos y cobros
 │       ├── pdf.js                     # Generación y vista previa de PDF con jsPDF
 │       ├── csv_importer.js            # Importación CSV de clientes y renovaciones
 │       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas

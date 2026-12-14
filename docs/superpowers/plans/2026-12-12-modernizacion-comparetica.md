@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 5.2 · Motor de cálculo migrado a TypeScript y verificado frente a `d7d40c6` |
+| Último paso completado | 5.3 · Estados de comparativas, contratos y cobros tipados y verificados |
 | Paso en curso | Ninguno |
-| Siguiente paso | 5.3 · Tipar los estados de comparativas, contratos y cobros |
-| Autorización | Pendiente. Preguntar antes de empezar 5.3 |
+| Siguiente paso | 6.1 · Tipar y verificar los comandos y eventos de Tauri |
+| Autorización | Pendiente. Preguntar antes de empezar 6.1 |
 | Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -69,7 +69,7 @@
 
 - [x] **5.1** Tipar clientes, puntos de suministro, tarifas y validadores. Verificar identificadores válidos, vacíos e inválidos y la distinción entre luz y gas.
 - [x] **5.2** Migrar el motor de `src/js/calculator.js` a [`src/js/calculator.ts`](../../../src/js/calculator.ts). Comparar resultados antes y después con casos de luz 2.0TD, 3.0TD y gas, incluidos excedentes, impuestos y redondeos.
-- [ ] **5.3** Tipar estados de comparativas, contratos y cobros. Probar los bloqueos temporales, los cambios irreversibles y la persistencia tras recargar.
+- [x] **5.3** Tipar estados de comparativas, contratos y cobros. Probar los bloqueos temporales, los cambios irreversibles y la persistencia tras recargar.
 
 ### 6 · Comunicación y almacenamiento
 
@@ -313,6 +313,22 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Ejemplo de redondeo conservado en 2.0TD. Con los importes sin redondear, 1.035,064561… € menos 577,606571… € dan 457,46 € de ahorro. Restar los importes ya mostrados (1.035,06 € y 577,61 €) daría 457,45 €.
 - Se retiraron el perfil de pruebas, los datos ficticios, las copias temporales y la compilación. Se mantienen los tipos impositivos y las fórmulas anteriores, la base de datos y la versión `0.3.0`.
 - Commit local `refactor: migrate the billing engine to TypeScript (step 5.2)`. Esperar autorización para 5.3 antes de tipar los estados de comparativas, contratos y cobros.
+
+### 2026-12-14 · Paso 5.3 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `e884521`.
+- Se extrajo `e884521` en una copia temporal. Antes del cambio pasaron `pnpm typecheck` y las 74 pruebas de persistencia, bloqueos del historial, correo y búsqueda. La interfaz solo deja tramitar contratos de comparativas aceptadas y bloquea los firmados. `updateComparativaContrato` únicamente filtraba por identificador. La cancelación de la renovación recién iniciada debe seguir devolviendo el contrato a «En trámite».
+- Se reprodujeron cinco fallos sobre la versión anterior en SQLite. El guardado aceptó un estado de otra categoría, firmó comparativas pendientes o rechazadas, permitió modificar un contrato firmado y comunicó éxito ante un identificador inexistente. Las pruebas de tipos fallaron por el resultado genérico `Object` y los parámetros `string`.
+- Se migró el [módulo de estados](../../../src/js/comparison_status.ts) a TypeScript. Las firmas de lectura, aceptación, tramitación y cobro de [db.js](../../../src/js/db.js) y la caché del [historial](../../../src/js/views/history.js) usan los tipos de la comparativa. Los estados de destino se comprueban también al guardar desde JavaScript. La edición ordinaria exige una comparativa aceptada cuyo contrato aún no esté firmado. La operación separada para cancelar la renovación solo devuelve a «En trámite» una firma con cobro pendiente.
+- Se ampliaron [las pruebas de tipos](../../../test-support/types/domain.ts), [SQLite](../../../test/comparison_status_persistence.test.js) y [la vista](../../../test/history_status_lock.test.js). Las combinaciones históricas que la aplicación ya no permite escribir se preparan como filas de prueba. Pasaron `pnpm typecheck` y las 83 pruebas específicas. Se cerró y abrió el archivo SQLite para comprobar el plazo de 4.999 y 5.000 ms, la firma y la fecha de cobro. La vista recupera el estado guardado si falla la cancelación.
+- Se reprodujeron dos conflictos con una firma posterior a la apertura del selector de contrato o del diálogo de scoring. El historial ahora recarga la fila tras el conflicto y evita el recálculo. Se probó también que un estado de cobro desconocido no se sobrescribe. Pasaron las 86 pruebas específicas.
+- En una matriz temporal de 288 combinaciones (3 estados de comparativa, 4 de contrato, 2 de cobro y 12 fechas), las 576 decisiones de bloqueo y cobro coincidieron con `e884521`. Se probaron 2.304 escrituras en SQLite. Se aplicaron correctamente 408 y se rechazaron 1.896 conservando la fila completa.
+- En la rama y en la copia limpia instalada con `pnpm install --offline --frozen-lockfile --ignore-scripts` pasaron Oxfmt, Oxlint, TypeScript y las 363 pruebas de comportamiento, 12 más que en 5.2. Pasó `git diff --cached --check`. Los ocho archivos de código, pruebas y README de la copia coincidieron con el índice.
+- TypeScript rechazó ocho ejemplos incorrectos en una prueba temporal de las firmas de escritura, los estados leídos y la combinación del bloqueo con su motivo y plazo.
+- Se compiló la aplicación de Windows con Tauri, `--no-bundle -- --locked` y un identificador de prueba independiente. En WebView2 sin conexión se trabajó con un cliente ficticio, dos puntos y tres comparativas. Al cancelar la primera renovación, el contrato volvió a «En trámite», la aceptación siguió bloqueada y no se creó la renovación. Se volvió a firmar, se guardó una renovación y se cobró la comisión. Se comprobó el bloqueo de un rechazo al vencer los cinco segundos y se guardó el motivo de un rechazo por scoring en otra comparativa.
+- Tras cerrar la sesión y volver a ejecutar la aplicación con el mismo perfil cifrado, coincidieron la pantalla y los datos de las tres comparativas, incluidos el bloqueo de la firma y del cobro, la fecha de cobro, el motivo de scoring y la renovación guardada. En ambos recorridos hubo cero excepciones y cinco avisos debidos a la desconexión simulada.
+- Se actualizó el [README](../../../README.md) y se eliminaron la compilación, las copias temporales y el perfil de prueba. Los controles se aplican en las funciones de guardado de la aplicación. Se conservan el esquema de SQLite, los datos históricos y la versión `0.3.0`.
+- Commit local `fix: type and enforce comparison, contract and collection states (step 5.3)`. Esperar autorización para 6.1 antes de tipar los comandos y eventos de Tauri y contrastarlos con Rust.
 
 ### Plantilla para la siguiente entrada
 
