@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 3.2 · Interfaz compilada verificada en Windows con WebView2 |
+| Último paso completado | 3.2.1 · Panel de precios corregido y verificado en Windows con WebView2 |
 | Paso en curso | Ninguno |
 | Siguiente paso | 4.1 · Configurar la convivencia de JavaScript y TypeScript |
 | Autorización | Pendiente. Preguntar antes de empezar 4.1 |
-| Cambios de aplicación pendientes de verificar | Ninguno. Queda registrada una incidencia previa en el panel de precios cuando falla la conexión |
+| Cambios de aplicación pendientes de verificar | Ninguno |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -59,6 +59,7 @@
 
 - [x] **3.1** Integrar Vite en `package.json` y `src-tauri/tauri.conf.json`. Separar la compilación web de `scripts/build.js`, que ya invoca Tauri. Verificar el arranque en desarrollo y la compilación de escritorio sin recursión.
 - [x] **3.2** Verificar en la aplicación compilada las rutas de imágenes, los estilos, la navegación sin red, los precios cuando haya conexión y la creación de PDF sin conexión.
+- [x] **3.2.1** Corregir el panel de precios al fallar la conexión. Comprobar el primer arranque, una actualización fallida tras mostrar precios, el respaldo del día anterior y la recuperación al reintentar.
 
 ### 4 · TypeScript gradual
 
@@ -253,6 +254,19 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - En una copia temporal se sustituyó el SVG por un recurso externo y se retiró cada hoja de estilos por separado. La prueba original dejaba pasar los tres casos. Se amplió [la prueba de compilación](../../../test/frontend_build.test.js) para verificar los scripts, los estilos y ambos logotipos en una sola compilación. Se corrigió la lectura de las comillas simples que Vite conserva dentro del SVG incrustado. Las tres alteraciones fallaron por el motivo esperado y la compilación original pasó las seis comprobaciones.
 - Pasaron `pnpm format:check`, `pnpm lint`, `pnpm test` (336 pruebas) y `git diff --check`. Las pruebas de recursos se ejecutan en CI sin consultar servicios externos. La verificación con WebView2 y la API real se hizo localmente. Se retiraron el perfil, la compilación de prueba y sus datos. El ejecutable de 3.1 conserva su SHA-256. No hubo cambios en el código de la aplicación ni en su versión.
 - Commit local `test: verify packaged Windows functionality with Vite (step 3.2)`. Esperar autorización para 4.1. La incidencia del panel de precios se puede adelantar como mejora independiente si el usuario lo prefiere.
+
+### 2026-12-14 · Paso 3.2.1 completado
+
+- Autorizado por el usuario tras el hallazgo del paso 3.2. La rama estaba limpia en `58e926a`.
+- Se amplió `test/home_market.test.js`. Antes de modificar la vista, `node --test test/home_market.test.js` reprodujo tres fallos. El primer arranque dejaba «Cargando…», una actualización sin conexión conservaba la media anterior y dos pulsaciones seguidas lanzaban consultas simultáneas. Las dos pruebas previas y el caso de respaldo de ayer pasaron.
+- Se modificaron `src/js/views/home.js` y `src/index.html`. La vista limpia las cifras, la fecha, la sincronización y la rejilla al actualizar. Si fallan las dos peticiones indica «No disponible». El botón queda desactivado solo durante la consulta. La etiqueta de ayer describe el día consultado sin presuponer la causa del fallo. Los mensajes de carga y error tienen los roles de estado y alerta.
+- Las seis pruebas iniciales del panel pasaron. Se desdobló la prueba del respaldo para cubrir los dos cambios de hora en Madrid. En una copia temporal que volvía a restar 24 horas, la consulta del 30 de marzo a las 00:15 retrocedió al día 28 y la del 25 de octubre a las 23:30 repitió el día 25. Con el día natural anterior, la fecha mostrada coincide con la solicitada. Pasaron los siete casos con `TZ=Europe/Madrid` y `TZ=UTC`.
+- Pasaron `pnpm format:check`, `pnpm lint`, `pnpm test` (341 pruebas, cinco nuevas) y `git diff --check`.
+- En la primera compilación con perfil aislado de WebView2 se verificaron el arranque sin red, los precios reales de REE, la pérdida de conexión y la recuperación con el día anterior. Al revisar la pantalla se observó que el título fijo conservaba «Hoy» y que el encabezado del desglose aparecía sin datos.
+- Se retiró «Hoy» del título inicial en `src/index.html` y de la navegación en `src/js/app.js`. Las pruebas de visibilidad del desglose se ampliaron a su cabecera. Fallaron cuatro casos antes de ocultar el grupo completo desde `src/js/views/home.js`. Tras el ajuste pasaron otra vez las siete pruebas en Madrid y UTC, las 341 de la suite y los controles de formato y análisis.
+- Verificación final con la compilación optimizada de Tauri 0.3.0 sin instalador, identificador temporal y ventana oculta. En WebView2 a 800 × 600 se simularon cortes de las peticiones externas al arrancar y tras mostrar precios. No quedaron importes, horas ni fecha de una consulta anterior. El botón volvió a habilitarse y se pudo cambiar de sección durante la espera. Una segunda pulsación durante la consulta no generó otra petición.
+- Al restaurar el acceso a la API de REE se contrastaron los 24 precios horarios y las dos medias con los 24 registros PVPC y los 96 mayoristas del 14 de diciembre. Se repitió la comprobación con la respuesta real del día 13 tras simular un fallo en la primera petición. Se revisó visualmente el panel en ambos estados, sin datos y con precios de ayer. Sin excepciones de JavaScript. Se retiraron el perfil de prueba y la compilación temporal.
+- Commit local `fix: clear stale energy prices when market requests fail (step 3.2.1)`. Siguiente paso pendiente de autorización, 4.1 para permitir JavaScript y TypeScript y comprobar los tipos en CI. Los pasos 3.1, 3.2 y 3.2.1 siguen en local.
 
 ### Plantilla para la siguiente entrada
 

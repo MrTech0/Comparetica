@@ -6,7 +6,13 @@ function element() {
   return {
     style: {},
     children: [],
-    addEventListener() {},
+    disabled: false,
+    addEventListener(type, handler) {
+      if (type === 'click') this.onClick = handler;
+    },
+    click() {
+      if (!this.disabled) return this.onClick();
+    },
     appendChild(child) {
       this.children.push(child);
       return child;
@@ -21,63 +27,143 @@ function element() {
   };
 }
 
-async function renderMarket(spotValues) {
+function marketResponse({ pvpc = 100, spot = 80, day = '2026-09-29' } = {}) {
+  const values = value => [{ value, datetime: day + 'T10:00:00' }];
+  const included = [{ id: '1001', type: 'PVPC', attributes: { values: values(pvpc) } }];
+  if (spot !== null) included.push({ id: '600', type: 'spot', attributes: { values: values(spot) } });
+  return Response.json({ included });
+}
+
+async function offline() {
+  throw new TypeError('Sin conexión');
+}
+
+function setupMarket(t, fetchPrices = async () => marketResponse()) {
   const originalDocument = globalThis.document;
-  const originalFetch = globalThis.fetch;
   const nodes = new Map();
   const get = id => {
     if (!nodes.has(id)) nodes.set(id, element());
     return nodes.get(id);
   };
   globalThis.document = { getElementById: get, createElement: element };
-  globalThis.fetch = async () => ({
-    ok: true,
-    json: async () => ({
-      included: [
-        {
-          id: '1001',
-          type: 'PVPC',
-          attributes: { values: [{ value: 100, datetime: '2026-09-29T10:00:00+02:00' }] },
-        },
-        ...(spotValues === null
-          ? []
-          : [
-              {
-                id: '600',
-                type: 'spot',
-                attributes: { values: spotValues },
-              },
-            ]),
-      ],
-    }),
-  });
-  try {
-    await initHomeView();
-    return {
-      pvpc: get('market-avg-kwh').innerText,
-      spot: get('market-avg-mwh').innerText,
-      hourlyCards: get('market-hourly-grid').children.length,
-      gridDisplay: get('market-hourly-grid').style.display,
-      errorDisplay: get('market-error').style.display,
-    };
-  } finally {
+  t.after(() => {
     if (originalDocument === undefined) delete globalThis.document;
     else globalThis.document = originalDocument;
-    if (originalFetch === undefined) delete globalThis.fetch;
-    else globalThis.fetch = originalFetch;
-  }
+  });
+  const request = t.mock.method(globalThis, 'fetch', fetchPrices);
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'error', () => {});
+
+  const view = {
+    request,
+    pvpc: get('market-avg-kwh'),
+    spot: get('market-avg-mwh'),
+    breakdown: get('market-hourly-breakdown'),
+    grid: get('market-hourly-grid'),
+    date: get('home-date-label'),
+    sync: get('market-sync-time'),
+    loader: get('market-loader'),
+    error: get('market-error'),
+    refresh: get('refresh-market-btn'),
+  };
+  view.date.innerText = 'Cargando fecha...';
+  view.pvpc.innerText = view.spot.innerText = 'Cargando...';
+  return view;
 }
 
-test('Inicio indica que el precio mayorista no está disponible cuando REE omite el indicador', async () => {
-  const result = await renderMarket(null);
-  assert.equal(result.spot, 'No disponible');
-  assert.equal(result.pvpc, '0,10000 €/kWh');
-  assert.equal(result.hourlyCards, 1);
-  assert.equal(result.gridDisplay, 'grid');
-  assert.equal(result.errorDisplay, 'none');
+function assertUnavailable(view) {
+  assert.equal(view.pvpc.innerText, 'No disponible');
+  assert.equal(view.spot.innerText, 'No disponible');
+  assert.equal(view.date.innerText, 'Precios no disponibles');
+  assert.equal(view.sync.innerText, '');
+  assert.equal(view.grid.children.length, 0);
+  assert.equal(view.breakdown.hidden, true);
+  assert.equal(view.loader.style.display, 'none');
+  assert.equal(view.error.style.display, 'block');
+  assert.equal(view.refresh.disabled, false);
+}
+
+test('Inicio indica que el precio mayorista no está disponible cuando REE omite el indicador', async t => {
+  const view = setupMarket(t, async () => marketResponse({ spot: null }));
+  await initHomeView();
+  assert.equal(view.spot.innerText, 'No disponible');
+  assert.equal(view.pvpc.innerText, '0,10000 €/kWh');
+  assert.equal(view.grid.children.length, 1);
+  assert.equal(view.breakdown.hidden, false);
+  assert.equal(view.error.style.display, 'none');
 });
 
-test('Inicio conserva el precio mayorista real cuando REE lo proporciona', async () => {
-  const result = await renderMarket([{ value: 80, datetime: '2026-09-29T10:00:00+02:00' }]);
-  assert.equal(result.spot, '80,00 €/MWh');
+test('Inicio conserva el precio mayorista real cuando REE lo proporciona', async t => {
+  const view = setupMarket(t);
+  await initHomeView();
+  assert.equal(view.spot.innerText, '80,00 €/MWh');
 });
+
+test('sin conexión al arrancar se agotan ambos intentos y termina la carga', async t => {
+  const view = setupMarket(t, offline);
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 2);
+  assertUnavailable(view);
+});
+
+test('una actualización fallida descarta todos los datos anteriores y permite recuperarse', async t => {
+  const view = setupMarket(t);
+  await initHomeView();
+  assert.match(view.sync.innerText, /^Sincronizado/);
+  assert.equal(view.grid.children.length, 1);
+
+  view.request.mock.mockImplementation(offline);
+  await view.refresh.click();
+  assertUnavailable(view);
+
+  view.request.mock.mockImplementation(async () => marketResponse({ pvpc: 150, spot: 90 }));
+  await view.refresh.click();
+  assert.equal(view.pvpc.innerText, '0,15000 €/kWh');
+  assert.equal(view.spot.innerText, '90,00 €/MWh');
+  assert.match(view.sync.innerText, /^Sincronizado/);
+  assert.match(view.date.innerText, /\d{4}/);
+  assert.equal(view.grid.children.length, 1);
+  assert.match(view.grid.children[0].innerHTML, /0\.15000 €/);
+  assert.equal(view.breakdown.hidden, false);
+  assert.equal(view.loader.style.display, 'none');
+  assert.equal(view.error.style.display, 'none');
+  assert.equal(view.refresh.disabled, false);
+});
+
+test('durante una consulta no se muestran datos antiguos ni se solapan actualizaciones', async t => {
+  const view = setupMarket(t);
+  await initHomeView();
+  const pending = view.refresh.click();
+  view.refresh.click();
+  assert.equal(view.request.mock.callCount(), 2);
+  assert.equal(view.refresh.disabled, true);
+  assert.equal(view.pvpc.innerText, 'Cargando...');
+  assert.equal(view.spot.innerText, 'Cargando...');
+  assert.equal(view.date.innerText, 'Cargando fecha...');
+  assert.equal(view.sync.innerText, '');
+  assert.equal(view.grid.children.length, 0);
+  assert.equal(view.breakdown.hidden, true);
+  assert.equal(view.loader.style.display, 'block');
+  await pending;
+  assert.equal(view.refresh.disabled, false);
+});
+
+// En Madrid, restar 24 horas en estos instantes saltaría un día en marzo y repetiría el día actual en octubre.
+for (const [now, yesterday, label] of [
+  ['2026-03-30T00:15:00', '2026-03-29', '29 de marzo de 2026'],
+  ['2026-10-25T23:30:00', '2026-10-24', '24 de octubre de 2026'],
+]) {
+  test(`el respaldo de REE usa el día natural anterior desde ${now}`, async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(now).getTime() });
+    const view = setupMarket(t, async () => marketResponse({ day: yesterday }));
+    view.request.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+    await initHomeView();
+    const dates = view.request.mock.calls.map(call => new URL(call.arguments[0]).searchParams.get('start_date'));
+    assert.deepEqual(dates, [now.slice(0, 10) + 'T00:00', yesterday + 'T00:00']);
+    assert.ok(view.date.innerText.endsWith(label + ' (Precios de ayer)'));
+    assert.equal(view.pvpc.innerText, '0,10000 €/kWh');
+    assert.equal(view.spot.innerText, '80,00 €/MWh');
+    assert.equal(view.error.style.display, 'none');
+    assert.equal(view.refresh.disabled, false);
+  });
+}

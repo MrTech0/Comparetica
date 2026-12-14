@@ -144,7 +144,7 @@ function initThemeSystem() {
 // --- NAVEGACIÓN ---
 function initNavigation() {
   const navItems = [
-    { btn: 'nav-home', section: 'section-home', title: 'Precio de la Energía (Hoy)' },
+    { btn: 'nav-home', section: 'section-home', title: 'Precio de la Energía' },
     { btn: 'nav-clients', section: 'section-clients', title: 'Gestión de Clientes' },
     { btn: 'nav-agents', section: 'section-agents', title: 'Gestión de Agentes y Comerciales' },
     { btn: 'nav-calculator', section: 'section-calculator', title: 'Comparador de Tarifas' },

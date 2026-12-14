@@ -1,17 +1,8 @@
 /* src/js/views/home.js */
 
 export async function initHomeView() {
-  setupRefreshButton();
+  document.getElementById('refresh-market-btn')?.addEventListener('click', loadMarketData);
   await loadMarketData();
-}
-
-function setupRefreshButton() {
-  const btn = document.getElementById('refresh-market-btn');
-  if (btn) {
-    btn.addEventListener('click', async () => {
-      await loadMarketData();
-    });
-  }
 }
 
 async function fetchDayData(date) {
@@ -44,17 +35,30 @@ async function fetchDayData(date) {
 async function loadMarketData() {
   const loader = document.getElementById('market-loader');
   const errorDiv = document.getElementById('market-error');
+  const breakdown = document.getElementById('market-hourly-breakdown');
   const grid = document.getElementById('market-hourly-grid');
   const avgKwhEl = document.getElementById('market-avg-kwh');
   const avgMwhEl = document.getElementById('market-avg-mwh');
   const dateLabel = document.getElementById('home-date-label');
+  const syncTimeEl = document.getElementById('market-sync-time');
+  const refreshButton = document.getElementById('refresh-market-btn');
 
-  // Configurar UI de carga
+  function clearPrices(dateText, priceText) {
+    if (dateLabel) dateLabel.innerText = dateText;
+    if (syncTimeEl) syncTimeEl.innerText = '';
+    avgKwhEl.innerText = priceText;
+    avgMwhEl.innerText = priceText;
+    breakdown.hidden = true;
+    grid.innerHTML = '';
+  }
+
+  if (refreshButton?.disabled) return;
+  if (refreshButton) refreshButton.disabled = true;
+  clearPrices('Cargando fecha...', 'Cargando...');
   loader.style.display = 'block';
   errorDiv.style.display = 'none';
-  grid.style.display = 'none';
 
-  const today = new Date();
+  const targetDate = new Date();
 
   try {
     let data;
@@ -62,12 +66,11 @@ async function loadMarketData() {
 
     try {
       // Intentamos obtener los datos de hoy
-      data = await fetchDayData(today);
+      data = await fetchDayData(targetDate);
     } catch (e) {
       console.warn('No se pudieron obtener los datos de hoy en la API de REE. Intentando con los de ayer...', e);
-      // Fallback: intentar ayer
-      const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-      data = await fetchDayData(yesterday);
+      targetDate.setDate(targetDate.getDate() - 1);
+      data = await fetchDayData(targetDate);
       isFallback = true;
     }
 
@@ -90,7 +93,6 @@ async function loadMarketData() {
     }
 
     // Actualizar etiqueta de fecha
-    const targetDate = isFallback ? new Date(today.getTime() - 24 * 60 * 60 * 1000) : today;
     let friendlyDate = targetDate.toLocaleDateString('es-ES', {
       weekday: 'long',
       year: 'numeric',
@@ -99,16 +101,15 @@ async function loadMarketData() {
     });
 
     if (isFallback) {
-      friendlyDate += ' (Precios de ayer - Los de hoy no se han publicado aún)';
+      friendlyDate += ' (Precios de ayer)';
     }
 
     if (dateLabel) dateLabel.innerText = friendlyDate;
 
     // Renderizar rejilla horaria de precios
-    renderHourlyGrid(pvpcValues);
+    renderHourlyGrid(grid, pvpcValues);
 
     // Actualizar hora de sincronización
-    const syncTimeEl = document.getElementById('market-sync-time');
     if (syncTimeEl) {
       const now = new Date();
       const h = String(now.getHours()).padStart(2, '0');
@@ -117,20 +118,18 @@ async function loadMarketData() {
       syncTimeEl.innerText = `Sincronizado: ${h}:${m}:${s}`;
     }
 
-    // Ajustar visibilidad
-    loader.style.display = 'none';
-    grid.style.display = 'grid';
+    breakdown.hidden = false;
   } catch (error) {
     console.error('Error al cargar datos del mercado:', error);
-    loader.style.display = 'none';
+    clearPrices('Precios no disponibles', 'No disponible');
     errorDiv.style.display = 'block';
+  } finally {
+    loader.style.display = 'none';
+    if (refreshButton) refreshButton.disabled = false;
   }
 }
 
-function renderHourlyGrid(values) {
-  const grid = document.getElementById('market-hourly-grid');
-  grid.innerHTML = '';
-
+function renderHourlyGrid(grid, values) {
   // Calcular distribución de precios para asignar tramos (Valle / Llano / Punta) dinámicamente hoy
   const prices = values.map(v => v.value / 1000);
   const minPrice = Math.min(...prices);

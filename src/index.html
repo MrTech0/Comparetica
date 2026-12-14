@@ -276,7 +276,7 @@
         <!-- Top App Header -->
         <header class="app-header">
           <div class="header-title">
-            <h1 id="view-title">Precio de la Energía (Hoy)</h1>
+            <h1 id="view-title">Precio de la Energía</h1>
           </div>
           <div class="header-actions">
             <!-- Private Mode Toggle Switch -->
@@ -320,16 +320,16 @@
             </div>
 
             <!-- Loader and Error -->
-            <div id="market-loader" class="margin-top-lg" style="display:none; text-align: center; padding: 40px;">
+            <div id="market-loader" role="status" class="margin-top-lg" style="display:none; text-align: center; padding: 40px;">
               <p class="text-muted">Obteniendo datos de Red Eléctrica de España...</p>
             </div>
-            <div id="market-error" class="margin-top-lg" style="display:none; text-align: center; padding: 40px; border: 1px dashed var(--color-error); border-radius: var(--radius-md);">
+            <div id="market-error" role="alert" class="margin-top-lg" style="display:none; text-align: center; padding: 40px; border: 1px dashed var(--color-error); border-radius: var(--radius-md);">
               <p style="color: var(--color-error); font-weight: 600;">Error al obtener los precios de fuentes oficiales (REE).</p>
               <p class="text-muted" style="font-size: 12px; margin-top: 4px;">Por favor, comprueba tu conexión a internet o inténtalo más tarde.</p>
             </div>
 
             <!-- Hourly grid container -->
-            <div class="margin-top-lg">
+            <div id="market-hourly-breakdown" class="margin-top-lg" hidden>
               <h3 class="m3-card-title">Desglose de Precios Regulados por Horas (PVPC)</h3>
               <div id="market-hourly-grid" class="hourly-grid">
                 <!-- Cards will be injected by home.js -->
