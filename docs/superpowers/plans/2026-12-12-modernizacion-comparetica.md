@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 3.2.1 · Panel de precios corregido y verificado en Windows con WebView2 |
+| Último paso completado | 4.1 · JavaScript y TypeScript compatibles con comprobación gradual de tipos en CI |
 | Paso en curso | Ninguno |
-| Siguiente paso | 4.1 · Configurar la convivencia de JavaScript y TypeScript |
-| Autorización | Pendiente. Preguntar antes de empezar 4.1 |
-| Cambios de aplicación pendientes de verificar | Ninguno |
+| Siguiente paso | 5.1 · Tipar clientes, puntos de suministro, tarifas y validadores |
+| Autorización | Pendiente. Preguntar antes de empezar 5.1 |
+| Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -63,7 +63,7 @@
 
 ### 4 · TypeScript gradual
 
-- [ ] **4.1** Configurar la convivencia de JavaScript y TypeScript. Añadir comprobación de tipos sin emisión y comprobar que detecta un error deliberado en una copia de prueba. Integrar el control en la automatización.
+- [x] **4.1** Configurar la convivencia de JavaScript y TypeScript. Añadir comprobación de tipos sin emisión y comprobar que detecta un error deliberado en una copia de prueba. Integrar el control en la automatización.
 
 ### 5 · Tipos y reglas de negocio
 
@@ -104,6 +104,7 @@ pnpm install --frozen-lockfile
 pnpm build:frontend
 pnpm format:check
 pnpm lint
+pnpm typecheck
 node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
 pnpm test
 cargo +stable fmt --manifest-path src-tauri/Cargo.toml --all --check
@@ -267,6 +268,19 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Verificación final con la compilación optimizada de Tauri 0.3.0 sin instalador, identificador temporal y ventana oculta. En WebView2 a 800 × 600 se simularon cortes de las peticiones externas al arrancar y tras mostrar precios. No quedaron importes, horas ni fecha de una consulta anterior. El botón volvió a habilitarse y se pudo cambiar de sección durante la espera. Una segunda pulsación durante la consulta no generó otra petición.
 - Al restaurar el acceso a la API de REE se contrastaron los 24 precios horarios y las dos medias con los 24 registros PVPC y los 96 mayoristas del 14 de diciembre. Se repitió la comprobación con la respuesta real del día 13 tras simular un fallo en la primera petición. Se revisó visualmente el panel en ambos estados, sin datos y con precios de ayer. Sin excepciones de JavaScript. Se retiraron el perfil de prueba y la compilación temporal.
 - Commit local `fix: clear stale energy prices when market requests fail (step 3.2.1)`. Siguiente paso pendiente de autorización, 4.1 para permitir JavaScript y TypeScript y comprobar los tipos en CI. Los pasos 3.1, 3.2 y 3.2.1 siguen en local.
+
+### 2026-12-14 · Paso 4.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `1de38a2`. Se mantiene el código de negocio en JavaScript durante este paso.
+- `pnpm run typecheck` falló inicialmente con `ERR_PNPM_NO_SCRIPT`. En una copia de `1de38a2` se instaló [TypeScript 7.0.2](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2), la versión estable indicada por npm. Se respetaron las políticas de pnpm y se desactivaron los scripts de instalación.
+- La configuración de prueba incluyó los 25 módulos de `src/js`. Al forzar `--checkJs` globalmente aparecieron 1.940 diagnósticos en 24 archivos, entre ellos accesos al DOM sin tipos específicos o comprobaciones de nulidad. Es una medida del trabajo de tipado pendiente. El módulo `utils/validators.js` ya pasó esta prueba con su JSDoc actual.
+- Se fijó TypeScript como dependencia de desarrollo en `package.json` y `pnpm-lock.yaml`. [tsconfig.json](../../../tsconfig.json) admite la [convivencia de JavaScript y TypeScript](https://www.typescriptlang.org/tsconfig/allowJs.html) en `src/js`. El modo estricto se aplica desde el inicio a TypeScript y al JavaScript que active `// @ts-check`, por ahora `src/js/utils/validators.js`. Solo se añadió la directiva al archivo. La migración de sus funciones corresponde al paso 5.1.
+- En la copia temporal, `pnpm typecheck` aceptó importaciones en ambos sentidos y conservó todos los archivos de `src/`. Se provocaron por separado cuatro diagnósticos TS2322, en la asignación del resultado de una función de JavaScript en TypeScript, en el uso de una exportación de TypeScript en JavaScript, en el propio módulo con la directiva y al asignar `null` a un número. Cada error hizo fallar el comando y al corregirlos volvió a pasar.
+- [CI](../../../.github/workflows/ci.yml) ejecuta `pnpm typecheck` entre Oxlint y las pruebas. Se mantuvo el nombre del trabajo JavaScript. La prueba de comandos de Tauri en `test/runtime_assets.test.js` ignoraba una llamada inexistente en un archivo `.ts` temporal. Al ampliar el filtro la detectó y las seis pruebas de recursos pasaron sin esa llamada. Ambos flujos pasaron actionlint 1.7.12.
+- El [README](../../../README.md) explica el alcance de la comprobación y el uso de `pnpm exec tsc --watch`. En la rama y en una copia limpia con `pnpm install --frozen-lockfile --ignore-scripts` pasaron Oxfmt, Oxlint, `pnpm typecheck` y las 341 pruebas. `pnpm audit` no encontró vulnerabilidades conocidas.
+- La copia limpia también superó la prueba de errores deliberados. Vite empaquetó un módulo de JavaScript que importaba uno de TypeScript y este llamaba al validador real de JavaScript. Node ejecutó esa cadena con el resultado esperado. Antes de insertar el ejemplo y tras retirarlo, los cuatro archivos generados por `pnpm build:frontend` coincidieron por ruta y SHA-256 con los de `1de38a2`.
+- Se retiraron las copias temporales. No se modificaron el backend, la publicación, la versión ni los metadatos de actualización. Las comprobaciones del frontend y de los flujos se hicieron localmente. La ejecución en GitHub queda pendiente del próximo envío autorizado.
+- Commit local `build: enable gradual TypeScript checks for the frontend (step 4.1)`. Esperar autorización para 5.1 antes de tipar clientes, puntos de suministro, tarifas y validadores.
 
 ### Plantilla para la siguiente entrada
 

@@ -1,3 +1,5 @@
+// @ts-check
+
 /**
  * Módulo de validación y normalización de identificadores y suministros en España.
  * Comparetica - Utilidades de validación

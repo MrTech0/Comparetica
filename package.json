@@ -11,6 +11,7 @@
     "build:frontend": "vite build",
     "build": "node scripts/build.js",
     "lint": "oxlint --deny-warnings .",
+    "typecheck": "tsc --noEmit",
     "format": "oxfmt --write vite.config.js \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
     "format:check": "oxfmt --check vite.config.js \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
     "test": "node --test",
@@ -21,6 +22,7 @@
     "acorn": "8.19.2",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "typescript": "7.0.2",
     "vite": "8.4.2"
   },
   "dependencies": {

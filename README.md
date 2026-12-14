@@ -78,11 +78,19 @@ Tauri ejecuta `pnpm dev`, espera a que Vite responda en `http://127.0.0.1:1420` 
 
 ### Análisis estático
 
-Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el JavaScript de la aplicación, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
+Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el código JavaScript y TypeScript de la aplicación, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
+
+### Comprobación de tipos
+
+Ejecuta `pnpm typecheck` desde la raíz. El comando usa TypeScript sin emitir archivos y devuelve un error si encuentra tipos incompatibles. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
+
+La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. Los archivos TypeScript se comprueban en modo estricto. Para incorporar un módulo JavaScript al análisis antes de migrarlo, añade `// @ts-check` al principio y describe sus tipos con JSDoc, como en [validators.js](src/js/utils/validators.js). Los demás módulos JavaScript siguen disponibles para las importaciones. El análisis excluye los scripts de Node.js, las pruebas y la copia distribuida de jsPDF.
+
+[CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
 
 ### Formato del código
 
-Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint` y `pnpm test`.
+Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 
 Los dos comandos de Oxfmt se aplican a `vite.config.js` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
 
@@ -130,7 +138,7 @@ pnpm tauri build
 
 ## 📂 Estructura del Código
 
-Vite compila los módulos JavaScript y los estilos CSS de la interfaz. Tauri conecta esa interfaz con el backend nativo en Rust.
+Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interfaz. Tauri conecta esa interfaz con el backend nativo en Rust.
 
 ```
 ├── src/                               # Interfaz de la aplicación
@@ -215,7 +223,8 @@ Vite compila los módulos JavaScript y los estilos CSS de la interfaz. Tauri con
 ├── updates/                          # Metadatos de versiones publicadas
 ├── .githooks/pre-push                # Comprobaciones antes de subir cambios
 ├── vite.config.js                    # Servidor local y compilación en dist/
-├── package.json                      # Comandos y dependencias de JavaScript
+├── tsconfig.json                     # Comprobación gradual de tipos del frontend
+├── package.json                      # Comandos y dependencias del frontend
 └── pnpm-lock.yaml                     # Versiones fijadas de dependencias
 ```
 

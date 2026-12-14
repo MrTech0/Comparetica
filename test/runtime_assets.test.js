@@ -43,7 +43,7 @@ test('los comandos invocados desde las vistas están registrados en Tauri', () =
     .filter(Boolean);
   const invoked = new Set();
   for (const file of readdirSync('src/js', { recursive: true })) {
-    if (!file.endsWith('.js')) continue;
+    if (!/\.[jt]s$/.test(file)) continue;
     for (const [, name] of read(join('src/js', file)).matchAll(/\binvoke\(['"]([a-z_]+)['"]/g)) {
       invoked.add(name);
     }
