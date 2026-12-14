@@ -26,6 +26,10 @@ export interface RenovacionImportRow {
   fecha_vencimiento: string;
   notas?: string | null;
 }
+export interface SqlStatement {
+  query: string;
+  params: Array<JsonValue>;
+}
 export interface TauriCommands {
   read_text_file: Command<{ path: string }, Array<number>>;
   read_dropped_logo_file: Command<{ path: string }, Array<number>>;
@@ -66,4 +70,5 @@ export interface TauriCommands {
     { query: string; params?: Array<JsonValue> | null },
     { rowsAffected: number; lastInsertId: number }
   >;
+  db_execute_batch: Command<{ statements: Array<SqlStatement> }, null>;
 }

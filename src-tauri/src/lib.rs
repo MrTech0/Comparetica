@@ -153,6 +153,15 @@ fn db_execute(
 }
 
 #[tauri::command]
+fn db_execute_batch(
+    state: tauri::State<'_, db::SharedDbState>,
+    statements: Vec<db::SqlStatement>,
+) -> Result<(), String> {
+    let mut db_state = state.lock().map_err(|e| e.to_string())?;
+    db_state.execute_batch(statements)
+}
+
+#[tauri::command]
 fn export_backup(state: tauri::State<'_, db::SharedDbState>) -> Result<String, String> {
     let now = jiff::ZonedDateTime::now();
     let timestamp = now.strftime("%d_%m_%H_%M_%S").to_string();
@@ -335,7 +344,8 @@ pub fn run() {
             db_recover_access,
             db_change_password,
             db_select,
-            db_execute
+            db_execute,
+            db_execute_batch
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

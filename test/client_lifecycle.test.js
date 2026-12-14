@@ -140,13 +140,15 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
                 }
                 return { rowsAffected: 1 };
               }
-              if (query.includes("UPDATE clientes SET estado = 'inactivo' WHERE id = ?")) {
-                const id = params[0];
-                const client = memoryDb.clientes.find(c => c.id === id);
-                if (client) {
+              if (query.includes("UPDATE clientes SET estado = 'inactivo'")) {
+                const ids = JSON.parse(params[0]);
+                const changed = memoryDb.clientes.filter(
+                  c => ids.includes(c.id) && (!c.estado || c.estado === 'activo'),
+                );
+                changed.forEach(client => {
                   client.estado = 'inactivo';
-                }
-                return { rowsAffected: 1 };
+                });
+                return { rowsAffected: changed.length };
               }
               return { rowsAffected: 1 };
             }

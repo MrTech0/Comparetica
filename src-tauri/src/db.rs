@@ -13,6 +13,12 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+#[derive(Deserialize)]
+pub struct SqlStatement {
+    pub query: String,
+    pub params: Vec<serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ClienteImportRow {
     pub nombre_empresa: String,
@@ -1019,6 +1025,9 @@ impl DbState {
         })?;
 
         let mut stmt = conn.prepare(query).map_err(|e| e.to_string())?;
+        if !stmt.readonly() {
+            return Err("La consulta debe ser de solo lectura.".into());
+        }
         let col_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
 
         let rusqlite_params = params_to_rusqlite(&params);
@@ -1056,33 +1065,51 @@ impl DbState {
         Ok(results)
     }
 
-    pub fn execute(&mut self, query: &str, params: Vec<Value>) -> Result<Value, String> {
-        let conn = self.conn.as_ref().ok_or_else(|| {
-            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
-        })?;
-
-        let rusqlite_params = params_to_rusqlite(&params);
-        let param_refs: Vec<&dyn rusqlite::ToSql> =
-            rusqlite_params.iter().map(|p| p.as_ref()).collect();
-
-        let rows_affected = conn
-            .execute(query, param_refs.as_slice())
+    // SQLite trabaja en memoria. Un COMMIT no garantiza que el archivo cifrado se haya
+    // sustituido. Mantener la conexión anterior hasta que ambas operaciones terminen
+    // permite reintentar incluso cuando el disco ya no está disponible.
+    fn write<T>(
+        &mut self,
+        operation: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let (Some(active), Some(key)) = (&mut self.conn, self.mdk) else {
+            return Err(
+                "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string(),
+            );
+        };
+        let mut connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        {
+            let bytes = active.serialize("main").map_err(|e| e.to_string())?;
+            deserialize_into_conn(&mut connection, &bytes)?;
+        }
+        connection
+            .pragma_update(None, "foreign_keys", true)
             .map_err(|e| e.to_string())?;
-        let last_insert_id = conn.last_insert_rowid();
+        let tx = connection.transaction().map_err(|e| e.to_string())?;
+        let result = operation(&tx)?;
+        tx.commit()
+            .map_err(|e| format!("Error al confirmar transacción SQLite: {e}"))?;
+        let mut candidate = Self {
+            conn: Some(connection),
+            mdk: Some(key),
+            app_data_dir: self.app_data_dir.clone(),
+        };
+        candidate.persist_db()?;
+        *self = candidate;
+        Ok(result)
+    }
 
-        self.persist_db()?;
+    pub fn execute(&mut self, query: &str, params: Vec<Value>) -> Result<Value, String> {
+        self.write(|tx| execute_statement(tx, query, &params))
+    }
 
-        let mut res = Map::new();
-        res.insert(
-            "rowsAffected".to_string(),
-            Value::Number(serde_json::Number::from(rows_affected)),
-        );
-        res.insert(
-            "lastInsertId".to_string(),
-            Value::Number(serde_json::Number::from(last_insert_id)),
-        );
-
-        Ok(Value::Object(res))
+    pub fn execute_batch(&mut self, statements: Vec<SqlStatement>) -> Result<(), String> {
+        self.write(|tx| {
+            for statement in statements {
+                execute_statement(tx, &statement.query, &statement.params)?;
+            }
+            Ok(())
+        })
     }
 
     pub fn import_clientes_batch(
@@ -1090,25 +1117,28 @@ impl DbState {
         rows: Vec<ClienteImportRow>,
         update_existing: bool,
     ) -> Result<(usize, usize, usize), String> {
-        let conn = self.conn.as_mut().ok_or_else(|| {
-            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
-        })?;
+        self.write(|tx| {
+            let mut added = 0;
+            let mut updated = 0;
+            let mut skipped = 0;
 
-        let mut added = 0;
-        let mut updated = 0;
-        let mut skipped = 0;
-
-        let tx = conn
-            .transaction()
-            .map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
-
-        {
             let mut select_stmt = tx
                 .prepare("SELECT id FROM clientes WHERE cif = ?;")
                 .map_err(|e| e.to_string())?;
-            let mut insert_stmt = tx.prepare("INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id) VALUES (?, ?, ?, ?, ?, ?);").map_err(|e| e.to_string())?;
-            let mut update_stmt = tx.prepare("UPDATE clientes SET nombre_empresa = ?, representante = ?, cups = ?, email = ?, agente_id = COALESCE(?, agente_id) WHERE id = ?;").map_err(|e| e.to_string())?;
-            let mut insert_ps_stmt = tx.prepare("INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia) SELECT ?, ?, 'Principal', 'LUZ' WHERE NOT EXISTS (SELECT 1 FROM puntos_suministro WHERE cliente_id = ? AND cups = ?);").map_err(|e| e.to_string())?;
+            let mut insert_stmt = tx.prepare(
+                "INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id)
+                 VALUES (?, ?, ?, ?, ?, ?);",
+            ).map_err(|e| e.to_string())?;
+            let mut update_stmt = tx.prepare(
+                "UPDATE clientes SET nombre_empresa = ?, representante = ?, cups = ?, email = ?,
+                 agente_id = COALESCE(?, agente_id) WHERE id = ?;",
+            ).map_err(|e| e.to_string())?;
+            let mut insert_ps_stmt = tx.prepare(
+                "INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia)
+                 SELECT ?1, ?2, 'Principal', 'LUZ' WHERE NOT EXISTS (
+                     SELECT 1 FROM puntos_suministro WHERE cliente_id = ?1 AND cups = ?2
+                 );",
+            ).map_err(|e| e.to_string())?;
 
             for row in rows {
                 let cif = row.cif.trim();
@@ -1125,28 +1155,24 @@ impl DbState {
                     .map_err(|e| e.to_string())?;
                 let cups_clean = row.cups.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
-                if let Some(id) = existing_id {
-                    if update_existing {
-                        update_stmt
-                            .execute(rusqlite::params![
-                                nombre_empresa,
-                                row.representante.as_deref().map(str::trim),
-                                row.cups.as_deref().map(str::trim),
-                                row.email.as_deref().map(str::trim),
-                                row.agente_id,
-                                id
-                            ])
-                            .map_err(|e| e.to_string())?;
-
-                        if let Some(cups_str) = cups_clean {
-                            let _ = insert_ps_stmt
-                                .execute(rusqlite::params![id, cups_str, id, cups_str]);
-                        }
-
-                        updated += 1;
-                    } else {
+                let client_id = if let Some(id) = existing_id {
+                    if !update_existing {
                         skipped += 1;
+                        continue;
                     }
+                    update_stmt
+                        .execute(rusqlite::params![
+                            nombre_empresa,
+                            row.representante.as_deref().map(str::trim),
+                            row.cups.as_deref().map(str::trim),
+                            row.email.as_deref().map(str::trim),
+                            row.agente_id,
+                            id
+                        ])
+                        .map_err(|e| e.to_string())?;
+
+                    updated += 1;
+                    id
                 } else {
                     insert_stmt
                         .execute(rusqlite::params![
@@ -1159,44 +1185,34 @@ impl DbState {
                         ])
                         .map_err(|e| e.to_string())?;
 
-                    let new_id = tx.last_insert_rowid();
-                    if let Some(cups_str) = cups_clean {
-                        let _ = insert_ps_stmt
-                            .execute(rusqlite::params![new_id, cups_str, new_id, cups_str]);
-                    }
-
                     added += 1;
+                    tx.last_insert_rowid()
+                };
+                if let Some(cups) = cups_clean {
+                    insert_ps_stmt
+                        .execute(rusqlite::params![client_id, cups])
+                        .map_err(|e| e.to_string())?;
                 }
             }
-        }
 
-        tx.commit()
-            .map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
-
-        self.persist_db()
-            .map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
-
-        Ok((added, updated, skipped))
+            Ok((added, updated, skipped))
+        })
     }
 
     pub fn import_renovaciones_batch(
         &mut self,
         rows: Vec<RenovacionImportRow>,
     ) -> Result<usize, String> {
-        let conn = self.conn.as_mut().ok_or_else(|| {
-            "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
-        })?;
-
-        let mut count = 0;
-        let tx = conn
-            .transaction()
-            .map_err(|e| format!("Error al iniciar transacción SQLite: {}", e))?;
-
-        {
-            let mut insert_stmt = tx.prepare("
-                INSERT INTO renovaciones (cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma, duracion_meses, fecha_vencimiento, notas)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
-            ").map_err(|e| e.to_string())?;
+        self.write(|tx| {
+            let mut count = 0;
+            let mut insert_stmt = tx
+                .prepare(
+                    "INSERT INTO renovaciones (
+                    cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual,
+                    fecha_firma, duracion_meses, fecha_vencimiento, notas
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                )
+                .map_err(|e| e.to_string())?;
 
             for row in rows {
                 let tipo = row.tipo_energia.as_deref().unwrap_or("Luz");
@@ -1227,16 +1243,32 @@ impl DbState {
 
                 count += 1;
             }
-        }
-
-        tx.commit()
-            .map_err(|e| format!("Error al confirmar transacción SQLite: {}", e))?;
-
-        self.persist_db()
-            .map_err(|e| format!("Importación en memoria pendiente de guardar en disco: {e}"))?;
-
-        Ok(count)
+            Ok(count)
+        })
     }
+}
+
+fn execute_statement(conn: &Connection, query: &str, params: &[Value]) -> Result<Value, String> {
+    let rusqlite_params = params_to_rusqlite(params);
+    let param_refs: Vec<&dyn rusqlite::ToSql> =
+        rusqlite_params.iter().map(|p| p.as_ref()).collect();
+
+    let rows_affected = conn
+        .execute(query, param_refs.as_slice())
+        .map_err(|e| e.to_string())?;
+    let last_insert_id = conn.last_insert_rowid();
+
+    let mut res = Map::new();
+    res.insert(
+        "rowsAffected".to_string(),
+        Value::Number(serde_json::Number::from(rows_affected)),
+    );
+    res.insert(
+        "lastInsertId".to_string(),
+        Value::Number(serde_json::Number::from(last_insert_id)),
+    );
+
+    Ok(Value::Object(res))
 }
 
 fn params_to_rusqlite(params: &[Value]) -> Vec<Box<dyn rusqlite::ToSql>> {
@@ -1319,6 +1351,193 @@ mod tests {
         fs::write(state.vault_path(), b"{").unwrap();
         assert!(state.backup_bundle().is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_supply_import_rolls_back_the_client() {
+        let dir = setup_test_dir("supply_retry");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state.execute("CREATE TRIGGER blocked BEFORE INSERT ON puntos_suministro BEGIN SELECT RAISE(ABORT, 'punto rechazado'); END", vec![]).unwrap();
+        let result = state.import_clientes_batch(
+            vec![ClienteImportRow {
+                nombre_empresa: "Cliente".into(),
+                cif: "PRUEBA".into(),
+                representante: None,
+                email: None,
+                cups: Some("ES-FICTICIO".into()),
+                agente_id: None,
+            }],
+            false,
+        );
+        let rows = state.select("SELECT cif FROM clientes", vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert!(result.unwrap_err().contains("punto rechazado"));
+        assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn failed_write_cannot_bypass_persistence_using_select() {
+        let dir = setup_test_dir("read_only");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        let result = state.select(
+            "INSERT INTO agentes (nombre) VALUES ('Cambio') RETURNING id",
+            vec![],
+        );
+        let rows = state.select("SELECT nombre FROM agentes", vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert!(result.is_err());
+        assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn failed_batch_rolls_back_sql_and_disk_errors_before_retry() {
+        let dir = setup_test_dir("transaction");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        let original = fs::read(state.enc_db_path()).unwrap();
+        let batch = |id| {
+            vec![
+                SqlStatement {
+                    query: "INSERT INTO clientes (nombre_empresa,cif) VALUES (?,?)".into(),
+                    params: vec!["Ficticio".into(), "PRUEBA".into()],
+                },
+                SqlStatement {
+                    query: "INSERT INTO puntos_suministro (cliente_id,cups) VALUES (?,?)".into(),
+                    params: vec![Value::from(id), "ES-FICTICIO".into()],
+                },
+            ]
+        };
+        let query = "SELECT cif FROM clientes";
+        assert!(state
+            .execute_batch(batch(99))
+            .unwrap_err()
+            .contains("FOREIGN KEY"));
+        assert!(state.select(query, vec![]).unwrap().is_empty());
+        let blocker = state.enc_db_path().with_extension("enc.tmp");
+        fs::create_dir(&blocker).unwrap();
+        assert!(state.execute_batch(batch(1)).is_err());
+        assert_eq!(fs::read(state.enc_db_path()).unwrap(), original);
+        assert!(state.select(query, vec![]).unwrap().is_empty());
+        fs::remove_dir(blocker).unwrap();
+        state.execute_batch(batch(1)).unwrap();
+        drop(state);
+        let mut reopened = DbState::new(dir.clone());
+        reopened.open_db([4; 32]).unwrap();
+        let rows = reopened.select("SELECT cif, p.cups FROM clientes c JOIN puntos_suministro p ON p.cliente_id = c.id", vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(
+            rows,
+            vec![serde_json::json!({"cif":"PRUEBA","cups":"ES-FICTICIO"})]
+        );
+    }
+
+    #[test]
+    fn failed_write_is_not_visible_or_saved_by_a_later_operation() {
+        let dir = setup_test_dir("write_retry");
+        let mut state = DbState::new(dir.clone());
+        fs::write(state.vault_path(), SQLITE_032_VAULT).unwrap();
+        fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
+        state.login(SQLITE_032_PASSWORD).unwrap();
+        let original = fs::read(state.enc_db_path()).unwrap();
+        let query = "SELECT nombre FROM agentes WHERE nombre = 'Agente de prueba'";
+        let insert = "INSERT INTO agentes (nombre) VALUES ('Agente de prueba')";
+        let blocker = state.enc_db_path().with_extension("enc.tmp");
+        fs::create_dir(&blocker).unwrap();
+        let error = state.execute(insert, vec![]).unwrap_err();
+        let pending = state.select(query, vec![]).unwrap();
+        let unchanged = fs::read(state.enc_db_path()).unwrap() == original;
+        fs::remove_dir(blocker).unwrap();
+
+        // Una operación distinta tampoco debe acabar guardando la que falló.
+        state
+            .execute(
+                "INSERT INTO ajustes (clave, valor) VALUES ('prueba', '1')",
+                vec![],
+            )
+            .unwrap();
+        state.logout().unwrap();
+        state.login(SQLITE_032_PASSWORD).unwrap();
+        let after_reopen = state.select(query, vec![]).unwrap();
+        state.execute(insert, vec![]).unwrap();
+        state.logout().unwrap();
+        state.login(SQLITE_032_PASSWORD).unwrap();
+        let after_retry = state.select(query, vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert!(error.contains("temporal"), "{error}");
+        assert!(unchanged);
+        assert!(pending.is_empty(), "Cambio rechazado visible: {pending:?}");
+        assert!(
+            after_reopen.is_empty(),
+            "Cambio rechazado guardado: {after_reopen:?}"
+        );
+        assert_eq!(after_retry.len(), 1);
+    }
+
+    #[test]
+    fn failed_imports_can_be_retried_without_duplicate_or_partial_rows() {
+        let dir = setup_test_dir("batch_retry");
+        let mut state = DbState::new(dir.clone());
+        fs::write(
+            state.legacy_db_path(),
+            include_bytes!("../tests/fixtures/rusqlite-0.32.1/legacy.sqlite"),
+        )
+        .unwrap();
+        state.open_db([4; 32]).unwrap();
+        let clients = || {
+            vec![ClienteImportRow {
+                nombre_empresa: "Cliente ficticio".into(),
+                cif: "FICTICIO".into(),
+                representante: None,
+                email: None,
+                cups: Some("ES-FICTICIO".into()),
+                agente_id: None,
+            }]
+        };
+        let renewals = || {
+            vec![RenovacionImportRow {
+                cliente_id: 73,
+                tipo_energia: None,
+                cups: None,
+                comercializadora_actual: None,
+                tarifa_actual: None,
+                fecha_firma: "2026-01-01".into(),
+                duracion_meses: None,
+                fecha_vencimiento: "2027-01-01".into(),
+                notas: None,
+            }]
+        };
+        let counts = |db: &DbState| {
+            db.select(
+                "SELECT (SELECT count(*) FROM clientes WHERE cif = 'FICTICIO') AS clientes,
+                    (SELECT count(*) FROM puntos_suministro WHERE cups = 'ES-FICTICIO') AS puntos,
+                    (SELECT count(*) FROM renovaciones WHERE cliente_id = 73) AS renovaciones",
+                vec![],
+            )
+            .unwrap()
+        };
+        let before = counts(&state);
+        let blocker = state.enc_db_path().with_extension("enc.tmp");
+        fs::create_dir(&blocker).unwrap();
+        assert!(state.import_clientes_batch(clients(), false).is_err());
+        assert!(state.import_renovaciones_batch(renewals()).is_err());
+        let pending = counts(&state);
+        fs::remove_dir(blocker).unwrap();
+        let retry = state.import_clientes_batch(clients(), false).unwrap();
+        state.import_renovaciones_batch(renewals()).unwrap();
+        state.logout().unwrap();
+        state.open_db([4; 32]).unwrap();
+        let persisted = counts(&state);
+        let fk = state.select("PRAGMA foreign_keys", vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(pending, before);
+        assert_eq!(retry, (1, 0, 0));
+        assert_eq!(
+            persisted[0],
+            serde_json::json!({"clientes":1,"puntos":1,"renovaciones":1})
+        );
+        assert_eq!(fk[0]["foreign_keys"], 1);
     }
 
     #[test]

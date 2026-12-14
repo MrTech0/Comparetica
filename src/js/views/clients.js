@@ -1,11 +1,9 @@
 import {
   getClientesPaginated,
-  addCliente,
-  updateCliente,
+  saveClienteConPuntos,
   deleteCliente,
   getAgentes,
   getPuntosSuministroByCliente,
-  syncPuntosSuministroCliente,
   updateClienteEstado,
   syncClientesEstadoAutomatico,
 } from '../db.js';
@@ -265,7 +263,6 @@ function setupFormSubmit() {
     const agenteId = agenteIdRaw ? parseInt(agenteIdRaw, 10) : null;
 
     const puntosData = getCupsRowsData();
-    const primaryCups = puntosData.length > 0 ? puntosData[0].cups : '';
 
     if (!agenteId || isNaN(agenteId)) {
       showToast('Error: Debes seleccionar un agente comercial para el cliente.', 'error');
@@ -288,42 +285,29 @@ function setupFormSubmit() {
       submitBtn.disabled = true;
       submitBtn.innerText = 'Guardando...';
 
-      if (id) {
-        // Actualizar
-        const clientId = parseInt(id, 10);
-        await updateCliente(clientId, nombre, cif, representante, primaryCups, email, agenteId);
-        await syncPuntosSuministroCliente(clientId, puntosData);
-
-        const estadoSelect = document.getElementById('dialog-client-estado');
-        const selectedEstado = estadoSelect ? estadoSelect.value : null;
-        const currentClient = currentLoadedClients.find(c => c.id === clientId);
-        if (
-          selectedEstado &&
-          currentClient &&
-          selectedEstado !== (currentClient.estado || 'activo') &&
-          selectedEstado !== 'bloqueado'
-        ) {
-          await updateClienteEstado(clientId, selectedEstado);
-        }
-
-        showToast('Cliente y sus puntos de suministro actualizados.', 'success');
-        await loadClientsTable(currentClientPage);
-      } else {
-        // Registrar nuevo
-        const newRes = await addCliente(nombre, cif, representante, primaryCups, email, agenteId);
-        let newClientId = null;
-        if (newRes && newRes.lastInsertId) {
-          newClientId = newRes.lastInsertId;
-        } else if (typeof newRes === 'number') {
-          newClientId = newRes;
-        }
-
-        if (newClientId) {
-          await syncPuntosSuministroCliente(newClientId, puntosData);
-        }
-        showToast('Cliente y sus puntos de suministro registrados.', 'success');
-        await loadClientsTable(1);
-      }
+      const clientId = id ? parseInt(id, 10) : undefined;
+      const selectedEstado = document.getElementById('dialog-client-estado')?.value;
+      const currentClient = currentLoadedClients.find(c => c.id === clientId);
+      const changeStatus =
+        selectedEstado &&
+        currentClient &&
+        selectedEstado !== (currentClient.estado || 'activo') &&
+        selectedEstado !== 'bloqueado';
+      await saveClienteConPuntos({
+        id: clientId,
+        nombre,
+        cif,
+        representante,
+        email,
+        agenteId,
+        puntos: puntosData,
+        estado: changeStatus ? selectedEstado : undefined,
+      });
+      showToast(
+        id ? 'Cliente y sus puntos de suministro actualizados.' : 'Cliente y sus puntos de suministro registrados.',
+        'success',
+      );
+      await loadClientsTable(id ? currentClientPage : 1);
 
       dialog.classList.remove('active');
       form.reset();

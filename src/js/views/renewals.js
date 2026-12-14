@@ -1,6 +1,8 @@
 /* src/js/views/renewals.js */
 import {
-  getDb,
+  getRenovaciones,
+  addRenovacion,
+  marcarRenovacionCompletada,
   getClientes,
   searchClientes,
   getComercializadoras,
@@ -41,7 +43,6 @@ export async function initRenewalsView() {
 
 export async function loadRenewals() {
   try {
-    const db = await getDb();
     const thresholds = await getRenewalThresholds();
     currentThresholds = thresholds;
 
@@ -52,14 +53,7 @@ export async function loadRenewals() {
     }
 
     try {
-      const res = await db.select(`
-        SELECT r.*, c.nombre_empresa as cliente_nombre, c.cif as cliente_cif
-        FROM renovaciones r
-        JOIN clientes c ON r.cliente_id = c.id
-        WHERE (c.estado = 'activo' OR c.estado IS NULL)
-        ORDER BY r.fecha_vencimiento ASC;
-      `);
-      renewalsData = Array.isArray(res) ? res : [];
+      renewalsData = await getRenovaciones();
     } catch (eSelect) {
       console.warn('No se pudieron consultar las renovaciones:', eSelect);
       renewalsData = [];
@@ -1215,7 +1209,6 @@ async function saveManualRenewal() {
   if (context?.saving) return;
   if (context) context.saving = true;
   try {
-    const db = await getDb();
     const clientIdVal = document.getElementById('manual-ren-client-id')?.value;
 
     if (!clientIdVal) {
@@ -1289,24 +1282,18 @@ async function saveManualRenewal() {
       }
     }
 
-    await db.execute(
-      `
-      INSERT INTO renovaciones (cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma, duracion_meses, fecha_vencimiento, fecha_aviso_personalizada, notas)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    `,
-      [
-        cliente_id,
-        tipo_energia,
-        cups,
-        comercializadora_actual,
-        tarifa_actual,
-        fecha_firma,
-        duracion_meses,
-        fecha_vencimiento,
-        fecha_aviso_personalizada,
-        notas,
-      ],
-    );
+    await addRenovacion({
+      cliente_id,
+      tipo_energia,
+      cups,
+      comercializadora_actual,
+      tarifa_actual,
+      fecha_firma,
+      duracion_meses,
+      fecha_vencimiento,
+      fecha_aviso_personalizada,
+      notas,
+    });
 
     if (renewalSupplyContext === context) document.getElementById('dialog-renewal-form')?.classList.remove('active');
     showToast('Renovación de contrato registrada con éxito.', 'success');
@@ -1329,9 +1316,13 @@ async function markRenewalDone(renId) {
   );
   if (!confirmDone) return;
 
-  const db = await getDb();
-  await db.execute(`UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ?;`, [renId]);
-
+  try {
+    await marcarRenovacionCompletada(renId);
+  } catch (error) {
+    console.error('Error al completar la renovación:', error);
+    showToast('No se pudo marcar la renovación como completada.', 'error');
+    return;
+  }
   showToast('Contrato marcado como Renovado con éxito.', 'success');
   await refreshRenewals();
 }

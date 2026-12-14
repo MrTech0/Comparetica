@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 6.1 · Puente y eventos de Tauri tipados y contrastados con Rust |
+| Último paso completado | 6.2 · Acceso a datos por entidad y recuperación tras fallos de escritura |
 | Paso en curso | Ninguno |
-| Siguiente paso | 6.2 · Separar el acceso a datos por entidad y extraer las consultas SQL de las vistas |
-| Autorización | Pendiente. Preguntar antes de empezar 6.2 |
+| Siguiente paso | 7.1 · Separar formulario, selección de suministros y presentación en el comparador |
+| Autorización | Pendiente. Preguntar antes de empezar 7.1 |
 | Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -74,13 +74,13 @@
 ### 6 · Comunicación y almacenamiento
 
 - [x] **6.1** Tipar los comandos y eventos de [`src/js/ipc.ts`](../../../src/js/ipc.ts) y contrastarlos con los comandos registrados en Rust. Verificar parámetros y respuestas, incluidos errores y valores ausentes.
-- [ ] **6.2** Separar el acceso a datos de `src/js/db.js` por entidad y extraer las consultas SQL de las vistas. Verificar la lectura de bases antiguas y la recuperación tras escrituras fallidas con datos ficticios.
+- [x] **6.2** Separar el acceso a datos de [`src/js/db.js`](../../../src/js/db.js) por entidad y extraer las consultas SQL de las vistas. Verificar la lectura de bases antiguas y la recuperación tras escrituras fallidas con datos ficticios.
 
 ### 7 · Vistas y servicios
 
 - [ ] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
 - [ ] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
-- [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro.
+- [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
 - [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
 - [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
@@ -346,6 +346,25 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Los otros 13 comandos se cubrieron mediante simulación. Se emitieron los cuatro eventos de arrastre con la API de Tauri y se comprobó que al cancelar cada suscripción cesaban las notificaciones. Queda como prueba opcional arrastrar físicamente un archivo desde el Explorador de Windows.
 - Se actualizó el [README](../../../README.md) y se retiraron el perfil temporal, los datos ficticios y la compilación. Se mantienen Rust, el esquema de base de datos, las dependencias y la versión `0.3.0`.
 - Commit local `refactor: type Tauri commands and native events (step 6.1)`. Esperar autorización para 6.2 antes de separar el acceso a datos por entidad y extraer consultas SQL de las vistas.
+
+### 2026-12-14 · Paso 6.2 completado
+
+- Paso autorizado. Rama limpia al comenzar en `3039459`, con el paso 6.1 guardado localmente y pendiente de envío.
+- Se localizaron tres consultas de renovaciones en las vistas. Las cinco pruebas nuevas de SQLite en memoria fallaron antes de la extracción. Faltaban las operaciones de renovaciones y de guardado conjunto de fichas. Un fallo en el segundo suministro dejó una lista parcial y un borrado de cliente rechazado eliminó parte de su historial.
+- Dos pruebas nuevas de Rust con copias de las [muestras antiguas](../../../src-tauri/tests/fixtures/rusqlite-0.32.1/) reprodujeron cambios rechazados que seguían visibles en memoria al impedir la escritura de `.enc.tmp`. Afectaba tanto a una escritura simple como a las importaciones de clientes y renovaciones. Pasaron los dos controles previos de migración y restauración fallidas.
+- Se reprodujeron dos fallos adicionales. Una importación ignoraba errores al insertar suministros y la vía de lectura permitía una escritura. En [Rust](../../../src-tauri/src/db.rs), la conexión activa se conserva hasta que la transacción de la copia en memoria y la sustitución del archivo cifrado hayan terminado. Se propagan los errores de los suministros y se exige una consulta de lectura para `db_select`.
+- El nuevo comando `db_execute_batch` recibe sentencias parametrizadas en una sola llamada y las guarda juntas. Se regeneró el contrato TypeScript. Pasaron las siete pruebas de Rust de fallos de escritura, reintento, restricciones, migración y restauración.
+- Se reprodujeron fallos al interrumpir la purga y el vaciado de tablas en SQLite en memoria. Ahora ambas operaciones agrupan sus sentencias. Se conservaron los plazos y criterios de retención originales.
+- [La API de datos](../../../src/js/db.js) reúne las funciones de [los módulos por entidad](../../../src/js/data/). Las vistas solicitan operaciones con datos. Ya no contienen SQL. El guardado del formulario de cliente incluye la ficha, los puntos y el cambio de estado en una transacción. También se agrupan la sincronización de puntos y el borrado de la ficha con su historial.
+- Pasaron las 85 pruebas específicas y las 377 de la suite completa, incluidas las siete [pruebas nuevas con SQLite](../../../test/data_access.test.js). Pasaron Oxfmt, Oxlint, TypeScript y `pnpm build:frontend`.
+- Se añadieron dos pruebas de reintento tras reproducir una transición parcial a inactivo y la asignación del comercial predeterminado cuando fallaba el alta del solicitado. La transición se guarda con una única actualización que excluye las fichas bloqueadas. Si falla el alta de un agente, se interrumpe la importación. Los agentes ya guardados en llamadas previas se conservan.
+- Pasaron las 24 pruebas específicas de clientes, acceso a datos e importación. Se simplificó la inserción de suministros durante la importación de clientes. Tras el cambio pasaron `cargo +stable fmt`, Clippy con `-D warnings` y las 58 pruebas de Rust. En la copia limpia del índice, instalada con `pnpm install --offline --frozen-lockfile --ignore-scripts`, coincidieron los 26 archivos de aplicación, documentación y pruebas con el índice. Pasaron Oxfmt, Oxlint, TypeScript y las 379 pruebas de JavaScript.
+- Se revisaron las diez vistas con el analizador de Vite. Ninguna contiene consultas SQL ni importa `getDb`. Las 61 funciones que exportaba `db.js` siguen disponibles. Se añadieron las tres operaciones de renovaciones y el guardado conjunto de cliente y puntos. En la rama se repitieron Oxfmt, Oxlint, TypeScript, la compilación web y las 379 pruebas correctamente.
+- Se compiló la aplicación de Windows con `pnpm exec tauri build --config <perfil-temporal> --no-bundle -- --locked` en la copia limpia. Un identificador separado aisló los datos de prueba. En WebView2 se leyeron el cliente y la tarifa de gas de la muestra cifrada antigua. Se probaron alta, edición, CIF duplicado, dos puntos de suministro e importación con alta, omisión y actualización sin duplicar puntos.
+- Tras esperar a que acabasen las escrituras automáticas del arranque y usar una carpeta temporal de WebView2 por ejecución, se probó la interfaz compilada. Se impidió crear el archivo temporal de persistencia durante la edición de un cliente, el alta de una renovación y su confirmación. Funcionaron los tres reintentos, sin duplicados. Se comprobaron los datos tras volver a entrar. Sin excepciones de página. Los avisos finales correspondían a la desconexión de la red y a los fallos provocados.
+- Hallazgo para 7.3. Con la configuración inicial, una renovación con vencimiento el 25 de octubre de 2027 figuraba como «Renovado» en la tabla el 14 de diciembre de 2026 aun estando «Pendiente» en SQLite. El criterio `diffDays > thresholds.radar` ya existía en `3039459`. Revisar la presentación y los filtros al trabajar en renovaciones.
+- Se actualizó el [README](../../../README.md). El guardado necesita memoria temporal proporcional al tamaño de la base. No se midió el rendimiento con bases grandes. El formato cifrado, el esquema, las dependencias y la versión `0.3.0` se mantienen. Se retiraron el perfil de prueba, los datos ficticios y la compilación temporal.
+- Commit local `refactor: isolate data access and recover failed writes (step 6.2)`. Los pasos 6.1 y 6.2 quedan pendientes de envío a GitHub. Esperar autorización para 7.1 antes de separar el comparador.
 
 ### Plantilla para la siguiente entrada
 

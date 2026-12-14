@@ -102,6 +102,14 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 [CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
 
+### Acceso a datos y recuperación de escrituras
+
+Las vistas llaman a [las operaciones públicas](src/js/db.js). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
+
+Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. Las llamadas separadas ya confirmadas son independientes. Por ejemplo, el alta de un agente durante una importación precede al lote de clientes.
+
+Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_access.test.js test/data_retention.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
+
 ### Formato del código
 
 Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`.
@@ -164,7 +172,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │   └── js/
 │       ├── app.js                     # Inicio de la aplicación y navegación entre vistas
 │       ├── auth.js                    # Acceso con contraseña maestra y recuperación
-│       ├── db.js                      # Acceso a datos mediante comandos nativos
+│       ├── db.js                      # Operaciones de datos para las vistas
+│       ├── data/                      # Consultas por entidad y transacciones nativas
 │       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
 │       ├── tauri_commands.ts          # Tipos generados desde Rust
 │       ├── events.js                  # Eventos internos de la interfaz

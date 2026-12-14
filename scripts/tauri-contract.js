@@ -35,7 +35,7 @@ function tsType(rust) {
     const inner = tsType(container[2]);
     return container[1] === 'Option' ? `${inner} | null` : `Array<${inner}>`;
   }
-  if (/^db::(DbStatus|ClienteImportRow|RenovacionImportRow)$/.test(rust)) return rust.slice(4);
+  if (/^db::(DbStatus|ClienteImportRow|RenovacionImportRow|SqlStatement)$/.test(rust)) return rust.slice(4);
   throw new Error('Tipo de Tauri sin traducir: ' + rust);
 }
 
@@ -95,7 +95,7 @@ export async function renderContract() {
     'type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };',
     'type Command<Args, Result> = {args: Args; result: Result};',
   ];
-  for (const name of ['DbStatus', 'ClienteImportRow', 'RenovacionImportRow']) {
+  for (const name of ['DbStatus', 'ClienteImportRow', 'RenovacionImportRow', 'SqlStatement']) {
     const body = db.match(new RegExp('pub struct ' + name + '\\s*\\{([^}]+)\\}'))?.[1];
     if (!body) throw new Error('Falta la estructura de Rust ' + name);
     declarations.push('export interface ' + name + ' ' + objectType(fields(body, false)));

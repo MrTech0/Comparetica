@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { getDb, purgeOldData } from '../src/js/db.js';
+import { connectSqlite } from '../test-support/sqlite.js';
+import { purgeOldData } from '../src/js/db.js';
 
 test('la purga respeta los plazos por estado y conserva clientes con comparativas vigentes', async t => {
-  const sql = new DatabaseSync(':memory:');
-  t.after(() => sql.close());
-  t.mock.method(await getDb(), 'execute', async (query, params = []) => sql.prepare(query).run(...params));
+  const sql = connectSqlite(t);
 
   // Una hora de margen a cada lado evita depender del segundo en que se ejecuta la purga.
   sql.exec(`
