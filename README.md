@@ -68,10 +68,13 @@ pnpm install --frozen-lockfile
 ```
 
 ### Ejecutar en Desarrollo
-Para iniciar la aplicación de escritorio en modo de desarrollo local:
+Desde la raíz, inicia la aplicación de escritorio con el servidor de Vite.
+
 ```bash
 pnpm tauri dev
 ```
+
+Tauri ejecuta `pnpm dev`, espera a que Vite responda en `http://127.0.0.1:1420` y abre la ventana con acceso al backend. El puerto es fijo. Si está ocupado, cierra la instancia anterior antes de volver a arrancar. Para trabajar solo con el servidor web se puede ejecutar `pnpm dev`. Las operaciones nativas, como el desbloqueo de la base de datos, requieren Tauri.
 
 ### Análisis estático
 
@@ -81,7 +84,7 @@ Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el JavaScript de la 
 
 Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint` y `pnpm test`.
 
-Los dos comandos de Oxfmt se aplican a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
+Los dos comandos de Oxfmt se aplican a `vite.config.js` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
 
 ### Ejecutar Pruebas Automatizadas
 El [informe de auditoría del 12 de diciembre de 2026](docs/auditoria-2026-12-12.md) recoge las versiones comprobadas, las correcciones y las pruebas manuales pendientes.
@@ -102,7 +105,11 @@ Para ejecutar las pruebas unitarias y de integración de la aplicación, usa est
 
 ## 📦 Compilación y Distribución
 
-GitHub Actions ejecuta las pruebas, empaqueta la aplicación y publica una versión cuando se sube una etiqueta que coincide con `v*`. Subir un commit a `main` sin etiqueta mantiene la versión publicada y los metadatos de actualización.
+Para compilar solo el frontend, ejecuta `pnpm build:frontend`. Vite toma `src/index.html` como entrada y regenera `dist/`. La carpeta contiene el HTML, los estilos y módulos empaquetados y la copia local de jsPDF. No guardes archivos propios en `dist/`.
+
+Tauri ejecuta ese comando antes de compilar el escritorio y empaqueta el contenido de `dist/`. Para verificar el ejecutable sin crear un instalador, usa `pnpm exec tauri build --no-bundle -- --locked`. El comando `pnpm build` conserva el proceso local de empaquetado y copia a Descargas de `scripts/build.js`.
+
+En GitHub Actions, una etiqueta de versión prepara un borrador. La [guía de publicación](RELEASE_CHECKLIST.md) detalla la revisión de los metadatos y la publicación tras su integración.
 
 Para generar un instalador optimizado de producción para Windows (.MSI):
 ```bash
@@ -123,7 +130,7 @@ pnpm tauri build
 
 ## 📂 Estructura del Código
 
-El frontend usa módulos de JavaScript y estilos CSS; Tauri conecta la interfaz con el backend nativo en Rust. Estos son los directorios y archivos principales:
+Vite compila los módulos JavaScript y los estilos CSS de la interfaz. Tauri conecta esa interfaz con el backend nativo en Rust.
 
 ```
 ├── src/                               # Interfaz de la aplicación
@@ -207,6 +214,7 @@ El frontend usa módulos de JavaScript y estilos CSS; Tauri conecta la interfaz 
 ├── docs/superpowers/                 # Diseños y planes de desarrollo
 ├── updates/                          # Metadatos de versiones publicadas
 ├── .githooks/pre-push                # Comprobaciones antes de subir cambios
+├── vite.config.js                    # Servidor local y compilación en dist/
 ├── package.json                      # Comandos y dependencias de JavaScript
 └── pnpm-lock.yaml                     # Versiones fijadas de dependencias
 ```

@@ -6,6 +6,7 @@ import {
   updateComparativaContrato,
 } from '../db.js';
 import { generatePDFReport } from '../pdf.js';
+import { loadClientsTable } from './clients.js';
 import { openNewRenewalDialogFromHistory } from './renewals.js';
 import { relaunchComparisonForScoring } from './calculator_view.js';
 import { invoke } from '../ipc.js';
@@ -941,7 +942,6 @@ function applyHistoryFilter() {
         // Recargar tabla de clientes si es necesario para refrescar su Tipo Cliente.
         const clientsSection = document.getElementById('section-clients');
         if (statusUpdated && clientsSection && clientsSection.classList.contains('active')) {
-          const { loadClientsTable } = await import('./clients.js');
           await loadClientsTable();
         }
       });

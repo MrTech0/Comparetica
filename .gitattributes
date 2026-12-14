@@ -1,4 +1,5 @@
 # Coincidir con el formato LF de Oxfmt incluso con core.autocrlf en Windows.
+vite.config.js text eol=lf
 src/js/**/*.[jt]s text eol=lf
 scripts/**/*.[jt]s text eol=lf
 test/**/*.[jt]s text eol=lf

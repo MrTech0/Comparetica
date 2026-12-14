@@ -15,6 +15,7 @@ import {
   saveClientInactivityParams,
 } from '../db.js';
 import { initCsvImporter } from '../csv_importer.js';
+import { refreshRenewals } from './renewals.js';
 import { invoke } from '../ipc.js';
 import { setupFileDropzone } from '../utils/file_drop.js';
 import { createLogoSelection } from '../utils/logo.js';
@@ -788,7 +789,6 @@ async function setupRenewalParamsSettings() {
 
       showToast('Parámetros y umbrales de renovación guardados con éxito.', 'success');
 
-      const { refreshRenewals } = await import('./renewals.js');
       await refreshRenewals();
     });
   }

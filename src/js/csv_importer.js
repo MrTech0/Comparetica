@@ -1,5 +1,6 @@
 // src/js/csv_importer.js
-import { getClientesSchemaColumns, importClientesBatch } from './db.js';
+import { getClientes, getClientesSchemaColumns, importClientesBatch, importRenovacionesBatch } from './db.js';
+import { refreshRenewals } from './views/renewals.js';
 import { invoke } from './ipc.js';
 import { setupFileDropzone } from './utils/file_drop.js';
 import { showToast } from './ui.js';
@@ -554,7 +555,6 @@ async function executeImport() {
 
     if (hasFirma || hasVto) {
       try {
-        const { getClientes, importRenovacionesBatch } = await import('./db.js');
         const allClients = await getClientes();
         const clientsByCif = {};
         allClients.forEach(c => (clientsByCif[(c.cif || '').trim().toUpperCase()] = c.id));
@@ -618,7 +618,6 @@ async function executeImport() {
             await new Promise(r => setTimeout(r, 16));
           }
 
-          const { refreshRenewals } = await import('./views/renewals.js');
           await refreshRenewals();
         }
       } catch (errRen) {

@@ -22,7 +22,7 @@ test('la hoja de estilos principal se analiza sin errores de sintaxis CSS', asyn
 test('el PDF sin conexión se genera con la misma biblioteca que se prueba en Node', () => {
   const dist = dirname(createRequire(import.meta.url).resolve('jspdf'));
   const bundle = 'jspdf.umd.min.js';
-  assert.ok(html.includes('src="assets/lib/' + bundle + '"'));
+  assert.ok(html.includes('src="/' + bundle + '"'));
   assert.ok(
     read('src/assets/lib/' + bundle) === read(join(dist, bundle)),
     'Actualiza src/assets/lib/jspdf.umd.min.js con la copia de node_modules/jspdf/dist',

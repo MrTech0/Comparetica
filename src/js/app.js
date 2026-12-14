@@ -6,10 +6,11 @@ import { initAuthGuard } from './auth.js';
 import { invoke } from './ipc.js';
 import { initHomeView } from './views/home.js';
 import { initCalculatorView } from './views/calculator_view.js';
-import { initClientsView } from './views/clients.js';
+import { initClientsView, loadClientsTable } from './views/clients.js';
 import { initTariffsView, updateComercializadorasSelectors } from './views/tariffs.js';
 import { initHistoryView } from './views/history.js';
-import { initBackupView } from './views/backup.js';
+import { initBackupView, loadBackupConfig } from './views/backup.js';
+import { initRenewalsView, refreshRenewals } from './views/renewals.js';
 import { initWizard } from './views/wizard.js';
 import { initSettingsView, refreshCompanySettings } from './views/settings.js';
 import { initAgentsView, loadAgentsTable, ensureInitialAgentFlow } from './views/agents.js';
@@ -62,7 +63,6 @@ document.addEventListener(
       // Cargar datos en las vistas una vez desbloqueada la app
       // La conexión con REE no debe retrasar las vistas que funcionan sin red.
       void initHomeView().catch(error => console.error('Error en el panel de precios:', error));
-      const { initRenewalsView } = await import('./views/renewals.js');
       await initAgentsView();
       await initClientsView();
       initCalculatorView();
@@ -198,10 +198,7 @@ function initNavigation() {
       if (item.btn === 'nav-agents') {
         await loadAgentsTable();
       } else if (item.btn === 'nav-clients') {
-        const clientsModule = await import('./views/clients.js');
-        if (clientsModule && clientsModule.loadClientsTable) {
-          await clientsModule.loadClientsTable(1);
-        }
+        await loadClientsTable(1);
       } else if (item.btn === 'nav-tariffs') {
         // Recargar listas CRUD por si hubo cambios
         await updateComercializadorasSelectors();
@@ -209,15 +206,9 @@ function initNavigation() {
         // Disparar evento para refrescar historial
         emitAppEvent(APP_EVENTS.COMPARISON_SAVED);
       } else if (item.btn === 'nav-renewals') {
-        const renewalsModule = await import('./views/renewals.js');
-        if (renewalsModule && renewalsModule.refreshRenewals) {
-          await renewalsModule.refreshRenewals();
-        }
+        await refreshRenewals();
       } else if (item.btn === 'nav-backup') {
-        const backupModule = await import('./views/backup.js');
-        if (backupModule && backupModule.loadBackupConfig) {
-          await backupModule.loadBackupConfig();
-        }
+        await loadBackupConfig();
       } else if (item.btn === 'nav-settings') {
         // Recargar datos de la consultora por si se han actualizado
         await refreshCompanySettings();

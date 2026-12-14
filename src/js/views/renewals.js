@@ -10,6 +10,7 @@ import {
   getRenewalThresholds,
 } from '../db.js';
 import { showToast, showConfirm } from '../ui.js';
+import { prefillCalculatorForRenewal } from './calculator_view.js';
 import { normalizeCups, isValidSpanishCups } from '../utils/validators.js';
 
 let currentViewMode = 'list'; // 'list' | 'calendar'
@@ -1355,7 +1356,6 @@ async function launchRenewalComparison(renId) {
 
   // 2. Precargar datos del cliente, CUPS, tipo de energía y consumos anteriores en la calculadora
   try {
-    const { prefillCalculatorForRenewal } = await import('./calculator_view.js');
     await prefillCalculatorForRenewal(ren);
   } catch (err) {
     console.error('Error al precargar la comparativa de renovación:', err);

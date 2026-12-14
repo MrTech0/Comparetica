@@ -1,5 +1,6 @@
 /* src/js/views/wizard.js */
 import { loadBackupConfig } from './backup.js';
+import { loadAgentsTable } from './agents.js';
 import { saveCompanyConfig, saveCompanyLogo, addAgente, reassignAgenteClientes } from '../db.js';
 import { createLogoSelection } from '../utils/logo.js';
 import { showToast } from '../ui.js';
@@ -292,7 +293,6 @@ export async function initWizard() {
           const newAgentId = res && res.lastInsertId ? res.lastInsertId : 1;
           await reassignAgenteClientes(null, newAgentId);
 
-          const { loadAgentsTable } = await import('./agents.js');
           await loadAgentsTable();
         } catch (errAgent) {
           console.error('Error al registrar agente comercial principal en el asistente:', errAgent);

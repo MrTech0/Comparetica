@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 2.3.1 · Publicación tras revisión de metadatos verificada en local |
+| Último paso completado | 3.1 · Vite integrado con Tauri y verificado en desarrollo y compilación |
 | Paso en curso | Ninguno |
-| Siguiente paso | 3.1 · Integrar Vite en el frontend y Tauri |
-| Autorización | Pendiente. Preguntar antes de empezar 3.1 |
-| Cambios de aplicación pendientes de verificar | Ninguno |
+| Siguiente paso | 3.2 · Verificar la interfaz y los recursos en la aplicación compilada |
+| Autorización | Pendiente. Preguntar antes de empezar 3.2 |
+| Cambios de aplicación pendientes de verificar | Las pruebas funcionales de la interfaz compilada corresponden al paso 3.2 |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -57,7 +57,7 @@
 
 ### 3 · Compilación del frontend
 
-- [ ] **3.1** Integrar Vite en `package.json` y `src-tauri/tauri.conf.json`. Separar la compilación web de `scripts/build.js`, que ya invoca Tauri. Verificar el arranque en desarrollo y la compilación de escritorio sin recursión.
+- [x] **3.1** Integrar Vite en `package.json` y `src-tauri/tauri.conf.json`. Separar la compilación web de `scripts/build.js`, que ya invoca Tauri. Verificar el arranque en desarrollo y la compilación de escritorio sin recursión.
 - [ ] **3.2** Verificar en la aplicación compilada las rutas de imágenes, los estilos, la navegación sin red, los precios cuando haya conexión y la creación de PDF sin conexión.
 
 ### 4 · TypeScript gradual
@@ -100,6 +100,7 @@ Usar los comandos aplicables a cada paso desde la raíz de la rama. Actualizar e
 
 ```powershell
 pnpm install --frozen-lockfile
+pnpm build:frontend
 pnpm format:check
 pnpm lint
 node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
@@ -223,6 +224,22 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Verificación final en Windows. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm test` (330 pruebas, 11 nuevas), actionlint 1.7.12 para ambos flujos y las 53 pruebas de Rust sin conexión. Una prueba adicional en una copia temporal deserializó el JSON real de 0.3.0 y el JSON de prueba con `tauri_plugin_updater::RemoteRelease` 2.14.1. Resolvió las direcciones y firmas de los tres destinos.
 - La validación fue local con GitHub simulado y consultas externas de solo lectura. Quedan para el próximo lanzamiento autorizado la compilación firmada, el recorrido de revisión y publicación en GitHub y la instalación desde una versión anterior. No se usaron claves de firma ni se modificaron `updates/`, la versión, las protecciones o la rama `main`.
 - Commit local `ci: publish signed updates after the metadata review merges (step 2.3.1)`. Siguiente paso pendiente de autorización, 3.1 para integrar Vite en el frontend y Tauri.
+
+### 2026-12-14 · Paso 3.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `d865570`, sincronizada con GitHub. La primera [ejecución de CI](https://github.com/MrTech0/Comparetica/actions/runs/49146549631) tras subir los pasos anteriores pasó ambos trabajos.
+- Al inicio, `pnpm build:frontend` devolvió `ERR_PNPM_NO_SCRIPT`. Las tres pruebas nuevas en `test/frontend_build.test.js` detectaron que faltaban la conexión al servidor, la compilación previa y la entrada de Vite.
+- La primera compilación confirmó que Vite puede empaquetar el HTML, CSS y JavaScript desde `src/` y conservar jsPDF como recurso local. Las nueve pruebas iniciales de compilación y recursos pasaron. Vite avisó de seis módulos importados de forma estática y dinámica a la vez. Se amplió la prueba para detectar advertencias y se confirmó que fallaba.
+- [Vite 8.4.3](https://github.com/vitejs/vite/releases/tag/v8.4.3) se publicó el 14 de diciembre a las 09:25 UTC en npm. Se retiró la excepción automática de `pnpm-workspace.yaml`. Una instalación limpia con `--frozen-lockfile` rechazó esa versión con `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` por no cumplir el plazo de 24 horas.
+- Se fijó Vite 8.4.2 como dependencia de desarrollo. La instalación limpia con `pnpm install --frozen-lockfile --ignore-scripts` pasó los controles de pnpm con 47 paquetes y sin cambios en `pnpm-workspace.yaml`. `pnpm audit` no encontró vulnerabilidades conocidas.
+- La [configuración de Vite](../../../vite.config.js) toma `src/` como raíz y `src/assets/lib/` como [directorio de recursos estáticos](https://vite.dev/config/shared-options.html#publicdir). El HTML carga la biblioteca local de PDF antes del módulo de entrada. La prueba de compilación comprueba que la copia de jsPDF es idéntica byte por byte.
+- Se sustituyeron las importaciones dinámicas de módulos ya cargados por importaciones estáticas en `app.js`, `csv_importer.js` y las vistas de historial, renovaciones, ajustes y asistente. La compilación quedó sin avisos. `pnpm format:check` y `pnpm lint` pasaron en 66 archivos y las 333 pruebas de JavaScript pasaron en la rama y desde una instalación limpia, incluidas las tres nuevas. Las pruebas de Vite necesitan poder crear su configuración temporal en `node_modules/.vite-temp`.
+- En otra copia sin `node_modules/` ni `dist/`, rustfmt, Clippy y las 53 pruebas de Rust pasaron sin conexión. Se mantiene la independencia del trabajo de Rust en CI.
+- Se arrancó Tauri en desarrollo con `--no-watch` y una configuración temporal de identificador propio y ventana oculta. WebView2 solicitó la entrada, el acceso y jsPDF a Vite en `127.0.0.1:1420`. La respuesta del servidor incluyó el cliente de Vite. El proceso de prueba se cerró sin utilizar los datos de la instalación normal.
+- El comando `pnpm exec tauri build --no-bundle -- --locked` generó el ejecutable optimizado de Windows 0.3.0 con una sola invocación a `pnpm build:frontend`. Los cuatro archivos de `dist/` coincidieron byte por byte con los de la instalación limpia. Se comprobó que Vite rechaza el inicio si el puerto 1420 está ocupado. No se generó un instalador, no se firmó ni se publicó ninguna versión.
+- El [README](../../../README.md) distingue entre servidor web, desarrollo de escritorio, compilación web y empaquetado. Se conserva `pnpm build` para `scripts/build.js`. Las entradas de [Tauri](https://v2.tauri.app/start/frontend/vite/) solo llaman a `pnpm dev` y `pnpm build:frontend`. La prueba de compilación de `pnpm test` también se ejecutará en CI.
+- Se conservó una copia local en `src-tauri/target/release/comparetica.exe`, excluida de Git. SHA-256 `D66B79D9936382DA16F54E0148F3429DB19806688E5C2F231DFF0BE96BF5572A`. Si falta o cambia la revisión, volver a generar el ejecutable antes de probarlo.
+- Commit local `build: integrate Vite with Tauri development and desktop builds (step 3.1)`. Esperar autorización para 3.2 antes de probar imágenes, estilos, navegación, precios y PDF en la aplicación compilada. No se ha enviado este paso a GitHub.
 
 ### Plantilla para la siguiente entrada
 
