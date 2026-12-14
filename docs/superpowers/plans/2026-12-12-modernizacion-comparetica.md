@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 4.1 · JavaScript y TypeScript compatibles con comprobación gradual de tipos en CI |
+| Último paso completado | 5.1 · Clientes, puntos de suministro, tarifas y validadores tipados y verificados |
 | Paso en curso | Ninguno |
-| Siguiente paso | 5.1 · Tipar clientes, puntos de suministro, tarifas y validadores |
-| Autorización | Pendiente. Preguntar antes de empezar 5.1 |
+| Siguiente paso | 5.2 · Migrar el motor de cálculo y comparar los resultados |
+| Autorización | Pendiente. Preguntar antes de empezar 5.2 |
 | Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -67,7 +67,7 @@
 
 ### 5 · Tipos y reglas de negocio
 
-- [ ] **5.1** Tipar clientes, puntos de suministro, tarifas y validadores. Verificar identificadores válidos, vacíos e inválidos y la distinción entre luz y gas.
+- [x] **5.1** Tipar clientes, puntos de suministro, tarifas y validadores. Verificar identificadores válidos, vacíos e inválidos y la distinción entre luz y gas.
 - [ ] **5.2** Migrar el motor de `src/js/calculator.js`. Comparar resultados antes y después con casos de luz 2.0TD, 3.0TD y gas, incluidos excedentes, impuestos y redondeos.
 - [ ] **5.3** Tipar estados de comparativas, contratos y cobros. Probar los bloqueos temporales, los cambios irreversibles y la persistencia tras recargar.
 
@@ -281,6 +281,21 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - La copia limpia también superó la prueba de errores deliberados. Vite empaquetó un módulo de JavaScript que importaba uno de TypeScript y este llamaba al validador real de JavaScript. Node ejecutó esa cadena con el resultado esperado. Antes de insertar el ejemplo y tras retirarlo, los cuatro archivos generados por `pnpm build:frontend` coincidieron por ruta y SHA-256 con los de `1de38a2`.
 - Se retiraron las copias temporales. No se modificaron el backend, la publicación, la versión ni los metadatos de actualización. Las comprobaciones del frontend y de los flujos se hicieron localmente. La ejecución en GitHub queda pendiente del próximo envío autorizado.
 - Commit local `build: enable gradual TypeScript checks for the frontend (step 4.1)`. Esperar autorización para 5.1 antes de tipar clientes, puntos de suministro, tarifas y validadores.
+
+### 2026-12-14 · Paso 5.1 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `bcc134e`. El motor de cálculo y la migración de las vistas quedan para sus pasos respectivos.
+- Se extrajo `bcc134e` en una copia temporal. Antes de migrar pasaron `pnpm typecheck` y las 52 pruebas de identificadores, comparador y renovaciones. El esquema y las consultas distinguen clientes completos, resultados de búsqueda, energía física (`LUZ` o `GAS`), la etiqueta de renovación y los peajes de cada tipo de tarifa.
+- En `test/cups_validation.test.js` se añadieron cuatro casos de documentos. Falló el que demostró que `validateNIE` aceptaba un DNI válido si se llamaba directamente. El formulario usa `isValidSpanishId`, que ya distingue esos documentos.
+- Se probó antes del cambio una renovación antigua `DUAL` vinculada a un punto de gas. La vista recuperó la energía del punto. Se sustituyeron tres simulaciones del archivo de pruebas por las funciones de producción. Las primeras comprobaciones de tipos fallaron por las respuestas genéricas `Object` de `db.js` y la ausencia del módulo de suministros.
+- Se migraron los [validadores](../../../src/js/utils/validators.ts) y se añadieron los [tipos de clientes, suministros y tarifas](../../../src/js/domain/). El comparador y las renovaciones comparten la normalización y la verificación de CUPS y energía. El formulario de clientes valida los puntos antes de guardar. Se enlazaron las firmas de `db.js` con los tipos mediante JSDoc. `test-support/types/domain.ts` se comprueba dentro de `pnpm typecheck`.
+- Pasaron las 59 pruebas específicas, `pnpm typecheck` y Oxlint.
+- Las seis funciones de validación y normalización se ejecutaron con 79.222 entradas sintéticas en ambas revisiones. En 475.332 comparaciones solo difirieron las 301 llamadas directas a `validateNIE` con un DNI válido. `isValidSpanishId` siguió aceptando esos DNI.
+- En la copia limpia se provocaron siete errores de tipo, dos intercambios de tarifas de luz y gas, dos peajes cruzados, un suministro `DUAL`, un identificador de cliente de texto y un estado de cliente desconocido. La comprobación rechazó los siete. Tras retirar la prueba temporal pasaron Oxfmt, Oxlint, TypeScript y las 348 pruebas de comportamiento, siete más que en 4.1.
+- Se actualizó el [README](../../../README.md). En la rama pasaron también `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (348 de 348) y `git diff --cached --check`. Los 14 archivos de código, pruebas, configuración y README de la copia coincidieron con los objetos del índice de Git. La diferencia de finales de línea de `tsconfig.json` entre la copia de Windows y la rama se comprobó por separado.
+- Se compiló la aplicación de Windows con Tauri, `--no-bundle -- --locked` y un identificador de prueba. En WebView2 sin conexión se comprobaron los campos obligatorios y el rechazo de un DNI erróneo, del segundo CUPS inválido y de una energía vacía sin guardar datos parciales. Se registró un cliente ficticio con un NIE y dos puntos. La ficha y los puntos persistieron tras reabrir la aplicación. Al cambiar de energía en el comparador y las renovaciones solo se ofreció el CUPS correspondiente. Las dos tarifas de luz (2.0TD y 3.0TD) y las seis de gas (RL.1 a RL.6) se mostraron por separado.
+- Se eliminaron la compilación, el perfil aislado y las copias temporales. No se modificaron las consultas SQL, el esquema, el motor de cálculo ni la versión. Los tipos de las consultas describen los resultados esperados y no validan por sí mismos las filas recibidas en ejecución.
+- Commit local `refactor: type clients, supply points, tariffs and validators (step 5.1)`. Esperar autorización para 5.2 antes de migrar el motor de cálculo.
 
 ### Plantilla para la siguiente entrada
 

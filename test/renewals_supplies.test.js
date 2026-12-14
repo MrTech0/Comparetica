@@ -188,6 +188,19 @@ test('a customer without registered points cannot create a manual renewal', asyn
   assert.match(f.get('manual-ren-supply-help').textContent, /Clientes|ficha/i);
 });
 
+test('una comparativa DUAL antigua recupera la energía del punto registrado', async t => {
+  const f = await mount(t);
+  await f.view.openNewRenewalDialogFromHistory({
+    cliente_nombre: 'Veeam',
+    cliente_cups: gasAlmacen,
+    tipo_energia: 'DUAL',
+  });
+  assert.equal(f.get('manual-ren-tipo').value, 'Gas');
+  assert.equal(f.get('manual-ren-cups').value, gasAlmacen);
+  await f.save();
+  assert.deepEqual(f.inserts[0]?.slice(0, 3), [1, 'Gas', gasAlmacen]);
+});
+
 test('history renewal fixes its customer and supply, and reopening manual creation clears the lock', async t => {
   const f = await mount(t);
   let saved = 0,

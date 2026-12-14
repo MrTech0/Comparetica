@@ -13,7 +13,8 @@ import {
 import { generatePDFReport } from '../pdf.js';
 import { showToast } from '../ui.js';
 import { emitAppEvent, APP_EVENTS } from '../events.js';
-import { isValidSpanishCups, normalizeCups } from '../utils/validators.js';
+import { isValidSpanishCups, normalizeCups } from '../utils/validators.ts';
+import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../domain/supplies.ts';
 
 // Datos temporales de la última comparación realizada
 let lastComparisonData = {
@@ -155,15 +156,7 @@ async function selectCalculatorClient(client, preferredSupply = null) {
   try {
     const points = await getPuntosSuministroByCliente(client.id);
     if (calculatorSupplyContext !== context) return false;
-    context.points = points
-      .map(point => ({
-        ...point,
-        cups: normalizeCups(point.cups),
-        tipo_energia: String(point.tipo_energia || '')
-          .trim()
-          .toUpperCase(),
-      }))
-      .filter(point => point.cups && ['LUZ', 'GAS'].includes(point.tipo_energia));
+    context.points = normalizeSupplyPoints(points);
     context.ready = true;
     const types = ['LUZ', 'GAS'].filter(type => context.points.some(point => point.tipo_energia === type));
     if (types.length === 0) {
@@ -500,7 +493,7 @@ function setupCalcFormSubmit() {
       return;
     }
 
-    if (!context?.ready || context.client.nombre_empresa !== clientName || !['LUZ', 'GAS'].includes(energyType)) {
+    if (!context?.ready || context.client.nombre_empresa !== clientName || !isSupplyEnergy(energyType)) {
       showToast('Selecciona un cliente de la lista y uno de sus suministros registrados.', 'warning');
       clientNameInput.focus();
       return;
@@ -514,15 +507,7 @@ function setupCalcFormSubmit() {
       return;
     }
     if (!selectionIsCurrent()) return;
-    if (
-      !registeredPoints.some(
-        point =>
-          normalizeCups(point.cups) === clientCups &&
-          String(point.tipo_energia || '')
-            .trim()
-            .toUpperCase() === energyType,
-      )
-    ) {
+    if (!hasRegisteredSupply(registeredPoints, clientCups, energyType)) {
       showToast(
         'Selecciona un CUPS registrado para este cliente y tipo de suministro. Si su ficha ha cambiado, vuelve a seleccionar el cliente.',
         'warning',

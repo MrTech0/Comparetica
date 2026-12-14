@@ -2,6 +2,10 @@
 import { invoke } from './ipc.js';
 import { COMPARISON_STATUS_GRACE_MS, CONTRACT_STATUSES_LOCKING_COMPARISON } from './comparison_status.js';
 
+/** @import { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from './domain/clients.ts' */
+/** @import { EntradaSuministro, RegistroSuministro } from './domain/supplies.ts' */
+/** @import { TarifaGas, TarifaLuz } from './domain/tariffs.ts' */
+
 let dbInstance = null;
 
 /**
@@ -105,7 +109,7 @@ export async function deleteComercializadora(id) {
 /**
  * Obtiene la lista de tarifas de luz de una comercializadora específica o todas.
  * @param {number|null} [comercializadoraId=null] - ID de la comercializadora a filtrar (opcional).
- * @returns {Promise<Array<Object>>} Lista de tarifas de luz.
+ * @returns {Promise<TarifaLuz[]>} Lista de tarifas de luz.
  */
 export async function getTarifasLuz(comercializadoraId = null) {
   const db = await getDb();
@@ -124,7 +128,7 @@ export async function getTarifasLuz(comercializadoraId = null) {
  * Registra una nueva tarifa de luz con sus 6 periodos correspondientes.
  * @param {number} comercializadoraId - ID de la comercializadora asociada.
  * @param {string} nombre - Nombre descriptivo de la tarifa.
- * @param {string} tipoTarifa - Tipo de tarifa ('2.0TD' o '3.0TD').
+ * @param {TarifaLuz['tipo_tarifa']} tipoTarifa - Tipo de tarifa de luz.
  * @param {number} potenciaP1 - Precio potencia P1 (€/kW/año).
  * @param {number} potenciaP2 - Precio potencia P2 (€/kW/año).
  * @param {number} potenciaP3 - Precio potencia P3 (€/kW/año).
@@ -200,7 +204,7 @@ export async function addTarifaLuz(
  * Actualiza una tarifa de luz existente.
  * @param {number} id - ID de la tarifa a modificar.
  * @param {string} nombre - Nombre descriptivo de la tarifa.
- * @param {string} tipoTarifa - Tipo de tarifa ('2.0TD' o '3.0TD').
+ * @param {TarifaLuz['tipo_tarifa']} tipoTarifa - Tipo de tarifa de luz.
  * @param {number} potenciaP1 - Precio potencia P1 (€/kW/año).
  * @param {number} potenciaP2 - Precio potencia P2 (€/kW/año).
  * @param {number} potenciaP3 - Precio potencia P3 (€/kW/año).
@@ -287,7 +291,7 @@ export async function deleteTarifaLuz(id) {
 /**
  * Obtiene la lista de tarifas de gas de una comercializadora o todas.
  * @param {number|null} [comercializadoraId=null] - ID de la comercializadora a filtrar (opcional).
- * @returns {Promise<Array<Object>>} Lista de tarifas de gas.
+ * @returns {Promise<TarifaGas[]>} Lista de tarifas de gas.
  */
 export async function getTarifasGas(comercializadoraId = null) {
   const db = await getDb();
@@ -306,7 +310,7 @@ export async function getTarifasGas(comercializadoraId = null) {
  * Registra una nueva tarifa de gas (RL.1 a RL.6).
  * @param {number} comercializadoraId - ID de la comercializadora asociada.
  * @param {string} nombre - Nombre de la tarifa.
- * @param {string} tipoTarifa - Peaje de gas ('RL.1' a 'RL.6').
+ * @param {TarifaGas['tipo_tarifa']} tipoTarifa - Peaje de gas.
  * @param {number} terminoFijo - Término fijo mensual (€/mes).
  * @param {number} terminoVariable - Término variable (€/kWh).
  * @param {string} comisionTramosConsumo - Cadena JSON con los tramos de comisión.
@@ -334,7 +338,7 @@ export async function addTarifaGas(
  * Actualiza una tarifa de gas existente.
  * @param {number} id - ID de la tarifa a actualizar.
  * @param {string} nombre - Nombre de la tarifa.
- * @param {string} tipoTarifa - Peaje de gas ('RL.1' a 'RL.6').
+ * @param {TarifaGas['tipo_tarifa']} tipoTarifa - Peaje de gas.
  * @param {number} terminoFijo - Término fijo mensual (€/mes).
  * @param {number} terminoVariable - Término variable (€/kWh).
  * @param {number} comision - Comisión base (€).
@@ -486,7 +490,7 @@ export async function clearAllTables() {
  * Obtiene la lista completa de clientes.
  * @param {Object} [options]
  * @param {boolean} [options.soloActivos=false] Si es true, retorna solo clientes activos.
- * @returns {Promise<Array<Object>>} Lista de clientes.
+ * @returns {Promise<Cliente[]>} Lista de clientes.
  */
 export async function getClientes(options = {}) {
   const db = await getDb();
@@ -516,8 +520,8 @@ export async function getClientes(options = {}) {
  * @param {number} pageSize Tamaño de página (por defecto 25).
  * @param {string} search Término opcional de búsqueda (nombre, CIF o CUPS).
  * @param {number|null} agentId Filtro por agente.
- * @param {string|null} statusFilter Filtro por estado ('activo', 'inactivo', 'bloqueado', o null para todos).
- * @returns {Promise<{clients: Array<Object>, totalCount: number, page: number, pageSize: number, totalPages: number}>}
+ * @param {EstadoCliente|null} statusFilter Filtro por estado o null para todos.
+ * @returns {Promise<PaginaClientes>}
  */
 export async function getClientesPaginated(page = 1, pageSize = 25, search = '', agentId = null, statusFilter = null) {
   const db = await getDb();
@@ -601,6 +605,7 @@ export async function getClientesPaginated(page = 1, pageSize = 25, search = '',
  * Obtiene los primeros N clientes para selectores desplegables sin sobrecargar la memoria del DOM.
  * @param {number} limit Número máximo de clientes a recuperar.
  * @param {boolean} [soloActivos=true] Si es true, solo retorna clientes con estado 'activo'.
+ * @returns {Promise<ClienteResumen[]>}
  */
 export async function getClientesForSelect(limit = 100, soloActivos = true) {
   const db = await getDb();
@@ -628,6 +633,7 @@ export async function getClientesForSelect(limit = 100, soloActivos = true) {
  * @param {string} term Término de búsqueda.
  * @param {number} limit Límite máximo de resultados.
  * @param {boolean} [soloActivos=true] Si es true, solo retorna clientes con estado 'activo'.
+ * @returns {Promise<ClienteResumen[]>}
  */
 export async function searchClientes(term, limit = 50, soloActivos = true) {
   const db = await getDb();
@@ -658,7 +664,7 @@ export async function searchClientes(term, limit = 50, soloActivos = true) {
 /**
  * Actualiza el estado de un cliente (activo, inactivo, bloqueado) y gestiona las fechas LOPD.
  * @param {number} id - ID del cliente.
- * @param {'activo'|'inactivo'|'bloqueado'} nuevoEstado - Nuevo estado.
+ * @param {EstadoCliente} nuevoEstado - Nuevo estado.
  * @param {Object} [opts]
  * @param {string} [opts.bloqueado_en] - Timestamp de bloqueo ISO.
  * @param {string} [opts.bloqueado_hasta] - Fecha fin de retención YYYY-MM-DD.
@@ -1031,7 +1037,7 @@ export async function updateComparativaContrato(id, estadoContrato, motivoRechaz
 /**
  * Obtiene todos los puntos de suministro registrados para un cliente específico.
  * @param {number} clienteId - ID del cliente.
- * @returns {Promise<Array<Object>>} Listado de puntos de suministro.
+ * @returns {Promise<RegistroSuministro[]>} Listado de puntos de suministro.
  */
 export async function getPuntosSuministroByCliente(clienteId) {
   const db = await getDb();
@@ -1041,7 +1047,7 @@ export async function getPuntosSuministroByCliente(clienteId) {
 /**
  * Registra o sincroniza la lista completa de puntos de suministro para un cliente.
  * @param {number} clienteId - ID del cliente.
- * @param {Array<Object>} puntosArray - Lista de objetos { cups, direccionAlias, tipoEnergia, notas }.
+ * @param {EntradaSuministro[]} puntosArray - Puntos validados en la ficha del cliente.
  */
 export async function syncPuntosSuministroCliente(clienteId, puntosArray) {
   const db = await getDb();

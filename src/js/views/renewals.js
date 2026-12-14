@@ -11,7 +11,8 @@ import {
 } from '../db.js';
 import { showToast, showConfirm } from '../ui.js';
 import { prefillCalculatorForRenewal } from './calculator_view.js';
-import { normalizeCups, isValidSpanishCups } from '../utils/validators.js';
+import { normalizeCups, isValidSpanishCups } from '../utils/validators.ts';
+import { hasRegisteredSupply, normalizeSupplyPoints, renewalEnergy } from '../domain/supplies.ts';
 
 let currentViewMode = 'list'; // 'list' | 'calendar'
 let currentCalendarDate = new Date();
@@ -658,13 +659,6 @@ function setupRenewalEventListeners() {
 let historyRenewalCallbacks = null;
 let renewalSupplyContext = null;
 
-function renewalEnergy(value) {
-  const energy = String(value || '')
-    .trim()
-    .toUpperCase();
-  return energy === 'GAS' ? 'Gas' : energy === 'LUZ' ? 'Luz' : null;
-}
-
 function setRenewalSelectDisabled(select, disabled) {
   if (!select) return;
   select.disabled = disabled;
@@ -782,9 +776,7 @@ async function selectRenewalClient(client, fixedSupply = null) {
   try {
     const points = await getPuntosSuministroByCliente(client.id);
     if (renewalSupplyContext !== context) return;
-    context.points = (Array.isArray(points) ? points : [])
-      .map(point => ({ ...point, cups: normalizeCups(point.cups) }))
-      .filter(point => point.cups && renewalEnergy(point.tipo_energia));
+    context.points = normalizeSupplyPoints(Array.isArray(points) ? points : []);
     context.ready = true;
     const energies = ['Luz', 'Gas'].filter(energy =>
       context.points.some(point => renewalEnergy(point.tipo_energia) === energy),
@@ -1269,9 +1261,7 @@ async function saveManualRenewal() {
     const registeredPoints = await getPuntosSuministroByCliente(cliente_id);
     if (renewalSupplyContext !== context) return;
     if (
-      !registeredPoints.some(
-        point => normalizeCups(point.cups) === cups && renewalEnergy(point.tipo_energia) === tipo_energia,
-      ) ||
+      !hasRegisteredSupply(registeredPoints, cups, tipo_energia) ||
       (context.locked && (cups !== context.fixedCups || tipo_energia !== context.fixedEnergy))
     ) {
       showToast(

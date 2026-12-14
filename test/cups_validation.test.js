@@ -1,8 +1,21 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidSpanishCups, normalizeCups, isValidSpanishId } from '../src/js/utils/validators.js';
+import {
+  getClientSupplyError,
+  hasRegisteredSupply,
+  normalizeSupplyPoints,
+  renewalEnergy,
+} from '../src/js/domain/supplies.ts';
+import {
+  isValidSpanishCups,
+  normalizeCups,
+  isValidSpanishId,
+  validateDNI,
+  validateNIE,
+  validateCIF,
+} from '../src/js/utils/validators.ts';
 
-describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', () => {
+describe('Validación y Normalización de CUPS (src/js/utils/validators.ts)', () => {
   describe('normalizeCups()', () => {
     test('elimina espacios en blanco internos y extremos', () => {
       assert.strictEqual(normalizeCups('  ES0021 0000 1234 5678 AB  '), 'ES0021000012345678AB');
@@ -96,42 +109,78 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
     });
   });
 
-  describe('Reglas de Negocio: Suministros y Comparador', () => {
-    test('validación de alta de cliente: exige al menos un CUPS válido', () => {
-      const validateClientCupsData = puntos => {
-        if (!puntos || puntos.length === 0) {
-          return { valid: false, error: 'Debes indicar al menos un código CUPS' };
-        }
-        for (const p of puntos) {
-          const norm = normalizeCups(p.cups);
-          if (!isValidSpanishCups(norm)) {
-            return { valid: false, error: `CUPS "${p.cups}" inválido` };
-          }
-        }
-        return { valid: true, error: null };
-      };
-
-      // Sin puntos
-      assert.strictEqual(validateClientCupsData([]).valid, false);
-      // Con CUPS mal formado
-      assert.strictEqual(validateClientCupsData([{ cups: 'ES123', tipoEnergia: 'LUZ' }]).valid, false);
-      // Con CUPS válido de Luz
-      assert.strictEqual(validateClientCupsData([{ cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' }]).valid, true);
-      // Multipunto válido mixto (Luz + Gas)
-      assert.strictEqual(
-        validateClientCupsData([
-          { cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' },
-          { cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' },
-        ]).valid,
-        true,
-      );
+  describe('Validadores de documentos', () => {
+    test('el validador específico de NIE no acepta un DNI válido', () => {
+      assert.equal(validateDNI('12345678Z'), true);
+      assert.equal(validateNIE('12345678Z'), false);
+      assert.equal(isValidSpanishId('12345678Z'), true);
     });
 
-    test('un punto de suministro físico solo puede pertenecer a LUZ o GAS (no DUAL en un solo CUPS)', () => {
-      const allowedEnergyTypes = ['LUZ', 'GAS'];
-      assert.strictEqual(allowedEnergyTypes.includes('LUZ'), true);
-      assert.strictEqual(allowedEnergyTypes.includes('GAS'), true);
-      assert.strictEqual(allowedEnergyTypes.includes('DUAL'), false);
+    test('los tres prefijos de NIE y los controles numéricos y alfabéticos de CIF conservan su resultado', () => {
+      for (const id of ['X1234567L', 'Y1234567X', 'Z1234567R']) {
+        assert.equal(validateNIE(id), true);
+        assert.equal(validateNIE(id.slice(0, -1) + 'A'), false);
+      }
+      assert.equal(validateCIF('B12345674'), true);
+      assert.equal(validateCIF('B1234567D'), false);
+      assert.equal(validateCIF('Q0000000J'), true);
+      assert.equal(validateCIF('Q00000000'), false);
+    });
+
+    test('la validación general normaliza minúsculas, guiones y espacios', () => {
+      for (const id of [' 12 345 678-z ', ' x-1234567-l ', 'b-12345674']) {
+        assert.equal(isValidSpanishId(id), true);
+      }
+    });
+
+    test('los validadores rechazan entradas vacías, incompletas o de otro tipo', () => {
+      for (const validate of [validateDNI, validateNIE, validateCIF, isValidSpanishId, isValidSpanishCups]) {
+        for (const input of ['', '   ', null, undefined, 123, false, {}, [], 'XYZ', '12345678']) {
+          assert.equal(validate(input), false);
+        }
+      }
+    });
+  });
+
+  describe('Reglas de Negocio: Suministros y Comparador', () => {
+    const luz = { cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' };
+    const gas = { cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' };
+
+    test('el alta requiere al menos un punto y valida todos los CUPS', () => {
+      assert.match(getClientSupplyError([]), /al menos un código CUPS/);
+      assert.match(getClientSupplyError([luz, { ...gas, cups: 'ES123' }]), /ES123/);
+      assert.equal(getClientSupplyError([luz]), null);
+      assert.equal(getClientSupplyError([luz, gas]), null);
+    });
+
+    test('cada punto nuevo debe indicar LUZ o GAS', () => {
+      for (const tipoEnergia of ['DUAL', '', null, undefined, 'OTRO']) {
+        assert.match(getClientSupplyError([{ ...luz, tipoEnergia }]), /luz o gas/i);
+      }
+    });
+
+    test('los puntos registrados se normalizan sin modificar las filas originales', () => {
+      const row = Object.freeze({ cups: ' es0021 000000000000ab ', tipo_energia: ' Luz ', direccion_alias: 'Local' });
+      const points = normalizeSupplyPoints([
+        row,
+        { cups: gas.cups, tipo_energia: 'gas' },
+        { cups: '   ', tipo_energia: 'LUZ' },
+        { cups: luz.cups, tipo_energia: 'DUAL' },
+        { cups: gas.cups, tipo_energia: null },
+      ]);
+      assert.deepEqual(points, [
+        { ...row, cups: luz.cups, tipo_energia: 'LUZ' },
+        { cups: gas.cups, tipo_energia: 'GAS' },
+      ]);
+    });
+
+    test('la comprobación del registro exige la misma energía y el mismo CUPS', () => {
+      const points = [{ cups: gas.cups.toLowerCase(), tipo_energia: ' Gas ' }];
+      assert.equal(hasRegisteredSupply(points, gas.cups, 'GAS'), true);
+      assert.equal(hasRegisteredSupply(points, gas.cups, 'Luz'), false);
+      assert.equal(hasRegisteredSupply(points, luz.cups, 'Gas'), false);
+      assert.equal(hasRegisteredSupply([{ cups: gas.cups, tipo_energia: 'DUAL' }], gas.cups, 'DUAL'), false);
+      assert.equal(hasRegisteredSupply([{ cups: '', tipo_energia: 'LUZ' }], '', 'LUZ'), false);
     });
 
     test('el selector del comparador en index.html solo contiene LUZ y GAS, excluyendo DUAL', async () => {
@@ -158,20 +207,12 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.js)', ()
       assert.strictEqual(selectHtml.toLowerCase().includes('dual'), false, 'No debe contener la opción Dual');
     });
 
-    test('las renovaciones desde historial y manual normalizan y asignan tipo_energia a Luz o Gas', () => {
-      const mapRenewalEnergy = raw => {
-        const norm = (raw || '').toUpperCase();
-        if (norm.includes('GAS')) return 'Gas';
-        return 'Luz'; // Cubre LUZ, DUAL legacy o vacío
-      };
-
-      assert.strictEqual(mapRenewalEnergy('LUZ'), 'Luz');
-      assert.strictEqual(mapRenewalEnergy('Luz'), 'Luz');
-      assert.strictEqual(mapRenewalEnergy('GAS'), 'Gas');
-      assert.strictEqual(mapRenewalEnergy('Gas'), 'Gas');
-      assert.strictEqual(mapRenewalEnergy('DUAL'), 'Luz');
-      assert.strictEqual(mapRenewalEnergy(''), 'Luz');
-      assert.strictEqual(mapRenewalEnergy(null), 'Luz');
+    test('las renovaciones distinguen ambas energías y dejan sin asignar un tipo desconocido', () => {
+      assert.equal(renewalEnergy('LUZ'), 'Luz');
+      assert.equal(renewalEnergy(' Luz '), 'Luz');
+      assert.equal(renewalEnergy('GAS'), 'Gas');
+      assert.equal(renewalEnergy('gas'), 'Gas');
+      for (const value of ['DUAL', 'GASOLINA', '', null]) assert.equal(renewalEnergy(value), null);
     });
   });
 });

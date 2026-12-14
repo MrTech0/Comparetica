@@ -84,7 +84,11 @@ Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el código JavaScrip
 
 Ejecuta `pnpm typecheck` desde la raíz. El comando usa TypeScript sin emitir archivos y devuelve un error si encuentra tipos incompatibles. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
 
-La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. Los archivos TypeScript se comprueban en modo estricto. Para incorporar un módulo JavaScript al análisis antes de migrarlo, añade `// @ts-check` al principio y describe sus tipos con JSDoc, como en [validators.js](src/js/utils/validators.js). Los demás módulos JavaScript siguen disponibles para las importaciones. El análisis excluye los scripts de Node.js, las pruebas y la copia distribuida de jsPDF.
+La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. Los archivos TypeScript se comprueban en modo estricto. Los módulos JavaScript pueden activar la comprobación con `// @ts-check` y describir sus tipos con JSDoc. Mantén la extensión del archivo al importar un módulo para que tanto Node.js como Vite lo localicen.
+
+[Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/domain.ts) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
+
+Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
 [CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
 
@@ -157,7 +161,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── calculator.js              # Cálculos de facturación de luz y gas
 │       ├── pdf.js                     # Generación y vista previa de PDF con jsPDF
 │       ├── csv_importer.js            # Importación CSV de clientes y renovaciones
-│       ├── utils/validators.js        # Validación de DNI, CIF, NIE y CUPS
+│       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas
+│       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.js         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.js              # Validación SVG y conversión única a PNG al adjuntar el logo
 │       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
@@ -186,7 +191,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── dropped_files.rs           # Lectura de CSV/TXT y logos limitada a archivos arrastrados
 │       └── db.rs                      # SQLite en memoria, cifrado, bóveda y restauración
 │
-├── test/                              # Pruebas de JavaScript con node --test
+├── test-support/types/                # Pruebas de tipos con pnpm typecheck
+├── test/                              # Pruebas de comportamiento con node --test
 │   ├── auth_alert_html.test.js        # Texto seguro en avisos de autenticación
 │   ├── calculator.test.js             # Facturación y formato de precios
 │   ├── client_lifecycle.test.js       # Estados y ciclo de vida de clientes

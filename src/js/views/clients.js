@@ -12,7 +12,8 @@ import {
 import { generateLopdCertificatePdf } from '../pdf.js';
 import { initCustomSelects } from '../components/custom_select.js';
 import { showToast, showConfirm } from '../ui.js';
-import { isValidSpanishCups, normalizeCups, isValidSpanishId } from '../utils/validators.js';
+import { normalizeCups, isValidSpanishId } from '../utils/validators.ts';
+import { getClientSupplyError } from '../domain/supplies.ts';
 
 let currentClientPage = 1;
 const CLIENT_PAGE_SIZE = 25;
@@ -118,7 +119,7 @@ function getCupsRowsData() {
     const rawCups = r.querySelector('.client-cups-input')?.value || '';
     const cups = normalizeCups(rawCups);
     const alias = r.querySelector('.client-cups-alias')?.value?.trim() || 'Principal';
-    const energy = r.querySelector('.client-cups-type')?.value || 'LUZ';
+    const energy = r.querySelector('.client-cups-type')?.value || '';
 
     if (cups !== '') {
       result.push({ cups, direccionAlias: alias, tipoEnergia: energy });
@@ -276,19 +277,10 @@ function setupFormSubmit() {
       return;
     }
 
-    if (puntosData.length === 0) {
-      showToast('Error: Debes indicar al menos un código CUPS obligatorio para el cliente.', 'error');
+    const supplyError = getClientSupplyError(puntosData);
+    if (supplyError) {
+      showToast(supplyError, 'error');
       return;
-    }
-
-    for (const punto of puntosData) {
-      if (!isValidSpanishCups(punto.cups)) {
-        showToast(
-          `Error: El código CUPS "${punto.cups}" no es válido. Debe comenzar por ES y contener 20 o 22 caracteres.`,
-          'error',
-        );
-        return;
-      }
     }
 
     try {

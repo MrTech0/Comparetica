@@ -1,5 +1,3 @@
-// @ts-check
-
 /**
  * Módulo de validación y normalización de identificadores y suministros en España.
  * Comparetica - Utilidades de validación
@@ -8,26 +6,21 @@
 /**
  * Normaliza un código CUPS: elimina espacios en blanco intermedios y extremos,
  * y lo convierte a mayúsculas.
- * @param {string|any} cups Código CUPS en bruto.
- * @returns {string} CUPS normalizado en mayúsculas sin espacios.
  */
-export function normalizeCups(cups) {
+export function normalizeCups(cups: unknown): string {
   if (cups === null || cups === undefined) return '';
   return String(cups).replace(/\s+/g, '').toUpperCase();
 }
 
 /**
- * Valida si un código CUPS cumple la normativa oficial española:
+ * Comprueba el formato de un CUPS sin consultar el registro ni recalcular las letras de control:
  * - Prefijo de país 'ES'.
  * - 16 dígitos numéricos (distribuidora + número de suministro).
  * - 2 letras de control (A-Z).
  * - Opcionalmente 2 caracteres alfanuméricos de puntos de medida/frontera (0-9, A-Z).
  * Longitud total permitida: exactamente 20 o 22 caracteres.
- *
- * @param {string|any} cups Código CUPS a validar.
- * @returns {boolean} True si el CUPS es válido según formato oficial español.
  */
-export function isValidSpanishCups(cups) {
+export function isValidSpanishCups(cups: unknown): boolean {
   if (typeof cups !== 'string') return false;
   const cleanCups = cups.trim().toUpperCase();
   if (cleanCups.length !== 20 && cleanCups.length !== 22) return false;
@@ -38,10 +31,8 @@ export function isValidSpanishCups(cups) {
 
 /**
  * Valida un DNI español con su dígito de control correspondiente.
- * @param {string} dni Cadena con el DNI.
- * @returns {boolean}
  */
-export function validateDNI(dni) {
+export function validateDNI(dni: unknown): boolean {
   if (typeof dni !== 'string') return false;
   const match = dni.match(/^(\d{8})([A-Z])$/);
   if (!match) return false;
@@ -53,21 +44,17 @@ export function validateDNI(dni) {
 
 /**
  * Valida un NIE de residente extranjero en España.
- * @param {string} nie Cadena con el NIE.
- * @returns {boolean}
  */
-export function validateNIE(nie) {
-  if (typeof nie !== 'string') return false;
+export function validateNIE(nie: unknown): boolean {
+  if (typeof nie !== 'string' || !/^[XYZ]/.test(nie)) return false;
   const cleanNie = nie.replace(/^X/, '0').replace(/^Y/, '1').replace(/^Z/, '2');
   return validateDNI(cleanNie);
 }
 
 /**
  * Valida un CIF de persona jurídica u organización en España.
- * @param {string} cif Cadena con el CIF.
- * @returns {boolean}
  */
-export function validateCIF(cif) {
+export function validateCIF(cif: unknown): boolean {
   if (typeof cif !== 'string') return false;
   const match = cif.match(/^([ABCDEFGHJNPQRSUVW])(\d{7})([0-9A-J])$/);
   if (!match) return false;
@@ -106,10 +93,8 @@ export function validateCIF(cif) {
 
 /**
  * Valida un documento de identidad español (DNI, NIE o CIF).
- * @param {string|any} id Identificador fiscal.
- * @returns {boolean}
  */
-export function isValidSpanishId(id) {
+export function isValidSpanishId(id: unknown): boolean {
   if (typeof id !== 'string' || !id) return false;
   const cleanId = id.toUpperCase().replace(/[\s-]/g, '');
   if (/^[XYZ]/.test(cleanId)) return validateNIE(cleanId);

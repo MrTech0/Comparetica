@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { loadViewScript } from '../test-support/view_script.js';
 import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.js';
-import { isValidSpanishCups, normalizeCups } from '../src/js/utils/validators.js';
+import { isValidSpanishCups, normalizeCups } from '../src/js/utils/validators.ts';
+import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../src/js/domain/supplies.ts';
 
 const customers = [
   { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo' },
@@ -184,6 +185,9 @@ function mount(overrides = {}) {
     formatPriceDecimals,
     normalizeCups,
     isValidSpanishCups,
+    hasRegisteredSupply,
+    isSupplyEnergy,
+    normalizeSupplyPoints,
     showToast: (message, type) => toasts.push({ message, type }),
     emitAppEvent() {},
     APP_EVENTS: {},
