@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 3.1 · Vite integrado con Tauri y verificado en desarrollo y compilación |
+| Último paso completado | 3.2 · Interfaz compilada verificada en Windows con WebView2 |
 | Paso en curso | Ninguno |
-| Siguiente paso | 3.2 · Verificar la interfaz y los recursos en la aplicación compilada |
-| Autorización | Pendiente. Preguntar antes de empezar 3.2 |
-| Cambios de aplicación pendientes de verificar | Las pruebas funcionales de la interfaz compilada corresponden al paso 3.2 |
+| Siguiente paso | 4.1 · Configurar la convivencia de JavaScript y TypeScript |
+| Autorización | Pendiente. Preguntar antes de empezar 4.1 |
+| Cambios de aplicación pendientes de verificar | Ninguno. Queda registrada una incidencia previa en el panel de precios cuando falla la conexión |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -58,7 +58,7 @@
 ### 3 · Compilación del frontend
 
 - [x] **3.1** Integrar Vite en `package.json` y `src-tauri/tauri.conf.json`. Separar la compilación web de `scripts/build.js`, que ya invoca Tauri. Verificar el arranque en desarrollo y la compilación de escritorio sin recursión.
-- [ ] **3.2** Verificar en la aplicación compilada las rutas de imágenes, los estilos, la navegación sin red, los precios cuando haya conexión y la creación de PDF sin conexión.
+- [x] **3.2** Verificar en la aplicación compilada las rutas de imágenes, los estilos, la navegación sin red, los precios cuando haya conexión y la creación de PDF sin conexión.
 
 ### 4 · TypeScript gradual
 
@@ -240,6 +240,19 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - El [README](../../../README.md) distingue entre servidor web, desarrollo de escritorio, compilación web y empaquetado. Se conserva `pnpm build` para `scripts/build.js`. Las entradas de [Tauri](https://v2.tauri.app/start/frontend/vite/) solo llaman a `pnpm dev` y `pnpm build:frontend`. La prueba de compilación de `pnpm test` también se ejecutará en CI.
 - Se conservó una copia local en `src-tauri/target/release/comparetica.exe`, excluida de Git. SHA-256 `D66B79D9936382DA16F54E0148F3429DB19806688E5C2F231DFF0BE96BF5572A`. Si falta o cambia la revisión, volver a generar el ejecutable antes de probarlo.
 - Commit local `build: integrate Vite with Tauri development and desktop builds (step 3.1)`. Esperar autorización para 3.2 antes de probar imágenes, estilos, navegación, precios y PDF en la aplicación compilada. No se ha enviado este paso a GitHub.
+
+### 2026-12-14 · Paso 3.2 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `69f6641`. Se verificó la huella SHA-256 del ejecutable conservado en 3.1.
+- Se creó una copia de `69f6641` con las dependencias del lockfile sin red. Tauri compiló en modo `release` con `--no-bundle -- --locked` y solo dos ajustes de prueba, un identificador nuevo y la ventana oculta. Coincidieron por ruta y SHA-256 los cuatro archivos de `dist` con los del paso 3.1.
+- Windows y WebView2, con perfil de prueba y carpeta de copias independientes. Se prepararon en la base cifrada un agente y una comparativa ficticios. Se bloquearon las solicitudes web externas y se recargó la interfaz sin caché. Los dos logotipos SVG se decodificaron y las peticiones locales de CSS, JavaScript y jsPDF 4.2.1 devolvieron 200.
+- Con las fuentes externas y REE bloqueadas, se pudo iniciar sesión, visitar las nueve secciones, abrir y cancelar una renovación y cambiar el tema y el color. Se comprobó el cambio en los estilos aplicados y el aviso tras los dos intentos de consulta a REE. Sin excepciones de JavaScript.
+- Desde Historial se creó y se cerró la vista previa sin peticiones externas. Se comprobó el PDF real de la vista previa con `pdfinfo` y se revisó la página A4 renderizada con `pdftoppm`. Los importes de prueba fueron 720 € actuales, 600 € propuestos y 120 € de ahorro anual. No se usó el diálogo nativo de guardado.
+- Al permitir solo la API de REE y pulsar Actualizar, la respuesta real del 14 de diciembre devolvió HTTP 200. Coincidieron los 24 precios horarios y las dos medias calculadas a partir de 24 valores PVPC y 96 mayoristas. Al simular el fallo de la primera petición, la respuesta real del día 13 dio el mismo resultado de verificación y se indicó la fecha anterior.
+- Hallazgo previo a Vite en `src/js/views/home.js`. Si fallan las dos consultas, aparece el aviso y se oculta la rejilla, pero la fecha y las medias se quedan en «Cargando…» al arrancar o conservan los últimos valores y la hora de sincronización al reintentar. Se reprodujeron ambos casos. Se propone corregirlo por separado con autorización del usuario.
+- En una copia temporal se sustituyó el SVG por un recurso externo y se retiró cada hoja de estilos por separado. La prueba original dejaba pasar los tres casos. Se amplió [la prueba de compilación](../../../test/frontend_build.test.js) para verificar los scripts, los estilos y ambos logotipos en una sola compilación. Se corrigió la lectura de las comillas simples que Vite conserva dentro del SVG incrustado. Las tres alteraciones fallaron por el motivo esperado y la compilación original pasó las seis comprobaciones.
+- Pasaron `pnpm format:check`, `pnpm lint`, `pnpm test` (336 pruebas) y `git diff --check`. Las pruebas de recursos se ejecutan en CI sin consultar servicios externos. La verificación con WebView2 y la API real se hizo localmente. Se retiraron el perfil, la compilación de prueba y sus datos. El ejecutable de 3.1 conserva su SHA-256. No hubo cambios en el código de la aplicación ni en su versión.
+- Commit local `test: verify packaged Windows functionality with Vite (step 3.2)`. Esperar autorización para 4.1. La incidencia del panel de precios se puede adelantar como mejora independiente si el usuario lo prefiere.
 
 ### Plantilla para la siguiente entrada
 

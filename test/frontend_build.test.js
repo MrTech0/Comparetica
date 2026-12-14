@@ -27,21 +27,50 @@ test('la compilación previa de Tauri solo invoca Vite y entrega los archivos a 
   assert.equal(resolve('src-tauri', tauri.frontendDist), resolve('dist'));
 });
 
-test('Vite empaqueta la entrada y conserva la biblioteca local de PDF', async t => {
+test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async t => {
   const outDir = mkdtempSync(join(tmpdir(), 'comparetica-frontend-'));
   t.after(() => rmSync(outDir, { recursive: true, force: true }));
   const logger = createLogger('warn');
   await build({ customLogger: logger, build: { outDir } });
   assert.equal(logger.hasWarned, false, 'La compilación del frontend emitió advertencias');
   const html = read(join(outDir, 'index.html'));
-  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(match => match[1]);
-  assert.ok(scripts.length >= 2);
-  assert.doesNotMatch(html, /\bjs\/app\.js\b|\/@vite\/client/);
-  for (const src of scripts) {
-    assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i);
-    assert.ok(readFileSync(join(outDir, src)).length > 0);
+
+  function readAsset(src) {
+    assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i, `El recurso debe estar disponible sin red: ${src}`);
+    const url = new URL(src, 'http://tauri.localhost/');
+    const bytes = readFileSync(join(outDir, url.pathname));
+    assert.ok(bytes.length > 0, `Recurso vacío: ${src}`);
+    return bytes;
   }
-  const pdf = scripts.find(src => src.endsWith('/jspdf.umd.min.js'));
-  assert.ok(pdf);
-  assert.ok(readFileSync(join(outDir, pdf)).equals(readFileSync('src/assets/lib/jspdf.umd.min.js')));
+
+  await t.test('los scripts y la biblioteca de PDF se cargan desde el paquete', () => {
+    const scripts = [...html.matchAll(/<script\b[^>]*\ssrc=["']([^"']+)["']/gi)].map(match => match[1]);
+    assert.ok(scripts.length >= 2);
+    assert.doesNotMatch(html, /\bjs\/app\.js\b|\/@vite\/client/);
+    const files = new Map(scripts.map(src => [src, readAsset(src)]));
+    const pdf = scripts.find(src => src.endsWith('/jspdf.umd.min.js'));
+    assert.ok(pdf);
+    assert.ok(files.get(pdf).equals(readFileSync('src/assets/lib/jspdf.umd.min.js')));
+  });
+
+  await t.test('se incluyen los estilos del tema y de los diálogos', () => {
+    const links = html.matchAll(/<link\b(?=[^>]*\srel=["']stylesheet["'])[^>]*\shref=["']([^"']+)["']/gi);
+    const css = Array.from(links, ([, href]) => readAsset(href).toString('utf8')).join('\n');
+    assert.match(css, /--color-primary\s*:/, 'Faltan los colores del tema');
+    assert.match(css, /\.m3-dialog-overlay\b/, 'Faltan los estilos de los diálogos');
+  });
+
+  await t.test('los logotipos del acceso y del menú están disponibles sin red', async () => {
+    // El SVG incrustado por Vite puede contener comillas simples dentro de src.
+    const logos = (html.match(/<img\b[^>]*>/gi) ?? []).filter(tag => /\salt=["'][^"']*logo/i.test(tag));
+    assert.ok(logos.length >= 2, 'Falta el logotipo del acceso o del menú');
+    for (const tag of logos) {
+      const src = tag.match(/\ssrc=(["'])(.*?)\1/i)?.[2];
+      assert.ok(src, 'El logotipo necesita una ruta o una imagen incrustada');
+      const svg = src.startsWith('data:image/svg+xml')
+        ? await (await fetch(src)).text()
+        : readAsset(src).toString('utf8');
+      assert.match(svg, /<svg\b/i);
+    }
+  });
 });
