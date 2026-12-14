@@ -4,7 +4,7 @@ import { loadAgentsTable } from './agents.js';
 import { saveCompanyConfig, saveCompanyLogo, addAgente, reassignAgenteClientes } from '../db.js';
 import { createLogoSelection } from '../utils/logo.js';
 import { showToast } from '../ui.js';
-import { invoke } from '../ipc.js';
+import { invoke } from '../ipc.ts';
 
 export async function initWizard() {
   const wizardOverlay = document.getElementById('dialog-welcome-wizard');

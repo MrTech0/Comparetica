@@ -1,6 +1,6 @@
 /* src/js/views/backup.js */
 
-import { invoke } from '../ipc.js';
+import { invoke } from '../ipc.ts';
 import { showToast, showConfirm, showBackupPasswordPrompt } from '../ui.js';
 
 // Cargar la configuración de copias de seguridad actual

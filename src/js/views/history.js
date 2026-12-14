@@ -10,7 +10,7 @@ import { generatePDFReport } from '../pdf.js';
 import { loadClientsTable } from './clients.js';
 import { openNewRenewalDialogFromHistory } from './renewals.js';
 import { relaunchComparisonForScoring } from './calculator_view.js';
-import { invoke } from '../ipc.js';
+import { invoke } from '../ipc.ts';
 import { showToast, showConfirm } from '../ui.js';
 import { onAppEvent, APP_EVENTS } from '../events.js';
 import { getComparisonStatusLock, canManageCommissionCollection } from '../comparison_status.ts';

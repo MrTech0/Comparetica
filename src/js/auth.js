@@ -1,6 +1,6 @@
 // src/js/auth.js
 import { checkDbStatus, setupMasterPassword, loginDb, logoutDb, recoverDbAccess } from './db.js';
-import { invoke } from './ipc.js';
+import { invoke } from './ipc.ts';
 import { showToast, showConfirm, showBackupPasswordPrompt } from './ui.js';
 
 let authOverlayEl = null;

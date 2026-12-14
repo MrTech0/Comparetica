@@ -88,6 +88,10 @@ La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. L
 
 [Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
 
+El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.js` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
+
+Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en JavaScript y TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
+
 El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.js test/calculator_supplies.test.js`.
 
 El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un rechazo durante cinco segundos desde el último cambio guardado. Un contrato en trámite, firmado o rechazado por scoring bloquea la decisión de inmediato. Solo se puede tramitar una comparativa aceptada. Una firma bloquea el contrato. Si se cancela la renovación que acaba de abrirse, vuelve a «En trámite» siempre que la comisión siga pendiente. El cobro solo se puede registrar una vez y exige un contrato firmado y activado.
@@ -161,7 +165,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── app.js                     # Inicio de la aplicación y navegación entre vistas
 │       ├── auth.js                    # Acceso con contraseña maestra y recuperación
 │       ├── db.js                      # Acceso a datos mediante comandos nativos
-│       ├── ipc.js                     # Puente de llamadas y eventos de Tauri
+│       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
+│       ├── tauri_commands.ts          # Tipos generados desde Rust
 │       ├── events.js                  # Eventos internos de la interfaz
 │       ├── ui.js                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
@@ -170,7 +175,7 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── csv_importer.js            # Importación CSV de clientes y renovaciones
 │       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
-│       ├── utils/file_drop.js         # Arrastre de archivos en navegador y Tauri
+│       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.js              # Validación SVG y conversión única a PNG al adjuntar el logo
 │       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
 │       ├── components/date_range_picker.js

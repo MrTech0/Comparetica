@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { parseSync, Visitor } from 'vite';
+import { readCommands, renderContract } from '../scripts/tauri-contract.js';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { format } from 'oxfmt';
@@ -35,20 +37,69 @@ test('las versiones de la aplicación coinciden en los tres manifiestos', () => 
   assert.equal(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)[1], version);
 });
 
-test('los comandos invocados desde las vistas están registrados en Tauri', () => {
-  const registered = read('src-tauri/src/lib.rs')
-    .match(/generate_handler!\[([\s\S]*?)\]/)[1]
-    .split(',')
-    .map(name => name.trim())
-    .filter(Boolean);
+test('el contrato TypeScript coincide con las firmas y estructuras de Rust', async () => {
+  assert.equal(
+    read('src/js/tauri_commands.ts'),
+    await renderContract(),
+    'Regenera los tipos con node scripts/tauri-contract.js',
+  );
+});
+
+// Durante la migración los consumidores JavaScript aún no se comprueban con tsc.
+// Leer el árbol sintáctico distingue llamadas reales de comentarios o cadenas.
+function checkCalls(file, source, commands) {
+  const { program, errors } = parseSync(file, source);
+  assert.deepEqual(errors, [], file);
+  const names = [];
+  new Visitor({
+    CallExpression(call) {
+      if (call.callee.type !== 'Identifier' || call.callee.name !== 'invoke') return;
+      const line = source.slice(0, call.start).split('\n').length;
+      names.push(checkCall(call, commands, file + ':' + line));
+    },
+  }).visit(program);
+  return names;
+}
+
+function checkCall(call, commands, location) {
+  const [command, args] = call.arguments;
+  const name = command?.value;
+  const signature = commands.get(name);
+  assert.ok(signature, 'Comando no registrado o dinámico en ' + location);
+  assert.ok(call.arguments.length <= 2 && (!args || args.type === 'ObjectExpression'), location);
+  const keys = new Set();
+  for (const prop of args?.properties ?? []) {
+    assert.ok(prop.type === 'Property' && !prop.computed, 'Argumentos dinámicos en ' + location);
+    const key = prop.key.name ?? prop.key.value;
+    assert.ok(
+      signature.args.some(field => field.key === key),
+      'Argumento desconocido ' + key + ' en ' + location,
+    );
+    keys.add(key);
+  }
+  for (const field of signature.args) {
+    assert.ok(field.optional || keys.has(field.key), 'Falta ' + field.key + ' en ' + location);
+  }
+  return name;
+}
+
+test('los comandos invocados y sus argumentos coinciden con el registro de Tauri', () => {
+  const commands = new Map(readCommands(read('src-tauri/src/lib.rs')).map(cmd => [cmd.name, cmd]));
   const invoked = new Set();
   for (const file of readdirSync('src/js', { recursive: true })) {
     if (!/\.[jt]s$/.test(file)) continue;
-    for (const [, name] of read(join('src/js', file)).matchAll(/\binvoke\(['"]([a-z_]+)['"]/g)) {
-      invoked.add(name);
-    }
+    for (const name of checkCalls(file, read(join('src/js', file)), commands)) invoked.add(name);
   }
-  assert.deepEqual(invoked, new Set(registered));
+  assert.deepEqual(invoked, new Set(commands.keys()));
+});
+
+test('la comprobación detecta argumentos incorrectos incluso si el comando ya se utiliza bien', () => {
+  const commands = new Map(readCommands(read('src-tauri/src/lib.rs')).map(cmd => [cmd.name, cmd]));
+  const check = source => checkCalls('ejemplo.js', source, commands);
+  assert.doesNotThrow(() => check("invoke('db_select', { query }); invoke('import_backup');"));
+  assert.throws(() => check("invoke('db_login', { password }); invoke('db_login');"), /Falta password/);
+  assert.throws(() => check("invoke('save_pdf', { filename, base64_data });"), /Argumento desconocido base64_data/);
+  assert.throws(() => check("invoke('db_select', { query, state });"), /Argumento desconocido state/);
 });
 
 test('el comparador permite relanzar el cálculo y no necesita scripts en línea', () => {

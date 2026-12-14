@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 5.3 · Estados de comparativas, contratos y cobros tipados y verificados |
+| Último paso completado | 6.1 · Puente y eventos de Tauri tipados y contrastados con Rust |
 | Paso en curso | Ninguno |
-| Siguiente paso | 6.1 · Tipar y verificar los comandos y eventos de Tauri |
-| Autorización | Pendiente. Preguntar antes de empezar 6.1 |
+| Siguiente paso | 6.2 · Separar el acceso a datos por entidad y extraer las consultas SQL de las vistas |
+| Autorización | Pendiente. Preguntar antes de empezar 6.2 |
 | Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -73,7 +73,7 @@
 
 ### 6 · Comunicación y almacenamiento
 
-- [ ] **6.1** Tipar los comandos y eventos de `src/js/ipc.js` y contrastarlos con los comandos registrados en Rust. Verificar parámetros y respuestas, incluidos errores y valores ausentes.
+- [x] **6.1** Tipar los comandos y eventos de [`src/js/ipc.ts`](../../../src/js/ipc.ts) y contrastarlos con los comandos registrados en Rust. Verificar parámetros y respuestas, incluidos errores y valores ausentes.
 - [ ] **6.2** Separar el acceso a datos de `src/js/db.js` por entidad y extraer las consultas SQL de las vistas. Verificar la lectura de bases antiguas y la recuperación tras escrituras fallidas con datos ficticios.
 
 ### 7 · Vistas y servicios
@@ -329,6 +329,23 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Tras cerrar la sesión y volver a ejecutar la aplicación con el mismo perfil cifrado, coincidieron la pantalla y los datos de las tres comparativas, incluidos el bloqueo de la firma y del cobro, la fecha de cobro, el motivo de scoring y la renovación guardada. En ambos recorridos hubo cero excepciones y cinco avisos debidos a la desconexión simulada.
 - Se actualizó el [README](../../../README.md) y se eliminaron la compilación, las copias temporales y el perfil de prueba. Los controles se aplican en las funciones de guardado de la aplicación. Se conservan el esquema de SQLite, los datos históricos y la versión `0.3.0`.
 - Commit local `fix: type and enforce comparison, contract and collection states (step 5.3)`. Esperar autorización para 6.1 antes de tipar los comandos y eventos de Tauri y contrastarlos con Rust.
+
+### 2026-12-14 · Paso 6.1 completado
+
+- Autorizado por el usuario. Rama limpia y sincronizada al comenzar en `aa0dcfa`.
+- La [CI de `aa0dcfa`](https://github.com/MrTech0/Comparetica/actions/runs/49337028079) terminó correctamente en JavaScript y Rust. Pasaron `pnpm typecheck` y las 49 pruebas iniciales de `ipc_and_ui` y `runtime_assets`.
+- Se encontraron 30 comandos en `generate_handler!` de `src-tauri/src/lib.rs`. El código local de Tauri 2.13.0 de `Cargo.lock` define cuatro eventos nativos de arrastre. La zona de carga también se suscribía al evento antiguo `tauri://file-drop`. Los eventos internos de `events.js` se despachan en el navegador y no pasan por este puente.
+- Antes de migrar, falló la nueva prueba de arrastre porque se registraba también `tauri://file-drop`. El puente original dejó pasar los diez ejemplos de llamadas o resultados incorrectos de la prueba de tipos. TypeScript tampoco podía deducir las respuestas del estado de la base, la importación, la información de la aplicación y las escrituras.
+- Se generaron [las declaraciones](../../../src/js/tauri_commands.ts) a partir de las 30 firmas registradas y tres estructuras de Rust mediante [el generador](../../../scripts/tauri-contract.js). Los argumentos externos usan camelCase y los campos de Serde conservan sus nombres. El estado, la ventana y el manejador de Tauri los inyecta el backend. Las cuatro respuestas construidas con `serde_json::Value` se describen por separado.
+- Se migraron [el puente](../../../src/js/ipc.ts) y [la zona de carga](../../../src/js/utils/file_drop.ts), se actualizaron las importaciones y las firmas de acceso nativo en `db.js`. Se retiró `tauri://file-drop` y se ignoran rutas ausentes o mal formadas. Se conserva el arrastre del navegador.
+- Pasaron las 56 pruebas de `ipc_and_ui` y `runtime_assets`, TypeScript y Oxlint. Se corrigió una referencia a `window` en la prueba de Node. El analizador de Vite permite revisar las llamadas a `invoke` de JavaScript y TypeScript sin usar una API experimental de Node. La prueba contrasta nombres, claves obligatorias y opcionales y el archivo de tipos generado.
+- En la rama y en la copia extraída del índice con `pnpm install --offline --frozen-lockfile --ignore-scripts` pasaron Oxfmt, Oxlint, TypeScript y las 370 pruebas, siete más que en 5.3. Pasó `git diff --cached --check`. Los 17 archivos nuevos o actualizados de código, pruebas y README coincidieron con el índice. La regeneración de las declaraciones reprodujo su contenido.
+- En la copia temporal, TypeScript rechazó por separado los diez usos incorrectos de [la prueba de tipos](../../../test-support/types/ipc.ts). Se detectaron siete alteraciones simuladas en memoria, incluidos un argumento renombrado, cambios de tipo y opcionalidad, un comando retirado, un nombre sin implementar y un tipo desconocido.
+- Se probaron los 30 comandos con un puente simulado y 38 combinaciones de argumentos, incluidos valores nulos y ausentes. Para cada combinación se comprobó una respuesta correcta y un rechazo.
+- Se compiló la aplicación de Windows con `pnpm exec tauri build --config <perfil-temporal> --no-bundle -- --locked`. En WebView2 se comprobaron 17 comandos reales con datos ficticios. Se verificaron la apertura y el bloqueo de la base cifrada, las importaciones, los errores de argumentos, los ajustes, el logotipo y las cuatro respuestas JSON descritas manualmente. Si cambia la estructura de estas respuestas habrá que revisar `jsonResponses` en el generador.
+- Los otros 13 comandos se cubrieron mediante simulación. Se emitieron los cuatro eventos de arrastre con la API de Tauri y se comprobó que al cancelar cada suscripción cesaban las notificaciones. Queda como prueba opcional arrastrar físicamente un archivo desde el Explorador de Windows.
+- Se actualizó el [README](../../../README.md) y se retiraron el perfil temporal, los datos ficticios y la compilación. Se mantienen Rust, el esquema de base de datos, las dependencias y la versión `0.3.0`.
+- Commit local `refactor: type Tauri commands and native events (step 6.1)`. Esperar autorización para 6.2 antes de separar el acceso a datos por entidad y extraer consultas SQL de las vistas.
 
 ### Plantilla para la siguiente entrada
 

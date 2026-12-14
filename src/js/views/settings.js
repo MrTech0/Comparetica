@@ -16,8 +16,8 @@ import {
 } from '../db.js';
 import { initCsvImporter } from '../csv_importer.js';
 import { refreshRenewals } from './renewals.js';
-import { invoke } from '../ipc.js';
-import { setupFileDropzone } from '../utils/file_drop.js';
+import { invoke } from '../ipc.ts';
+import { setupFileDropzone } from '../utils/file_drop.ts';
 import { createLogoSelection } from '../utils/logo.js';
 import { showToast, showConfirm } from '../ui.js';
 

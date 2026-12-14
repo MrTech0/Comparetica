@@ -1,8 +1,8 @@
 // src/js/csv_importer.js
 import { getClientes, getClientesSchemaColumns, importClientesBatch, importRenovacionesBatch } from './db.js';
 import { refreshRenewals } from './views/renewals.js';
-import { invoke } from './ipc.js';
-import { setupFileDropzone } from './utils/file_drop.js';
+import { invoke } from './ipc.ts';
+import { setupFileDropzone } from './utils/file_drop.ts';
 import { showToast } from './ui.js';
 
 let parsedCsvData = { headers: [], rows: [] };

@@ -3,7 +3,7 @@
 import { initCustomSelects } from './components/custom_select.js';
 import { getDb, purgeOldData } from './db.js';
 import { initAuthGuard } from './auth.js';
-import { invoke } from './ipc.js';
+import { invoke } from './ipc.ts';
 import { initHomeView } from './views/home.js';
 import { initCalculatorView } from './views/calculator_view.js';
 import { initClientsView, loadClientsTable } from './views/clients.js';

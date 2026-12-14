@@ -2,11 +2,12 @@ import test, { describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { invoke, listen } from '../src/js/ipc.js';
+import { invoke, listen } from '../src/js/ipc.ts';
+import { setupFileDropzone } from '../src/js/utils/file_drop.ts';
 import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.js';
 import { showToast, showActionToast, showConfirm } from '../src/js/ui.js';
 
-describe('Tauri IPC Module (src/js/ipc.js)', () => {
+describe('Tauri IPC Module (src/js/ipc.ts)', () => {
   const originalWindow = globalThis.window;
 
   afterEach(() => {
@@ -15,6 +16,126 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
     } else {
       globalThis.window = originalWindow;
     }
+  });
+
+  describe('contrato de Tauri 2', () => {
+    test('distingue argumentos omitidos, nulos y valores válidos como cero', async () => {
+      const calls = [];
+      globalThis.window = {
+        __TAURI__: {
+          core: {
+            invoke: async (name, args) => {
+              calls.push([name, args]);
+              return name === 'get_company_logo' ? null : 0;
+            },
+          },
+        },
+      };
+      assert.equal(await invoke('get_company_logo'), null);
+      assert.equal(await invoke('set_backup_retention', { days: 0 }), 0);
+      await invoke('setup_backup_directory', { parentPath: null });
+      await invoke('setup_backup_directory');
+      assert.deepEqual(calls, [
+        ['get_company_logo', {}],
+        ['set_backup_retention', { days: 0 }],
+        ['setup_backup_directory', { parentPath: null }],
+        ['setup_backup_directory', {}],
+      ]);
+    });
+
+    test('conserva los datos opcionales y la tupla que devuelve una importación', async () => {
+      const row = { nombre_empresa: 'Empresa', cif: 'A00000000', agente_id: null };
+      const replies = new Map([
+        ['db_import_clientes_batch', [1, 0, 0]],
+        ['db_select', [{ email: null }]],
+        ['get_about_info', { app_version: '0.3.0', node_version: null, rust_version: null, tauri_version: '2' }],
+      ]);
+      globalThis.window = {
+        __TAURI__: {
+          core: {
+            invoke: async (name, args) => {
+              if (name === 'db_import_clientes_batch') assert.deepEqual(args, { rows: [row], updateExisting: false });
+              return replies.get(name);
+            },
+          },
+        },
+      };
+      assert.deepEqual(await invoke('db_import_clientes_batch', { rows: [row], updateExisting: false }), [1, 0, 0]);
+      assert.deepEqual(await invoke('db_select', { query: 'SELECT NULL AS email' }), [{ email: null }]);
+      assert.equal((await invoke('get_about_info')).node_version, null);
+    });
+
+    test('mantiene los errores originales de Rust, incluida la cancelación de un diálogo', async () => {
+      const error = 'Cancelado por el usuario';
+      globalThis.window = {
+        __TAURI__: {
+          core: {
+            invoke: async () => {
+              throw error;
+            },
+          },
+        },
+      };
+      await assert.rejects(invoke('select_backup_directory'), reason => reason === error);
+    });
+
+    test('distingue la ausencia del servicio de eventos del rechazo de una suscripción', async () => {
+      globalThis.window = { __TAURI__: { event: {} } };
+      const stop = await listen('tauri://drag-leave', () => {});
+      assert.doesNotThrow(stop);
+      globalThis.window.__TAURI__.event.listen = async () => {
+        throw new Error('No autorizado');
+      };
+      await assert.rejects(
+        listen('tauri://drag-leave', () => {}),
+        /No autorizado/,
+      );
+    });
+
+    test('la zona de carga solo entrega al consumidor rutas válidas del evento nativo', async () => {
+      const listeners = new Map();
+      const received = [];
+      globalThis.window = {
+        __TAURI__: {
+          event: {
+            listen: async (name, handler) => {
+              listeners.set(name, handler);
+              return () => listeners.delete(name);
+            },
+          },
+        },
+      };
+      const zone = {
+        addEventListener() {},
+        classList: { add() {}, remove() {} },
+        getClientRects: () => [{}],
+        getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, bottom: 100 }),
+      };
+      await setupFileDropzone(zone, { onFile: assert.fail, onPaths: paths => received.push(paths) });
+      assert.deepEqual([...listeners.keys()].sort(), [
+        'tauri://drag-drop',
+        'tauri://drag-enter',
+        'tauri://drag-leave',
+        'tauri://drag-over',
+      ]);
+      const drop = listeners.get('tauri://drag-drop');
+      for (const payload of [
+        undefined,
+        null,
+        {},
+        [],
+        ['antiguo.csv'],
+        { paths: [] },
+        { paths: 'texto' },
+        { paths: [null] },
+        { paths: [''] },
+        { paths: ['fuera.csv'], position: { x: 100, y: 25 } },
+      ]) {
+        await drop({ payload });
+      }
+      await drop({ payload: { paths: ['dentro.csv'], position: { x: 25, y: 25 } } });
+      assert.deepEqual(received, [['dentro.csv']]);
+    });
   });
 
   describe('invoke()', () => {
@@ -103,8 +224,8 @@ describe('Tauri IPC Module (src/js/ipc.js)', () => {
         },
       };
 
-      const unlisten = await listen('custom-event', testHandler);
-      assert.strictEqual(registeredEvent, 'custom-event');
+      const unlisten = await listen('tauri://drag-over', testHandler);
+      assert.strictEqual(registeredEvent, 'tauri://drag-over');
       assert.strictEqual(registeredHandler, testHandler);
       assert.strictEqual(typeof unlisten, 'function');
 

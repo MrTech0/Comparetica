@@ -1,5 +1,5 @@
 // src/js/db.js
-import { invoke } from './ipc.js';
+import { invoke } from './ipc.ts';
 import {
   COMPARISON_STATUS_GRACE_MS,
   CONTRACT_STATUSES_LOCKING_COMPARISON,
@@ -7,6 +7,7 @@ import {
   isContractStatus,
 } from './comparison_status.ts';
 
+/** @import { ClienteImportRow, RenovacionImportRow, TauriCommands } from './tauri_commands.ts' */
 /** @import { Comparativa, EstadoComparativa, EstadoContrato } from './comparison_status.ts' */
 /** @import { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from './domain/clients.ts' */
 /** @import { EntradaSuministro, RegistroSuministro } from './domain/supplies.ts' */
@@ -23,6 +24,7 @@ export async function checkDbStatus() {
 
 /**
  * Configura por primera vez la Contraseña Maestra y devuelve la Clave de Recuperación.
+ * @param {string} password
  */
 export async function setupMasterPassword(password) {
   return await invoke('db_setup_master_password', { password });
@@ -30,6 +32,7 @@ export async function setupMasterPassword(password) {
 
 /**
  * Desbloquea la base de datos cifrada mediante la Contraseña Maestra.
+ * @param {string} password
  */
 export async function loginDb(password) {
   return await invoke('db_login', { password });
@@ -44,6 +47,8 @@ export async function logoutDb() {
 
 /**
  * Recupera el acceso a la base de datos con la Clave de Recuperación y establece una nueva contraseña.
+ * @param {string} recoveryKey
+ * @param {string} newPassword
  */
 export async function recoverDbAccess(recoveryKey, newPassword) {
   return await invoke('db_recover_access', { recoveryKey, newPassword });
@@ -51,6 +56,8 @@ export async function recoverDbAccess(recoveryKey, newPassword) {
 
 /**
  * Cambia la contraseña maestra de la bóveda.
+ * @param {string} currentPassword
+ * @param {string} newPassword
  */
 export async function changeMasterPassword(currentPassword, newPassword) {
   return await invoke('db_change_password', { currentPassword, newPassword });
@@ -58,7 +65,10 @@ export async function changeMasterPassword(currentPassword, newPassword) {
 
 /**
  * Inicializa y obtiene el cliente de base de datos cifrada nativo en Rust.
- * @returns {Promise<any>} Instancia del conector.
+ * @returns {Promise<{
+ *   select(query: string, params?: TauriCommands['db_select']['args']['params']): Promise<TauriCommands['db_select']['result']>,
+ *   execute(query: string, params?: TauriCommands['db_execute']['args']['params']): Promise<TauriCommands['db_execute']['result']>
+ * }>} Instancia del conector.
  */
 export async function getDb() {
   if (dbInstance) return dbInstance;
@@ -1191,7 +1201,7 @@ export async function getClientesSchemaColumns() {
 
 /**
  * Importa o actualiza una lista de clientes en la base de datos.
- * @param {Array<Object>} rows Objetos con propiedades correspondientes a las columnas de SQLite.
+ * @param {Array<ClienteImportRow & { agente_nombre?: string }>} rows Clientes y nombre opcional de agente.
  * @param {boolean} updateExisting Si es true, actualiza los campos si el CIF ya existe; si es false, los omite.
  */
 export async function importClientesBatch(rows, updateExisting = false) {
@@ -1235,7 +1245,7 @@ export async function importClientesBatch(rows, updateExisting = false) {
 
 /**
  * Importa en lote renovaciones asociadas a clientes.
- * @param {Array<Object>} rows Arreglo de objetos con datos de renovación.
+ * @param {RenovacionImportRow[]} rows Datos de renovación.
  * @returns {Promise<number>} Número de renovaciones insertadas.
  */
 export async function importRenovacionesBatch(rows) {
