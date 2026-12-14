@@ -13,7 +13,7 @@ import {
   updateTarifaGas,
   deleteTarifaGas,
 } from '../db.js';
-import { formatPriceDecimals } from '../calculator.js';
+import { formatPriceDecimals } from '../calculator.ts';
 import { M3DateRangePicker } from '../components/date_range_picker.js';
 import { initCustomSelects } from '../components/custom_select.js';
 import { showToast, showConfirm } from '../ui.js';

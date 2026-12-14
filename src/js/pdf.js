@@ -1,6 +1,6 @@
 /* src/js/pdf.js */
 import { getCompanyConfig, getCompanyLogo } from './db.js';
-import { formatPriceDecimals } from './calculator.js';
+import { formatPriceDecimals } from './calculator.ts';
 import { invoke } from './ipc.js';
 import { showToast } from './ui.js';
 import { PDF_LOGO_MAX_SIDE, isOptimizedPngLogo } from './utils/logo.js';

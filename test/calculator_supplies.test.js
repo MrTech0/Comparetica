@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { loadViewScript } from '../test-support/view_script.js';
-import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.js';
+import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.ts';
 import { isValidSpanishCups, normalizeCups } from '../src/js/utils/validators.ts';
 import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../src/js/domain/supplies.ts';
 
@@ -132,6 +132,10 @@ function mount(overrides = {}) {
     }
     return nodes.get(id);
   };
+  const consumptionTiers = JSON.stringify([
+    { tipo: 'hasta', hasta: 3650, comision: 15 },
+    { tipo: 'desde', desde: 3650, comision: 25 },
+  ]);
   const light = {
     id: 10,
     tipo_tarifa: '2.0TD',
@@ -142,7 +146,8 @@ function mount(overrides = {}) {
     energia_p1: 0.1,
     energia_p2: 0.1,
     energia_p3: 0.1,
-    comision: 10,
+    comision_tramos_consumo: consumptionTiers,
+    comision_tramos_potencia: JSON.stringify([{ tipo: 'desde', desde: 4.6, comision: 40 }]),
   };
   const gas = {
     id: 11,
@@ -151,7 +156,7 @@ function mount(overrides = {}) {
     comercializadora_nombre: 'Demo',
     termino_fijo: 9,
     termino_variable: 0.05,
-    comision: 10,
+    comision_tramos_consumo: consumptionTiers,
   };
   const browser = vm.createContext({
     document: {
@@ -501,9 +506,10 @@ test('submission rejects a CUPS of another energy or a point removed from the cl
   assert.equal(f.data().clientCups, '');
 });
 
-for (const [name, energy, index] of [
-  ['Solo Luz', 'LUZ', 4],
-  ['Solo Gas', 'GAS', 5],
+// Con 300 kWh en 30 días el consumo anual coincide con el límite de 3.650 kWh.
+for (const [name, energy, index, current, proposed, savings, commission] of [
+  ['Solo Luz', 'LUZ', 4, 1130.8816582953095, 710.0304637174612, 420.85119457784833, 40],
+  ['Solo Gas', 'GAS', 5, 517.6876100000001, 370.67261, 147.01500000000004, 25],
 ]) {
   test(`registered ${energy} selection still calculates current costs and proposals`, async () => {
     const f = mount();
@@ -513,8 +519,11 @@ for (const [name, energy, index] of [
     assert.equal(f.data().clientCups, points[index].cups);
     assert.equal(f.data().energyType, energy);
     const prefix = energy === 'LUZ' ? 'Light' : 'Gas';
-    assert.ok(Number.isFinite(f.data()[`current${prefix}Cost`]) && f.data()[`current${prefix}Cost`] > 0);
-    assert.ok(f.data()[`best${prefix}Tariff`]);
+    const best = f.data()[`best${prefix}Tariff`];
+    assert.equal(f.data()[`current${prefix}Cost`], current);
+    assert.equal(best.costDetail.annual.total, proposed);
+    assert.equal(best.ahorro, savings);
+    assert.equal(best.tariff.resolvedComision, commission);
     assert.equal(f.get('calc-results-wrapper').style.display, 'block');
   });
 }

@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 5.1 · Clientes, puntos de suministro, tarifas y validadores tipados y verificados |
+| Último paso completado | 5.2 · Motor de cálculo migrado a TypeScript y verificado frente a `d7d40c6` |
 | Paso en curso | Ninguno |
-| Siguiente paso | 5.2 · Migrar el motor de cálculo y comparar los resultados |
-| Autorización | Pendiente. Preguntar antes de empezar 5.2 |
+| Siguiente paso | 5.3 · Tipar los estados de comparativas, contratos y cobros |
+| Autorización | Pendiente. Preguntar antes de empezar 5.3 |
 | Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -68,7 +68,7 @@
 ### 5 · Tipos y reglas de negocio
 
 - [x] **5.1** Tipar clientes, puntos de suministro, tarifas y validadores. Verificar identificadores válidos, vacíos e inválidos y la distinción entre luz y gas.
-- [ ] **5.2** Migrar el motor de `src/js/calculator.js`. Comparar resultados antes y después con casos de luz 2.0TD, 3.0TD y gas, incluidos excedentes, impuestos y redondeos.
+- [x] **5.2** Migrar el motor de `src/js/calculator.js` a [`src/js/calculator.ts`](../../../src/js/calculator.ts). Comparar resultados antes y después con casos de luz 2.0TD, 3.0TD y gas, incluidos excedentes, impuestos y redondeos.
 - [ ] **5.3** Tipar estados de comparativas, contratos y cobros. Probar los bloqueos temporales, los cambios irreversibles y la persistencia tras recargar.
 
 ### 6 · Comunicación y almacenamiento
@@ -296,6 +296,23 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Se compiló la aplicación de Windows con Tauri, `--no-bundle -- --locked` y un identificador de prueba. En WebView2 sin conexión se comprobaron los campos obligatorios y el rechazo de un DNI erróneo, del segundo CUPS inválido y de una energía vacía sin guardar datos parciales. Se registró un cliente ficticio con un NIE y dos puntos. La ficha y los puntos persistieron tras reabrir la aplicación. Al cambiar de energía en el comparador y las renovaciones solo se ofreció el CUPS correspondiente. Las dos tarifas de luz (2.0TD y 3.0TD) y las seis de gas (RL.1 a RL.6) se mostraron por separado.
 - Se eliminaron la compilación, el perfil aislado y las copias temporales. No se modificaron las consultas SQL, el esquema, el motor de cálculo ni la versión. Los tipos de las consultas describen los resultados esperados y no validan por sí mismos las filas recibidas en ejecución.
 - Commit local `refactor: type clients, supply points, tariffs and validators (step 5.1)`. Esperar autorización para 5.2 antes de migrar el motor de cálculo.
+
+### 2026-12-14 · Paso 5.2 completado
+
+- Autorizado por el usuario. Rama limpia al comenzar en `d7d40c6`.
+- Antes de editar el motor se extrajo el índice de `d7d40c6` en una copia temporal. Pasaron las 31 pruebas de `test/calculator.test.js` y `test/calculator_supplies.test.js`. Se registraron 27.300 resultados de referencia con datos sintéticos, incluidos 6.000 por cada una de las cuatro vías de facturación (2.0TD, 3.0TD automática y directa, y gas), 300 de formato y 3.000 de comisiones. La vista del comparador resuelve las comisiones por consumo y potencia.
+- Se añadieron tres pruebas de regresión de luz y se reforzaron las dos del comparador para comprobar importes anuales, ahorro y comisión con tramos coincidentes. Pasaron las 34 pruebas sobre el código anterior. La nueva prueba de tipos falló con las firmas JavaScript, entre otros motivos por el resultado genérico `Object`, el precio nulo y la aceptación de una entrada incompleta en la función directa de 3.0TD.
+- Se migró el [motor](../../../src/js/calculator.ts) y se actualizaron las importaciones del comparador, tarifas, PDF y pruebas. Los parámetros distinguen los periodos de 2.0TD y 3.0TD, los términos del gas y los precios opcionales de la factura actual. El resultado tipado separa el desglose del periodo y la proyección anual. La comisión sigue calculándose en la vista.
+- Pasaron `pnpm typecheck` con [las pruebas de tipos](../../../test-support/types/calculator.ts) y las 34 pruebas específicas. Coincidieron los 27.300 resultados con `d7d40c6` mediante igualdad estricta de todos los campos, sin margen de redondeo. La comparación temporal usó semilla 52026, periodos de 1 a 366 días, los seis peajes de gas, impuestos, excedentes, bono social, conceptos opcionales, reactiva, precios nulos y límites de tramos. Se verificó la equivalencia del comportamiento, sin revisar la normativa fiscal.
+- Se extrajo el cálculo común de ambos peajes eléctricos en `calculateLightTotals`. TypeScript señaló que los tipos debían exigir ambos totales, resuelto con `TotalesLuz`. Tras la extracción volvieron a pasar las 34 pruebas, Oxlint y TypeScript. Se repitieron las 27.300 comparaciones y coincidieron también las representaciones JSON, incluido el orden de los campos. Se documentó la comprobación en el [README](../../../README.md).
+- En la rama pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (351 de 351, tres más que en 5.1) y `git diff --cached --check`. Se prepararon únicamente los archivos de 5.2.
+- La copia extraída del índice se instaló con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Los ocho archivos de código, pruebas y README coincidieron con el índice. Pasaron de nuevo los controles y las 351 pruebas. En una copia temporal de la prueba de tipos, al retirar `@ts-expect-error`, se obtuvieron los siete diagnósticos previstos por tarifas cruzadas, periodos incompatibles, consumo de texto y acceso a un periodo inexistente.
+- Tauri compiló la aplicación para Windows con `--no-bundle -- --locked` y un identificador de prueba independiente. El perfil, la base de datos y el directorio de copias de seguridad de la prueba se aislaron de los datos habituales.
+- En WebView2 sin conexión se seleccionó un cliente ficticio con dos suministros y se calcularon tres facturas. Los importes de coste actual, oferta y ahorro coincidieron con el motor anterior en pantalla y en el contenido de los tres PDF de vista previa. Se verificaron también las comisiones del comparador, 25 € para RL.1, 25 € para 2.0TD y 42 € para 3.0TD. Hubo cero excepciones y cinco avisos por la desconexión simulada.
+- La prueba de escritorio se adaptó a los selectores visibles y al estado activo del diálogo. La política de seguridad bloqueó una lectura adicional mediante `fetch` que hacía la prueba. Se verificaron los PDF al generarse y su enlace al visor sin cambiar esa política.
+- Ejemplo de redondeo conservado en 2.0TD. Con los importes sin redondear, 1.035,064561… € menos 577,606571… € dan 457,46 € de ahorro. Restar los importes ya mostrados (1.035,06 € y 577,61 €) daría 457,45 €.
+- Se retiraron el perfil de pruebas, los datos ficticios, las copias temporales y la compilación. Se mantienen los tipos impositivos y las fórmulas anteriores, la base de datos y la versión `0.3.0`.
+- Commit local `refactor: migrate the billing engine to TypeScript (step 5.2)`. Esperar autorización para 5.3 antes de tipar los estados de comparativas, contratos y cobros.
 
 ### Plantilla para la siguiente entrada
 

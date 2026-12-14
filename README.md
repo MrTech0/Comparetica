@@ -86,7 +86,9 @@ Ejecuta `pnpm typecheck` desde la raíz. El comando usa TypeScript sin emitir ar
 
 La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. Los archivos TypeScript se comprueban en modo estricto. Los módulos JavaScript pueden activar la comprobación con `// @ts-check` y describir sus tipos con JSDoc. Mantén la extensión del archivo al importar un módulo para que tanto Node.js como Vite lo localicen.
 
-[Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/domain.ts) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
+[Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
+
+El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.js test/calculator_supplies.test.js`.
 
 Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
@@ -158,7 +160,7 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── ipc.js                     # Puente de llamadas y eventos de Tauri
 │       ├── events.js                  # Eventos internos de la interfaz
 │       ├── ui.js                      # Notificaciones y diálogos comunes
-│       ├── calculator.js              # Cálculos de facturación de luz y gas
+│       ├── calculator.ts              # Cálculos de facturación de luz y gas
 │       ├── pdf.js                     # Generación y vista previa de PDF con jsPDF
 │       ├── csv_importer.js            # Importación CSV de clientes y renovaciones
 │       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas

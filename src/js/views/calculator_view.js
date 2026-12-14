@@ -1,6 +1,6 @@
 /* src/js/views/calculator_view.js */
 
-import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../calculator.js';
+import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../calculator.ts';
 import {
   getTarifasLuz,
   getTarifasGas,

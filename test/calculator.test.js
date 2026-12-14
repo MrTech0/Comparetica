@@ -5,7 +5,7 @@ import {
   calculateLightBill30TD,
   calculateGasBill,
   formatPriceDecimals,
-} from '../src/js/calculator.js';
+} from '../src/js/calculator.ts';
 
 describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
   const defaultTariff20TD = {
@@ -226,6 +226,88 @@ describe('Motor Matemático: Facturación de Gas', () => {
     // Total con IVA 21%
     const expectedTotal = expectedBase * 1.21;
     assert.strictEqual(res.period.total.toFixed(2), expectedTotal.toFixed(2));
+  });
+});
+
+// Importes calculados con el motor JavaScript anterior a la migración.
+describe('Regresión de facturación y proyección anual', () => {
+  const input = {
+    dias: 31,
+    p1Pot: 4.6,
+    p2Pot: 5.75,
+    p1Cons: 100,
+    p2Cons: 75.5,
+    p3Cons: 20,
+    alquiler: 0.81,
+    impuestoElectrico: 5.11269632,
+    iva: 7,
+    excedenteCons: 50,
+    excedentePrice: 0.075,
+    bonoSocialPct: 25,
+    bonoSocialFinanciacion: 0,
+    otherConcepts: 2.3,
+    reactivePenalties: 0.7,
+  };
+  const prices = {
+    potencia_p1: 30.5,
+    potencia_p2: 12.2,
+    energia_p1: 0.18,
+    energia_p2: 0.14,
+    energia_p3: 0.1,
+  };
+
+  test('2.0TD aplica los excedentes antes del descuento y los impuestos, sin redondear la base', () => {
+    const { period, annual } = calculateLightBill(input, prices);
+    assert.equal(period.excedenteDiscount, 3.75);
+    assert.equal(period.bonoSocialDiscount, 11.173458904109587);
+    assert.equal(period.bonoSocial, 0);
+    assert.equal(period.iee, 1.71379506662137);
+    assert.equal(period.impuestos, 2.73309202452651);
+    assert.equal(period.total, 41.77726380347664);
+    assert.equal(annual.total, 491.89358994416045);
+    assert.equal(formatPriceDecimals(annual.total, 2), '491.89');
+  });
+
+  test('un precio de excedentes nulo o cero en la oferta desactiva el precio de la factura actual', () => {
+    for (const excedente of [null, 0]) {
+      const { period, annual } = calculateLightBill(input, { ...prices, excedente });
+      assert.equal(period.excedenteDiscount, 0);
+      assert.equal(annual.total, 529.1381334854896);
+    }
+  });
+
+  test('3.0TD con P3 a cero y precios nulos conserva los seis periodos y limita los excedentes', () => {
+    const input30 = {
+      ...input,
+      p3Pot: 0,
+      p4Pot: 10,
+      p5Pot: 11,
+      p6Pot: 12,
+      p4Cons: 40,
+      p5Cons: 50,
+      p6Cons: 60,
+      excedenteCons: 3000,
+      bonoSocialPct: 0,
+    };
+    const prices30 = {
+      ...prices,
+      potencia_p3: 8,
+      potencia_p4: null,
+      potencia_p5: 4,
+      potencia_p6: 3,
+      energia_p4: 0.09,
+      energia_p5: null,
+      energia_p6: 0.07,
+      excedente: 0.05,
+    };
+    const result = calculateLightBill(input30, prices30);
+    assert.deepEqual(result, calculateLightBill30TD(input30, { ...prices30, tipo_tarifa: '3.0TD' }));
+    assert.equal(result.period.potenciaP4, 0);
+    assert.equal(result.period.energiaP5, 0);
+    assert.equal(result.period.energiaP6, 4.2);
+    assert.equal(result.period.excedenteDiscount, result.period.energiaTotal);
+    assert.equal(result.period.iee, 1.2612181378209315);
+    assert.equal(result.annual.total, 374.67066915245044);
   });
 });
 
