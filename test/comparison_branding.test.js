@@ -24,7 +24,7 @@ function setup(t, logo = logoA) {
     CREATE TABLE tarifas_luz (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE tarifas_gas (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE comercializadoras (id INTEGER, nombre TEXT);
-    CREATE TABLE clientes (nombre_empresa TEXT, email TEXT);
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, email TEXT);
   `);
   const local = new Map();
   let failPreserving = false;
@@ -85,6 +85,34 @@ function setup(t, logo = logoA) {
     },
   };
 }
+
+test('el historial conserva una fila y el destinatario por identificador aunque cambie el nombre', async t => {
+  const f = setup(t);
+  f.sql.exec(`INSERT INTO clientes VALUES
+    (1,'Cliente de prueba','otro@example.invalid'), (2,'Cliente de prueba','original@example.invalid')`);
+  await f.add({ clientId: 2 });
+  const recipients = async () => (await getComparativas()).map(row => row.cliente_email);
+  assert.deepEqual(await recipients(), ['original@example.invalid']);
+  f.sql.exec("UPDATE clientes SET nombre_empresa='Nuevo nombre' WHERE id=2");
+  assert.deepEqual(await recipients(), ['original@example.invalid']);
+  f.sql.exec('DELETE FROM clientes WHERE id=2');
+  assert.deepEqual(await recipients(), [null]);
+});
+
+test('una comparativa antigua solo ofrece destinatario cuando el nombre identifica una única ficha', async t => {
+  const f = setup(t);
+  f.legacy(1);
+  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba','unico@example.invalid')");
+  assert.deepEqual(
+    (await getComparativas()).map(row => row.cliente_email),
+    ['unico@example.invalid'],
+  );
+  f.sql.exec("INSERT INTO clientes VALUES (2,'Cliente de prueba','otro@example.invalid')");
+  assert.deepEqual(
+    (await getComparativas()).map(row => row.cliente_email),
+    [null],
+  );
+});
 
 for (const logo of [logoA, null]) {
   test(`a saved comparison keeps its ${logo ? 'custom' : 'default'} branding after settings change`, async t => {

@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.1 · Comparador dividido en módulos y recálculo tras un rechazo verificado |
+| Último paso completado | 7.2 · Historial dividido en módulos y verificado en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.2 · Separar filtros, tabla y acciones del historial |
-| Autorización | Pendiente. Preguntar antes de empezar 7.2 |
-| Cambios de aplicación pendientes de verificar | Ninguno en local. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
+| Siguiente paso | 7.3 · Separar tabla, calendario y formulario de renovaciones |
+| Autorización | Pendiente. Preguntar antes de empezar 7.3 |
+| Cambios de aplicación pendientes de verificar | Apertura del gestor de correo en la validación del paso 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -79,7 +79,7 @@
 ### 7 · Vistas y servicios
 
 - [x] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
-- [ ] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
+- [x] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
 - [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
 - [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
@@ -381,6 +381,21 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Al recargar WebView2 durante el arranque se produjeron dos avisos de comunicación con Tauri. Se repitieron las pruebas de luz y gas tras esperar al arranque. No hubo excepciones de página y solo se registraron avisos por la desconexión de la red durante las pruebas. Se retiraron el perfil ficticio y la compilación temporal.
 - El [coordinador](../../../src/js/views/calculator_view.js) utiliza [cinco módulos](../../../src/js/views/calculator/). Se ajustaron los campos obligatorios en [el formulario HTML](../../../src/index.html), se añadieron once [pruebas del comparador](../../../test/calculator_supplies.test.js) y se documentó la recuperación de facturas en el [README](../../../README.md). Si no es posible deducir el precio de una factura antigua, se pide revisarla. El consentimiento no se guarda en el historial ni se traslada a otro cliente.
 - No se modificaron Rust, el esquema de datos, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: separate calculator modules and restore rejected comparisons (step 7.1)`. Los pasos 6.1, 6.2 y 7.1 quedan pendientes de envío a GitHub. Esperar autorización antes de iniciar el paso 7.2.
+
+### 2026-12-15 · Paso 7.2 completado
+
+- Paso autorizado. Rama limpia al comenzar en `698beb7`. Los pasos 6.1, 6.2 y 7.1 están guardados localmente.
+- Pasaron las 98 pruebas de partida de historial, estados, persistencia e identidad de empresa. De ocho pruebas nuevas, siete fallaron antes de editar la aplicación. Se reprodujeron destinatarios duplicados por nombre, un borrado tras aceptación, comisiones nulas, respuestas de carga desordenadas, totales antiguos incorrectos y dos borradores por doble clic.
+- Pasaron las 44 pruebas de persistencia e identidad de empresa. `getComparativas` resuelve el correo por `clientId`. Si no hay identificador, solo utiliza un nombre único. SQLite impide borrar una comparativa que se ha aceptado desde la última lectura. No se modificó el esquema.
+- El [coordinador](../../../src/js/views/history.js) delega en [siete módulos](../../../src/js/views/history/). La selección, el orden y los totales se calculan en TypeScript. La interfaz mantiene separados los filtros, la tabla, los controles de fila, las acciones, los diálogos y los informes. Las pruebas de estado y correo importan la vista real. Una prueba adicional de jsPDF detectó que un informe antiguo sin período no podía generar el adjunto. Ahora se muestran los totales guardados y se indica cuándo faltan datos, sin reconstruir el desglose con porcentajes arbitrarios. Se evita preparar dos borradores por doble clic.
+- Pasaron las 107 pruebas específicas y las 399 de la suite en la rama, además de `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm build:frontend`.
+- En la revisión se añadieron cinco pruebas de recarga durante el guardado de un contrato, cobro ya registrado, fechas desconocidas, tarifa incompleta e informe de luz. Fallaron la lectura anterior a una escritura y la comercializadora ausente en una tarifa parcial. Se corrigieron y pasaron las 112 pruebas específicas. Se actualizó el [README](../../../README.md).
+- Se extrajo el índice a una carpeta temporal con `git checkout-index` y se instaló con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Coincidieron con el índice los 16 archivos de la aplicación, pruebas y README. En la copia y en la rama pasaron Oxfmt, Oxlint, TypeScript y las 404 pruebas. Pasó la compilación web en la rama.
+- Se compiló la copia con `pnpm exec tauri build --config <perfil temporal> --no-bundle -- --locked`. En Windows se utilizó un perfil aislado con la base cifrada de prueba de rusqlite 0.32.1. El primer intento de preparar los datos desde Node necesitaba `localStorage`. Se repitió con la identidad de empresa ficticia incluida en cada comparativa como hace el comparador.
+- WebView2 mostró cuatro filas con dos fichas homónimas. Se comprobaron búsqueda sin tildes, orden por fecha, ahorro y comisión, filtros de estado, contrato, cobro y suministro, bloqueo del borrado tras aceptación, registro de cobro y comisión acumulada. Se validaron la aceptación, el paso a «En trámite» y el rechazo por scoring con motivo. Tras reabrir la base se conservaron el cobro, la fecha y el motivo. También se probaron la cancelación tras una firma, el bloqueo de la decisión tras cinco segundos y la cancelación del borrado.
+- Se interceptó únicamente la apertura del gestor de correo en la prueba de borrador. Se comprobaron la cancelación, la ausencia de destinatario en un registro antiguo ambiguo y el contenido de dos PDF reales. En el moderno figuran 600 € y 500 €, en el antiguo 400 € y 220 €. No se abrió el gestor ni se envió correo. La apertura efectiva del archivo EML queda para 9.2. No hubo excepciones de página. Los avisos correspondieron a la desconexión de la red durante las pruebas.
+- Para 7.3, revisar también la precarga del cliente en `openNewRenewalDialogFromHistory`. Actualmente elige la primera ficha activa por nombre. Conviene verificar el identificador de cliente de la comparativa y el suministro si existen homónimos. No se modificaron las renovaciones.
+- Se retiraron el perfil y la compilación temporales. No se cambiaron Rust, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: separate history filters, table and actions (step 7.2)`. Los pasos 6.1, 6.2, 7.1 y 7.2 quedan pendientes de envío a GitHub. Esperar autorización para 7.3.
 
 ### Plantilla para la siguiente entrada
 

@@ -111,7 +111,7 @@ function element() {
   };
 }
 
-async function mount(t) {
+async function mount(t, records = comparisons) {
   const original = { document: globalThis.document, window: globalThis.window };
   const nodes = new Map();
   const get = id => {
@@ -148,7 +148,7 @@ async function mount(t) {
           assert.equal(command, 'db_select');
           if (args.query.startsWith('SELECT id FROM comparativas')) return [];
           assert.match(args.query, /FROM comparativas c/);
-          return comparisons;
+          return typeof records === 'function' ? records() : records;
         },
       },
     },
@@ -174,6 +174,48 @@ async function mount(t) {
   };
   return { get, tbody, ids, search, supply, view, filters };
 }
+
+test('el historial admite comisiones nulas y suma los ahorros de ambos suministros al ordenar', async t => {
+  const f = await mount(t, [
+    { ...comparisons[0], comision_total: null, ahorro_luz_anual: null, ahorro_gas_anual: 45 },
+    { ...comparisons[1], comision_total: 12, tipo_energia: 'DUAL', ahorro_luz_anual: 25, ahorro_gas_anual: 25 },
+    { ...comparisons[2], comision_total: 3, ahorro_luz_anual: -12, ahorro_gas_anual: null },
+  ]);
+  assert.deepEqual(f.ids(), [3, 2, 1]);
+  f.get('th-history-savings').fire('click');
+  assert.deepEqual(f.ids(), [2, 1, 3]);
+  assert.match(f.tbody.children[0].innerHTML, /50,00 €/);
+  f.get('btn-history-commission-sort').fire('click');
+  assert.deepEqual(f.ids(), [2, 3, 1]);
+  assert.doesNotMatch(f.tbody.children[2].innerHTML, /NaN/);
+});
+
+test('una respuesta de historial antigua no reemplaza los datos de una recarga más reciente', async t => {
+  let resolve;
+  const older = new Promise(done => {
+    resolve = done;
+  });
+  const reads = [comparisons, older, [comparisons[1]]];
+  const f = await mount(t, () => reads.shift());
+  const first = f.view.initHistoryView();
+  await f.view.initHistoryView();
+  resolve([comparisons[0]]);
+  await first;
+  assert.deepEqual(f.ids(), [2]);
+});
+
+test('al ordenar por fecha los registros sin fecha válida quedan al final sin ocultar otras filas', async t => {
+  const f = await mount(t, [
+    { ...comparisons[0], fecha: null },
+    comparisons[1],
+    comparisons[2],
+    { ...comparisons[3], fecha: 'errónea' },
+  ]);
+  assert.deepEqual(f.ids(), [3, 2, 1, 4]);
+  f.get('th-history-date').fire('click');
+  assert.deepEqual(f.ids(), [2, 3, 1, 4]);
+  assert.doesNotMatch(f.tbody.children[3].innerHTML, /Invalid Date/);
+});
 
 test('history client and CUPS searches match only their own column', async t => {
   const f = await mount(t);

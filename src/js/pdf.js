@@ -183,7 +183,8 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.text(`Cliente: ${data.clientName}`, 15, 54);
   doc.text(`CUPS: ${data.clientCups || 'No aportado'}`, 15, 59);
   doc.text(`Tarifa Propuesta: ${data.tariffDetails.comercializadora_nombre} - ${data.tariffDetails.nombre}`, 100, 54);
-  doc.text(`Periodo simulado: ${data.inputDetails.dias} días (anualizado)`, 100, 59);
+  const days = data.inputDetails?.dias;
+  doc.text(days ? `Periodo simulado: ${days} días (anualizado)` : 'Periodo simulado no disponible', 100, 59);
 
   // --- DASHBOARD DE RESUMEN (TARJETAS) ---
   // 1. Tarjeta Gasto Actual (Izquierda)
@@ -280,8 +281,11 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setTextColor(30, 30, 30);
   doc.setFont('helvetica', 'normal');
 
-  // Insertar filas según el tipo de energía
-  if (data.energyType === 'LUZ') {
+  // El historial antiguo puede conservar solo los totales anuales.
+  if (!data.costDetail?.annual) {
+    currentY += 7;
+    doc.text('Desglose no disponible en la comparativa guardada.', 18, currentY);
+  } else if (data.energyType === 'LUZ') {
     const details = data.costDetail.annual;
     const currentDetails =
       data.currentCostDetail && data.currentCostDetail.annual ? data.currentCostDetail.annual : null;
@@ -505,7 +509,10 @@ export async function generatePDFReport(data, previewMode = false, returnBase64 
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(30, 30, 30);
-  if (data.energyType === 'LUZ') {
+  if (data.hasTariffPrices === false) {
+    currentY += 5;
+    doc.text('Precios unitarios no disponibles en la comparativa guardada.', 15, currentY);
+  } else if (data.energyType === 'LUZ') {
     if (is30TD) {
       const potStr1 = `Potencia P1-P3 (€/kW/día): P1: ${formatPriceDecimals(data.tariffDetails.potencia_p1 / 365)} | P2: ${formatPriceDecimals(data.tariffDetails.potencia_p2 / 365)} | P3: ${formatPriceDecimals((data.tariffDetails.potencia_p3 || 0) / 365)}`;
       const potStr2 = `Potencia P4-P6 (€/kW/día): P4: ${formatPriceDecimals((data.tariffDetails.potencia_p4 || 0) / 365)} | P5: ${formatPriceDecimals((data.tariffDetails.potencia_p5 || 0) / 365)} | P6: ${formatPriceDecimals((data.tariffDetails.potencia_p6 || 0) / 365)}`;

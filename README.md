@@ -100,7 +100,11 @@ Tras un rechazo por scoring, «Ver Listado Completo de Ofertas» recupera la fac
 
 El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un rechazo durante cinco segundos desde el último cambio guardado. Un contrato en trámite, firmado o rechazado por scoring bloquea la decisión de inmediato. Solo se puede tramitar una comparativa aceptada. Una firma bloquea el contrato. Si se cancela la renovación que acaba de abrirse, vuelve a «En trámite» siempre que la comisión siga pendiente. El cobro solo se puede registrar una vez y exige un contrato firmado y activado.
 
-Para probar los límites del plazo, la reapertura de SQLite y las operaciones irreversibles, ejecuta `node --test test/comparison_status_persistence.test.js test/history_status_lock.test.js`.
+La [vista del historial](src/js/views/history.js) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
+
+La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha mediante el identificador guardado. Para comparativas antiguas sin identificador se exige que el nombre corresponda a una única ficha. Si hay varias, el historial conserva una fila y deja el correo sin asignar. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
+
+Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.js test/history_status_lock.test.js test/history_email.test.js test/comparison_status_persistence.test.js test/comparison_branding.test.js`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
 Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
@@ -197,7 +201,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── calculator_view.js     # Coordinación del comparador
 │           ├── calculator/            # Formulario, suministros, ofertas, resultados y diálogos
 │           ├── wizard.js              # Configuración inicial guiada
-│           ├── history.js             # Historial de comparativas
+│           ├── history.js             # Coordinación del historial de comparativas
+│           ├── history/               # Filtros, ordenación, tabla, controles, acciones, diálogos e informes
 │           ├── tariffs.js             # Comercializadoras y tarifas
 │           ├── clients.js             # Clientes y puntos de suministro
 │           ├── agents.js              # Agentes comerciales

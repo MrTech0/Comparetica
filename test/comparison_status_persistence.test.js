@@ -7,12 +7,26 @@ import { DatabaseSync } from 'node:sqlite';
 import { canManageCommissionCollection, getComparisonStatusLock } from '../src/js/comparison_status.ts';
 import {
   cancelarFirmaPorRenovacion,
+  deleteComparativa,
   updateComparativaEstado,
   updateComparativaContrato,
   updateComparativaCobro,
 } from '../src/js/db.js';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
+
+test('una comparativa aceptada mientras se confirmaba su borrado se conserva en SQLite', async t => {
+  const f = setup(t);
+  await updateComparativaEstado(1, 'Aceptada');
+  await assert.rejects(deleteComparativa(1), /COMPARISON_DELETE_LOCKED/);
+  assert.equal(f.record().estado, 'Aceptada');
+});
+
+test('una comparativa rechazada sí se puede eliminar del historial', async t => {
+  const f = setup(t, 'Rechazada');
+  await deleteComparativa(1);
+  assert.equal(f.record(), undefined);
+});
 
 function setup(
   t,

@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
-import { loadViewScript } from '../test-support/view_script.js';
-import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.ts';
+import { createHistoryView } from '../src/js/views/history.js';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
-const viewScript = loadViewScript('history.js');
 
 function element(tag = 'div') {
   const classes = new Set(),
@@ -134,7 +131,20 @@ async function mount(t, overrides = {}, updateContract) {
     'btn-cobro-mark-pending',
   ];
   for (const id of dialogIds) nodes.set(id, element());
-  const browser = vm.createContext({
+  for (const id of [
+    'search-history-client',
+    'history-client-search',
+    'th-history-contract',
+    'dropdown-history-contract-filter',
+  ])
+    nodes.set(id, element());
+  const items = ['ALL', 'Pendiente', 'En trámite'].map(value => {
+    const item = element();
+    item.setAttribute('data-contract', value);
+    return item;
+  });
+  nodes.get('dropdown-history-contract-filter').querySelectorAll = () => items;
+  const services = {
     document: {
       getElementById: id => nodes.get(id) || null,
       createElement: element,
@@ -145,15 +155,7 @@ async function mount(t, overrides = {}, updateContract) {
           ['status', 'contract'].map(kind => row.querySelector(`.m3-custom-${kind}-select`)).filter(Boolean),
         ),
     },
-    window: { _historyScrollListenerAdded: true },
-    Date,
-    setTimeout,
-    clearTimeout,
-    console: { error() {} },
-    getComparisonStatusLock,
-    canManageCommissionCollection,
-    APP_EVENTS: { COMPARISON_SAVED: 'saved' },
-    onAppEvent: () => () => {},
+    window: { addEventListener() {} },
     getComparativas: async () => [structuredClone(record)],
     updateComparativaEstado: async (id, value) => {
       changes.push({ id, value });
@@ -177,9 +179,9 @@ async function mount(t, overrides = {}, updateContract) {
     openNewRenewalDialogFromHistory: (data, callbacks) => renewals.push(callbacks),
     relaunchComparisonForScoring: async data => recomparisons.push(data.id),
     showToast: (message, type) => toasts.push({ message, type }),
-  });
-  viewScript.runInContext(browser);
-  await browser.initHistoryView();
+  };
+  const view = createHistoryView(services.document, services.window, services);
+  await view.init();
   const row = () => tbody.children[0];
   const select = kind => row().querySelector(`.m3-custom-${kind}-select`);
   const event = { preventDefault() {}, stopPropagation() {} };
@@ -189,7 +191,8 @@ async function mount(t, overrides = {}, updateContract) {
       .find(option => option.getAttribute('data-value') === value)
       .onclick(event);
   return {
-    browser,
+    services,
+    items,
     record,
     changes,
     collectionChanges,
@@ -203,7 +206,7 @@ async function mount(t, overrides = {}, updateContract) {
     choose,
     event,
     locked: () => select('status').classList.contains('disabled'),
-    reload: () => browser.initHistoryView(),
+    reload: view.reload,
   };
 }
 
@@ -355,7 +358,7 @@ for (const target of ['En trámite', 'Rechazado por Scoring']) {
 test('a failed renewal cancellation reloads the stored signature and reports the error', async t => {
   const f = await mount(t, { estado: 'Aceptada' });
   await f.choose('contract', 'Firmado y Activado');
-  f.browser.cancelarFirmaPorRenovacion = async () => {
+  f.services.cancelarFirmaPorRenovacion = async () => {
     throw new Error('CONTRACT_STATUS_LOCKED');
   };
   await f.renewals[0].onCancelled();
@@ -545,7 +548,7 @@ test('filtering during a pending contract write cannot unlock acceptance', async
   });
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() }, () => pending);
   const changing = f.choose('contract', 'En trámite');
-  f.browser.applyHistoryFilter();
+  f.nodes.get('search-history-client').oninput();
   const row = f.row();
   assert.equal(f.locked(), true);
   await f.choose('status', 'Rechazada');
@@ -560,6 +563,47 @@ test('filtering during a pending contract write cannot unlock acceptance', async
   );
 });
 
+test('una lectura iniciada antes de guardar el contrato no deshace su estado visible', async t => {
+  const write = Promise.withResolvers();
+  const reading = Promise.withResolvers();
+  const f = await mount(
+    t,
+    { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() },
+    () => write.promise,
+  );
+  const old = structuredClone(f.record);
+  const change = f.choose('contract', 'En trámite');
+  const read = f.services.getComparativas;
+  f.services.getComparativas = () => {
+    f.services.getComparativas = read;
+    return reading.promise;
+  };
+  const loading = f.reload();
+  write.resolve();
+  await change;
+  reading.resolve([old]);
+  await loading;
+  assert.equal(f.record.estado_contrato, 'En trámite');
+  assert.match(f.row().innerHTML, /class="status-select-trigger contrato-tramite"/);
+  assert.equal(f.locked(), true);
+});
+
+test('si el cobro ya se registró al abrir el diálogo se recupera su fecha sin volver a habilitarlo', async t => {
+  t.mock.method(console, 'error', () => {});
+  const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado' });
+  f.row().querySelector('.btn-manage-cobro').onclick();
+  f.services.updateComparativaCobro = async () => {
+    f.record.estado_cobro = 'Cobrado';
+    f.record.fecha_cobro = '2026-10-02';
+    throw new Error('COMMISSION_COLLECTION_LOCKED');
+  };
+  await f.nodes.get('form-mark-cobro').onsubmit(f.event);
+  assert.equal(f.nodes.get('dialog-mark-cobro').classList.contains('active'), false);
+  assert.equal(f.row().querySelector('.btn-manage-cobro').disabled, true);
+  assert.match(f.row().innerHTML, /2\/10\/2026/);
+  assert.equal(f.toasts.at(-1).type, 'error');
+});
+
 test('saving scoring rejection updates commission totals while keeping the original row mounted', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
   const row = f.row();
@@ -572,14 +616,7 @@ test('saving scoring rejection updates commission totals while keeping the origi
 
 test('a changed contract leaves the active Pending filter immediately without a loading placeholder', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
-  for (const id of ['th-history-contract', 'dropdown-history-contract-filter']) f.nodes.set(id, element());
-  const items = ['ALL', 'Pendiente', 'En trámite'].map(value => {
-    const item = element();
-    item.setAttribute('data-contract', value);
-    return item;
-  });
-  f.nodes.get('dropdown-history-contract-filter').querySelectorAll = () => items;
-  f.browser.setupHistoryContractFilterDropdown();
+  const { items } = f;
   items[1].onclick(f.event);
   const writesBefore = f.tbody.htmlWrites.length;
   await f.choose('contract', 'En trámite');

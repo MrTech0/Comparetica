@@ -1,0 +1,147 @@
+import { createHistoryDialogs } from './dialogs.js';
+import { createReportActions } from './reports.js';
+
+export function createHistoryActions(document, window, services, { pending, find, reload, refreshContract }) {
+  const { showToast } = services;
+  const dialogs = createHistoryDialogs(document, {
+    pending,
+    find,
+    savePayment,
+    saveContract,
+    recompare: services.relaunchComparisonForScoring,
+    showToast,
+  });
+
+  async function remove(c) {
+    if (pending.has(c.id)) return;
+    if (c.estado === 'Aceptada') return dialogs.showLegalRetentionCompWarning();
+    if (
+      !(await services.showConfirm(
+        `¿Está seguro de eliminar del historial la comparativa de ${c.cliente_nombre}?`,
+        'Eliminar Comparativa',
+      ))
+    )
+      return;
+    if (pending.has(c.id)) return;
+    pending.add(c.id);
+    try {
+      await services.deleteComparativa(c.id);
+    } catch (error) {
+      if (error.message === 'COMPARISON_DELETE_LOCKED')
+        showToast('La comparativa ya no se puede eliminar. Revisa el historial.', 'error');
+      else showToast('No se pudo eliminar la comparativa.', 'error');
+      console.error(error);
+    } finally {
+      pending.delete(c.id);
+    }
+    await reload();
+  }
+
+  async function changeStatus(c, value) {
+    if (pending.has(c.id)) return;
+    pending.add(c.id);
+    let updated = false;
+    try {
+      await services.updateComparativaEstado(c.id, value);
+      showToast('Estado de la comparativa actualizado correctamente.', 'success');
+      updated = true;
+    } catch (error) {
+      showToast(
+        error.message === 'COMPARISON_STATUS_LOCKED'
+          ? 'El estado ya está bloqueado y no se puede modificar.'
+          : 'Error al actualizar el estado.',
+        'error',
+      );
+      console.error(error);
+    } finally {
+      pending.delete(c.id);
+    }
+    await reload();
+    if (updated && document.getElementById('section-clients')?.classList.contains('active'))
+      await services.loadClientsTable();
+  }
+
+  // Al cerrar un diálogo, la tabla puede haber recibido una copia más reciente del mismo registro.
+  function setContract(c, value, reason) {
+    const patch = { estado_contrato: value, motivo_rechazo_scoring: reason };
+    Object.assign(c, patch);
+    const current = find(c.id);
+    if (current && current !== c) Object.assign(current, patch);
+  }
+
+  async function saveContract(c, value, { reason = '', cancelSignature = false } = {}) {
+    if (pending.has(c.id)) return false;
+    pending.add(c.id);
+    refreshContract(c.id);
+    let stale = false;
+    try {
+      if (cancelSignature) await services.cancelarFirmaPorRenovacion(c.id);
+      else await services.updateComparativaContrato(c.id, value, reason);
+      setContract(c, value, reason);
+      return true;
+    } catch (error) {
+      console.error(error);
+      stale = cancelSignature || error.message === 'CONTRACT_STATUS_LOCKED';
+      showToast(
+        cancelSignature
+          ? 'No se pudo devolver el contrato a «En trámite». Revisa su estado en el historial.'
+          : stale
+            ? 'El contrato ya no se puede modificar. Revisa el historial.'
+            : 'Error al actualizar el estado del contrato.',
+        'error',
+      );
+      return false;
+    } finally {
+      pending.delete(c.id);
+      if (stale) await reload();
+      else await refreshContract(c.id);
+    }
+  }
+
+  async function changeContract(c, value) {
+    if (value === 'Rechazado por Scoring') return dialogs.openScoring(c);
+    if (!(await saveContract(c, value))) return;
+    if (value === 'Firmado y Activado') {
+      services.openNewRenewalDialogFromHistory(c, {
+        onSaved: () => {
+          showToast('Contrato firmado y activado. Renovación registrada.', 'success');
+          refreshContract(c.id);
+        },
+        onCancelled: async () => {
+          if (await saveContract(c, 'En trámite', { cancelSignature: true }))
+            showToast("Renovación no guardada: el contrato ha vuelto a 'En trámite'.", 'info');
+        },
+      });
+    } else showToast(`Estado de contrato actualizado a: ${value}`, 'success');
+  }
+
+  async function savePayment(c, date) {
+    pending.add(c.id);
+    try {
+      await services.updateComparativaCobro(c.id, 'Cobrado', date);
+      showToast('✅ Comisión marcada como COBRADA.', 'success');
+    } catch (error) {
+      const stale = error.message === 'COMMISSION_COLLECTION_LOCKED';
+      showToast(
+        stale
+          ? 'Solo se puede registrar un cobro pendiente con el contrato firmado y activado.'
+          : 'Error al registrar el cobro.',
+        'error',
+      );
+      console.error(error);
+      if (!stale) return false;
+    } finally {
+      pending.delete(c.id);
+    }
+    await reload();
+    return true;
+  }
+
+  return {
+    remove,
+    changeStatus,
+    changeContract,
+    openPayment: dialogs.openPayment,
+    ...createReportActions(window, services),
+  };
+}

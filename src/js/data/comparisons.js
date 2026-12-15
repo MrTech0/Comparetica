@@ -65,6 +65,7 @@ export async function addComparativa(
 export async function getComparativas() {
   const db = await getDb();
   await preserveComparisonCompanySnapshots();
+  // Solo las comparativas sin identificador pueden recurrir al nombre, si es único.
   return await db.select(`
     SELECT c.*,
            tl.nombre as tarifa_luz_nombre, cl.nombre as comercializadora_luz_nombre,
@@ -75,8 +76,15 @@ export async function getComparativas() {
     LEFT JOIN comercializadoras cl ON tl.comercializadora_id = cl.id
     LEFT JOIN tarifas_gas tg ON c.tarifa_gas_propuesta_id = tg.id
     LEFT JOIN comercializadoras cg ON tg.comercializadora_id = cg.id
-    LEFT JOIN clientes cli ON c.cliente_nombre = cli.nombre_empresa
-    ORDER BY c.fecha DESC;
+    LEFT JOIN (
+      SELECT nombre_empresa, MIN(id) AS id FROM clientes GROUP BY nombre_empresa HAVING COUNT(*) = 1
+    ) unico ON unico.nombre_empresa = c.cliente_nombre
+    LEFT JOIN clientes cli ON cli.id = CASE
+      WHEN NOT json_valid(c.datos_cliente_json) THEN NULL
+      WHEN json_type(c.datos_cliente_json, '$.clientId') IS NULL THEN unico.id
+      WHEN json_type(c.datos_cliente_json, '$.clientId') = 'integer' THEN json_extract(c.datos_cliente_json, '$.clientId')
+    END
+    ORDER BY c.fecha DESC, c.id DESC;
   `);
 }
 
@@ -87,7 +95,12 @@ export async function getComparativas() {
  */
 export async function deleteComparativa(id) {
   const db = await getDb();
-  return await db.execute('DELETE FROM comparativas WHERE id = $1;', [id]);
+  const result = await db.execute(
+    "DELETE FROM comparativas WHERE id = $1 AND COALESCE(estado, 'Pendiente de aceptación') <> 'Aceptada';",
+    [id],
+  );
+  if (result.rowsAffected === 0) throw new Error('COMPARISON_DELETE_LOCKED');
+  return result;
 }
 
 /**

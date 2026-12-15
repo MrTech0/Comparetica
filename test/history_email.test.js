@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
-import { loadViewScript } from '../test-support/view_script.js';
-import { getComparisonStatusLock, canManageCommissionCollection } from '../src/js/comparison_status.ts';
+import { createHistoryView } from '../src/js/views/history.js';
+import { jsPDF } from 'jspdf';
+import { setupLogoConverter } from '../test-support/pdf_logo.js';
 
-const viewScript = loadViewScript('history.js');
 const backend = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
 const registeredCommands = backend
   .match(/generate_handler!\[([\s\S]*?)\]/)[1]
@@ -17,6 +16,23 @@ const emailArguments = backend
   .map(parameter => parameter.trim().split(':')[0])
   .filter(name => name && name !== 'app_handle')
   .map(name => name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()));
+test('el borrador antiguo usa el coste actual guardado y resta el ahorro al calcular la propuesta', async () => {
+  const f = await mount();
+  await f.click();
+  const { data } = f.reports[0];
+  assert.equal(data.currentCost, 600);
+  assert.equal(data.proposedCost, 500);
+  assert.equal(data.ahorro, 100);
+});
+
+test('dos clics simultáneos solo preparan un borrador y permiten uno nuevo al terminar', async () => {
+  const f = await mount();
+  await Promise.all([f.click(), f.click()]);
+  assert.equal(f.calls.length, 1);
+  await f.click();
+  assert.equal(f.calls.length, 2);
+});
+
 const pdfBase64 = Buffer.from('%PDF-1.7\nPDF de prueba').toString('base64');
 
 function element() {
@@ -50,7 +66,13 @@ function element() {
   };
 }
 
-async function mount({ email = 'cliente@example.invalid', cancel = false, failOpening = false, companySnapshot } = {}) {
+async function mount({
+  email = 'cliente@example.invalid',
+  cancel = false,
+  failOpening = false,
+  companySnapshot,
+  recordData,
+} = {}) {
   const tbody = element();
   const calls = [];
   const toasts = [];
@@ -66,8 +88,9 @@ async function mount({ email = 'cliente@example.invalid', cancel = false, failOp
     ahorro_gas_anual: 100,
     comision_total: 10,
     datos_cliente_json: JSON.stringify({ currentGasCost: 600, companySnapshot }),
+    ...recordData,
   };
-  const browser = vm.createContext({
+  const services = {
     document: {
       getElementById: () => null,
       createElement: element,
@@ -75,14 +98,7 @@ async function mount({ email = 'cliente@example.invalid', cancel = false, failOp
       addEventListener() {},
       querySelector: selector => (selector === '#table-history tbody' ? tbody : null),
     },
-    window: { __TAURI__: {}, _historyScrollListenerAdded: true },
-    console: { error() {} },
-    setTimeout,
-    clearTimeout,
-    getComparisonStatusLock,
-    canManageCommissionCollection,
-    APP_EVENTS: { COMPARISON_SAVED: 'comparison-saved' },
-    onAppEvent: () => () => {},
+    window: { __TAURI__: {}, addEventListener() {} },
     getComparativas: async () => [record],
     generatePDFReport: async (data, preview, base64) => {
       reports.push({ data, preview, base64 });
@@ -96,9 +112,9 @@ async function mount({ email = 'cliente@example.invalid', cancel = false, failOp
       if (failOpening) throw new Error('No hay una aplicación asociada para abrir el correo');
       return 'Correo abierto correctamente';
     },
-  });
-  viewScript.runInContext(browser);
-  await browser.initHistoryView();
+  };
+  const view = createHistoryView(services.document, services.window, services);
+  await view.init();
   assert.equal(tbody.children.length, 1);
   return {
     calls,
@@ -109,6 +125,81 @@ async function mount({ email = 'cliente@example.invalid', cancel = false, failOp
     print: () => tbody.children[0].querySelector('.btn-print-history').onclick(),
   };
 }
+
+test('el adjunto de una factura antigua conserva los totales sin inventar precios ni desglose', async () => {
+  const snapshot = { config: { consultora_nombre: 'Consultora original' }, logo: null };
+  const f = await mount({ companySnapshot: snapshot });
+  await f.click();
+  const { browser } = setupLogoConverter({
+    width: 8,
+    height: 8,
+    pngData:
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
+  });
+  Object.assign(browser, {
+    window: { jspdf: { jsPDF }, __TAURI__: {} },
+    formatPriceDecimals: value => String(value),
+    showToast() {},
+  });
+  const result = await browser.generatePDFReport(f.reports[0].data, false, true);
+  const pdf = Buffer.from(result, 'base64').toString('latin1');
+  assert.match(pdf, /^%PDF/);
+  assert.match(pdf, /600,00/);
+  assert.match(pdf, /500,00/);
+  assert.doesNotMatch(pdf, /700,00|NaN|undefined|Variable:|Hidrocarburos/);
+  assert.match(pdf, /no disponible/i);
+});
+
+test('una tarifa antigua incompleta conserva el nombre guardado y recupera la comercializadora disponible', async () => {
+  const f = await mount({
+    recordData: {
+      comercializadora_gas_nombre: 'Gas de prueba',
+      datos_cliente_json: JSON.stringify({
+        currentGasCost: 600,
+        proposedTariffSnapshot: { nombre: 'Tarifa anterior' },
+      }),
+    },
+  });
+  await f.click();
+  const { tariffDetails } = f.reports[0].data;
+  assert.equal(tariffDetails.nombre, 'Tarifa anterior');
+  assert.equal(tariffDetails.comercializadora_nombre, 'Gas de prueba');
+});
+
+test('un borrador de luz usa los datos y precios originales del registro seleccionado', async () => {
+  const f = await mount({
+    recordData: {
+      tipo_energia: 'LUZ',
+      ahorro_luz_anual: 70,
+      ahorro_gas_anual: 0,
+      datos_cliente_json: JSON.stringify({
+        lightInput: { dias: 31 },
+        currentLightCostDetail: { annual: { total: 950 } },
+        proposedCostDetail: { annual: { total: 880 } },
+        proposedTariffSnapshot: {
+          nombre: 'Fija',
+          comercializadora_nombre: 'Luz de prueba',
+          tipo_tarifa: '2.0TD',
+          potencia_p1: 28,
+          potencia_p2: 15,
+          energia_p1: 0.13,
+          energia_p2: 0.09,
+          energia_p3: 0.08,
+        },
+      }),
+    },
+  });
+  await f.click();
+  const { data } = f.reports[0];
+  assert.equal(data.energyType, 'LUZ');
+  assert.equal(data.currentCost, 950);
+  assert.equal(data.proposedCost, 880);
+  assert.equal(data.ahorro, 70);
+  assert.equal(data.inputDetails.dias, 31);
+  assert.equal(data.tariffDetails.energia_p3, 0.08);
+  assert.equal(data.costDetail.annual.total, 880);
+  assert.equal(data.hasTariffPrices, true);
+});
 
 test('all historical PDF actions pass the saved branding including a default logo', async () => {
   const snapshot = { config: { consultora_nombre: 'Consultora original' }, logo: null };
