@@ -793,7 +793,7 @@
                       </div>
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-days">Días de Periodo (días) *</label>
-                        <input type="number" id="calc-gas-days" class="m3-input" value="30" min="1" />
+                        <input type="number" id="calc-gas-days" class="m3-input" value="30" min="1" required />
                       </div>
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-meter">Alquiler Contador (€/periodo)</label>
@@ -811,7 +811,7 @@
                     <div class="m3-field-row">
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-consumption">Consumo en el Periodo (kWh) *</label>
-                        <input type="number" id="calc-gas-consumption" class="m3-input" placeholder="Ej. 350" min="0" />
+                        <input type="number" id="calc-gas-consumption" class="m3-input" placeholder="Ej. 350" min="0" required />
                       </div>
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-fixed-price">Término Fijo Actual (€/mes)</label>
@@ -833,11 +833,11 @@
                     <div class="m3-field-row">
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-tax">Imp. Hidrocarburos (€/kWh) *</label>
-                        <input type="number" id="calc-gas-tax" class="m3-input" value="0.00234" step="0.0000000001" min="0" />
+                        <input type="number" id="calc-gas-tax" class="m3-input" value="0.00234" step="0.0000000001" min="0" required />
                       </div>
                       <div class="m3-field">
                         <label class="m3-label" for="calc-gas-vat">IVA / IGIC *</label>
-                        <select id="calc-gas-vat" class="m3-input m3-select">
+                        <select id="calc-gas-vat" class="m3-input m3-select" required>
                           <option value="21">IVA 21%</option>
                           <option value="10">IVA 10% (Reducido)</option>
                           <option value="5">IVA 5%</option>

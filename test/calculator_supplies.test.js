@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
-import { loadViewScript } from '../test-support/view_script.js';
-import { calculateLightBill, calculateGasBill, formatPriceDecimals } from '../src/js/calculator.ts';
-import { isValidSpanishCups, normalizeCups } from '../src/js/utils/validators.ts';
-import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../src/js/domain/supplies.ts';
+import { createCalculatorView } from '../src/js/views/calculator_view.js';
 
 const customers = [
   { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo' },
@@ -21,7 +17,6 @@ const points = [
   { id: 5, cliente_id: 2, tipo_energia: 'LUZ', cups: 'ES0021000000000002EF', direccion_alias: 'Oficina' },
   { id: 6, cliente_id: 3, tipo_energia: 'GAS', cups: 'ES0031000000000002EF', direccion_alias: 'Oficina' },
 ];
-const viewScript = loadViewScript('calculator_view.js');
 const html = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
 function element(tagName = 'div') {
@@ -77,6 +72,9 @@ function element(tagName = 'div') {
     setAttribute(name, value) {
       this.attributes[name] = String(value);
     },
+    hasAttribute(name) {
+      return Object.hasOwn(this.attributes, name);
+    },
     removeAttribute(name) {
       delete this.attributes[name];
     },
@@ -122,7 +120,7 @@ function deferred() {
 function mount(overrides = {}) {
   const nodes = new Map(),
     toasts = [],
-    timers = [];
+    saved = [];
   const get = id => {
     if (id.startsWith('custom-select-for-')) return null;
     if (!nodes.has(id)) {
@@ -158,47 +156,19 @@ function mount(overrides = {}) {
     termino_variable: 0.05,
     comision_tramos_consumo: consumptionTiers,
   };
-  const browser = vm.createContext({
-    document: {
-      getElementById: get,
-      createElement: element,
-      addEventListener() {},
-      querySelectorAll: () => [],
-      querySelector: () => null,
-    },
-    Event: class {
-      constructor(type, options = {}) {
-        this.type = type;
-        Object.assign(this, options);
-      }
-    },
-    console,
-    setTimeout: fn => {
-      timers.push(fn);
-      return timers.length;
-    },
-    clearTimeout() {},
+  const document = { getElementById: get, createElement: element, addEventListener() {} };
+  const services = {
+    addComparativa: async (...args) => saved.push(args),
+    notifySaved() {},
     getClientes: async () => customers,
-    getPuntosSuministroAll: async () => points,
     getPuntosSuministroByCliente: async id => points.filter(point => point.cliente_id === id),
     getComparativas: async () => [],
     getTarifasLuz: async () => [light],
     getTarifasGas: async () => [gas],
     getCompanySnapshot: async () => ({ config: {}, logo: null }),
-    calculateLightBill,
-    calculateGasBill,
-    formatPriceDecimals,
-    normalizeCups,
-    isValidSpanishCups,
-    hasRegisteredSupply,
-    isSupplyEnergy,
-    normalizeSupplyPoints,
     showToast: (message, type) => toasts.push({ message, type }),
-    emitAppEvent() {},
-    APP_EVENTS: {},
     ...overrides,
-  });
-  viewScript.runInContext(browser);
+  };
   for (const type of ['light', 'gas']) {
     const block = html
       .slice(html.indexOf(`id="calc-${type}-block"`))
@@ -212,15 +182,12 @@ function mount(overrides = {}) {
         return node;
       });
     get(`calc-${type}-block`).querySelectorAll = selector =>
-      fields.filter(
-        node =>
-          Object.hasOwn(node.attributes, 'required') ||
-          (Object.hasOwn(node.attributes, 'data-req') && selector.includes(`${node.tagName.toLowerCase()}[data-req]`)),
-      );
+      selector === 'input, select' ? fields : fields.filter(node => node.hasAttribute('required'));
   }
   get('calc-light-tariff-type').value = '2.0TD';
   get('calc-energy-type').value = 'LUZ';
-  browser.initCalculatorView();
+  get('calc-form').reportValidity = () => true;
+  const calculator = createCalculatorView(document, services);
   const type = async value => {
     get('calc-client-name').value = value;
     await get('calc-client-name').fire('input');
@@ -239,7 +206,6 @@ function mount(overrides = {}) {
     get(id)
       .children.filter(option => option.value)
       .map(option => option.value);
-  const data = () => new vm.Script('lastComparisonData').runInContext(browser);
   const fillBill = () => {
     get('calc-client-consent').checked = true;
     const values = {
@@ -270,15 +236,15 @@ function mount(overrides = {}) {
   };
   return {
     get,
-    browser,
+    prefill: calculator.prefill,
     type,
     choose,
     changeEnergy,
     options,
     toasts,
-    data,
+    saved,
     fillBill,
-    timers,
+    relaunch: calculator.relaunch,
     submit: () => get('calc-form').fire('submit'),
   };
 }
@@ -313,6 +279,39 @@ test('mixed customers can change energy and choose only its registered CUPS', as
   assert.equal(f.get('calc-client-cups').disabled, false);
   assert.equal(f.get('calc-light-block').style.display, 'none');
   assert.equal(f.get('calc-gas-block').style.display, 'block');
+});
+
+test('los campos ocultos quedan fuera de la validación y se recuperan al cambiar de suministro', async () => {
+  const f = mount();
+  await f.choose('Veeam');
+  const meter = f.get('calc-gas-meter');
+  const power = f.get('calc-light-p1-pot');
+  const sixth = f.get('calc-light-p6-ene-price');
+  const surplus = f.get('calc-light-has-excedente');
+  assert.equal(meter.disabled, true);
+  assert.equal(power.disabled, false);
+  assert.equal(sixth.disabled, true);
+  assert.equal(f.get('calc-light-excedente-price').disabled, true);
+  const tariff = f.get('calc-light-tariff-type');
+  tariff.value = '3.0TD';
+  await tariff.fire('change');
+  surplus.checked = true;
+  await surplus.fire('change');
+  assert.equal(sixth.disabled, false);
+  assert.equal(f.get('calc-light-excedente-price').disabled, false);
+  await f.changeEnergy('GAS');
+  assert.equal(power.disabled, true);
+  assert.equal(sixth.disabled, true);
+  assert.equal(f.get('calc-light-excedente-price').disabled, true);
+  assert.equal(meter.disabled, false);
+  meter.value = '-1';
+  await f.changeEnergy('LUZ');
+  assert.equal(meter.disabled, true);
+  assert.equal(sixth.disabled, false);
+  assert.equal(f.get('calc-light-excedente-price').disabled, false);
+  await f.changeEnergy('GAS');
+  assert.equal(meter.disabled, false);
+  assert.equal(meter.value, '-1');
 });
 
 test('changing the supply preserves required field validation for the visible bill', async () => {
@@ -410,7 +409,7 @@ test('renewal prefill selects the exact registered point and its matching histor
       { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, datos_cliente_json: { lightInput: { p1Cons: 123 } } },
     ],
   });
-  await f.browser.prefillCalculatorForRenewal({
+  await f.prefill({
     cliente_id: 1,
     cliente_nombre: 'Veeam',
     cups: points[1].cups,
@@ -429,9 +428,9 @@ test('prefill cannot inject an unregistered CUPS or automatically relaunch a mis
   const f = mount();
   f.get('calc-form-container').style.display = 'none';
   const missing = { cliente_nombre: 'Solo Gas', cliente_cups: 'ES0031000000000009ZZ', tipo_energia: 'GAS' };
-  await f.browser.relaunchComparisonForScoring(missing);
+  await f.relaunch(missing);
   assert.equal(f.get('calc-client-cups').value, '');
-  assert.equal(f.timers.length, 0);
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
   assert.match(f.toasts.at(-1).message, /registrado/i);
   assert.equal(f.get('calc-form-container').style.display, 'block');
 });
@@ -453,7 +452,7 @@ test('customer suggestions retain keyboard selection and Escape closes them', as
 test('a late renewal history response cannot overwrite a newly selected customer', async () => {
   const history = deferred();
   const f = mount({ getComparativas: () => history.promise });
-  const prefill = f.browser.prefillCalculatorForRenewal({
+  const prefill = f.prefill({
     cliente_id: 1,
     cliente_nombre: 'Veeam',
     cups: points[1].cups,
@@ -485,7 +484,7 @@ test('changing customer during submission cannot finish a comparison for the pre
   await f.choose('Solo Gas');
   check.resolve([points[4]]);
   await submitting;
-  assert.equal(f.data().clientCups, '');
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
   assert.equal(f.get('calc-client-cups').value, points[5].cups);
 });
 
@@ -498,12 +497,12 @@ test('submission rejects a CUPS of another energy or a point removed from the cl
   f.fillBill();
   f.get('calc-client-cups').value = points[0].cups;
   await f.submit();
-  assert.equal(f.data().clientCups, '');
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
   assert.match(f.toasts.at(-1).message, /registrado|suministro/i);
   f.get('calc-client-cups').value = points[5].cups;
   removed = true;
   await f.submit();
-  assert.equal(f.data().clientCups, '');
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
 });
 
 // Con 300 kWh en 30 días el consumo anual coincide con el límite de 3.650 kWh.
@@ -516,14 +515,19 @@ for (const [name, energy, index, current, proposed, savings, commission] of [
     await f.choose(name);
     f.fillBill();
     await f.submit();
-    assert.equal(f.data().clientCups, points[index].cups);
-    assert.equal(f.data().energyType, energy);
-    const prefix = energy === 'LUZ' ? 'Light' : 'Gas';
-    const best = f.data()[`best${prefix}Tariff`];
-    assert.equal(f.data()[`current${prefix}Cost`], current);
-    assert.equal(best.costDetail.annual.total, proposed);
-    assert.equal(best.ahorro, savings);
-    assert.equal(best.tariff.resolvedComision, commission);
+    const light = energy === 'LUZ';
+    const list = f.get(light ? 'results-light-list' : 'results-gas-list');
+    await list.children[0].querySelector('.btn-save-comparison').click();
+    const [client, cups, type, snapshot, lightId, lightSavings, gasId, gasSavings, resolved] = f.saved[0];
+    assert.equal(client, name);
+    assert.equal(cups, points[index].cups);
+    assert.equal(type, energy);
+    assert.equal(light ? lightId : gasId, light ? 10 : 11);
+    assert.equal(light ? snapshot.currentLightCost : snapshot.currentGasCost, current);
+    assert.equal(snapshot.proposedCostDetail.annual.total, proposed);
+    assert.equal(light ? lightSavings : gasSavings, savings);
+    assert.equal(resolved, commission);
+    assert.equal(snapshot.proposedTariffSnapshot.resolvedComision, commission);
     assert.equal(f.get('calc-results-wrapper').style.display, 'block');
   });
 }
@@ -553,4 +557,284 @@ test('previewing and saving a calculated comparison keeps the branding captured 
   await card.querySelector('.btn-save-comparison').click();
   assert.deepEqual(reports[0]?.companySnapshot, captured);
   assert.deepEqual(saved[0]?.companySnapshot, captured);
+});
+
+// El rechazo debe usar la factura del registro elegido aunque exista otra más reciente en ese CUPS.
+function gasRejection(changes = {}) {
+  return {
+    id: 21,
+    cliente_nombre: 'Solo Gas',
+    cliente_cups: points[5].cups,
+    tipo_energia: 'GAS',
+    datos_cliente_json: JSON.stringify({
+      gasInput: { dias: 30, consumo: 300, alquiler: 0.6, impuestoHidrocarburos: 0.00234, iva: 21, otherConcepts: 0 },
+      proposedTariffSnapshot: { tipo_tarifa: 'RL.1', termino_fijo: 9, termino_variable: 0.05 },
+      currentGasCostDetail: { period: { fijo: 9.863013698630137, variable: 24 } },
+    }),
+    ...changes,
+  };
+}
+
+test('el rechazo de gas vuelve al comparador y recupera la factura elegida con sus precios originales', async () => {
+  const saved = [];
+  const f = mount({
+    getComparativas: async () => [
+      gasRejection({ datos_cliente_json: JSON.stringify({ gasInput: { consumo: 999, monthlyCons: 999 } }) }),
+    ],
+    addComparativa: async (...args) => saved.push(args),
+  });
+  await f.choose('Solo Gas');
+  f.fillBill();
+  f.get('calc-gas-days').value = '15';
+  f.get('calc-gas-consumption').value = '27';
+  f.get('calc-gas-fixed-price').value = '50';
+  f.get('calc-gas-var-price').value = '0.8';
+  f.get('calc-gas-other-concepts').value = '100';
+  let navigated = false;
+  f.get('nav-calculator').addEventListener('click', () => {
+    navigated = true;
+  });
+  await f.relaunch(gasRejection());
+  assert.equal(navigated, true);
+  assert.equal(Number(f.get('calc-gas-consumption').value), 300);
+  assert.equal(Number(f.get('calc-gas-days').value), 30);
+  assert.equal(Number(f.get('calc-gas-fixed-price').value), 10);
+  assert.equal(Number(f.get('calc-gas-var-price').value), 0.08);
+  assert.equal(f.get('calc-results-wrapper').style.display, 'block');
+  assert.equal(saved.length, 0);
+  await f.get('results-gas-list').children[0].querySelector('.btn-save-comparison').click();
+  assert.equal(saved[0][3].currentGasCost, 517.6876100000001);
+  assert.equal(saved[0][7], 147.01500000000004);
+  assert.equal(saved[0][3].proposedTariffSnapshot.nombre, 'Plan Gas');
+});
+
+test('el rechazo de otro cliente requiere su propia confirmación antes de recalcular', async () => {
+  const f = mount();
+  await f.choose('Solo Luz');
+  f.fillBill();
+  await f.submit();
+  await f.relaunch(gasRejection());
+  assert.equal(f.get('calc-client-consent').checked, false);
+  assert.equal(f.get('calc-client-cups').value, points[5].cups);
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
+  assert.equal(f.get('results-light-list').children.length, 0);
+  assert.match(f.toasts.at(-1).message, /consentimiento/i);
+  f.get('calc-client-consent').checked = true;
+  await f.submit();
+  assert.equal(f.get('results-gas-list').children.length, 1);
+});
+
+test('guardar y relanzar luz 3.0TD conserva los seis periodos, los excedentes y los importes', async () => {
+  const saved = [];
+  const f = mount({
+    getTarifasLuz: async () => [
+      {
+        id: 28,
+        comercializadora_nombre: 'Luz',
+        nombre: 'Seis periodos',
+        tipo_tarifa: '3.0TD',
+        potencia_p1: 20,
+        potencia_p2: 12,
+        potencia_p3: 8,
+        potencia_p4: 7,
+        potencia_p5: 4,
+        potencia_p6: 1,
+        energia_p1: 0.14,
+        energia_p2: 0.13,
+        energia_p3: 0.12,
+        energia_p4: 0.11,
+        energia_p5: 0.1,
+        energia_p6: 0.09,
+      },
+    ],
+    addComparativa: async (...args) => saved.push(JSON.parse(JSON.stringify(args))),
+  });
+  await f.choose('Solo Luz');
+  f.fillBill();
+  const values = {
+    'tariff-type': '3.0TD',
+    days: 33,
+    meter: 1.04,
+    'bono-social-financiacion': 0.038455,
+    'other-concepts': 7.45,
+    'reactive-penalties': 1.32,
+    'excedente-cons': 12.5,
+    'excedente-price': 0.08,
+    'p3-pot': 5,
+    'p4-pot': 6,
+    'p5-pot': 7,
+    'p6-pot': 8,
+    'p4-cons': 38,
+    'p5-cons': 42,
+    'p6-cons': 52,
+    'p3-pot-price': 0.012,
+    'p4-pot-price': 0.013,
+    'p5-pot-price': 0.014,
+    'p6-pot-price': 0.015,
+    'p4-ene-price': 0.18,
+    'p5-ene-price': 0.14,
+    'p6-ene-price': 0.12,
+  };
+  f.get('calc-light-has-excedente').checked = true;
+  await f.get('calc-light-has-excedente').fire('change');
+  for (const [field, value] of Object.entries(values)) f.get('calc-light-' + field).value = String(value);
+  await f.get('calc-light-tariff-type').fire('change');
+  await f.submit();
+  const save = () => f.get('results-light-list').children[0].querySelector('.btn-save-comparison').click();
+  await save();
+  for (const field of Object.keys(values)) f.get('calc-light-' + field).value = '';
+  f.get('calc-light-has-excedente').checked = false;
+  await f.relaunch({
+    cliente_nombre: 'Solo Luz',
+    cliente_cups: points[4].cups,
+    tipo_energia: 'LUZ',
+    datos_cliente_json: JSON.stringify(saved[0][3]),
+  });
+  for (const [field, value] of Object.entries(values))
+    assert.equal(String(f.get('calc-light-' + field).value), String(value), field);
+  assert.equal(f.get('calc-light-has-excedente').checked, true);
+  await save();
+  assert.equal(saved.length, 2);
+  assert.deepEqual(saved[1], saved[0]);
+});
+
+test('una factura incompleta o corrupta no permite recalcular con datos de la pantalla anterior', async () => {
+  for (const datos_cliente_json of ['{', '{}', '{"gasInput":{"dias":30,"consumo":230}}']) {
+    const f = mount();
+    await f.choose('Solo Gas');
+    f.fillBill();
+    await f.submit();
+    await f.relaunch(gasRejection({ datos_cliente_json }));
+    assert.equal(f.get('results-gas-list').children.length, 0);
+    assert.equal(f.get('calc-form-container').style.display, 'block');
+    assert.equal(f.get('calc-gas-var-price').value, '');
+    assert.match(f.toasts.at(-1).message, /datos|factura|revisa/i);
+  }
+});
+
+test('la retirada del consentimiento mientras se cargan ofertas cancela la presentación', async () => {
+  const tariffs = deferred();
+  const f = mount({ getTarifasGas: () => tariffs.promise });
+  await f.choose('Solo Gas');
+  f.fillBill();
+  const pending = f.submit();
+  await settle();
+  f.get('calc-client-consent').checked = false;
+  tariffs.resolve([
+    {
+      id: 1,
+      nombre: 'Gas',
+      comercializadora_nombre: 'Gas',
+      tipo_tarifa: 'RL.1',
+      termino_fijo: 6,
+      termino_variable: 0.03,
+    },
+  ]);
+  await pending;
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
+});
+
+test('al volver a luz sin excedentes los campos ocultos dejan de ser obligatorios', async () => {
+  const f = mount();
+  await f.choose('Veeam');
+  const box = f.get('calc-light-has-excedente');
+  box.checked = true;
+  await box.fire('change');
+  await f.changeEnergy('GAS');
+  await f.changeEnergy('LUZ');
+  box.checked = false;
+  await box.fire('change');
+  await f.changeEnergy('GAS');
+  await f.changeEnergy('LUZ');
+  for (const id of ['calc-light-excedente-cons', 'calc-light-excedente-price'])
+    assert.equal(Object.hasOwn(f.get(id).attributes, 'required'), false);
+});
+
+test('solo son obligatorios los días, el consumo y los impuestos de gas mientras se compara gas', async () => {
+  const f = mount();
+  await f.choose('Veeam');
+  const required = suffix => Object.hasOwn(f.get('calc-gas-' + suffix).attributes, 'required');
+  const fields = ['days', 'consumption', 'tax', 'vat'];
+  assert.equal(fields.some(required), false);
+  await f.changeEnergy('GAS');
+  assert.equal(fields.every(required), true);
+  await f.changeEnergy('LUZ');
+  assert.equal(fields.some(required), false);
+});
+
+test('una factura antigua sin consumo en un periodo no inventa su precio unitario', async () => {
+  const f = mount();
+  await f.choose('Solo Gas');
+  f.fillBill();
+  const data = JSON.parse(gasRejection().datos_cliente_json);
+  data.gasInput.consumo = 0;
+  data.currentGasCostDetail.period.variable = 0;
+  await f.relaunch(gasRejection({ datos_cliente_json: data }));
+  assert.equal(f.get('calc-gas-var-price').value, '');
+  assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
+  assert.match(f.toasts.at(-1).message, /revisa/i);
+});
+
+test('el rechazo de luz 2.0TD recupera precios de los importes anteriores y ordena las ofertas actuales', async () => {
+  const base = {
+    comercializadora_nombre: 'Compañía',
+    tipo_tarifa: '2.0TD',
+    potencia_p1: 30,
+    potencia_p2: 10,
+    energia_p2: 0.1,
+    energia_p3: 0.1,
+  };
+  const f = mount({
+    getTarifasLuz: async () => [
+      Object.freeze({ ...base, id: 21, nombre: 'Segunda', energia_p1: 0.3 }),
+      Object.freeze({ ...base, id: 22, nombre: 'Otra modalidad', tipo_tarifa: '3.0TD', energia_p1: 0.01 }),
+      Object.freeze({ ...base, id: 23, nombre: 'Primera', energia_p1: 0.1 }),
+    ],
+  });
+  await f.choose('Solo Luz');
+  f.fillBill();
+  const data = {
+    lightInput: {
+      dias: 30,
+      p1Pot: 4.6,
+      p2Pot: 4.6,
+      p1Cons: 100,
+      p2Cons: 100,
+      p3Cons: 100,
+      alquiler: 0.8,
+      iva: 21,
+      impuestoElectrico: 5.11269632,
+      bonoSocialFinanciacion: 0,
+      excedenteCons: 0,
+      excedentePrice: 0,
+    },
+    currentLightCostDetail: {
+      period: { potenciaP1: 13.8, potenciaP2: 5.52, energiaP1: 20, energiaP2: 18, energiaP3: 15 },
+    },
+    proposedTariffSnapshot: { tipo_tarifa: '2.0TD', nombre: 'Anterior' },
+  };
+  await f.relaunch({
+    cliente_nombre: 'Solo Luz',
+    cliente_cups: points[4].cups,
+    tipo_energia: 'LUZ',
+    datos_cliente_json: data,
+  });
+  const cards = f.get('results-light-list').children;
+  assert.equal(cards.length, 2);
+  assert.match(cards[0].innerHTML, /Primera/);
+  assert.match(cards[1].innerHTML, /Segunda/);
+  await cards[0].querySelector('.btn-save-comparison').click();
+  assert.equal(f.saved[0][3].currentLightCost, 1130.8816582953095);
+  assert.equal(f.saved[0][4], 23);
+  assert.equal(f.saved[0][5], 420.85119457784833);
+});
+
+test('una comparativa histórica DUAL se relanza solo con la energía del punto registrado', async () => {
+  const f = mount();
+  await f.choose('Solo Gas');
+  f.fillBill();
+  await f.relaunch(gasRejection({ tipo_energia: 'DUAL' }));
+  assert.equal(f.get('calc-energy-type').value, 'GAS');
+  assert.equal(f.get('results-gas-list').children.length, 1);
+  assert.equal(f.get('results-light-list').children.length, 0);
 });

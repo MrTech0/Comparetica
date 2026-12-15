@@ -94,6 +94,10 @@ Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generad
 
 El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.js test/calculator_supplies.test.js`.
 
+El [comparador](src/js/views/calculator_view.js) coordina [el formulario, la selección de suministros, las ofertas, los resultados y los diálogos](src/js/views/calculator/). Cada tarjeta conserva los datos del cálculo que se envían al PDF y al historial. Las nuevas comparativas incluyen el tipo de tarifa y los precios unitarios originales en `lightInput` o `gasInput`. El precio de potencia se guarda en €/kW/día y se convierte a €/kW/año al calcular.
+
+Tras un rechazo por scoring, «Ver Listado Completo de Ofertas» recupera la factura elegida y compara con el catálogo actual. El recálculo requiere el suministro registrado y la confirmación de consentimiento del mismo cliente en el formulario. Si la factura antigua carece de precios, se recuperan del desglose del período cuando es posible. Si faltan datos o la confirmación, revisa el formulario antes de pulsar «Calcular Comparativa». El nuevo resultado solo se guarda al elegir «Guardar Comparativa».
+
 El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un rechazo durante cinco segundos desde el último cambio guardado. Un contrato en trámite, firmado o rechazado por scoring bloquea la decisión de inmediato. Solo se puede tramitar una comparativa aceptada. Una firma bloquea el contrato. Si se cancela la renovación que acaba de abrirse, vuelve a «En trámite» siempre que la comisión siga pendiente. El cobro solo se puede registrar una vez y exige un contrato firmado y activado.
 
 Para probar los límites del plazo, la reapertura de SQLite y las operaciones irreversibles, ejecuta `node --test test/comparison_status_persistence.test.js test/history_status_lock.test.js`.
@@ -190,7 +194,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── components/date_range_picker.js
 │       └── views/                     # Controladores de cada pantalla
 │           ├── home.js                # Precios PVPC y mayoristas
-│           ├── calculator_view.js     # Comparador de tarifas
+│           ├── calculator_view.js     # Coordinación del comparador
+│           ├── calculator/            # Formulario, suministros, ofertas, resultados y diálogos
 │           ├── wizard.js              # Configuración inicial guiada
 │           ├── history.js             # Historial de comparativas
 │           ├── tariffs.js             # Comercializadoras y tarifas

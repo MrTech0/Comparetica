@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 6.2 · Acceso a datos por entidad y recuperación tras fallos de escritura |
+| Último paso completado | 7.1 · Comparador dividido en módulos y recálculo tras un rechazo verificado |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.1 · Separar formulario, selección de suministros y presentación en el comparador |
-| Autorización | Pendiente. Preguntar antes de empezar 7.1 |
-| Cambios de aplicación pendientes de verificar | Ninguno. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
+| Siguiente paso | 7.2 · Separar filtros, tabla y acciones del historial |
+| Autorización | Pendiente. Preguntar antes de empezar 7.2 |
+| Cambios de aplicación pendientes de verificar | Ninguno en local. Revisar la ejecución de CI en GitHub tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -78,7 +78,7 @@
 
 ### 7 · Vistas y servicios
 
-- [ ] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
+- [x] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
 - [ ] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
 - [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
@@ -365,6 +365,22 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Hallazgo para 7.3. Con la configuración inicial, una renovación con vencimiento el 25 de octubre de 2027 figuraba como «Renovado» en la tabla el 14 de diciembre de 2026 aun estando «Pendiente» en SQLite. El criterio `diffDays > thresholds.radar` ya existía en `3039459`. Revisar la presentación y los filtros al trabajar en renovaciones.
 - Se actualizó el [README](../../../README.md). El guardado necesita memoria temporal proporcional al tamaño de la base. No se midió el rendimiento con bases grandes. El formato cifrado, el esquema, las dependencias y la versión `0.3.0` se mantienen. Se retiraron el perfil de prueba, los datos ficticios y la compilación temporal.
 - Commit local `refactor: isolate data access and recover failed writes (step 6.2)`. Los pasos 6.1 y 6.2 quedan pendientes de envío a GitHub. Esperar autorización para 7.1 antes de separar el comparador.
+
+### 2026-12-14 a 2026-12-15 · Paso 7.1 completado
+
+- Paso autorizado. Rama limpia al comenzar en `b91e094`. Los pasos 6.1 y 6.2 están guardados localmente.
+- Pasaron las 77 pruebas iniciales de suministros, cálculo y estados del historial. El botón de rechazo buscaba un enlace inexistente y usaba la primera comparativa del mismo CUPS. Los nombres de los campos al restaurar la factura diferían de los guardados y faltaban precios unitarios.
+- Antes de editar la aplicación fallaron seis pruebas nuevas. Cubren la navegación y la factura elegida, el consentimiento por cliente, los seis periodos de 3.0TD, las facturas incompletas, la retirada del consentimiento durante una consulta y los campos de excedentes ocultos. Pasaron las 18 pruebas previas de la vista.
+- Se separaron el formulario, los suministros, la comparación de tarifas en TypeScript, las tarjetas de resultados y los diálogos. Las pruebas importan los módulos reales y comprueban los importes enviados al historial en lugar de consultar una variable global. Pasaron las 24 pruebas del comparador y TypeScript. El primer control general se detuvo porque Oxlint detectó dos importaciones desde el motor en `offers.ts`.
+- Se unificaron las importaciones del motor. También se reprodujo la falta de validación de los campos marcados como obligatorios en gas y la asignación de precio cero a un período antiguo sin consumo. Se corrigieron ambos casos y se probaron luz 2.0TD, el orden de las ofertas actuales y el suministro de una comparativa antigua DUAL. Pasaron las 28 pruebas del comparador, Oxlint y TypeScript.
+- 15 de diciembre de 2026. Se reanudó el paso en `b91e094` con los cinco módulos y las pruebas en disco. La interrupción había ocurrido antes de actualizar el README, preparar los archivos y empezar la compilación aislada.
+- En la rama y en una copia limpia del índice pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test` (389 de 389 en ambas). Pasó `pnpm build:frontend`. Se verificaron los nueve archivos de la aplicación, pruebas y README contra el índice. La copia se instaló con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Compiló con `pnpm exec tauri build --config <perfil temporal> --no-bundle -- --locked` en Windows.
+- La aplicación de Windows leyó la base cifrada de prueba con un identificador aislado. En WebView2 se guardaron dos comparativas de gas para el mismo CUPS, de 300 y 850 kWh. Tras aceptar y rechazar la primera por scoring se recuperaron sus tres ofertas y 517,69 € anuales. Al retirar el consentimiento, la segunda exigió confirmación antes de recalcular los 1.184,39 €. Se conservaron ambos motivos de rechazo sin crear filas nuevas. Sin excepciones. Los avisos de red procedían de bloquear el acceso al mercado desde la prueba.
+- En la prueba adicional de Windows se introdujo un alquiler de contador negativo en gas y se cambió a luz. WebView2 seguía validando el campo oculto. Una prueba nueva falló por ese motivo y las otras 28 pasaron. Ahora `form.js` desactiva los controles ocultos y conserva lo escrito para revisarlo al volver. Tras el cambio pasaron las 29 pruebas del comparador, formato, Oxlint, TypeScript, la compilación web y las 390 pruebas en la rama.
+- Se actualizó la copia de prueba desde el índice y se volvieron a verificar los nueve archivos. Pasaron de nuevo la compilación de Windows, Oxfmt, Oxlint, TypeScript y las 390 pruebas. WebView2 permitió el cambio de gas a luz con el dato de gas inválido. Se calcularon 2.0TD y 3.0TD. Tras el rechazo de la 3.0TD se recuperaron los seis períodos, el precio diario de potencia, la compensación de excedentes y los 5.937,33 € anuales, sin guardar un duplicado. Se repitieron correctamente ambos casos de gas.
+- Al recargar WebView2 durante el arranque se produjeron dos avisos de comunicación con Tauri. Se repitieron las pruebas de luz y gas tras esperar al arranque. No hubo excepciones de página y solo se registraron avisos por la desconexión de la red durante las pruebas. Se retiraron el perfil ficticio y la compilación temporal.
+- El [coordinador](../../../src/js/views/calculator_view.js) utiliza [cinco módulos](../../../src/js/views/calculator/). Se ajustaron los campos obligatorios en [el formulario HTML](../../../src/index.html), se añadieron once [pruebas del comparador](../../../test/calculator_supplies.test.js) y se documentó la recuperación de facturas en el [README](../../../README.md). Si no es posible deducir el precio de una factura antigua, se pide revisarla. El consentimiento no se guarda en el historial ni se traslada a otro cliente.
+- No se modificaron Rust, el esquema de datos, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: separate calculator modules and restore rejected comparisons (step 7.1)`. Los pasos 6.1, 6.2 y 7.1 quedan pendientes de envío a GitHub. Esperar autorización antes de iniciar el paso 7.2.
 
 ### Plantilla para la siguiente entrada
 
