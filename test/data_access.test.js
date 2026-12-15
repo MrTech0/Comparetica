@@ -194,3 +194,13 @@ test('si falla la creación del agente de importación se puede reintentar sin a
     'Equipo',
   );
 });
+
+test('una renovación ya cerrada o cancelada no se puede volver a marcar desde una fila antigua', async t => {
+  const sql = database(t);
+  sql.exec("INSERT INTO renovaciones(id,cliente_id,estado_renovacion) VALUES (1,1,'Cancelado'),(2,1,'Renovado')");
+  for (const id of [1, 2]) await assert.rejects(db.marcarRenovacionCompletada(id));
+  assert.equal(
+    sql.prepare('SELECT estado_renovacion FROM renovaciones WHERE id=1').get().estado_renovacion,
+    'Cancelado',
+  );
+});

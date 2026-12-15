@@ -130,7 +130,8 @@ export function createCalculatorView(document, services) {
     results.clear();
     bill.clearBills();
     try {
-      if (!(await supplies.selectOrigin(origin)) || request !== revision) return false;
+      const source = await supplies.selectOrigin(origin);
+      if (!source || request !== revision) return false;
       const selected = supplies.current();
       if (!selected.clientCups) {
         showToast('Selecciona el punto de suministro que quieres comparar.', 'warning');
@@ -141,12 +142,14 @@ export function createCalculatorView(document, services) {
         // Una renovación busca consumos previos. Un rechazo siempre trae su propio registro.
         const history = await getComparativas();
         if (!selected.isCurrent() || request !== revision) return false;
-        data = history.find(
-          c =>
-            normalizeCups(c.cliente_cups) === selected.clientCups &&
-            (!c.cliente_nombre || c.cliente_nombre === selected.clientName) &&
-            (!c.tipo_energia || c.tipo_energia === selected.energyType || c.tipo_energia === 'DUAL'),
-        );
+        data = history.find(c => {
+          if (normalizeCups(c.cliente_cups) !== selected.clientCups) return false;
+          if (c.tipo_energia && c.tipo_energia !== selected.energyType && c.tipo_energia !== 'DUAL') return false;
+          const saved = savedData(c);
+          if (!saved) return false;
+          if (Object.hasOwn(saved, 'clientId')) return saved.clientId === selected.client.id;
+          return source.uniqueName && c.cliente_nombre === selected.clientName;
+        });
       }
       const complete = bill.restore(selected.energyType, savedData(data));
       if (record && (!complete || !origin.cups)) {

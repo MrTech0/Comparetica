@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.2 · Historial dividido en módulos y verificado en Windows |
+| Último paso completado | 7.3 · Renovaciones separadas en módulos y verificadas en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.3 · Separar tabla, calendario y formulario de renovaciones |
-| Autorización | Pendiente. Preguntar antes de empezar 7.3 |
+| Siguiente paso | 7.4 · Migrar clientes, agentes e importación CSV |
+| Autorización | Pendiente. Preguntar antes de empezar 7.4 |
 | Cambios de aplicación pendientes de verificar | Apertura del gestor de correo en la validación del paso 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -80,7 +80,7 @@
 
 - [x] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
 - [x] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
-- [ ] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
+- [x] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
 - [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
 - [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
@@ -396,6 +396,19 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Se interceptó únicamente la apertura del gestor de correo en la prueba de borrador. Se comprobaron la cancelación, la ausencia de destinatario en un registro antiguo ambiguo y el contenido de dos PDF reales. En el moderno figuran 600 € y 500 €, en el antiguo 400 € y 220 €. No se abrió el gestor ni se envió correo. La apertura efectiva del archivo EML queda para 9.2. No hubo excepciones de página. Los avisos correspondieron a la desconexión de la red durante las pruebas.
 - Para 7.3, revisar también la precarga del cliente en `openNewRenewalDialogFromHistory`. Actualmente elige la primera ficha activa por nombre. Conviene verificar el identificador de cliente de la comparativa y el suministro si existen homónimos. No se modificaron las renovaciones.
 - Se retiraron el perfil y la compilación temporales. No se cambiaron Rust, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: separate history filters, table and actions (step 7.2)`. Los pasos 6.1, 6.2, 7.1 y 7.2 quedan pendientes de envío a GitHub. Esperar autorización para 7.3.
+
+### 2026-12-15 · Paso 7.3 completado
+
+- Paso autorizado. Rama limpia al comenzar en `e27e304`. Los pasos 6.1, 6.2, 7.1 y 7.2 están guardados localmente.
+- Pasaron las 100 pruebas iniciales de renovaciones, datos, historial y comparador. De 15 casos añadidos, pasó la paginación y fallaron 14 antes de editar la aplicación. Se reprodujeron el falso estado «Renovado», alertas incoherentes, una recarga desordenada, selección ambigua entre homónimos, fechas de fin de mes, una tarifa obsoleta al cambiar de energía, cancelación durante una escritura y cambios de estado en filas ya cerradas.
+- Se unificaron los días de calendario y la clasificación en `dates.ts`. La tabla y el detalle diario comparten las filas. El filtro y el contador de fuera de aviso separan los contratos pendientes de los renovados. Las cancelaciones y fechas inválidas quedan fuera de las alertas. SQLite comprueba que la renovación sigue pendiente al confirmarla. Pasaron las 18 pruebas de calendario, HTML y acceso a datos.
+- Se separaron el formulario, las sugerencias y la selección de suministros. Se conserva la tarifa firmada y se verifica el punto de suministro del cliente. El vencimiento propuesto se ajusta al último día del mes cuando es necesario y admite edición. Se evitan recargas desordenadas y guardados repetidos. Pasaron 115 pruebas específicas y 419 de la suite tras corregir una referencia global en las pruebas.
+- De cuatro pruebas finales, pasaba el reintento tras un error y fallaban la fecha numérica en SQLite y dos casos de precarga de consumos. El comparador comprueba el identificador de cliente, el CUPS y la energía. Sin identificador solo recupera consumos para un nombre único. Pasaron las 119 pruebas específicas. Se actualizó el [README](../../../README.md).
+- Coincidieron con el índice de Git los 19 archivos de aplicación, pruebas y README de la copia limpia instalada con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y las 423 pruebas de `pnpm test` tanto en la rama como en esa copia. También pasó `pnpm build:frontend` en la rama. Se probaron por separado fechas de cambio de hora de 2027 en Madrid, Nueva York y Auckland, los límites de 30, 60 y 90 días y el último día de febrero de 2027 y 2028.
+- Se compiló la copia con `pnpm exec tauri build --config <perfil temporal> --no-bundle -- --locked`. En Windows se usó WebView2 con el perfil aislado y la base cifrada de prueba de rusqlite 0.32.1. Desde el historial se firmó una comparativa de luz del segundo cliente con el mismo nombre, se recuperaron su tarifa y su suministro, se verificó el ajuste del 31 de enero al 28 de febrero y se editó el vencimiento al 25 de octubre de 2027. Se guardó el aviso del 26 de agosto.
+- Se registró manualmente el gas del otro cliente seleccionándolo por CIF. Se verificaron los filtros, contadores, cambios de mes y el paso de pendiente a renovado desde el detalle de día. El comparador cargó los 154 kWh de la ficha correcta y descartó los 812 kWh de otra comparativa más reciente con el mismo nombre y CUPS.
+- Al reabrir la aplicación se conservaron ambas altas y sus estados. Se comprobaron un umbral crítico de 75 días exactos, el contador lateral, los filtros de cancelados y fechas inválidas y la protección de SQLite ante el cierre de contratos ya renovados o cancelados. Ambas ejecuciones terminaron sin excepciones de página. Los avisos de red correspondieron a las consultas del mercado bloqueadas durante las pruebas.
+- Se retiraron el perfil aislado, la copia y la compilación temporales. No se modificaron Rust, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: isolate renewal views and correct expiry and supply selection (step 7.3)`. Los pasos 6.1, 6.2, 7.1, 7.2 y 7.3 quedan pendientes de envío a GitHub. Esperar autorización para 7.4.
 
 ### Plantilla para la siguiente entrada
 

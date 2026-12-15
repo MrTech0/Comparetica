@@ -89,7 +89,6 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
   globalThis.document = { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} };
   globalThis.localStorage = { getItem: () => null };
   globalThis.window = {
-    _renewalEscapeListenerAdded: true,
     __TAURI__: {
       core: {
         invoke: async (command, args = {}) => {
@@ -475,4 +474,164 @@ test('saving captures the supply and offer together before asynchronous validati
   resolvePoints(points[1]);
   await saving;
   assert.deepEqual(f.inserts[0]?.slice(0, 5), [1, 'Luz', luzCentral, 'Oferta Luz', 'Tarifa Luz']);
+});
+
+const homonyms = [clients[0], { ...clients[1], nombre_empresa: 'Veeam' }];
+const origin = { cliente_nombre: 'Veeam', cliente_cups: otroGas, tipo_energia: 'GAS' };
+
+test('una firma identifica al cliente por su id y conserva la oferta guardada aunque el catálogo haya cambiado', async t => {
+  const f = await mount(t, undefined, () => homonyms);
+  await f.view.openNewRenewalDialogFromHistory({
+    ...origin,
+    comercializadora_gas_nombre: 'Otra',
+    tarifa_gas_nombre: 'Nueva',
+    datos_cliente_json: JSON.stringify({
+      clientId: 2,
+      proposedTariffSnapshot: { nombre: 'Original', comercializadora_nombre: 'Empresa' },
+    }),
+  });
+  assert.equal(f.get('manual-ren-client-id').value, '2');
+  assert.equal(f.get('manual-ren-cups').value, otroGas);
+  await f.save();
+  assert.deepEqual(f.inserts[0]?.slice(0, 5), [2, 'Gas', otroGas, 'Empresa', 'Original']);
+});
+
+test('la firma conserva la ficha si se renombra y no reutiliza un nombre cuando el id ya no existe', async t => {
+  const f = await mount(t);
+  await f.view.openNewRenewalDialogFromHistory({ ...origin, datos_cliente_json: '{"clientId":2}' });
+  assert.equal(f.get('manual-ren-client-search').value, 'Otro cliente');
+  assert.equal(f.get('manual-ren-cups').value, otroGas);
+  await f.view.openNewRenewalDialogFromHistory({
+    ...origin,
+    cliente_cups: gasCentral,
+    datos_cliente_json: '{"clientId":9}',
+  });
+  await f.save();
+  assert.equal(f.get('manual-ren-client-id').value, '');
+  assert.equal(f.inserts.length, 0);
+});
+
+test('una firma antigua entre homónimos se resuelve por el único CUPS y energía compatibles', async t => {
+  const f = await mount(t, undefined, () => homonyms);
+  await f.view.openNewRenewalDialogFromHistory(origin);
+  await f.save();
+  assert.deepEqual(f.inserts[0]?.slice(0, 3), [2, 'Gas', otroGas]);
+});
+
+test('si dos fichas antiguas coinciden también en el suministro se bloquea el guardado', async t => {
+  const f = await mount(
+    t,
+    () => points[2],
+    () => homonyms,
+  );
+  await f.view.openNewRenewalDialogFromHistory(origin);
+  await f.save();
+  assert.equal(f.inserts.length, 0);
+  assert.equal(f.get('manual-ren-client-id').value, '');
+  assert.match(f.get('manual-ren-supply-help').textContent, /varias|identificar/i);
+});
+
+test('el día de firma se ajusta al último día del mes de destino y respeta los años bisiestos', async t => {
+  const f = await mount(t);
+  const start = f.get('manual-ren-date-start');
+  const months = f.get('manual-ren-duration');
+  const end = f.get('manual-ren-date-end');
+  for (const [date, term, expected] of [
+    ['2027-01-31', '1', '2027-02-28'],
+    ['2028-01-31', '1', '2028-02-29'],
+    ['2028-02-29', '12', '2029-02-28'],
+    ['2026-12-15', '3', '2027-03-15'],
+  ]) {
+    start.value = date;
+    months.value = term;
+    start.oninput();
+    assert.equal(end.value, expected);
+  }
+  await f.selectClient(clients[1]);
+  await f.save();
+  assert.deepEqual(f.inserts[0]?.slice(5, 9), ['2026-12-15', 3, '2027-03-15', '2027-01-14']);
+});
+
+test('una fecha manual anterior a la firma no se guarda y puede corregirse en el mismo formulario', async t => {
+  const f = await mount(t);
+  await f.selectClient(clients[1]);
+  f.get('manual-ren-date-start').value = '2027-05-04';
+  f.get('manual-ren-date-end').value = '2027-05-03';
+  await f.save();
+  assert.equal(f.inserts.length, 0);
+  f.get('manual-ren-date-end').value = '2027-09-07';
+  await f.save();
+  assert.equal(f.inserts[0]?.[7], '2027-09-07');
+});
+
+test('un cambio de energía descarta las sugerencias pendientes de la tarifa anterior', async t => {
+  const reading = Promise.withResolvers();
+  const f = await mount(t, undefined, undefined, { tarifas_luz: reading.promise });
+  await f.selectClient(clients[0]);
+  const input = f.get('manual-ren-tarifa');
+  input.value = 'Solar';
+  const pending = input.oninput();
+  f.changeEnergy('Gas');
+  reading.resolve([{ nombre: 'Solar', comercializadora_nombre: 'Proveedor' }]);
+  await pending;
+  assert.equal(f.get('manual-ren-tarifa-suggestions').children.length, 0);
+});
+
+test('la cancelación durante una escritura no deshace la firma que está guardándose', async t => {
+  const writing = Promise.withResolvers();
+  const began = Promise.withResolvers();
+  const f = await mount(t);
+  const invoke = globalThis.window.__TAURI__.core.invoke;
+  globalThis.window.__TAURI__.core.invoke = async (command, args) => {
+    if (args.query.includes('INSERT INTO renovaciones')) {
+      began.resolve();
+      await writing.promise;
+    }
+    return invoke(command, args);
+  };
+  const events = [];
+  await f.view.openNewRenewalDialogFromHistory(
+    { ...origin, cliente_nombre: 'Otro cliente' },
+    {
+      onSaved: () => events.push('saved'),
+      onCancelled: () => events.push('cancelled'),
+    },
+  );
+  const saving = f.save();
+  await began.promise;
+  f.view.handleRenewalModalCancel();
+  await f.save();
+  writing.resolve();
+  await saving;
+  assert.deepEqual(events, ['saved']);
+  assert.equal(f.inserts.length, 1);
+});
+
+test('un fallo de escritura mantiene el formulario y permite reintentar la misma firma una sola vez', async t => {
+  t.mock.method(console, 'error', () => {});
+  const f = await mount(t);
+  const invoke = globalThis.window.__TAURI__.core.invoke;
+  let fail = true;
+  globalThis.window.__TAURI__.core.invoke = async (command, args) => {
+    if (fail && args.query.includes('INSERT INTO renovaciones')) {
+      fail = false;
+      throw new Error('No se pudo guardar');
+    }
+    return invoke(command, args);
+  };
+  const events = [];
+  await f.view.openNewRenewalDialogFromHistory(
+    { ...origin, cliente_nombre: 'Otro cliente' },
+    {
+      onSaved: () => events.push('saved'),
+      onCancelled: () => events.push('cancelled'),
+    },
+  );
+  await f.save();
+  assert.equal(f.get('dialog-renewal-form').classList.contains('active'), true);
+  assert.equal(f.get('btn-save-renewal-manual').disabled, false);
+  assert.deepEqual(events, []);
+  await f.save();
+  assert.equal(f.inserts.length, 1);
+  assert.deepEqual(events, ['saved']);
 });

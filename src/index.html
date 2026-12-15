@@ -1286,6 +1286,10 @@
                   <div style="font-size: 11px; color: #3b82f6; font-weight: 600;">🔵 EN RADAR</div>
                   <div id="renewals-kpi-radar" style="font-size: 18px; font-weight: 700; color: #3b82f6;">0</div>
                 </div>
+                <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid var(--color-outline);">
+                  <div style="font-size: 11px; color: var(--color-on-surface-variant); font-weight: 600;">FUERA DE AVISO</div>
+                  <div id="renewals-kpi-pending" style="font-size: 18px; font-weight: 700; color: var(--color-on-surface);">0</div>
+                </div>
                 <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #10b981;">
                   <div style="font-size: 11px; color: #10b981; font-weight: 600;">✅ RENOVADOS</div>
                   <div id="renewals-kpi-done" style="font-size: 18px; font-weight: 700; color: #10b981;">0</div>
@@ -1322,7 +1326,10 @@
                           <option value="CRITICAL">🔴 Estado: Críticos</option>
                           <option value="WARNING">🟡 Estado: Próximos</option>
                           <option value="RADAR">🔵 Estado: En Radar</option>
+                          <option value="PENDING">Pendientes fuera de aviso</option>
                           <option value="DONE">✅ Estado: Renovados</option>
+                          <option value="CANCELLED">Cancelados</option>
+                          <option value="INVALID">Fecha inválida</option>
                         </select>
                       </th>
                       <th style="text-align: right;">Acciones</th>

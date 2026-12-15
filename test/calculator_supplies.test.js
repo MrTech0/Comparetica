@@ -838,3 +838,34 @@ test('una comparativa histórica DUAL se relanza solo con la energía del punto 
   assert.equal(f.get('results-gas-list').children.length, 1);
   assert.equal(f.get('results-light-list').children.length, 0);
 });
+
+test('la renovación recupera la factura por cliente y CUPS aunque haya cambiado el nombre', async () => {
+  const f = mount({
+    getComparativas: async () => [
+      {
+        cliente_nombre: 'Veeam',
+        cliente_cups: points[1].cups,
+        datos_cliente_json: '{"clientId":2,"lightInput":{"p1Cons":999}}',
+      },
+      {
+        cliente_nombre: 'Nombre anterior',
+        cliente_cups: points[1].cups,
+        datos_cliente_json: '{"clientId":1,"lightInput":{"p1Cons":115}}',
+      },
+    ],
+  });
+  await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
+  assert.equal(f.get('calc-light-p1-cons').value, 115);
+});
+
+test('la renovación no atribuye consumos históricos sin id cuando el nombre es ambiguo', async () => {
+  const f = mount({
+    getClientes: async () => [...customers, { id: 5, nombre_empresa: 'Veeam', cif: 'B99999999', estado: 'activo' }],
+    getComparativas: async () => [
+      { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, datos_cliente_json: { lightInput: { p1Cons: 999 } } },
+    ],
+  });
+  await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
+  assert.equal(f.get('calc-client-cups').value, points[1].cups);
+  assert.equal(f.get('calc-light-p1-cons').value, '');
+});

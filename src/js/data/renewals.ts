@@ -51,8 +51,11 @@ export async function addRenovacion(input: RenovacionManual) {
 
 export async function marcarRenovacionCompletada(id: number) {
   const db = await getDb();
-  const result = await db.execute("UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ?;", [id]);
-  if (result.rowsAffected === 0) throw new Error('Renovación no encontrada.');
+  const result = await db.execute(
+    "UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ? AND COALESCE(estado_renovacion, 'Pendiente') = 'Pendiente';",
+    [id],
+  );
+  if (result.rowsAffected === 0) throw new Error('La renovación no existe o ya no está pendiente.');
 }
 
 export async function importRenovacionesBatch(rows: RenovacionImportRow[]) {

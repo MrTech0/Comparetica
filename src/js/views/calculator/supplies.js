@@ -344,7 +344,10 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
       showToast('Selecciona el cliente de origen en la lista para comprobar sus suministros.', 'warning');
       return false;
     }
-    return selectClient(client, { cups, tipo_energia: String(tipo_energia || '').toUpperCase() }, true);
+    const selected = await selectClient(client, { cups, tipo_energia: String(tipo_energia || '').toUpperCase() }, true);
+    if (!selected) return false;
+    const name = client.nombre_empresa.trim().toLowerCase();
+    return { uniqueName: !clients.some(c => c.id !== client.id && c.nombre_empresa.trim().toLowerCase() === name) };
   }
 
   bindEvents();

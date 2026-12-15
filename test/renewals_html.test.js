@@ -78,7 +78,6 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
   };
   globalThis.localStorage = { getItem: () => null };
   globalThis.window = {
-    _renewalEscapeListenerAdded: true,
     __TAURI__: {
       core: {
         invoke: async (command, { query } = {}) => {

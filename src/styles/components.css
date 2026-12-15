@@ -2072,6 +2072,54 @@ input[type="password"]::-ms-clear {
   color: #ffffff;
 }
 
+.calendar-count-badge.pending,
+.calendar-count-badge.cancelled {
+  background-color: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+
+.renewal-status {
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  border: 1px solid var(--color-outline-variant);
+}
+
+.renewal-suggestion {
+  display: grid;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+
+.renewal-suggestion:hover {
+  background-color: var(--color-surface-variant);
+}
+
+.renewal-status.critical {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.renewal-status.warning {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.renewal-status.radar {
+  background-color: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.renewal-status.done {
+  background-color: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
 .calendar-count-badge.done {
   background-color: #10b981;
   color: #ffffff;

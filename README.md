@@ -106,6 +106,12 @@ La acción de correo abre un borrador con el PDF adjunto en Windows. El destinat
 
 Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.js test/history_status_lock.test.js test/history_email.test.js test/comparison_status_persistence.test.js test/comparison_branding.test.js`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
+La [vista de renovaciones](src/js/views/renewals.js) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/views/renewals/dates.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
+
+Al sumar meses, el formulario ajusta el vencimiento al último día del mes de destino si el día original no existe. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
+
+Para probar renovaciones y la selección de suministros, ejecuta `node --test test/renewals_calendar.test.js test/renewals_html.test.js test/renewals_supplies.test.js test/history_status_lock.test.js test/data_access.test.js test/calculator_supplies.test.js`.
+
 Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
 [CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
@@ -206,7 +212,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── tariffs.js             # Comercializadoras y tarifas
 │           ├── clients.js             # Clientes y puntos de suministro
 │           ├── agents.js              # Agentes comerciales
-│           ├── renewals.js            # Renovaciones y calendario
+│           ├── renewals.js            # Coordinación de renovaciones
+│           ├── renewals/              # Fechas, tabla, calendario, formulario y suministros
 │           ├── settings.js            # Ajustes y datos de la consultora
 │           └── backup.js              # Pantalla de copias de seguridad
 │
