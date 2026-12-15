@@ -97,8 +97,9 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
             return {};
           }
           assert.equal(command, 'db_select');
-          if (args.query.includes('FROM puntos_suministro')) return await getPoints(args.params[0]);
+          // La búsqueda de clientes también consulta sus puntos secundarios.
           if (args.query.includes('FROM clientes')) return await getClients();
+          if (args.query.includes('FROM puntos_suministro')) return await getPoints(args.params[0]);
           if (args.query.includes('FROM ajustes')) return [];
           for (const table of ['comercializadoras', 'tarifas_luz', 'tarifas_gas']) {
             if (args.query.includes(`FROM ${table}`)) return (await offers[table]) || [];

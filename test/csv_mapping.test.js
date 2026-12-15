@@ -1,7 +1,8 @@
+import { autoMatchColumns, mapRecords } from '../src/js/csv/mapping.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { initCsvImporter } from '../src/js/csv_importer.js';
+import { initCsvImporter } from '../src/js/csv_importer.ts';
 
 function element() {
   const classes = new Set();
@@ -113,4 +114,19 @@ test('CSV mapping separates company and agent names, ignores empty headers and p
       else globalThis[key] = value;
     }
   }
+});
+
+test('una renovación con solo vencimiento no recibe como firma el día de la importación', () => {
+  const data = {
+    headers: ['Nombre', 'CIF', 'CUPS Gas', 'Vencimiento'],
+    rows: [['Gas', 'B12345674', 'ES0031000000000002AB', '31/01/2025']],
+  };
+  const [record] = mapRecords(data, autoMatchColumns(data.headers));
+  assert.equal(record.tipo_energia, 'GAS');
+  assert.equal(record.fecha_vencimiento, '2025-01-31');
+  assert.equal(record.fecha_firma, '');
+});
+test('un mismo origen no se puede asignar al nombre del cliente y al comercial', () => {
+  const data = { headers: ['Nombre', 'CIF'], rows: [['Casa', 'B12345674']] };
+  assert.throws(() => mapRecords(data, { ...autoMatchColumns(data.headers), agente_nombre: 0 }), /columna/);
 });

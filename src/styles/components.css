@@ -1445,6 +1445,25 @@ body.private-mode-active .private-value::after {
   margin-bottom: 8px;
 }
 
+.agent-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.agent-filter-check {
+  font-weight: bold;
+  color: var(--color-primary);
+}
+
+.agent-filter-item:hover,
+.status-filter-item:hover {
+  background-color: var(--color-surface-variant);
+}
+
 .filter-item {
   display: flex;
   align-items: center;

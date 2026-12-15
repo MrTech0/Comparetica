@@ -1,4 +1,5 @@
-import test, { describe, beforeEach, afterEach } from 'node:test';
+import { connectSqlite } from '../test-support/sqlite.js';
+import test, { describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getClientInactivityParams,
@@ -11,157 +12,36 @@ import {
 import { generateLopdCertificatePdf } from '../src/js/pdf.js';
 
 describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
-  const originalWindow = globalThis.window;
-  const originalLocalStorage = globalThis.localStorage;
-
-  let memoryDb = {
-    ajustes: {},
-    clientes: [],
-    renovaciones: [],
-    comparativas: [],
+  let sql;
+  const addClient = ({ id, nombre_empresa, estado, creado_en = null, bloqueado_en = null, bloqueado_hasta = null }) => {
+    sql
+      .prepare(
+        'INSERT INTO clientes (id,nombre_empresa,estado,creado_en,bloqueado_en,bloqueado_hasta) VALUES (?,?,?,?,?,?)',
+      )
+      .run(id, nombre_empresa, estado, creado_en, bloqueado_en, bloqueado_hasta);
   };
-
-  beforeEach(() => {
-    memoryDb = {
-      ajustes: {},
-      clientes: [],
-      renovaciones: [],
-      comparativas: [],
-    };
-
-    // Mock localStorage
-    const localStore = {};
+  const addContracts = (...rows) => {
+    const insert = sql.prepare('INSERT INTO renovaciones(id,cliente_id,cups,fecha_vencimiento) VALUES (?,?,?,?)');
+    for (const row of rows) insert.run(row.id, row.cliente_id, row.cups, row.fecha_vencimiento);
+  };
+  const firstClient = () => sql.prepare('SELECT * FROM clientes ORDER BY id LIMIT 1').get();
+  beforeEach(t => {
+    sql = connectSqlite(t);
+    sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY,valor TEXT,actualizado_en TEXT);
+      CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT,creado_en TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
+      CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
+      CREATE TABLE puntos_suministro(cliente_id INTEGER,cups TEXT);
+      CREATE TABLE renovaciones(id INTEGER PRIMARY KEY,cliente_id INTEGER,cups TEXT,fecha_vencimiento TEXT);`);
+    const original = globalThis.localStorage;
+    t.after(() => {
+      if (original === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = original;
+    });
+    const values = new Map();
     globalThis.localStorage = {
-      getItem: k => localStore[k] ?? null,
-      setItem: (k, v) => {
-        localStore[k] = String(v);
-      },
-      removeItem: k => {
-        delete localStore[k];
-      },
-      clear: () => {
-        Object.keys(localStore).forEach(k => delete localStore[k]);
-      },
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
     };
-
-    // Mock window.__TAURI__ and db_select / db_execute
-    globalThis.window = {
-      __TAURI__: {
-        core: {
-          invoke: async (cmd, args) => {
-            if (cmd === 'db_select') {
-              const { query, params = [] } = args;
-              if (query.includes('FROM ajustes')) {
-                const key = params[0];
-                if (memoryDb.ajustes[key]) {
-                  return [{ clave: key, valor: memoryDb.ajustes[key] }];
-                }
-                return [];
-              }
-              if (query.includes('FROM clientes c') && query.includes('tiene_aceptada')) {
-                // Return clients with tiene_aceptada flag
-                return memoryDb.clientes
-                  .map(c => {
-                    const tiene_aceptada = memoryDb.comparativas.some(
-                      comp => comp.cliente_nombre === c.nombre_empresa && comp.estado === 'Aceptada',
-                    )
-                      ? 1
-                      : 0;
-                    return { ...c, tiene_aceptada };
-                  })
-                  .filter(c => {
-                    if (query.includes("c.estado = 'activo'")) {
-                      return c.estado === 'activo' || !c.estado;
-                    }
-                    return true;
-                  });
-              }
-              if (query.includes('FROM clientes')) {
-                let list = [...memoryDb.clientes];
-                if (query.includes("estado = 'activo'")) {
-                  list = list.filter(c => c.estado === 'activo' || !c.estado);
-                }
-                if (params && params.length > 0 && typeof params[0] === 'string' && params[0].startsWith('%')) {
-                  const term = params[0].replaceAll('%', '').toLowerCase();
-                  list = list.filter(
-                    c =>
-                      c.nombre_empresa.toLowerCase().includes(term) ||
-                      (c.cif && c.cif.toLowerCase().includes(term)) ||
-                      (c.cups && c.cups.toLowerCase().includes(term)),
-                  );
-                }
-                return list;
-              }
-              if (query.includes('FROM renovaciones')) {
-                const clienteId = params[0];
-                return memoryDb.renovaciones.filter(r => r.cliente_id === clienteId);
-              }
-              if (query.includes('FROM comparativas') && query.includes('datetime')) {
-                const clienteNombre = params[0];
-                return [{ count: memoryDb.comparativas.filter(comp => comp.cliente_nombre === clienteNombre).length }];
-              }
-              if (query.includes('MAX(fecha)') && query.includes('FROM comparativas')) {
-                const clienteNombre = params[0];
-                const matched = memoryDb.comparativas.filter(
-                  comp => comp.cliente_nombre === clienteNombre && comp.estado === 'Aceptada',
-                );
-                return [{ ultima_fecha: matched.length > 0 ? matched[0].fecha : null }];
-              }
-              return [];
-            }
-            if (cmd === 'db_execute') {
-              const { query, params = [] } = args;
-              if (query.includes('INSERT INTO ajustes') || query.includes('INSERT OR REPLACE INTO ajustes')) {
-                const key = params[0];
-                const val = params[1];
-                memoryDb.ajustes[key] = val;
-                return { rowsAffected: 1 };
-              }
-              if (query.includes('UPDATE clientes SET estado = ?')) {
-                const nuevoEstado = params[0];
-                if (nuevoEstado === 'bloqueado') {
-                  const bEn = params[1];
-                  const bHasta = params[2];
-                  const id = params[3];
-                  const client = memoryDb.clientes.find(c => c.id === id);
-                  if (client) {
-                    client.estado = nuevoEstado;
-                    client.bloqueado_en = bEn;
-                    client.bloqueado_hasta = bHasta;
-                  }
-                } else {
-                  const id = params[1];
-                  const client = memoryDb.clientes.find(c => c.id === id);
-                  if (client) {
-                    client.estado = nuevoEstado;
-                    client.bloqueado_en = null;
-                    client.bloqueado_hasta = null;
-                  }
-                }
-                return { rowsAffected: 1 };
-              }
-              if (query.includes("UPDATE clientes SET estado = 'inactivo'")) {
-                const ids = JSON.parse(params[0]);
-                const changed = memoryDb.clientes.filter(
-                  c => ids.includes(c.id) && (!c.estado || c.estado === 'activo'),
-                );
-                changed.forEach(client => {
-                  client.estado = 'inactivo';
-                });
-                return { rowsAffected: changed.length };
-              }
-              return { rowsAffected: 1 };
-            }
-            throw new Error(`Unmocked command: ${cmd}`);
-          },
-        },
-      },
-    };
-  });
-
-  afterEach(() => {
-    globalThis.window = originalWindow;
-    globalThis.localStorage = originalLocalStorage;
   });
 
   describe('Parámetros de Inactividad (Ajustes)', () => {
@@ -187,20 +67,20 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
     });
 
     test('bloquea un cliente estableciendo fechas de bloqueo a 6 años', async () => {
-      memoryDb.clientes.push({ id: 1, nombre_empresa: 'Empresa Test', estado: 'activo' });
+      addClient({ id: 1, nombre_empresa: 'Empresa Test', estado: 'activo' });
       const now = new Date('2026-09-20T10:00:00Z');
       const bEn = now.toISOString();
       const bHasta = '2032-09-20';
 
       await updateClienteEstado(1, 'bloqueado', { bloqueado_en: bEn, bloqueado_hasta: bHasta });
-      const client = memoryDb.clientes.find(c => c.id === 1);
+      const client = firstClient();
       assert.strictEqual(client.estado, 'bloqueado');
       assert.strictEqual(client.bloqueado_en, bEn);
       assert.strictEqual(client.bloqueado_hasta, bHasta);
     });
 
     test('reactiva un cliente limpiando fechas de bloqueo', async () => {
-      memoryDb.clientes.push({
+      addClient({
         id: 2,
         nombre_empresa: 'Cliente Bloqueado',
         estado: 'bloqueado',
@@ -209,7 +89,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       });
 
       await updateClienteEstado(2, 'activo');
-      const client = memoryDb.clientes.find(c => c.id === 2);
+      const client = firstClient();
       assert.strictEqual(client.estado, 'activo');
       assert.strictEqual(client.bloqueado_en, null);
       assert.strictEqual(client.bloqueado_hasta, null);
@@ -221,7 +101,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       const now = new Date();
       const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-      memoryDb.clientes.push({
+      addClient({
         id: 10,
         nombre_empresa: 'Nuevo Cliente Reciente',
         creado_en: oneMonthAgo,
@@ -230,14 +110,14 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
 
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 0, 'No debe pasar a inactivo un cliente nuevo reciente');
-      assert.strictEqual(memoryDb.clientes[0].estado, 'activo');
+      assert.strictEqual(firstClient().estado, 'activo');
     });
 
     test('cliente nuevo sin contratos creado hace más de 3 meses pasa a inactivo', async () => {
       const now = new Date();
       const fourMonthsAgo = new Date(now.getTime() - 120 * 24 * 60 * 60 * 1000).toISOString();
 
-      memoryDb.clientes.push({
+      addClient({
         id: 11,
         nombre_empresa: 'Prospecto Desatendido',
         creado_en: fourMonthsAgo,
@@ -246,7 +126,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
 
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 1, 'Debe transicionar a inactivo');
-      assert.strictEqual(memoryDb.clientes[0].estado, 'inactivo');
+      assert.strictEqual(firstClient().estado, 'inactivo');
     });
 
     test('cliente multi-CUPS con un contrato vigente y otro vencido permanece activo', async () => {
@@ -254,21 +134,21 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       const futureDate = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const expiredDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-      memoryDb.clientes.push({
+      addClient({
         id: 12,
         nombre_empresa: 'Empresa Multi CUPS',
         creado_en: '2025-01-01T00:00:00Z',
         estado: 'activo',
       });
 
-      memoryDb.renovaciones.push(
+      addContracts(
         { id: 101, cliente_id: 12, cups: 'ES0001', fecha_vencimiento: futureDate },
         { id: 102, cliente_id: 12, cups: 'ES0002', fecha_vencimiento: expiredDate },
       );
 
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 0, 'Cliente multi-CUPS con 1 activo debe seguir activo');
-      assert.strictEqual(memoryDb.clientes[0].estado, 'activo');
+      assert.strictEqual(firstClient().estado, 'activo');
     });
 
     test('cliente con todos los CUPS vencidos hace más de 30 días pasa a inactivo', async () => {
@@ -276,25 +156,25 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
       const expiredDate1 = new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const expiredDate2 = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-      memoryDb.clientes.push({
+      addClient({
         id: 13,
         nombre_empresa: 'Empresa Vencida',
         creado_en: '2025-01-01T00:00:00Z',
         estado: 'activo',
       });
 
-      memoryDb.renovaciones.push(
+      addContracts(
         { id: 103, cliente_id: 13, cups: 'ES0003', fecha_vencimiento: expiredDate1 },
         { id: 104, cliente_id: 13, cups: 'ES0004', fecha_vencimiento: expiredDate2 },
       );
 
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 1, 'Cliente con todos los CUPS vencidos debe pasar a inactivo');
-      assert.strictEqual(memoryDb.clientes[0].estado, 'inactivo');
+      assert.strictEqual(firstClient().estado, 'inactivo');
     });
 
     test('cliente bloqueado por LOPD nunca es modificado por la sincronización automática', async () => {
-      memoryDb.clientes.push({
+      addClient({
         id: 14,
         nombre_empresa: 'Cliente Bloqueado LOPD',
         creado_en: '2024-01-01T00:00:00Z',
@@ -305,17 +185,17 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
 
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 0);
-      assert.strictEqual(memoryDb.clientes[0].estado, 'bloqueado');
+      assert.strictEqual(firstClient().estado, 'bloqueado');
     });
   });
 
   describe('Filtros para Selección y Búsqueda (Comparador)', () => {
     test('getClientesForSelect y searchClientes excluyen inactivos y bloqueados por defecto', async () => {
-      memoryDb.clientes = [
+      [
         { id: 1, nombre_empresa: 'Empresa Activa', estado: 'activo' },
         { id: 2, nombre_empresa: 'Empresa Inactiva', estado: 'inactivo' },
         { id: 3, nombre_empresa: 'Empresa Bloqueada', estado: 'bloqueado' },
-      ];
+      ].forEach(addClient);
 
       const selectList = await getClientesForSelect();
       assert.strictEqual(selectList.length, 1);

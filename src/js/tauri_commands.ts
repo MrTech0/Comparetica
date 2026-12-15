@@ -14,6 +14,10 @@ export interface ClienteImportRow {
   cups?: string | null;
   email?: string | null;
   agente_id?: number | null;
+  agente_nombre?: string | null;
+  tipo_energia?: string | null;
+  fecha_firma?: string | null;
+  fecha_vencimiento?: string | null;
 }
 export interface RenovacionImportRow {
   cliente_id: number;

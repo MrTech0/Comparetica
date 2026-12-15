@@ -120,7 +120,20 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 Las vistas llaman a [las operaciones públicas](src/js/db.js). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
 
-Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. Las llamadas separadas ya confirmadas son independientes. Por ejemplo, el alta de un agente durante una importación precede al lote de clientes.
+Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. La importación CSV se confirma en una sola operación, incluidos los agentes nuevos, clientes, puntos y contratos. La vista conserva el archivo y la asociación de campos si la escritura falla. El consumo de memoria depende del tamaño del archivo y de la base.
+
+### Clientes, agentes e importación CSV
+
+[Clientes](src/js/views/clients.ts) busca también por los CUPS secundarios. Al guardar se comprueban los documentos sin espacios ni guiones y se evitan puntos repetidos en la misma ficha. La selección de historial usa el identificador de cliente. Si hay homónimos, el borrado conserva el historial antiguo que no se puede atribuir a una ficha concreta. Los plazos de conservación se mantienen.
+
+[Agentes](src/js/views/agents.ts) permite cambiar la cartera y eliminar el comercial de origen en una misma operación. Solo se transfieren sus clientes a otro agente activo. La configuración inicial crea el agente principal y asigna los clientes sin comercial en una sola escritura.
+
+El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirmación para Windows-1252. Admite coma, punto y coma o tabulación, comillas escapadas y campos de varias líneas. En la [vista previa](src/js/csv/preview.ts), comprueba la asociación de columnas antes de guardar. El nombre y el CIF/DNI son obligatorios.
+
+- De forma predeterminada, la primera fila de un documento nuevo crea la ficha. Las filas duplicadas se omiten con sus agentes, puntos y contratos. Al activar la actualización, se aplican las filas en orden y los campos opcionales vacíos o sin asociar conservan el valor anterior. Las fichas bloqueadas se omiten siempre.
+- Para un alta sin agente se usa el primer comercial activo por nombre si existe. Un nombre de agente desconocido crea una ficha. Si hay varias coincidencias, revisa la columna antes de reintentar. Los puntos existentes conservan su energía. Para un nuevo punto de gas usa la cabecera `CUPS Gas`. La cabecera genérica `CUPS` mantiene el valor inicial de luz para puntos nuevos.
+- Usa fechas `DD/MM/AAAA` o `AAAA-MM-DD`. Si solo se indica la firma, se calculan doce meses de duración. Si solo se indica el vencimiento, la firma queda sin fecha. Con las mismas fechas, cliente, CUPS y energía, repetir el archivo conserva un único contrato.
+- El [guardado nativo](src-tauri/src/db/client_import.rs) utiliza índices por cliente en puntos y renovaciones. Para verificarlo ejecuta `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib csv_`. Las pruebas de interfaz, codificación y persistencia se ejecutan con `pnpm test`.
 
 Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_access.test.js test/data_retention.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
 
@@ -195,7 +208,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
 │       ├── comparison_status.ts       # Estados y bloqueos de comparativas, contratos y cobros
 │       ├── pdf.js                     # Generación y vista previa de PDF con jsPDF
-│       ├── csv_importer.js            # Importación CSV de clientes y renovaciones
+│       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
+│       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
 │       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
@@ -210,8 +224,10 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── history.js             # Coordinación del historial de comparativas
 │           ├── history/               # Filtros, ordenación, tabla, controles, acciones, diálogos e informes
 │           ├── tariffs.js             # Comercializadoras y tarifas
-│           ├── clients.js             # Clientes y puntos de suministro
-│           ├── agents.js              # Agentes comerciales
+│           ├── clients.ts             # Coordinación de la vista de clientes
+│           ├── clients/               # Ficha, puntos, tabla, filtros y bloqueo
+│           ├── agents.ts              # Agentes comerciales y transferencias
+│           ├── agents/                # Tabla de comerciales
 │           ├── renewals.js            # Coordinación de renovaciones
 │           ├── renewals/              # Fechas, tabla, calendario, formulario y suministros
 │           ├── settings.js            # Ajustes y datos de la consultora

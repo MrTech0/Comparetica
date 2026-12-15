@@ -25,9 +25,11 @@ export {
   updateAgente,
   toggleAgenteEstado,
   reassignAgenteClientes,
+  transferirYEliminarAgente,
+  crearAgentePrincipal,
   deleteAgente,
   checkAgenteSetupStatus,
-} from './data/agents.js';
+} from './data/agents.ts';
 export {
   getAjuste,
   setAjuste,
@@ -53,7 +55,7 @@ export {
   cancelarFirmaPorRenovacion,
   updateComparativaCobro,
 } from './data/comparisons.js';
-export { getClientesSchemaColumns, importClientesBatch } from './data/client_import.js';
+export { importClientesBatch } from './data/client_import.ts';
 export {
   getClientes,
   getClientesPaginated,
@@ -62,7 +64,7 @@ export {
   updateClienteEstado,
   syncClientesEstadoAutomatico,
   deleteCliente,
-} from './data/clients.js';
+} from './data/clients.ts';
 export { addCliente, updateCliente, saveClienteConPuntos } from './data/client_writes.ts';
 export { getPuntosSuministroByCliente, syncPuntosSuministroCliente } from './data/supplies.ts';
 export {

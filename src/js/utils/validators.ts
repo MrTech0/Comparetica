@@ -91,12 +91,16 @@ export function validateCIF(cif: unknown): boolean {
   }
 }
 
+export function normalizeDocument(value: string) {
+  return value.toUpperCase().replace(/[\s-]/g, '');
+}
+
 /**
  * Valida un documento de identidad español (DNI, NIE o CIF).
  */
 export function isValidSpanishId(id: unknown): boolean {
   if (typeof id !== 'string' || !id) return false;
-  const cleanId = id.toUpperCase().replace(/[\s-]/g, '');
+  const cleanId = normalizeDocument(id);
   if (/^[XYZ]/.test(cleanId)) return validateNIE(cleanId);
   if (/^[ABCDEFGHJNPQRSUVW]/.test(cleanId)) return validateCIF(cleanId);
   if (/^\d/.test(cleanId)) return validateDNI(cleanId);

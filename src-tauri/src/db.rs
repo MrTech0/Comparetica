@@ -5,7 +5,8 @@ use aes_gcm::{
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose, Engine as _};
 use rand::{rng, Rng};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
+mod client_import;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
@@ -27,6 +28,10 @@ pub struct ClienteImportRow {
     pub cups: Option<String>,
     pub email: Option<String>,
     pub agente_id: Option<i64>,
+    pub agente_nombre: Option<String>,
+    pub tipo_energia: Option<String>,
+    pub fecha_firma: Option<String>,
+    pub fecha_vencimiento: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -989,6 +994,13 @@ impl DbState {
         )
         .map_err(|e| e.to_string())?;
 
+        // Evitar recorrer todos los puntos y contratos por cada fila del CSV.
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_puntos_cliente ON puntos_suministro(cliente_id);
+             CREATE INDEX IF NOT EXISTS idx_renovaciones_cliente ON renovaciones(cliente_id);",
+        )
+        .map_err(|e| e.to_string())?;
+
         // Migración automática: Copiar CUPS de clientes a puntos_suministro si aún no existen
         conn.execute(
             "
@@ -1117,86 +1129,7 @@ impl DbState {
         rows: Vec<ClienteImportRow>,
         update_existing: bool,
     ) -> Result<(usize, usize, usize), String> {
-        self.write(|tx| {
-            let mut added = 0;
-            let mut updated = 0;
-            let mut skipped = 0;
-
-            let mut select_stmt = tx
-                .prepare("SELECT id FROM clientes WHERE cif = ?;")
-                .map_err(|e| e.to_string())?;
-            let mut insert_stmt = tx.prepare(
-                "INSERT INTO clientes (nombre_empresa, cif, representante, cups, email, agente_id)
-                 VALUES (?, ?, ?, ?, ?, ?);",
-            ).map_err(|e| e.to_string())?;
-            let mut update_stmt = tx.prepare(
-                "UPDATE clientes SET nombre_empresa = ?, representante = ?, cups = ?, email = ?,
-                 agente_id = COALESCE(?, agente_id) WHERE id = ?;",
-            ).map_err(|e| e.to_string())?;
-            let mut insert_ps_stmt = tx.prepare(
-                "INSERT INTO puntos_suministro (cliente_id, cups, direccion_alias, tipo_energia)
-                 SELECT ?1, ?2, 'Principal', 'LUZ' WHERE NOT EXISTS (
-                     SELECT 1 FROM puntos_suministro WHERE cliente_id = ?1 AND cups = ?2
-                 );",
-            ).map_err(|e| e.to_string())?;
-
-            for row in rows {
-                let cif = row.cif.trim();
-                let nombre_empresa = row.nombre_empresa.trim();
-
-                if cif.is_empty() || nombre_empresa.is_empty() {
-                    skipped += 1;
-                    continue;
-                }
-
-                let existing_id: Option<i64> = select_stmt
-                    .query_row([cif], |r| r.get(0))
-                    .optional()
-                    .map_err(|e| e.to_string())?;
-                let cups_clean = row.cups.as_deref().map(str::trim).filter(|s| !s.is_empty());
-
-                let client_id = if let Some(id) = existing_id {
-                    if !update_existing {
-                        skipped += 1;
-                        continue;
-                    }
-                    update_stmt
-                        .execute(rusqlite::params![
-                            nombre_empresa,
-                            row.representante.as_deref().map(str::trim),
-                            row.cups.as_deref().map(str::trim),
-                            row.email.as_deref().map(str::trim),
-                            row.agente_id,
-                            id
-                        ])
-                        .map_err(|e| e.to_string())?;
-
-                    updated += 1;
-                    id
-                } else {
-                    insert_stmt
-                        .execute(rusqlite::params![
-                            nombre_empresa,
-                            cif,
-                            row.representante.as_deref().map(str::trim),
-                            row.cups.as_deref().map(str::trim),
-                            row.email.as_deref().map(str::trim),
-                            row.agente_id
-                        ])
-                        .map_err(|e| e.to_string())?;
-
-                    added += 1;
-                    tx.last_insert_rowid()
-                };
-                if let Some(cups) = cups_clean {
-                    insert_ps_stmt
-                        .execute(rusqlite::params![client_id, cups])
-                        .map_err(|e| e.to_string())?;
-                }
-            }
-
-            Ok((added, updated, skipped))
-        })
+        self.write(|tx| client_import::import(tx, rows, update_existing))
     }
 
     pub fn import_renovaciones_batch(
@@ -1353,6 +1286,159 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    fn csv_row(cif: &str, agent: &str) -> ClienteImportRow {
+        serde_json::from_value(serde_json::json!({
+            "cif": cif, "nombre_empresa": "Cliente CSV", "agente_nombre": agent,
+            "cups": " ES0031000000000002ab ", "fecha_firma": "2027-01-31",
+            "fecha_vencimiento": "2028-01-31"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn csv_does_not_substitute_the_default_agent_when_the_insert_fails() {
+        let dir = setup_test_dir("csv_new_agent");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state
+            .execute(
+                "INSERT INTO agentes (nombre) VALUES ('Predeterminado')",
+                vec![],
+            )
+            .unwrap();
+        state.execute("CREATE TRIGGER espera BEFORE INSERT ON agentes BEGIN SELECT RAISE(ABORT,'fallo al crear agente'); END",vec![]).unwrap();
+        let file = || vec![csv_row("B12345674", "Equipo")];
+        let failure = state.import_clientes_batch(file(), false);
+        let before = state.select("SELECT cif FROM clientes", vec![]).unwrap();
+        state.execute("DROP TRIGGER espera", vec![]).unwrap();
+        state.import_clientes_batch(file(), false).unwrap();
+        let after=state.select("SELECT nombre FROM agentes JOIN clientes ON agente_id=agentes.id WHERE cif='B12345674'",vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert!(failure.unwrap_err().contains("fallo al crear agente"));
+        assert!(before.is_empty());
+        assert_eq!(after, vec![serde_json::json!({"nombre":"Equipo"})]);
+    }
+
+    #[test]
+    fn csv_skips_duplicates_before_creating_agents_points_or_contracts() {
+        let dir = setup_test_dir("csv_skip");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state
+            .execute(
+                "INSERT INTO clientes (nombre_empresa,cif) VALUES ('Anterior','b-12345674')",
+                vec![],
+            )
+            .unwrap();
+        let result = state
+            .import_clientes_batch(
+                vec![
+                    csv_row("B12345674", "Omitido"),
+                    csv_row("X 1234567 L", "María"),
+                    csv_row("x1234567l", "Otro"),
+                ],
+                false,
+            )
+            .unwrap();
+        let rows=state.select("SELECT c.cif, a.nombre, p.cups, r.fecha_vencimiento FROM clientes c JOIN agentes a ON c.agente_id=a.id JOIN puntos_suministro p ON p.cliente_id=c.id JOIN renovaciones r ON r.cliente_id=c.id",vec![]).unwrap();
+        let agents = state.select("SELECT nombre FROM agentes", vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(result, (1, 0, 2));
+        assert_eq!(agents.len(), 1);
+        assert_eq!(
+            rows,
+            vec![
+                serde_json::json!({"cif":"X1234567L","nombre":"María","cups":"ES0031000000000002AB","fecha_vencimiento":"2028-01-31"})
+            ]
+        );
+    }
+
+    #[test]
+    fn csv_preserves_unmapped_values_and_existing_gas_on_repeat_update() {
+        let dir = setup_test_dir("csv_repeat");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state
+            .execute(
+                "INSERT INTO agentes (id,nombre) VALUES (10,'Ana'),(11,'Berta')",
+                vec![],
+            )
+            .unwrap();
+        state.execute("INSERT INTO clientes (id,nombre_empresa,cif,email,agente_id,cups) VALUES (1,'Anterior','B12345674','correo',11,'ES0031000000000002AB')", vec![]).unwrap();
+        state.execute("INSERT INTO puntos_suministro(cliente_id,cups,tipo_energia) VALUES (1,'ES0031000000000002AB','GAS')",vec![]).unwrap();
+        for _ in 0..2 {
+            state
+                .import_clientes_batch(vec![csv_row("B12345674", "")], true)
+                .unwrap();
+        }
+        let mut partial = csv_row("B12345674", "");
+        partial.cups = None;
+        state.import_clientes_batch(vec![partial], true).unwrap();
+        let rows=state.select("SELECT c.email,c.agente_id,c.cups,r.tipo_energia FROM clientes c JOIN renovaciones r ON r.cliente_id=c.id JOIN puntos_suministro p ON p.cliente_id=c.id",vec![]).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                serde_json::json!({"email":"correo","agente_id":11,"cups":"ES0031000000000002AB","tipo_energia":"Gas"})
+            ]
+        );
+    }
+
+    #[test]
+    fn csv_failed_renewal_rolls_back_whole_file_and_allows_retry() {
+        let dir = setup_test_dir("csv_retry");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state.execute("CREATE TRIGGER blocked BEFORE INSERT ON renovaciones WHEN NEW.cliente_id=2 BEGIN SELECT RAISE(ABORT, 'contrato rechazado'); END", vec![]).unwrap();
+        let file = || {
+            vec![
+                csv_row("B12345674", "María"),
+                csv_row("X1234567L", " MARÍA "),
+            ]
+        };
+        let counts = |db: &DbState| {
+            db.select("SELECT (SELECT count(*) FROM clientes) AS c,(SELECT count(*) FROM agentes) AS a,(SELECT count(*) FROM puntos_suministro) AS p,(SELECT count(*) FROM renovaciones) AS r", vec![]).unwrap()
+        };
+        let before = counts(&state);
+        let failure = state.import_clientes_batch(file(), false);
+        let after = counts(&state);
+        state.execute("DROP TRIGGER blocked", vec![]).unwrap();
+        state.import_clientes_batch(file(), false).unwrap();
+        state.logout().unwrap();
+        state.open_db([4; 32]).unwrap();
+        let persisted = counts(&state);
+        fs::remove_dir_all(dir).unwrap();
+        assert!(failure.unwrap_err().contains("contrato rechazado"));
+        assert_eq!(after, before);
+        assert_eq!(
+            persisted,
+            vec![serde_json::json!({"c":2,"a":1,"p":2,"r":2})]
+        );
+    }
+
+    #[test]
+    fn csv_rejects_ambiguous_agents_and_preserves_blocked_clients() {
+        let dir = setup_test_dir("csv_ambiguity");
+        let mut state = DbState::new(dir.clone());
+        state.open_db([4; 32]).unwrap();
+        state
+            .execute(
+                "INSERT INTO agentes(nombre) VALUES ('María'), ('MARÍA')",
+                vec![],
+            )
+            .unwrap();
+        state.execute("INSERT INTO clientes(nombre_empresa,cif,estado) VALUES ('Original','B12345674','bloqueado')",vec![]).unwrap();
+        let blocked = state.import_clientes_batch(vec![csv_row("B12345674", "María")], true);
+        let ambiguous = state.import_clientes_batch(vec![csv_row("X1234567L", "María")], true);
+        let rows = state
+            .select("SELECT nombre_empresa FROM clientes", vec![])
+            .unwrap();
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!(blocked.unwrap(), (0, 0, 1));
+        assert!(ambiguous.is_err());
+        assert_eq!(rows, vec![serde_json::json!({"nombre_empresa":"Original"})]);
+    }
+
     #[test]
     fn failed_supply_import_rolls_back_the_client() {
         let dir = setup_test_dir("supply_retry");
@@ -1367,6 +1453,10 @@ mod tests {
                 email: None,
                 cups: Some("ES-FICTICIO".into()),
                 agente_id: None,
+                agente_nombre: None,
+                tipo_energia: None,
+                fecha_firma: None,
+                fecha_vencimiento: None,
             }],
             false,
         );
@@ -1493,6 +1583,10 @@ mod tests {
                 email: None,
                 cups: Some("ES-FICTICIO".into()),
                 agente_id: None,
+                agente_nombre: None,
+                tipo_energia: None,
+                fecha_firma: None,
+                fecha_vencimiento: None,
             }]
         };
         let renewals = || {

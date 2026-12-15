@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.3 · Renovaciones separadas en módulos y verificadas en Windows |
+| Último paso completado | 7.4 · Clientes, agentes e importación CSV migrados y verificados en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.4 · Migrar clientes, agentes e importación CSV |
-| Autorización | Pendiente. Preguntar antes de empezar 7.4 |
+| Siguiente paso | 7.5 · Migrar tarifas y generación de informes |
+| Autorización | Pendiente. Preguntar antes de empezar 7.5 |
 | Cambios de aplicación pendientes de verificar | Apertura del gestor de correo en la validación del paso 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -81,7 +81,7 @@
 - [x] **7.1** Separar formulario, selección de suministros y presentación en el comparador. Verificar el recálculo tras un rechazo.
 - [x] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
 - [x] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
-- [ ] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
+- [x] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
 - [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
 - [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
 
@@ -409,6 +409,28 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Se registró manualmente el gas del otro cliente seleccionándolo por CIF. Se verificaron los filtros, contadores, cambios de mes y el paso de pendiente a renovado desde el detalle de día. El comparador cargó los 154 kWh de la ficha correcta y descartó los 812 kWh de otra comparativa más reciente con el mismo nombre y CUPS.
 - Al reabrir la aplicación se conservaron ambas altas y sus estados. Se comprobaron un umbral crítico de 75 días exactos, el contador lateral, los filtros de cancelados y fechas inválidas y la protección de SQLite ante el cierre de contratos ya renovados o cancelados. Ambas ejecuciones terminaron sin excepciones de página. Los avisos de red correspondieron a las consultas del mercado bloqueadas durante las pruebas.
 - Se retiraron el perfil aislado, la copia y la compilación temporales. No se modificaron Rust, las dependencias ni la versión `0.3.0`. No se repitió la suite de Rust. Commit local `refactor: isolate renewal views and correct expiry and supply selection (step 7.3)`. Los pasos 6.1, 6.2, 7.1, 7.2 y 7.3 quedan pendientes de envío a GitHub. Esperar autorización para 7.4.
+
+### 2026-12-15 · Paso 7.4 completado
+
+- Autorizado el paso 7.4. Rama limpia al comenzar en `fea7957`, sincronizada con GitHub. Pasaron los dos trabajos de [CI del envío anterior](https://github.com/MrTech0/Comparetica/actions/runs/49524825085).
+- Primera acción, contrastar las pruebas existentes con las reglas de duplicados, codificaciones y persistencia de clientes, agentes e importaciones.
+
+- Antes de editar la aplicación pasaron las 38 pruebas de referencia. Se añadieron casos para la transferencia de clientes, fallos de lectura y escritura, documentos equivalentes, homónimos, CUPS repetidos, puntos secundarios, fechas imposibles, doble envío y bytes nulos en CSV. Se observaron 15 fallos de frontend, incluidos los de las dos operaciones atómicas nuevas que faltaban. Siguiente acción, comprobar los cuatro casos nativos y asegurar la escritura conjunta de cada archivo.
+
+- Fallaron los cuatro casos nativos nuevos en `db.rs`. Se amplió `ClienteImportRow` con campos opcionales, se regeneró el contrato de Tauri y se aisló el guardado en `src-tauri/src/db/client_import.rs`. Pasaron las seis pruebas de `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib csv_`. Se revirtió un error forzado en la segunda renovación y se verificó la reapertura después del reintento. Falta conectar la interfaz y repetir los controles de rama.
+
+- Se migraron el importador, el análisis de texto, la asociación de campos, la vista previa y el acceso a datos de clientes y agentes a TypeScript. La prueba del alta de agente por CSV ahora fuerza el fallo en SQLite nativo. Pasaron 19 pruebas del importador y siete nativas. Tras corregir la resolución de homónimos, documentos y transferencias, pasaron las 51 pruebas específicas del frontend. Al simular dos inicios y dos envíos de agente se creaban cuatro fichas. Se migraron la vista y su tabla y la prueba ya registra una. Al fallar la lectura de puntos se abría una ficha incompleta. Siguiente acción, terminar la vista de clientes y repetir los controles.
+
+- Se separaron formulario, filtros, tabla y bloqueo de clientes. Se protege la lectura de la ficha y los envíos simultáneos. Falló la primera ejecución completa de renovaciones porque la simulación interpretaba la búsqueda de clientes por sus CUPS secundarios como la lectura de los puntos de un solo cliente. Tras ajustar el transporte simulado pasaron Oxfmt, Oxlint, TypeScript, la compilación web y las 438 pruebas. Pasaron rustfmt, Clippy y 63 pruebas de Rust.
+- En la revisión se añadieron tres casos. Ya se impedía asignar la misma columna a varios campos. Se reprodujeron la firma inventada al recibir solo un vencimiento y el borrado automático de una ficha renombrada con una comparativa vigente identificada. Corregidos sin alterar los plazos, pasaron las 25 pruebas de asociación, persistencia y conservación. Se añadieron dos índices por cliente y se actualizó el [README](../../../README.md).
+- Tras añadir los índices pasaron `cargo fmt --manifest-path src-tauri/Cargo.toml --all --check`, `cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings` y las 63 pruebas de `cargo test --locked --manifest-path src-tauri/Cargo.toml`. En la rama y en una copia limpia del índice instalada con `pnpm install --offline --frozen-lockfile --ignore-scripts` pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y las 441 pruebas de `pnpm test`. También pasó `pnpm build:frontend` en la rama. Se verificaron los 38 archivos presentes y los seis retirados, excluida esta checklist.
+- Se compiló la copia con `pnpm exec tauri build --config <perfil temporal> --no-bundle -- --locked` y se abrió en Windows con WebView2 y la base cifrada de ejemplo de rusqlite 0.32.1. Pasaron la conversión y reselección de Windows-1252, UTF-8, doble actualización sin pérdida de campos, gas, año bisiesto, edición con dos puntos, filtros y reasignación. Se impidió escribir el archivo cifrado temporal durante una importación y una transferencia. En ambos casos se conservó el estado previo y se pudo reintentar. Se reabrió la base y se comprobaron los datos.
+- Se importaron 5.002 filas ficticias, se conservaron 5.001 clientes tras reabrir y se comprobó la paginación y el respeto al bloqueo. La primera tabla tardó 22,2 segundos, incluidos inicio de sesión y recarga. Comprobar el número de lecturas por cliente, repetir el recorrido y retirar el perfil temporal `comparetica-csv-c74k561rsw`.
+
+- La prueba de 100 fichas nuevas y dos antiguas activas detectó 204 lecturas entre ajustes, fichas, contratos y comparativas. Se sustituyeron las consultas por ficha por una sola consulta de actividad. Las pruebas de ciclo de vida ahora ejecutan las consultas reales en SQLite. Pasaron las 36 pruebas de clientes, agentes y persistencia, incluidos los cambios de estado y los plazos.
+- Se actualizó la copia, se verificaron los 39 archivos presentes y los seis retirados y se recompiló el ejecutable. Pasaron nuevamente Oxfmt, Oxlint, TypeScript y las 442 pruebas de frontend en la rama y en la copia. La primera tabla con el mismo lote de 5.001 clientes apareció en 1,86 segundos frente a los 22,2 iniciales. Se repitió con una ficha adicional y se midieron 1,86 segundos. Son tiempos locales con entrada y recarga incluidas.
+- También se comprobaron en WebView2 el rechazo de una fecha imposible, el vencimiento sin firma tras reabrir, la permanencia del bloqueo y la asignación del agente principal a una sola ficha sin comercial. No hubo excepciones de página. Los avisos de red correspondieron a la desconexión de las consultas del mercado para estas pruebas.
+- Se retiraron el perfil aislado, la copia y la compilación temporales. No se modificaron las dependencias, la versión `0.3.0` ni los metadatos de publicación. Commit local `refactor: migrate clients, agents and atomic CSV imports to TypeScript (step 7.4)`. Pendiente de envío a GitHub. Esperar autorización para 7.5.
 
 ### Plantilla para la siguiente entrada
 

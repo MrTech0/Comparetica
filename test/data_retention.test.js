@@ -8,8 +8,8 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
 
   // Una hora de margen a cada lado evita depender del segundo en que se ejecuta la purga.
   sql.exec(`
-    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TEXT);
-    INSERT INTO comparativas VALUES
+    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TEXT, datos_cliente_json TEXT);
+    INSERT INTO comparativas (cliente_nombre,estado,fecha) VALUES
       ('Pendiente antigua', 'Pendiente de aceptación', datetime('now', '-365 days', '-1 hour')),
       ('Pendiente reciente', 'Pendiente de aceptación', datetime('now', '-365 days', '+1 hour')),
       ('Rechazada antigua', 'Rechazada', datetime('now', '-365 days', '-1 hour')),
@@ -19,8 +19,8 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
       ('Aceptada antigua', 'Aceptada', datetime('now', '-6 years', '-1 hour')),
       ('Aceptada vigente', 'Aceptada', datetime('now', '-6 years', '+1 hour'));
 
-    CREATE TABLE clientes (nombre_empresa TEXT, creado_en TEXT);
-    INSERT INTO clientes VALUES
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY,nombre_empresa TEXT, creado_en TEXT);
+    INSERT INTO clientes (nombre_empresa,creado_en) VALUES
       ('Aceptada vigente', datetime('now', '-7 years')),
       ('Aceptada antigua', datetime('now', '-7 years')),
       ('Sin historial antiguo', datetime('now', '-365 days', '-1 hour')),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parseCSVText } from '../src/js/csv_importer.js';
+import { parseCSVText } from '../src/js/csv/parser.ts';
 
 test('quoted CSV fields preserve line breaks, escaped quotes and separators within a single record', () => {
   const csv = fs.readFileSync(new URL('fixtures/clientes-multilinea.csv', import.meta.url), 'utf8');

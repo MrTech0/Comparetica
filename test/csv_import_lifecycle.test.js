@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initCsvImporter } from '../src/js/csv_importer.js';
+import { initCsvImporter } from '../src/js/csv_importer.ts';
 
 function element() {
   const classes = new Set();
@@ -42,17 +42,20 @@ function element() {
       return child;
     },
     remove() {},
+    querySelectorAll() {
+      return [];
+    },
   };
 }
 
-async function importerFixture(t, importBatch) {
+async function importerFixture(t, importBatch, csv = 'Nombre;CIF\nEmpresa de prueba;B12345674') {
   const nodes = new Map();
   const get = id => {
     if (!nodes.has(id)) nodes.set(id, element());
     return nodes.get(id);
   };
   const nativeEvents = new Map();
-  const bytes = new TextEncoder().encode('Nombre;CIF\nEmpresa de prueba;B12345674');
+  const bytes = new TextEncoder().encode(csv);
   let fileRead;
   const original = Object.fromEntries(['document', 'window', 'FileReader'].map(key => [key, globalThis[key]]));
   t.after(() => {
@@ -61,13 +64,14 @@ async function importerFixture(t, importBatch) {
       else globalThis[key] = value;
     }
   });
-  globalThis.document = { getElementById: get, createElement: element };
+  globalThis.document = { getElementById: get, createElement: element, addEventListener() {} };
   globalThis.window = {
     __TAURI__: {
       core: {
         invoke: async (command, args) => {
           if (command === 'read_text_file') return Array.from(bytes);
-          if (command === 'db_select') return [];
+          if (command === 'db_select')
+            return args.query.includes('FROM ajustes') ? [{ valor: '{"critical":30,"warning":60,"radar":90}' }] : [];
           assert.equal(command, 'db_import_clientes_batch');
           return importBatch(args);
         },
@@ -164,4 +168,62 @@ test('failed CSV import keeps the selected file and mappings so it can be retrie
   await process();
   assertReadyForNewFile(get);
   assert.equal(attempts, 2);
+});
+
+test('un CSV con firma y agente envía una única operación con fechas y documento normalizados', async t => {
+  let sent;
+  const { load, process } = await importerFixture(
+    t,
+    args => {
+      sent = args;
+      return [1, 0, 0];
+    },
+    'Nombre;CIF;Agente;Firma;CUPS\nCasa; b-12345674 ;María;29/02/2028;es0031 000000000002ab',
+  );
+  await load();
+  await process();
+  assert.deepEqual(sent.rows, [
+    {
+      nombre_empresa: 'Casa',
+      cif: 'B12345674',
+      agente_nombre: 'María',
+      fecha_firma: '2028-02-29',
+      fecha_vencimiento: '2029-02-28',
+      cups: 'ES0031000000000002AB',
+    },
+  ]);
+});
+test('una fecha inexistente no llega a la base y deja corregir el mapeo', async t => {
+  let calls = 0;
+  const { get, load, process } = await importerFixture(
+    t,
+    () => {
+      calls++;
+      return [1, 0, 0];
+    },
+    'Nombre;CIF;Firma\nCasa;B12345674;31/02/2027',
+  );
+  await load();
+  await process();
+  assert.equal(calls, 0);
+  assert.match(get('toast-container').children.at(-1).innerText, /fecha|firma/i);
+  assert.equal(get('csv-step-2').classList.contains('hidden'), false);
+});
+test('durante la importación un segundo clic y el reinicio no descartan la vista previa', async t => {
+  let calls = 0;
+  const pending = Promise.withResolvers();
+  const { get, load, process } = await importerFixture(t, () => {
+    calls++;
+    return pending.promise;
+  });
+  await load();
+  const first = process();
+  const second = process();
+  get('btn-csv-reset').onclick();
+  const count = get('csv-preview-tbody').children.length;
+  pending.resolve([1, 0, 0]);
+  await Promise.all([first, second]);
+  assert.equal(count, 1);
+  assert.equal(calls, 1);
+  assertReadyForNewFile(get);
 });

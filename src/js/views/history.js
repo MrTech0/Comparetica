@@ -7,7 +7,7 @@ import {
   cancelarFirmaPorRenovacion,
 } from '../db.js';
 import { generatePDFReport } from '../pdf.js';
-import { loadClientsTable } from './clients.js';
+import { loadClientsTable } from './clients.ts';
 import { openNewRenewalDialogFromHistory } from './renewals.js';
 import { relaunchComparisonForScoring } from './calculator_view.js';
 import { invoke } from '../ipc.ts';

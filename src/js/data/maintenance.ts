@@ -32,7 +32,12 @@ export async function purgeOldData() {
     {
       query: `DELETE FROM clientes
       WHERE creado_en < datetime('now', '-365 days')
-        AND nombre_empresa NOT IN (SELECT DISTINCT cliente_nombre FROM comparativas);`,
+        AND nombre_empresa NOT IN (SELECT DISTINCT cliente_nombre FROM comparativas)
+        AND id NOT IN (
+          SELECT DISTINCT json_extract(datos_cliente_json, '$.clientId') FROM comparativas
+          WHERE CASE WHEN json_valid(datos_cliente_json)
+            THEN json_type(datos_cliente_json, '$.clientId') = 'integer' ELSE 0 END
+        );`,
       params: [],
     },
   ]);

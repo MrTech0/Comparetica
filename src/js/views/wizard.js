@@ -1,7 +1,7 @@
 /* src/js/views/wizard.js */
 import { loadBackupConfig } from './backup.js';
-import { loadAgentsTable } from './agents.js';
-import { saveCompanyConfig, saveCompanyLogo, addAgente, reassignAgenteClientes } from '../db.js';
+import { loadAgentsTable } from './agents.ts';
+import { saveCompanyConfig, saveCompanyLogo, crearAgentePrincipal } from '../db.js';
 import { createLogoSelection } from '../utils/logo.js';
 import { showToast } from '../ui.js';
 import { invoke } from '../ipc.ts';
@@ -288,15 +288,8 @@ export async function initWizard() {
         }
 
         // 4. Crear el Comercial Principal y asignar posibles clientes
-        try {
-          const res = await addAgente(agentName, agentPhone, agentEmail);
-          const newAgentId = res && res.lastInsertId ? res.lastInsertId : 1;
-          await reassignAgenteClientes(null, newAgentId);
-
-          await loadAgentsTable();
-        } catch (errAgent) {
-          console.error('Error al registrar agente comercial principal en el asistente:', errAgent);
-        }
+        await crearAgentePrincipal(agentName, agentPhone, agentEmail);
+        await loadAgentsTable();
 
         // 5. Finalizar primer inicio
         localStorage.setItem('first_run_completed', 'true');

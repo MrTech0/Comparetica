@@ -14,7 +14,7 @@ import {
   getClientInactivityParams,
   saveClientInactivityParams,
 } from '../db.js';
-import { initCsvImporter } from '../csv_importer.js';
+import { initCsvImporter } from '../csv_importer.ts';
 import { refreshRenewals } from './renewals.js';
 import { invoke } from '../ipc.ts';
 import { setupFileDropzone } from '../utils/file_drop.ts';

@@ -1,5 +1,6 @@
 import type { EntradaSuministro } from '../domain/supplies.ts';
 import type { SqlStatement } from '../tauri_commands.ts';
+import { normalizeDocument } from '../utils/validators.ts';
 import { getDb } from './connection.ts';
 import { supplyStatements } from './supplies.ts';
 
@@ -12,6 +13,18 @@ interface FichaCliente {
   agenteId: number | null;
   puntos: EntradaSuministro[];
   estado?: 'activo' | 'inactivo';
+}
+
+async function uniqueDocument(value: string, id?: number) {
+  const cif = normalizeDocument(value);
+  if (!cif) throw new Error('El CIF/DNI es obligatorio.');
+  const db = await getDb();
+  const matches = await db.select(
+    "SELECT id FROM clientes WHERE upper(replace(replace(trim(cif),' ',''),'-','')) = ?",
+    [cif],
+  );
+  if (matches.some(row => row.id !== id)) throw new Error('Ya existe un cliente con ese CIF/DNI.');
+  return cif;
 }
 
 function clientStatement(
@@ -46,7 +59,15 @@ export async function addCliente(
   agenteId: number | null = null,
 ) {
   const db = await getDb();
-  const { query, params } = clientStatement(undefined, nombre, cif, representante, cups, email, agenteId);
+  const { query, params } = clientStatement(
+    undefined,
+    nombre,
+    await uniqueDocument(cif),
+    representante,
+    cups,
+    email,
+    agenteId,
+  );
   return db.execute(query, params);
 }
 
@@ -60,7 +81,15 @@ export async function updateCliente(
   agenteId: number | null = null,
 ) {
   const db = await getDb();
-  const { query, params } = clientStatement(id, nombre, cif, representante, cups, email, agenteId);
+  const { query, params } = clientStatement(
+    id,
+    nombre,
+    await uniqueDocument(cif, id),
+    representante,
+    cups,
+    email,
+    agenteId,
+  );
   return db.execute(query, params);
 }
 
@@ -75,6 +104,7 @@ export async function saveClienteConPuntos({
   estado,
 }: FichaCliente) {
   const db = await getDb();
+  cif = await uniqueDocument(cif, id);
   const cups = puntos[0]?.cups?.trim().toUpperCase() ?? '';
   const statements = [
     clientStatement(id, nombre, cif, representante, cups, email, agenteId),

@@ -57,10 +57,14 @@ export function hasRegisteredSupply(rows: readonly RegistroSuministro[], cups: s
 
 export function getClientSupplyError(points: readonly EntradaSuministro[]): string | null {
   if (points.length === 0) return 'Error: Debes indicar al menos un código CUPS obligatorio para el cliente.';
+  const seen = new Set<string>();
   for (const point of points) {
     if (!isValidSpanishCups(point.cups)) {
       return `Error: El código CUPS "${point.cups}" no es válido. Debe comenzar por ES y contener 20 o 22 caracteres.`;
     }
+    const code = normalizeCups(point.cups);
+    if (seen.has(code)) return 'El CUPS ' + code + ' está repetido en esta ficha.';
+    seen.add(code);
     if (!isSupplyEnergy(point.tipoEnergia)) return 'Error: Cada punto de suministro debe ser de luz o gas.';
   }
   return null;

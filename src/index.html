@@ -1490,7 +1490,7 @@
               <div class="m3-card margin-top-md">
                 <h3 class="m3-card-title">Importador de Clientes desde CSV</h3>
                 <p class="text-muted" style="margin-bottom: 20px; font-size: 13px;">
-                  Carga datos de clientes de forma masiva desde un archivo CSV o TXT. El sistema consultará automáticamente el esquema de la base de datos y permitirá asociar o ajustar las columnas del archivo con los campos del CRM.
+                  Carga datos de clientes de forma masiva desde un archivo CSV o TXT. Asocia las columnas del archivo a los campos del CRM y revisa la vista previa. El archivo completo se guarda en una sola operación.
                 </p>
 
                 <!-- PASO 1: CARGA DE ARCHIVO -->
@@ -1532,7 +1532,7 @@
                   <div class="m3-checkbox-container" style="margin-bottom: 24px;">
                     <input type="checkbox" id="csv-duplicate-update" />
                     <label for="csv-duplicate-update" class="m3-checkbox-text">
-                      <strong>Actualizar clientes existentes si coincide el CIF/DNI</strong> (si no se marca, los clientes duplicados se omitirán).
+                      <strong>Actualizar clientes existentes si coincide el CIF/DNI</strong> (si no se marca, se omitirán también los suministros y contratos de las filas duplicadas). Las fichas bloqueadas se omiten.
                     </label>
                   </div>
 

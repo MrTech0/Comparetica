@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { initCsvImporter } from '../src/js/csv_importer.js';
+import { initCsvImporter } from '../src/js/csv_importer.ts';
 
 function element() {
   const classes = new Set();
@@ -131,6 +131,12 @@ test('CSV drop and file selection preserve encoding, multiline records and rejec
       'invalid quoting must not be treated as an encoding problem',
     );
     assert.match(get('toast-container').children.at(-1)?.innerText || '', /comillas sin cerrar/);
+
+    droppedBytes = Buffer.from('Nombre;CIF\nÁngel;B12345674', 'utf16le');
+    await drop();
+    assert.ok(get('dialog-csv-encoding-invalid').classList.contains('active'));
+    assert.ok(get('csv-step-2').classList.contains('hidden'));
+    get('btn-csv-encoding-invalid-close').onclick();
 
     droppedBytes = utf8;
     await drop();
