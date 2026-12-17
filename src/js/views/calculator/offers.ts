@@ -1,3 +1,4 @@
+import { tiersFromJson, minimum } from '../../domain/commissions.ts';
 import {
   calculateGasBill,
   calculateLightBill,
@@ -109,24 +110,18 @@ function offers<T extends Tariff>(
   return { current, results };
 }
 
-interface Tier {
-  tipo?: 'hasta' | 'desde' | 'rango';
-  desde: number;
-  hasta: number;
-  comision: number;
-}
 function commission(source: string | null, value: number): number {
   if (!source) return 0;
   try {
-    const tiers: Tier[] = JSON.parse(source);
-    if (!Array.isArray(tiers) || !tiers.length) return 0;
-    const min = tiers[0].tipo === 'hasta' ? 0 : tiers[0].desde || 0;
+    const tiers = tiersFromJson(source);
+    if (!tiers.length) return 0;
+    const min = minimum(tiers[0]);
     if (value < min) return 0;
     // Si dos tramos incluyen el límite, prevalece el último.
     for (let i = tiers.length - 1; i >= 0; i--) {
       const t = tiers[i];
       if (
-        ((!t.tipo || t.tipo === 'hasta') && value <= t.hasta) ||
+        (t.tipo === 'hasta' && value <= t.hasta) ||
         (t.tipo === 'rango' && value >= t.desde && value <= t.hasta) ||
         (t.tipo === 'desde' && value >= t.desde)
       ) {

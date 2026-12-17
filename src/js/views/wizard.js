@@ -2,7 +2,7 @@
 import { loadBackupConfig } from './backup.js';
 import { loadAgentsTable } from './agents.ts';
 import { saveCompanyConfig, saveCompanyLogo, crearAgentePrincipal } from '../db.js';
-import { createLogoSelection } from '../utils/logo.js';
+import { createLogoSelection } from '../utils/logo.ts';
 import { showToast } from '../ui.js';
 import { invoke } from '../ipc.ts';
 

@@ -5,7 +5,7 @@ import {
   updateClienteEstado,
   syncClientesEstadoAutomatico,
 } from '../db.js';
-import { generateLopdCertificatePdf } from '../pdf.js';
+import { generateLopdCertificatePdf } from '../pdf.ts';
 import { showToast, showConfirm } from '../ui.js';
 import { element, message } from '../utils/forms.ts';
 import { createClientForm } from './clients/form.ts';

@@ -7,7 +7,7 @@ import { invoke } from './ipc.ts';
 import { initHomeView } from './views/home.js';
 import { initCalculatorView } from './views/calculator_view.js';
 import { initClientsView, loadClientsTable } from './views/clients.ts';
-import { initTariffsView, updateComercializadorasSelectors } from './views/tariffs.js';
+import { initTariffsView, updateComercializadorasSelectors } from './views/tariffs.ts';
 import { initHistoryView } from './views/history.js';
 import { initBackupView, loadBackupConfig } from './views/backup.js';
 import { initRenewalsView, refreshRenewals } from './views/renewals.js';

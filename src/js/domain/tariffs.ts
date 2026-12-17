@@ -33,3 +33,23 @@ export interface TarifaGas extends TarifaBase {
   termino_fijo: number;
   termino_variable: number;
 }
+
+type CamposGenerados = 'id' | 'comercializadora_nombre' | 'activo' | 'creado_en';
+export type EntradaLuz = Omit<TarifaLuz, CamposGenerados>;
+export type EntradaGas = Omit<TarifaGas, CamposGenerados>;
+
+export function isLightType(value: unknown): value is TarifaLuz['tipo_tarifa'] {
+  return value === '2.0TD' || value === '3.0TD';
+}
+export function isGasType(value: unknown): value is TarifaGas['tipo_tarifa'] {
+  return typeof value === 'string' && /^RL\.[1-6]$/.test(value);
+}
+export const powerKeys = [
+  'potencia_p1',
+  'potencia_p2',
+  'potencia_p3',
+  'potencia_p4',
+  'potencia_p5',
+  'potencia_p6',
+] as const;
+export const energyKeys = ['energia_p1', 'energia_p2', 'energia_p3', 'energia_p4', 'energia_p5', 'energia_p6'] as const;

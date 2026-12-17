@@ -6,7 +6,7 @@ import {
   updateComparativaContrato,
   cancelarFirmaPorRenovacion,
 } from '../db.js';
-import { generatePDFReport } from '../pdf.js';
+import { generatePDFReport } from '../pdf.ts';
 import { loadClientsTable } from './clients.ts';
 import { openNewRenewalDialogFromHistory } from './renewals.js';
 import { relaunchComparisonForScoring } from './calculator_view.js';

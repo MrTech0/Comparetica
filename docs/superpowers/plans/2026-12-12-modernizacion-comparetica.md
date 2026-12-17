@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.4 · Clientes, agentes e importación CSV migrados y verificados en Windows |
+| Último paso completado | 7.5 · Tarifas e informes PDF migrados y verificados en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.5 · Migrar tarifas y generación de informes |
-| Autorización | Pendiente. Preguntar antes de empezar 7.5 |
+| Siguiente paso | 7.6 · Migrar inicio, ajustes, acceso, asistente y copias |
+| Autorización | Pendiente. Preguntar antes de empezar 7.6 |
 | Cambios de aplicación pendientes de verificar | Apertura del gestor de correo en la validación del paso 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -82,7 +82,7 @@
 - [x] **7.2** Separar filtros, tabla y acciones del historial. Comprobar orden, cobros, estados y borrador de correo.
 - [x] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [x] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
-- [ ] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
+- [x] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
 - [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
 
 ### 8 · Organización interna
@@ -431,6 +431,18 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Se actualizó la copia, se verificaron los 39 archivos presentes y los seis retirados y se recompiló el ejecutable. Pasaron nuevamente Oxfmt, Oxlint, TypeScript y las 442 pruebas de frontend en la rama y en la copia. La primera tabla con el mismo lote de 5.001 clientes apareció en 1,86 segundos frente a los 22,2 iniciales. Se repitió con una ficha adicional y se midieron 1,86 segundos. Son tiempos locales con entrada y recarga incluidas.
 - También se comprobaron en WebView2 el rechazo de una fecha imposible, el vencimiento sin firma tras reabrir, la permanencia del bloqueo y la asignación del agente principal a una sola ficha sin comercial. No hubo excepciones de página. Los avisos de red correspondieron a la desconexión de las consultas del mercado para estas pruebas.
 - Se retiraron el perfil aislado, la copia y la compilación temporales. No se modificaron las dependencias, la versión `0.3.0` ni los metadatos de publicación. Commit local `refactor: migrate clients, agents and atomic CSV imports to TypeScript (step 7.4)`. Pendiente de envío a GitHub. Esperar autorización para 7.5.
+
+### 2026-12-18 · Paso 7.5 completado
+
+- Autorizado el paso 7.5. Rama limpia al comenzar en `f0768e3`, sincronizada con GitHub. Pasaron los dos trabajos de [CI del envío anterior](https://github.com/MrTech0/Comparetica/actions/runs/49583824806).
+- Pasaron las 86 pruebas de referencia. Se reprodujeron cuatro fallos antes de migrar. La edición de luz y de gas ignoraba el cambio de comercializadora. Un desglose parcial podía impedir generar el PDF. Al borrar una tarifa de luz, una comparativa dual podía interpretarse como gas.
+- Se migraron las consultas de [tarifas](../../../src/js/data/tariffs.ts) y [comercializadoras](../../../src/js/data/suppliers.ts), la [vista](../../../src/js/views/tariffs.ts) y sus [formularios, tramos y tablas](../../../src/js/views/tariffs/). Las escrituras reciben campos con nombre y comparten las columnas del alta y la edición. El catálogo y la calculadora comparten la [lectura de comisiones](../../../src/js/domain/commissions.ts). Se conservan los límites decimales y los tramos antiguos sin tipo. Se verificaron los seis periodos, el conflicto de nombres y el borrado en SQLite. Pasaron las 61 pruebas de tarifas, calculadora y renovaciones.
+- Se separaron [datos, logotipos, desglose, composición, certificado y salida del PDF](../../../src/js/pdf/) y se migró la [regeneración desde el historial](../../../src/js/views/history/reports.ts). Se respeta la oferta guardada aunque la referencia del catálogo sea nula. El informe indica si falta el desglose o los precios. El certificado lee los campos actuales de la consultora y los anteriores. Se probó con PNG válido y dañado. Los logotipos conservan su proporción y las pruebas importan los módulos reales. Se actualizó el [README](../../../README.md).
+- Pasaron las 136 pruebas específicas. Se corrigieron dos avisos de Oxlint y pasaron las 448 pruebas iniciales. La inspección visual motivó una prueba que reprodujo el solapamiento de un nombre largo con la fecha. Se ajustaron las columnas y el margen derecho. La cabecera admite hasta dos líneas y abrevia los textos que aún no caben al reducir la fuente, sin modificar los datos almacenados.
+- Comprobación final en la rama y en una extracción limpia del índice instalada con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y las **449 pruebas** de `pnpm test`, sin omisiones. Se contrastaron los 37 archivos presentes y los seis retirados, excluida la checklist. Pasaron `pnpm build:frontend` y la compilación optimizada de Windows con `pnpm exec tauri build --config <perfil temporal> --no-bundle -- --locked`. Sin cambios de Rust ni de esquema.
+- Se abrió la aplicación con WebView2 y la base cifrada de ejemplo de rusqlite 0.32.1. Se probaron altas, cambio de comercializadora, filtros, edición, seis periodos, tramos decimales, cancelación y borrados individuales y en cascada. Se canceló una exportación con contraseña. Tras reabrir la base persistían las cuatro comparativas. Sin excepciones de página. Los avisos de mercado se debieron al bloqueo deliberado de la red externa.
+- La política CSP impidió al verificador leer la URL de previsualización mediante `fetch`. Se recogió el mismo PDF al crear la URL, sin cambiar la política. Se revisaron visualmente con Poppler los informes 2.0TD con nombres largos, 3.0TD con nueve conceptos, RL.6 y un registro antiguo incompleto, además del certificado con guardado simulado. Los cinco ocuparon una página A4 cada uno. La apertura real del gestor de correo sigue pendiente para 9.2.
+- Retirados la copia, los PDF ficticios, el perfil y la compilación temporales. Sin cambios de dependencias, versión `0.3.0` ni metadatos de publicación. Commit local `refactor: migrate tariffs and PDF reports to TypeScript (step 7.5)`. Pendiente de envío a GitHub. Esperar autorización para 7.6.
 
 ### Plantilla para la siguiente entrada
 

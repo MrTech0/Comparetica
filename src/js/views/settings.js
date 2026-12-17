@@ -18,7 +18,7 @@ import { initCsvImporter } from '../csv_importer.ts';
 import { refreshRenewals } from './renewals.js';
 import { invoke } from '../ipc.ts';
 import { setupFileDropzone } from '../utils/file_drop.ts';
-import { createLogoSelection } from '../utils/logo.js';
+import { createLogoSelection } from '../utils/logo.ts';
 import { showToast, showConfirm } from '../ui.js';
 
 export async function initSettingsView() {

@@ -1,16 +1,22 @@
-import fs from 'node:fs';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { PDF_LOGO_MAX_SIDE, isOptimizedPngLogo } from '../src/js/utils/logo.js';
+import { jsPDF } from 'jspdf';
+import { loadAndConvertLogo } from '../src/js/pdf/logo.ts';
 
-// Exercise the real PDF converter; only the unavailable browser image/canvas
-// boundary is replaced. Actual PNG pixels are also checked in a browser.
-export function setupLogoConverter({
-  width = 3840,
-  height = 3840,
-  broken = false,
-  pngData = 'data:image/png;base64,test',
-} = {}) {
+// Se importa el código real. Se sustituyen el DOM, la codificación de píxeles y el transporte de Tauri.
+export function setupLogoConverter(
+  t,
+  {
+    PDF = jsPDF,
+    config = {},
+    logo = null,
+    onRead = () => {},
+    onSave = () => {},
+    width = 3840,
+    height = 3840,
+    broken = false,
+    pngData = 'data:image/png;base64,test',
+  } = {},
+) {
   const canvases = [];
   class BrowserImage {
     naturalWidth = width;
@@ -21,6 +27,9 @@ export function setupLogoConverter({
     }
   }
   const document = {
+    querySelector() {
+      return null;
+    },
     getElementById() {
       return null;
     },
@@ -52,11 +61,32 @@ export function setupLogoConverter({
       return canvas;
     },
   };
-  const source = fs
-    .readFileSync(new URL('../src/js/pdf.js', import.meta.url), 'utf8')
-    .replace(/^import .*;\r?$/gm, '')
-    .replace(/^export /gm, '');
-  const browser = vm.createContext({ Image: BrowserImage, document, console, PDF_LOGO_MAX_SIDE, isOptimizedPngLogo });
-  new vm.Script(source, { filename: 'pdf.js' }).runInContext(browser);
-  return { convert: browser.loadAndConvertLogo, canvases, browser };
+
+  const window = {
+    jspdf: { jsPDF: PDF },
+    open() {},
+    __TAURI__: {
+      core: {
+        async invoke(command, args) {
+          if (command === 'db_select') {
+            const [key] = args.params;
+            onRead(key);
+            assert.ok(key === 'company_config' || key === 'company_logo');
+            return [{ valor: JSON.stringify(key === 'company_config' ? config : logo) }];
+          }
+          if (command === 'get_company_logo') return null;
+          assert.equal(command, 'save_pdf');
+          onSave(args);
+          return 'synthetic.pdf';
+        },
+      },
+    },
+  };
+  for (const [key, value] of Object.entries({ Image: BrowserImage, document, window })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => (before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]));
+    globalThis[key] = value;
+  }
+  t.mock.method(URL, 'createObjectURL', () => 'blob:test-preview');
+  return { convert: loadAndConvertLogo, canvases };
 }

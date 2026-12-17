@@ -8,7 +8,7 @@ export {
   recoverDbAccess,
   changeMasterPassword,
 } from './data/session.js';
-export { getComercializadoras, addComercializadora, deleteComercializadora } from './data/suppliers.js';
+export { getComercializadoras, addComercializadora, deleteComercializadora } from './data/suppliers.ts';
 export {
   getTarifasLuz,
   addTarifaLuz,
@@ -18,7 +18,7 @@ export {
   addTarifaGas,
   updateTarifaGas,
   deleteTarifaGas,
-} from './data/tariffs.js';
+} from './data/tariffs.ts';
 export {
   getAgentes,
   addAgente,

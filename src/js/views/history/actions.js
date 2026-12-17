@@ -1,5 +1,5 @@
 import { createHistoryDialogs } from './dialogs.js';
-import { createReportActions } from './reports.js';
+import { createReportActions } from './reports.ts';
 
 export function createHistoryActions(document, window, services, { pending, find, reload, refreshContract }) {
   const { showToast } = services;

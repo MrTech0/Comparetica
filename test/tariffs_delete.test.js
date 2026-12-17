@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initTariffsView } from '../src/js/views/tariffs.js';
+import { initTariffsView } from '../src/js/views/tariffs.ts';
 
 test('borrar una tarifa de gas requiere confirmación y recarga el listado', async t => {
   const calls = [];

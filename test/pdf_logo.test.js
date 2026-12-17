@@ -1,16 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupLogoConverter } from '../test-support/pdf_logo.js';
+import { generatePDFReport, generateLopdCertificatePdf } from '../src/js/pdf.ts';
 import { jsPDF } from 'jspdf';
 
 // Real 8x8 RGBA PNG with a translucent red pixel; only canvas encoding is doubled.
 const translucentLogo =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC';
 
+test('el encabezado del informe respeta las columnas y los márgenes con nombres largos', async t => {
+  const blocks = [];
+  class MeasurePdf {
+    constructor(options) {
+      const doc = new jsPDF(options);
+      const text = doc.text.bind(doc);
+      doc.text = (value, x, y, options) => {
+        const lines = Array.isArray(value) ? value : [value];
+        if (y < 65) {
+          const width = Math.max(...lines.map(line => doc.getTextWidth(line)));
+          const left = options?.align === 'right' ? x - width : x;
+          blocks.push({ content: lines.join(' '), left, right: left + width, lines: lines.length });
+        }
+        return text(value, x, y, options);
+      };
+      return doc;
+    }
+  }
+  setupLogoConverter(t, { PDF: MeasurePdf });
+  const company = 'Consultoría de Eficiencia Energética y Servicios del Mediterráneo';
+  const client = 'Cooperativa de Productores y Distribuidores de la Región Central';
+  const name = 'Plan de ahorro para pequeñas y medianas empresas';
+  await generatePDFReport(
+    {
+      companySnapshot: { config: { consultora_nombre: company }, logo: translucentLogo },
+      energyType: 'GAS',
+      clientName: client,
+      currentCost: 612,
+      proposedCost: 512,
+      ahorro: 100,
+      tariffDetails: { nombre: name, comercializadora_nombre: 'Comercializadora del Norte' },
+    },
+    false,
+    true,
+  );
+  const find = s => blocks.find(b => b.content.includes(s));
+  assert.ok(find(company).right < find('Fecha:').left);
+  assert.ok(find(client).right < find(name).left);
+  assert.ok(blocks.every(b => b.right <= 195.01 && b.lines <= 2));
+});
+
 for (const mode of ['preview', 'download', 'email']) {
   for (const logo of [translucentLogo, null]) {
-    test(`${mode} PDF keeps the captured ${logo ? 'custom' : 'default'} logo and company after settings change`, async () => {
-      const { browser, canvases } = setupLogoConverter({ width: 8, height: 8, pngData: translucentLogo });
+    test(`${mode} PDF keeps the captured ${logo ? 'custom' : 'default'} logo and company after settings change`, async t => {
       const images = [];
       let output;
       let settingsReads = 0;
@@ -30,25 +71,16 @@ for (const mode of ['preview', 'download', 'email']) {
           return doc;
         }
       }
-      Object.assign(browser, {
-        window: { jspdf: { jsPDF: ReportPdf }, __TAURI__: {}, open() {} },
-        URL: { createObjectURL: () => 'blob:test-preview' },
-        getCompanyConfig: async () => {
-          settingsReads++;
-          return { consultora_nombre: 'Consultora modificada' };
-        },
-        getCompanyLogo: async () => {
-          settingsReads++;
-          return logo ? null : translucentLogo;
-        },
-        formatPriceDecimals: value => String(value),
-        showToast() {},
-        invoke: async command => {
-          assert.equal(command, 'save_pdf');
-          return 'synthetic.pdf';
-        },
+      const { canvases } = setupLogoConverter(t, {
+        PDF: ReportPdf,
+        width: 8,
+        height: 8,
+        pngData: translucentLogo,
+        config: { consultora_nombre: 'Consultora modificada' },
+        logo: logo ? null : translucentLogo,
+        onRead: () => settingsReads++,
       });
-      await browser.generatePDFReport(
+      await generatePDFReport(
         {
           companySnapshot: {
             config: { consultora_nombre: 'Consultora original', consultora_email: 'original@example.invalid' },
@@ -82,8 +114,8 @@ for (const mode of ['preview', 'download', 'email']) {
   }
 }
 
-test('stored optimized PNG is passed directly to the PDF without a canvas conversion', async () => {
-  const { convert, canvases } = setupLogoConverter();
+test('stored optimized PNG is passed directly to the PDF without a canvas conversion', async t => {
+  const { convert, canvases } = setupLogoConverter(t);
   assert.equal(await convert(translucentLogo), translucentLogo);
   assert.equal(await convert(translucentLogo), translucentLogo);
   assert.equal(canvases.length, 0, 'PDF generation must not rasterize an optimized attachment again');
@@ -94,26 +126,23 @@ for (const kind of ['report', 'certificate']) {
     test(`${kind} embeds ${corrupted ? 'the default bulb for a corrupted stored PNG' : 'the optimized logo'} with lossless compression`, async t => {
       t.mock.method(console, 'error', () => {});
       t.mock.method(console, 'warn', () => {});
-      const { browser, canvases } = setupLogoConverter({ width: 8, height: 8, pngData: translucentLogo });
+
       let savedBase64;
-      Object.assign(browser, {
-        window: { jspdf: { jsPDF }, __TAURI__: {} },
-        getCompanyConfig: async () => ({ consultora_nombre: 'Consultora de prueba' }),
-        getCompanyLogo: async () =>
-          corrupted
-            ? 'data:image/png;base64,' +
-              Buffer.from(translucentLogo.split(',')[1], 'base64').subarray(0, 33).toString('base64')
-            : translucentLogo,
-        formatPriceDecimals: value => String(value),
-        showToast() {},
-        invoke: async (command, args) => {
-          assert.equal(command, 'save_pdf');
+      const { canvases } = setupLogoConverter(t, {
+        width: 8,
+        height: 8,
+        pngData: translucentLogo,
+        config: { consultora_nombre: 'Consultora de prueba', consultora_email: 'prueba@example.invalid' },
+        logo: corrupted
+          ? 'data:image/png;base64,' +
+            Buffer.from(translucentLogo.split(',')[1], 'base64').subarray(0, 33).toString('base64')
+          : translucentLogo,
+        onSave: args => {
           savedBase64 = args.base64Data;
-          return 'synthetic.pdf';
         },
       });
       if (kind === 'report') {
-        savedBase64 = await browser.generatePDFReport(
+        savedBase64 = await generatePDFReport(
           {
             energyType: 'GAS',
             clientName: 'Cliente de prueba',
@@ -133,9 +162,13 @@ for (const kind of ['report', 'certificate']) {
           true,
         );
       } else {
-        await browser.generateLopdCertificatePdf({ nombre_empresa: 'Cliente de prueba', cif: 'B12345674' });
+        await generateLopdCertificatePdf({ nombre_empresa: 'Cliente de prueba', cif: 'B12345674' });
       }
       const pdf = Buffer.from(savedBase64, 'base64').toString('latin1');
+      if (kind === 'certificate') {
+        assert.ok(pdf.includes('Consultora de prueba'), 'El certificado usa la consultora de Ajustes');
+        assert.ok(pdf.includes('prueba@example.invalid'), 'El certificado muestra su correo');
+      }
       const imageHeaders = pdf.match(/<<\n\/Type \/XObject\n\/Subtype \/Image[\s\S]*?>>\nstream/g) ?? [];
       assert.equal(imageHeaders.length, 2, 'the PDF must contain the logo color and transparency streams');
       assert.ok(
@@ -154,8 +187,8 @@ for (const [name, width, height, expectedWidth, expectedHeight] of [
   ['small logo without enlarging it', 120, 60, 120, 60],
   ['very narrow logo without a zero width', 1, 4096, 1, 512],
 ]) {
-  test(`PDF rasterizes a ${name} at bounded dimensions`, async () => {
-    const { convert, canvases } = setupLogoConverter({ width, height });
+  test(`PDF rasterizes a ${name} at bounded dimensions`, async t => {
+    const { convert, canvases } = setupLogoConverter(t, { width, height });
     await convert('data:image/webp;base64,fixture');
     assert.equal(canvases.length, 1);
     const canvas = canvases[0];
@@ -167,16 +200,16 @@ for (const [name, width, height, expectedWidth, expectedHeight] of [
   });
 }
 
-test('PDF still draws the default bulb when no custom logo is stored', async () => {
-  const { convert, canvases } = setupLogoConverter();
+test('PDF still draws the default bulb when no custom logo is stored', async t => {
+  const { convert, canvases } = setupLogoConverter(t);
   const result = await convert(null);
   assert.match(result, /^data:image\/png;/);
   assert.equal(canvases[0].width, 128);
   assert.equal(canvases[0].height, 128);
 });
 
-test('an unreadable logo still falls back to the default bulb', async () => {
-  const { convert, canvases } = setupLogoConverter({ broken: true });
+test('an unreadable logo still falls back to the default bulb', async t => {
+  const { convert, canvases } = setupLogoConverter(t, { broken: true });
   const result = await convert('data:image/webp;base64,broken');
   assert.match(result, /^data:image\/png;/);
   assert.equal(canvases[0].width, 128);

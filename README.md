@@ -100,6 +100,12 @@ Tras un rechazo por scoring, «Ver Listado Completo de Ofertas» recupera la fac
 
 El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un rechazo durante cinco segundos desde el último cambio guardado. Un contrato en trámite, firmado o rechazado por scoring bloquea la decisión de inmediato. Solo se puede tramitar una comparativa aceptada. Una firma bloquea el contrato. Si se cancela la renovación que acaba de abrirse, vuelve a «En trámite» siempre que la comisión siga pendiente. El cobro solo se puede registrar una vez y exige un contrato firmado y activado.
 
+El [catálogo](src/js/views/tariffs.ts) usa los mismos campos para crear y editar una tarifa. La potencia se introduce en €/kW/día y se guarda en €/kW/año. El catálogo y la calculadora comparten la [lectura de tramos de comisión](src/js/domain/commissions.ts), incluidos los límites decimales y los tramos antiguos sin tipo.
+
+Los [informes](src/js/pdf.ts) conservan la oferta y la identidad de la consultora guardadas en cada comparativa. Al reimprimir una comparativa antigua, el historial puede recuperar un total a partir del otro y del ahorro. El PDF indica qué precios o desgloses faltan. La eliminación de una tarifa no elimina el historial.
+
+Para verificar el catálogo, los informes y el certificado con datos ficticios, ejecuta `node --test test/tariffs_catalog.test.js test/tariffs_delete.test.js test/history_email.test.js test/pdf_logo.test.js test/client_lifecycle.test.js`.
+
 La [vista del historial](src/js/views/history.js) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
 
 La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha mediante el identificador guardado. Para comparativas antiguas sin identificador se exige que el nombre corresponda a una única ficha. Si hay varias, el historial conserva una fila y deja el correo sin asignar. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
@@ -207,13 +213,14 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── ui.js                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
 │       ├── comparison_status.ts       # Estados y bloqueos de comparativas, contratos y cobros
-│       ├── pdf.js                     # Generación y vista previa de PDF con jsPDF
+│       ├── pdf.ts                     # Generación y vista previa de PDF con jsPDF
+│       ├── pdf/                       # Datos, desglose, logotipo, informe, certificado y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
 │       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
-│       ├── utils/logo.js              # Validación SVG y conversión única a PNG al adjuntar el logo
+│       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo
 │       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
 │       ├── components/date_range_picker.js
 │       └── views/                     # Controladores de cada pantalla
@@ -223,7 +230,8 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── wizard.js              # Configuración inicial guiada
 │           ├── history.js             # Coordinación del historial de comparativas
 │           ├── history/               # Filtros, ordenación, tabla, controles, acciones, diálogos e informes
-│           ├── tariffs.js             # Comercializadoras y tarifas
+│           ├── tariffs.ts             # Comercializadoras y tarifas
+│           ├── tariffs/               # Formularios, tablas y tramos de comisión
 │           ├── clients.ts             # Coordinación de la vista de clientes
 │           ├── clients/               # Ficha, puntos, tabla, filtros y bloqueo
 │           ├── agents.ts              # Agentes comerciales y transferencias

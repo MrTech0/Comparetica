@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHistoryView } from '../src/js/views/history.js';
-import { jsPDF } from 'jspdf';
+import { generatePDFReport } from '../src/js/pdf.ts';
 import { setupLogoConverter } from '../test-support/pdf_logo.js';
 
 const backend = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
@@ -31,6 +31,52 @@ test('dos clics simultáneos solo preparan un borrador y permiten uno nuevo al t
   assert.equal(f.calls.length, 1);
   await f.click();
   assert.equal(f.calls.length, 2);
+});
+
+test('un PDF antiguo con totales parciales omite el desglose y los precios desconocidos', async t => {
+  const f = await mount({
+    recordData: {
+      datos_cliente_json: JSON.stringify({
+        companySnapshot: { config: { consultora_nombre: 'Asesoría histórica' }, logo: null },
+        currentGasCostDetail: { annual: { total: 612 } },
+        proposedCostDetail: { annual: { total: 512 } },
+        proposedTariffSnapshot: { nombre: 'Gas parcial', termino_fijo: 12 },
+      }),
+    },
+  });
+  await f.click();
+  setupLogoConverter(t, {
+    pngData:
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
+  });
+  const result = await generatePDFReport(f.reports[0].data, false, true);
+  const pdf = Buffer.from(result, 'base64').toString('latin1');
+  assert.match(pdf, /612,00/);
+  assert.match(pdf, /512,00/);
+  assert.match(pdf, /Desglose no disponible/);
+  assert.match(pdf, /Precios unitarios no disponibles/);
+  assert.doesNotMatch(pdf, /NaN|undefined|Variable:/);
+});
+
+test('una comparativa dual conserva la oferta de luz guardada al borrar la tarifa del catálogo', async () => {
+  const f = await mount({
+    recordData: {
+      tipo_energia: 'DUAL',
+      tarifa_luz_propuesta_id: null,
+      ahorro_luz_anual: 75,
+      ahorro_gas_anual: 0,
+      datos_cliente_json: JSON.stringify({
+        currentLightCost: 720,
+        currentGasCost: 0,
+        proposedTariffSnapshot: { nombre: 'Seis periodos', tipo_tarifa: '3.0TD', potencia_p1: 31 },
+      }),
+    },
+  });
+  await f.preview();
+  const { data } = f.reports[0];
+  assert.equal(data.energyType, 'LUZ');
+  assert.equal(data.proposedCost, 645);
+  assert.equal(data.hasTariffPrices, false);
 });
 
 const pdfBase64 = Buffer.from('%PDF-1.7\nPDF de prueba').toString('base64');
@@ -126,22 +172,17 @@ async function mount({
   };
 }
 
-test('el adjunto de una factura antigua conserva los totales sin inventar precios ni desglose', async () => {
+test('el adjunto de una factura antigua conserva los totales sin inventar precios ni desglose', async t => {
   const snapshot = { config: { consultora_nombre: 'Consultora original' }, logo: null };
   const f = await mount({ companySnapshot: snapshot });
   await f.click();
-  const { browser } = setupLogoConverter({
+  setupLogoConverter(t, {
     width: 8,
     height: 8,
     pngData:
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
-  Object.assign(browser, {
-    window: { jspdf: { jsPDF }, __TAURI__: {} },
-    formatPriceDecimals: value => String(value),
-    showToast() {},
-  });
-  const result = await browser.generatePDFReport(f.reports[0].data, false, true);
+  const result = await generatePDFReport(f.reports[0].data, false, true);
   const pdf = Buffer.from(result, 'base64').toString('latin1');
   assert.match(pdf, /^%PDF/);
   assert.match(pdf, /600,00/);

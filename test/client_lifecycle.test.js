@@ -9,7 +9,7 @@ import {
   getClientesForSelect,
   searchClientes,
 } from '../src/js/db.js';
-import { generateLopdCertificatePdf } from '../src/js/pdf.js';
+import { generateLopdCertificatePdf } from '../src/js/pdf.ts';
 
 describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
   let sql;
@@ -207,7 +207,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
     });
   });
 
-  describe('Certificado Oficial LOPD (src/js/pdf.js)', () => {
+  describe('Certificado Oficial LOPD (src/js/pdf.ts)', () => {
     test('generateLopdCertificatePdf genera el documento en memoria e invoca save_pdf', async () => {
       let savedFilename = null;
       let savedBase64 = null;

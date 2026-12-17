@@ -7,7 +7,7 @@ import {
   getComparativas,
   getCompanySnapshot,
 } from '../db.js';
-import { generatePDFReport } from '../pdf.js';
+import { generatePDFReport } from '../pdf.ts';
 import { showToast } from '../ui.js';
 import { emitAppEvent, APP_EVENTS } from '../events.js';
 import { normalizeCups } from '../utils/validators.ts';
