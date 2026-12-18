@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 9.1 · Frontend completo en TypeScript estricto y controles desde una instalación limpia |
+| Último paso completado | 9.2 · Validación de escritorio documentada con límites y pruebas manuales pendientes |
 | Paso en curso | Ninguno |
-| Siguiente paso | 9.2 · Validación final de escritorio en un perfil aislado |
-| Autorización | Pendiente de autorización para empezar 9.2 |
-| Cambios de aplicación pendientes de verificar | Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2 |
+| Siguiente paso | Decidir si se aborda primero la protección de los PDF |
+| Autorización | Pendiente para cualquier corrección posterior. Sin fusión ni publicación |
+| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -93,7 +93,7 @@
 ### 9 · Cierre técnico
 
 - [x] **9.1** Activar el tipado estricto en todo el frontend migrado. Retirar configuraciones transitorias, revisar excepciones y repetir todos los controles desde una instalación limpia.
-- [ ] **9.2** Validar en un perfil aislado el instalador local, datos anteriores, copias, PDF, arrastre y correo. Distinguir las pruebas realizadas de las pendientes, incluido el actualizador si requiere una versión firmada. Entregar el resumen al usuario sin fusionar ni publicar.
+- [x] **9.2** Validar en un perfil aislado el instalador local, datos anteriores, copias, PDF, arrastre y correo. Distinguir las pruebas realizadas de las pendientes, incluido el actualizador si requiere una versión firmada. Entregar el resumen al usuario sin fusionar ni publicar.
 
 ## Verificación y registro
 
@@ -526,6 +526,37 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - [x] **Windows**. Pasaron `pnpm build:frontend` y la compilación optimizada de Tauri con `--no-bundle`, Cargo bloqueado e identificador de prueba. En WebView2, con la base cifrada de pruebas y sin acceso a la red externa, se comprobaron el acceso por teclado, los diálogos de confirmación y contraseña, las nueve vistas y la selección y limpieza de fechas de luz y gas. Se calculó y guardó una oferta de gas, se buscó por CUPS y se recuperaron desde una renovación el consumo de 317 kWh y el término fijo de 6,25 €. Un mes a partir del 31/01/2028 dio 29/02/2028. Cero excepciones, cinco avisos de red con la conexión externa bloqueada.
 - [x] **Rust**. Desde la misma copia limpia se ejecutaron con la cadena estable `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings` y `cargo test --locked` sobre el manifiesto de `src-tauri`. Pasaron las 70 pruebas nativas. Se retiraron el perfil y las compilaciones de prueba.
 - [x] **Reanudación**. Commit local identificable por `refactor: complete strict TypeScript coverage of the frontend (step 9.1)` en `codex/modernizacion-comparetica`. La aplicación sigue en 0.3.0. Sin envío a GitHub, fusión en `main` ni publicación. Esperar autorización para 9.2. Quedan la validación del instalador, las operaciones de escritorio con archivos, el reinicio automático, el arrastre, la apertura del gestor de correo y la revisión del actualizador según la disponibilidad de una versión firmada.
+
+### 2026-12-18 · Paso 9.2 completado con comprobaciones manuales pendientes
+
+**Punto de reanudación**
+
+Antes de la interrupción, la rama estaba en `981e2f0` y faltaba registrar el resultado de la última restauración y los controles finales. Al retomar, se compararon los 356 archivos de la copia de prueba con la rama. Solo difería esta checklist. La base cifrada y la bóveda del perfil de prueba coincidían con la última copia automática. Se abrió de nuevo el ejecutable extraído del MSI y se verificó el contenido de la restauración sin volver a importarla.
+
+#### Pruebas realizadas
+
+- [x] **Instalador local** — Se compiló la versión 0.3.0 con dependencias bloqueadas, un identificador de prueba y la generación de artefactos de actualización desactivada. Windows Installer desplegó el MSI x64 en una carpeta temporal con `msiexec /a` y código 0. Se comprobó el nombre y la versión del producto. El ejecutable de 16.118.272 bytes solo difería en los tres caracteres que Tauri cambia de `UNK` a `MSI`. No se registró el producto en Windows.
+- [x] **Datos anteriores y recuperación** — Se abrió la [muestra cifrada de rusqlite 0.32.1](../../../src-tauri/tests/fixtures/rusqlite-0.32.1/README.md) y se comprobó la tarifa de gas con valores 12,5 y 0,065125. Se importó desde el diálogo nativo una copia SQLite antigua sin cifrar. Tras el reinicio automático se recuperó la ficha 73 con las columnas actuales y sin dejar una base SQLite sin cifrar. Se restauró después el archivo cifrado exportado desde la interfaz. Se comprobaron los dos clientes, la comparativa, el correo de prueba, el consumo de 317 kWh, la tarifa y el logo.
+- [x] **Copias de seguridad** — Se verificaron los diálogos de guardar, abrir, cancelar y elegir carpeta y la retención de 11 días. Una contraseña incorrecta y un archivo dañado conservaron la sesión abierta y las huellas SHA-256 de la base y la bóveda. El cierre normal produjo una copia automática con los mismos datos cifrados.
+- [x] **Arrastre** — WebView2 recibió un CSV y un SVG mediante eventos de arrastre con archivos locales. Se verificaron el texto UTF-8, el suministro de gas, el duplicado omitido, el rechazo del PNG y la conversión del SVG de 1024 × 512 a PNG de 512 × 256. El backend rechazó la lectura directa de rutas que no había recibido mediante un arrastre nativo.
+- [x] **PDF y correo** — Se probó la vista previa y el guardado con y sin contraseña. `pdfinfo` reconoció una página A4 en ambos archivos y rechazó la clave incorrecta. Cancelar el borrador interrumpió la operación. Se capturó en la interfaz la petición con destinatario ficticio y se probó la función Rust que escribe el EML, sustituyendo la llamada al programa de correo. Se verificaron `X-Unsent: 1`, el destinatario, el tipo MIME y los 12.845 bytes del PDF adjunto. No se envió ningún correo.
+- [x] **Actualizador** — La consulta manual al servicio configurado en GitHub indicó «Aplicación al Día» para 0.3.0. No se descargó ni instaló otra versión.
+- [x] **Controles repetidos al retomar** — Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (474), Rustfmt, Clippy con advertencias tratadas como errores y `cargo +stable test --locked` (70). Las pruebas de Windows se hicieron en un perfil temporal con datos ficticios. Se retiraron el despliegue, las copias, los perfiles y la compilación temporales.
+
+#### Incidencias detectadas y pendientes de autorización
+
+1. **Protección de PDF** — `pdfinfo` identificó RC4 en el informe guardado con contraseña. La [documentación de qpdf](https://qpdf.readthedocs.io/en/stable/weak-crypto.html) clasifica este algoritmo como débil. Evaluar AES-256 para los PDF protegidos y comprobar compatibilidad, permisos y borradores. Este resultado corresponde al PDF y no describe el cifrado de las copias de seguridad.
+2. **Ediciones durante la carga de Consultora** — Al abrir la pestaña y escribir de inmediato, la respuesta de [refreshCompanySettings](../../../src/js/views/settings/company.ts) sustituyó el nombre recién introducido por el guardado. Al esperar a que terminara la carga, el valor se conservó. Añadir una prueba de regresión y proteger las ediciones iniciadas mientras se leen los ajustes.
+
+#### Límites de la validación
+
+- En una máquina Windows desechable queda probar la instalación y desinstalación registradas, el arrastre físico desde el Explorador y el restablecimiento de fábrica completo. La restauración sí reinició la aplicación. Se evitó el borrado de fábrica en el escritorio compartido porque elimina la configuración del directorio de copias y el siguiente arranque puede reorganizar la carpeta del usuario.
+- Queda abrir un borrador en un perfil de correo de prueba y verificar la edición y el adjunto. La asociación detectada era Outlook. No se usó la cuenta personal.
+- La descarga, verificación de firma, instalación y reinicio del actualizador requieren una versión de prueba posterior firmada.
+
+**Cierre**
+
+El único archivo modificado en 9.2 es esta checklist. Commit local `docs: record desktop validation and remaining manual checks (step 9.2)`. Al revisar, GitHub seguía en `043fed5` para la rama de modernización y en `395a608` para `main`. Sin envío a GitHub, fusión ni publicación. Solicitar autorización antes de iniciar una corrección.
 
 ### Plantilla para la siguiente entrada
 
