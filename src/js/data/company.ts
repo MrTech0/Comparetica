@@ -1,70 +1,63 @@
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
-import { getAjuste, setAjuste } from './settings.js';
-/**
- * Obtiene la configuración de empresa (con migración transparente desde localStorage o Rust si aún no está en SQLite).
- */
-export async function getCompanyConfig() {
-  let config = await getAjuste('company_config', null);
-  if (!config) {
-    // Intentar migrar desde localStorage si existe
-    const localStr = localStorage.getItem('company_config');
-    if (localStr) {
-      try {
-        config = JSON.parse(localStr);
-        await setAjuste('company_config', config);
-      } catch (e) {
-        console.error('Error al migrar company_config desde localStorage:', e);
-      }
-    } else {
-      try {
-        const rustConfig = await invoke('get_company_config');
-        if (rustConfig && Object.keys(rustConfig).length > 0) {
-          config = rustConfig;
-          await setAjuste('company_config', config);
-        }
-      } catch (err) {
-        console.warn('Error al obtener company_config desde backend:', err);
-      }
-    }
+import { getAjuste, setAjuste } from './settings.ts';
+import type { Company } from '../domain/company.ts';
+
+function company(value: unknown): Company | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const fields: Record<string, string> = {};
+  for (const [key, field] of Object.entries(value)) {
+    if (typeof field === 'string' || typeof field === 'number') fields[key] = String(field);
   }
-  return config || {};
+  return fields;
 }
 
-/**
- * Guarda los datos de la consultora únicamente en SQLite cifrada.
- */
-export async function saveCompanyConfig(configData) {
+// Compatibilidad con instalaciones anteriores a la tabla de ajustes cifrada.
+export async function getCompanyConfig(): Promise<Company> {
+  const saved = company(await getAjuste('company_config'));
+  if (saved) return saved;
+  let config: Company | null = null;
+  try {
+    const previous = globalThis.localStorage?.getItem('company_config');
+    if (previous) config = company(JSON.parse(previous));
+  } catch (error) {
+    console.warn('Configuración local no válida.', error);
+  }
+  if (!config) {
+    try {
+      config = company(await invoke('get_company_config'));
+    } catch (error) {
+      console.warn('Error al obtener la configuración de la consultora.', error);
+    }
+  }
+  if (config && Object.keys(config).length) await setAjuste('company_config', config);
+  return config ?? {};
+}
+
+export async function saveCompanyConfig(configData: Company) {
   await preserveComparisonCompanySnapshots();
   await setAjuste('company_config', configData);
 }
 
-/**
- * Obtiene el logotipo de empresa (Data URI).
- */
-export async function getCompanyLogo() {
-  let logo = await getAjuste('company_logo', null);
+export async function getCompanyLogo(): Promise<string | null> {
+  const saved = await getAjuste('company_logo');
+  if (typeof saved === 'string' && saved) return saved;
+  let logo = globalThis.localStorage?.getItem('company_logo') ?? null;
   if (!logo) {
-    const localLogo = typeof localStorage !== 'undefined' ? localStorage.getItem('company_logo') : null;
-    if (localLogo) {
-      logo = localLogo;
-      await setAjuste('company_logo', logo);
-    } else {
-      try {
-        logo = await invoke('get_company_logo');
-        if (logo) await setAjuste('company_logo', logo);
-      } catch (err) {
-        console.warn('Error al obtener logo desde backend:', err);
-      }
+    try {
+      logo = await invoke('get_company_logo');
+    } catch (error) {
+      console.warn('Error al obtener el logotipo.', error);
     }
   }
+  if (logo) await setAjuste('company_logo', logo);
   return logo || null;
 }
 
 /**
  * Guarda el logotipo de empresa en SQLite cifrada.
  */
-export async function saveCompanyLogo(logoDataUri) {
+export async function saveCompanyLogo(logoDataUri: string) {
   await preserveComparisonCompanySnapshots();
   await setAjuste('company_logo', logoDataUri);
   if (typeof localStorage !== 'undefined') {

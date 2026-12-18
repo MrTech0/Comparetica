@@ -16,7 +16,21 @@ type Handler<Name extends EventName> = (event: { event: Name; id: number; payloa
 type Unlisten = () => void;
 
 // Solo se describe la parte del objeto global que usa este módulo. En navegador y pruebas puede faltar.
+type DownloadEvent =
+  | { event: 'Started'; data: { contentLength?: number } }
+  | { event: 'Progress'; data: { chunkLength: number } }
+  | { event: 'Finished' };
+
+interface AppUpdate {
+  version: string;
+  date?: string;
+  body?: string;
+  downloadAndInstall(onEvent?: (event: DownloadEvent) => void): Promise<void>;
+}
+
 interface TauriBridge {
+  app?: { getVersion(): Promise<string> };
+  updater?: { check(): Promise<AppUpdate | null> };
   core?: {
     invoke<Name extends CommandName>(name: Name, args: object): Promise<TauriCommands[Name]['result']>;
   };
@@ -25,7 +39,7 @@ interface TauriBridge {
   };
 }
 
-function getTauri(): TauriBridge | undefined {
+export function getTauri(): TauriBridge | undefined {
   const host: Window & { __TAURI__?: TauriBridge } = globalThis.window;
   return host?.__TAURI__;
 }

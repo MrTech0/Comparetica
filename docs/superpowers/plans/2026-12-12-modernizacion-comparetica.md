@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.5 · Tarifas e informes PDF migrados y verificados en Windows |
+| Último paso completado | 7.6 · Inicio, ajustes, acceso, asistente y copias migrados y verificados en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 7.6 · Migrar inicio, ajustes, acceso, asistente y copias |
-| Autorización | Pendiente. Preguntar antes de empezar 7.6 |
-| Cambios de aplicación pendientes de verificar | Apertura del gestor de correo en la validación del paso 9.2. Revisar CI tras el siguiente envío autorizado |
+| Siguiente paso | 8.1 · Dividir el HTML y los estilos por componentes |
+| Autorización | Pendiente. Preguntar antes de empezar 8.1 |
+| Cambios de aplicación pendientes de verificar | Revisar errores de borrado nativo en 8.2. Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -83,7 +83,7 @@
 - [x] **7.3** Separar tabla, calendario y formulario de renovaciones. Verificar vencimientos y selección de suministro. Revisar el caso detectado en 6.2 en que la tabla muestra «Renovado» para una renovación pendiente fuera del período de aviso.
 - [x] **7.4** Migrar clientes, agentes e importación CSV. Verificar duplicados, codificaciones y errores de persistencia.
 - [x] **7.5** Migrar tarifas y generación de informes. Comprobar altas, borrados, logotipos y comparativas antiguas.
-- [ ] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
+- [x] **7.6** Migrar inicio, ajustes, acceso, asistente y copias. Verificar navegación, recuperación, cambio de contraseña y restauración en un perfil de prueba.
 
 ### 8 · Organización interna
 
@@ -443,6 +443,34 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Se abrió la aplicación con WebView2 y la base cifrada de ejemplo de rusqlite 0.32.1. Se probaron altas, cambio de comercializadora, filtros, edición, seis periodos, tramos decimales, cancelación y borrados individuales y en cascada. Se canceló una exportación con contraseña. Tras reabrir la base persistían las cuatro comparativas. Sin excepciones de página. Los avisos de mercado se debieron al bloqueo deliberado de la red externa.
 - La política CSP impidió al verificador leer la URL de previsualización mediante `fetch`. Se recogió el mismo PDF al crear la URL, sin cambiar la política. Se revisaron visualmente con Poppler los informes 2.0TD con nombres largos, 3.0TD con nueve conceptos, RL.6 y un registro antiguo incompleto, además del certificado con guardado simulado. Los cinco ocuparon una página A4 cada uno. La apertura real del gestor de correo sigue pendiente para 9.2.
 - Retirados la copia, los PDF ficticios, el perfil y la compilación temporales. Sin cambios de dependencias, versión `0.3.0` ni metadatos de publicación. Commit local `refactor: migrate tariffs and PDF reports to TypeScript (step 7.5)`. Pendiente de envío a GitHub. Esperar autorización para 7.6.
+
+### 2026-12-18 · Paso 7.6 completado
+
+- Autorizado el paso 7.6. Rama limpia al comenzar en `7b1d17f`, un commit local pendiente de envío. Revisar la navegación, el inicio de sesión, la configuración, el asistente y el ciclo de copias antes de migrar.
+
+- Pasaron las 156 pruebas de referencia. Se añaden casos de reenvío de formularios, limpieza de claves, cancelación de restauración, retención y datos incompletos de REE.
+
+- Se reprodujeron seis fallos. El acceso y la recuperación aceptaban envíos duplicados y el inicio de restauración podía reemplazar el diálogo pendiente. La retención no volvía al valor guardado. REE podía mostrar un precio nulo como cero o un indicador opcional incorrecto como importe. Se continúa con la migración del acceso, copias e inicio.
+
+- Pasaron TypeScript y las 69 pruebas de acceso, inicio, copias e IPC. La restauración comparte el diálogo entre bienvenida y copias. Las claves se limpian al confirmar. Se continúa con la configuración de consultora, seguridad, ajustes y asistente.
+
+- Pasaron 75 pruebas de ajustes, imágenes, asistente, comparativas y ciclo de vida. Se reprodujeron tres fallos con servicios simulados. Se podía enviar dos veces el asistente o el cambio de contraseña y un error de restablecimiento nativo se trataba como éxito después de vaciar tablas. Se separan las acciones de Ajustes y se retira el borrado previo del frontend.
+
+- Pasaron 166 pruebas específicas. Se separaron la navegación, las actualizaciones, la configuración, el PDF de recuperación y la restauración compartida. Una prueba adicional detectó que se podía editar durante la espera del reinicio. Tras bloquear la interfaz al confirmar el éxito, pasaron los 15 casos de copias y ciclo de vida de clientes. Se actualizó el mapa de módulos y la guía de comprobación en `README.md`. Queda validar la compilación limpia y el perfil aislado de Windows.
+
+- Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` (94 módulos), `pnpm test` (462 pruebas), `cargo fmt --all --check` y `cargo test --locked` (63 pruebas). Se verificó el contenido del índice en una copia limpia con instalación sin red y bloqueo de dependencias. Se repitieron los controles del frontend y se compiló el ejecutable de Windows con `pnpm exec tauri build --config <perfil-aislado> --no-bundle -- --locked`.
+
+- Con WebView2 y una bóveda ficticia se probaron el alta, las nueve vistas, las nueve pestañas de ajustes, el cierre y el nuevo inicio de sesión. El cambio de contraseña rechazó la incorrecta. Se rechazaron la contraseña y la clave antiguas tras el cambio. La nueva clave permitió recuperar el acceso, rotarla y conservar los datos. Los plazos incoherentes se rechazaron. Los ajustes de renovación, inactividad y retención persistieron. Sin excepciones de página. Quedan el asistente y las copias con los selectores de archivo sustituidos en la copia de prueba.
+
+- Se migraron a TypeScript `app`, `auth`, `data/{session,company,settings}` y `views/{home,settings,wizard,backup}`. Se separaron `navigation.ts`, `views/updates.ts`, `views/settings/`, `views/backup/restore.ts` y `pdf/recovery.ts`. El asistente y los ajustes comparten la lectura y validación de los datos de contacto. Se añadieron pruebas en `test/backup.test.js`, `test/navigation.test.js`, `test/settings_flow.test.js` y las suites de acceso e inicio.
+
+- Se completó el asistente en Windows, incluida la vuelta al paso anterior, la selección de carpeta y el guardado de consultora y agente. Se exportó un archivo cifrado `.bak` y se añadió un registro después. Una contraseña incorrecta conservó los datos. La contraseña correcta devolvió exactamente los registros de la copia. Se verificó la persistencia tras cerrar y volver a abrir el proceso. Se repitió la restauración desde la bienvenida de un perfil vacío, incluido el rechazo de la contraseña errónea y el reintento.
+
+- La segunda compilación temporal sustituyó los selectores de archivo y carpeta por rutas de prueba y utilizó la recarga de desarrollo. Rust ejecutó el cifrado, la lectura y la restauración reales. Se comprobó el inicio con respuestas simuladas de REE de 24 horas, valores nulos, datos de ayer y fallo de red. Sin excepciones de página. Pasó también `cargo clippy --locked --all-targets -- -D warnings`.
+
+- El error de restablecimiento se probó con un servicio simulado. No se ejecutó el borrado nativo. Queda para 8.2 revisar los errores de eliminación que `factory_reset` omite en `src-tauri/src/lib.rs`. Para 9.2 quedan los diálogos nativos y el reinicio automático tras restaurar con el instalador. Se retiraron los perfiles, las copias ficticias y las compilaciones de prueba. Sin cambios en Rust, dependencias, versión `0.3.0` ni publicación.
+
+- Commit local `refactor: migrate startup, settings, access, wizard and backups to TypeScript (step 7.6)`. Los pasos 7.5 y 7.6 quedan pendientes de envío a GitHub. Esperar autorización para 8.1.
 
 ### Plantilla para la siguiente entrada
 

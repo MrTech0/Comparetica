@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setup, previousLogo, newLogo } from '../test-support/company_settings.js';
-import { initWizard } from '../src/js/views/wizard.js';
+import { initWizard } from '../src/js/views/wizard.ts';
 import { optimizeSvgLogo } from '../src/js/utils/logo.ts';
 
 const file = name => new File(['logo nuevo'], name, { type: 'image/svg+xml' });

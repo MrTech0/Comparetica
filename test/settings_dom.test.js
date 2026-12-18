@@ -44,7 +44,7 @@ describe('Integridad del DOM y Prototipos', () => {
     const selectInstance = new DummySelect();
     const otherInstance = new DummySelect();
 
-    // Hook per-instance descriptor replicating app.js pattern
+    // Hook per-instance descriptor replicating app.ts pattern
     const protoDescriptor = Object.getOwnPropertyDescriptor(DummySelect.prototype, 'value');
     Object.defineProperty(selectInstance, 'value', {
       get() {

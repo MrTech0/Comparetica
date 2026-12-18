@@ -3,22 +3,8 @@ import type { FacturaGas, FacturaLuz20TD } from '../calculator.ts';
 import type { TipoEnergia } from '../domain/supplies.ts';
 import { powerKeys, energyKeys, type TarifaGas, type TarifaLuz } from '../domain/tariffs.ts';
 
-export interface Company {
-  consultora_nombre?: string;
-  consultora_calle?: string;
-  consultora_numero?: string;
-  consultora_cp?: string;
-  consultora_ciudad?: string;
-  consultora_provincia?: string;
-  consultora_email?: string;
-  consultora_telefono?: string;
-  consultora_web?: string;
-  name?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  cif?: string;
-}
+import type { Company } from '../domain/company.ts';
+export type { Company } from '../domain/company.ts';
 export interface Branding {
   config?: Company;
   logo?: string | null;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSettings } from '../src/js/views/settings.js';
+import { loadSettings } from '../src/js/views/settings.ts';
 
 function element(tagName = 'div') {
   return {

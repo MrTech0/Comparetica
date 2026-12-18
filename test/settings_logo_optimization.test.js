@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, newLogo, previousLogo } from '../test-support/company_settings.js';
 import { optimizeSvgLogo } from '../src/js/utils/logo.ts';
-import { initWizard } from '../src/js/views/wizard.js';
+import { initWizard } from '../src/js/views/wizard.ts';
 
 for (const [width, height, expectedWidth, expectedHeight] of [
   [3840, 3840, 512, 512],

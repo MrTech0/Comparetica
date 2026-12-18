@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initAuthGuard } from '../src/js/auth.js';
+import { initAuthGuard } from '../src/js/auth.ts';
 
 function element() {
   return {

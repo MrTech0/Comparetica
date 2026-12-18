@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { initAuthGuard } from '../src/js/auth.js';
+import { initAuthGuard } from '../src/js/auth.ts';
 
 const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
@@ -76,6 +76,8 @@ function setup(t, { unlocked = true, logout = async () => {}, statusError = fals
             if (statusError) throw new Error('Status unavailable');
             return { is_initialized: true, is_unlocked: unlocked, needs_migration: false };
           }
+          if (command === 'db_recover_access') return 'renovada';
+          if (command === 'db_login') return;
           if (command === 'db_logout') return await logout();
           throw new Error(`Unexpected command: ${command}`);
         },
@@ -185,4 +187,59 @@ test('si falla la comprobación de la bóveda se mantiene visible la pantalla de
   await initAuthGuard();
   assert.equal(context.nodes.get('auth-overlay').classList.contains('hidden'), false);
   assert.equal(context.nodes.get('app-container').inert, true);
+});
+
+test('un envío doble de recuperación solo cambia la clave una vez y la borra al confirmar', async t => {
+  const c = setup(t, { unlocked: false });
+  let unlocks = 0;
+  await initAuthGuard(() => {
+    unlocks++;
+  });
+  c.nodes.get('btn-goto-recover').click();
+  const field = c.nodes.get('recover-key'),
+    pass = c.nodes.get('recover-password');
+  field.value = 'demo';
+  pass.value = 'prueba-76';
+  const form = c.nodes.get('auth-form-recover');
+  await Promise.all([form.onsubmit({ preventDefault() {} }), form.onsubmit({ preventDefault() {} })]);
+  assert.equal(c.calls.filter(name => name === 'db_recover_access').length, 1);
+  assert.equal(field.value, '');
+  assert.equal(pass.value, '');
+  assert.equal(c.nodes.get('display-recovery-key').value, 'renovada');
+  assert.equal(unlocks, 0);
+  c.nodes.get('btn-confirm-recovery-done').click();
+  c.nodes.get('btn-confirm-recovery-done').click();
+  assert.equal(unlocks, 1);
+  assert.equal(c.nodes.get('display-recovery-key').value, '');
+});
+
+test('la contraseña visible se limpia y se vuelve a ocultar al desbloquear', async t => {
+  const c = setup(t, { unlocked: false });
+  await initAuthGuard();
+  const field = c.nodes.get('login-password');
+  field.value = 'solo-prueba';
+  c.nodes.get('toggle-login-password-visibility').click();
+  assert.equal(field.type, 'text');
+  const login = () => c.nodes.get('auth-form-login').onsubmit({ preventDefault() {} });
+  await Promise.all([login(), login()]);
+  assert.equal(field.value, '');
+  assert.equal(field.type, 'password');
+  assert.equal(c.calls.filter(name => name === 'db_login').length, 1);
+  assert.equal(c.nodes.get('app-container').inert, false);
+});
+
+test('la restauración inicial no se duplica y conserva la pantalla de acceso si se cancela', async t => {
+  const c = setup(t, { unlocked: false });
+  await initAuthGuard();
+  const button = c.nodes.get('btn-onboarding-restore-backup');
+  const first = button.click();
+  const dialog = c.nodes.get('dialog-backup-password-accept');
+  const other = button.click();
+  const duplicate = c.nodes.get('dialog-backup-password-accept') !== dialog;
+  c.nodes.get('dialog-backup-password-cancel').click();
+  assert.equal(duplicate, false);
+  await Promise.all([first, other]);
+  assert.equal(button.disabled, false);
+  assert.equal(c.nodes.get('app-container').inert, true);
+  assert.deepEqual(c.calls, ['db_check_status']);
 });

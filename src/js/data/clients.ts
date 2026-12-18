@@ -1,5 +1,5 @@
 import { getDb } from './connection.ts';
-import { getClientInactivityParams } from './settings.js';
+import { getClientInactivityParams } from './settings.ts';
 import type { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from '../domain/clients.ts';
 import type { TauriCommands } from '../tauri_commands.ts';
 

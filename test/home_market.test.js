@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initHomeView } from '../src/js/views/home.js';
+import { initHomeView } from '../src/js/views/home.ts';
 
 function element() {
   return {
@@ -167,3 +167,18 @@ for (const [now, yesterday, label] of [
     assert.equal(view.refresh.disabled, false);
   });
 }
+
+test('un PVPC nulo no se convierte en precio cero y se consulta el día anterior', async t => {
+  let count = 0;
+  const view = setupMarket(t, async () => marketResponse({ pvpc: count++ ? 93 : null }));
+  await initHomeView();
+  assert.equal(count, 2);
+  assert.equal(view.pvpc.innerText, '0,09300 €/kWh');
+  assert.match(view.date.innerText, /ayer/);
+});
+test('un indicador de mercado incompleto no invalida el PVPC disponible', async t => {
+  const view = setupMarket(t, async () => marketResponse({ pvpc: 130, spot: 'sin dato' }));
+  await initHomeView();
+  assert.equal(view.spot.innerText, 'No disponible');
+  assert.equal(view.pvpc.innerText, '0,13000 €/kWh');
+});

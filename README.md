@@ -164,6 +164,8 @@ Para ejecutar las pruebas unitarias y de integración de la aplicación, usa est
   cargo test --locked --manifest-path src-tauri/Cargo.toml
   ```
 
+Para probar la recuperación en escritorio, usa un perfil de prueba aislado, datos ficticios y una carpeta de copias vacía. Completa el asistente, cambia la contraseña y comprueba que la clave anterior queda invalidada. Recupera el acceso con la clave nueva y exporta una copia. Añade un registro y prueba primero una contraseña incorrecta. El registro debe permanecer. Al restaurar con la contraseña de la copia y volver a entrar, solo deben aparecer los datos que existían al exportarla.
+
 ---
 
 ## 📦 Compilación y Distribución
@@ -203,8 +205,9 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │   │   └── components.css             # Componentes y estados visuales
 │   ├── assets/                        # Imágenes y biblioteca jsPDF incluida
 │   └── js/
-│       ├── app.js                     # Inicio de la aplicación y navegación entre vistas
-│       ├── auth.js                    # Acceso con contraseña maestra y recuperación
+│       ├── app.ts                     # Inicio de la aplicación y carga de vistas tras el desbloqueo
+│       ├── navigation.ts              # Cambio de vista y actualización de sus datos
+│       ├── auth.ts                    # Acceso con contraseña maestra y recuperación
 │       ├── db.js                      # Operaciones de datos para las vistas
 │       ├── data/                      # Consultas por entidad y transacciones nativas
 │       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
@@ -214,20 +217,20 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
 │       ├── comparison_status.ts       # Estados y bloqueos de comparativas, contratos y cobros
 │       ├── pdf.ts                     # Generación y vista previa de PDF con jsPDF
-│       ├── pdf/                       # Datos, desglose, logotipo, informe, certificado y salida
+│       ├── pdf/                       # Informes, certificados, clave de recuperación y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
-│       ├── domain/                   # Clientes, puntos de suministro y tarifas de luz y gas
+│       ├── domain/                   # Consultora, clientes, suministros y tarifas de luz y gas
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo
 │       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
 │       ├── components/date_range_picker.js
 │       └── views/                     # Controladores de cada pantalla
-│           ├── home.js                # Precios PVPC y mayoristas
+│           ├── home.ts                # Precios PVPC y mayoristas
 │           ├── calculator_view.js     # Coordinación del comparador
 │           ├── calculator/            # Formulario, suministros, ofertas, resultados y diálogos
-│           ├── wizard.js              # Configuración inicial guiada
+│           ├── wizard.ts              # Configuración inicial guiada
 │           ├── history.js             # Coordinación del historial de comparativas
 │           ├── history/               # Filtros, ordenación, tabla, controles, acciones, diálogos e informes
 │           ├── tariffs.ts             # Comercializadoras y tarifas
@@ -238,8 +241,11 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── agents/                # Tabla de comerciales
 │           ├── renewals.js            # Coordinación de renovaciones
 │           ├── renewals/              # Fechas, tabla, calendario, formulario y suministros
-│           ├── settings.js            # Ajustes y datos de la consultora
-│           └── backup.js              # Pantalla de copias de seguridad
+│           ├── settings.ts            # Ajustes y datos de la consultora
+│           ├── settings/              # Consultora, contacto, parámetros, seguridad y borrado
+│           ├── updates.ts             # Comprobación de actualizaciones
+│           ├── backup.ts              # Pantalla de copias de seguridad
+│           └── backup/                # Restauración desde la bienvenida y la sesión
 │
 ├── src-tauri/                         # Backend nativo
 │   ├── Cargo.toml                     # Dependencias Rust, entre ellas rusqlite, aes-gcm y argon2

@@ -235,6 +235,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
         __TAURI__: {
           core: {
             invoke: async (cmd, args) => {
+              if (cmd === 'db_select') return [];
               if (cmd === 'save_pdf') {
                 savedFilename = args.filename;
                 savedBase64 = args.base64Data;

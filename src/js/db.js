@@ -7,7 +7,7 @@ export {
   logoutDb,
   recoverDbAccess,
   changeMasterPassword,
-} from './data/session.js';
+} from './data/session.ts';
 export { getComercializadoras, addComercializadora, deleteComercializadora } from './data/suppliers.ts';
 export {
   getTarifasLuz,
@@ -37,7 +37,7 @@ export {
   saveRenewalThresholds,
   getClientInactivityParams,
   saveClientInactivityParams,
-} from './data/settings.js';
+} from './data/settings.ts';
 export {
   getCompanyConfig,
   saveCompanyConfig,
@@ -45,7 +45,7 @@ export {
   saveCompanyLogo,
   deleteCompanyLogo,
   getCompanySnapshot,
-} from './data/company.js';
+} from './data/company.ts';
 export {
   addComparativa,
   getComparativas,

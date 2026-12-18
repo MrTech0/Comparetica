@@ -1,0 +1,63 @@
+import type { Company } from '../../domain/company.ts';
+import { saveCompanyLogo } from '../../db.js';
+import { getTauri, invoke } from '../../ipc.ts';
+import type { optimizeSvgLogo } from '../../utils/logo.ts';
+import { showToast } from '../../ui.js';
+
+const fields = {
+  name: 'consultora_nombre',
+  street: 'consultora_calle',
+  number: 'consultora_numero',
+  cp: 'consultora_cp',
+  city: 'consultora_ciudad',
+  province: 'consultora_provincia',
+  web: 'consultora_web',
+  email: 'consultora_email',
+  phone: 'consultora_telefono',
+} as const satisfies Record<string, keyof Company>;
+
+export function optionalInput(id: string) {
+  return document.getElementById(id) as HTMLInputElement | null;
+}
+export function displayCompany(data: Company) {
+  for (const [suffix, key] of Object.entries(fields)) {
+    const input = optionalInput('settings-company-' + suffix);
+    if (input) input.value = data[key] ?? '';
+  }
+}
+export function readCompany(view: 'wizard' | 'settings') {
+  const data: Company = {};
+  for (const [suffix, key] of Object.entries(fields)) {
+    data[key] = optionalInput(view + '-company-' + suffix)?.value.trim() ?? '';
+  }
+  return data;
+}
+
+export function validContact(prefix: 'wizard-agent' | 'wizard-company' | 'settings-company') {
+  const agent = prefix === 'wizard-agent';
+  const name = optionalInput(prefix + '-name');
+  const phone = optionalInput(prefix + '-phone');
+  const email = optionalInput(prefix + '-email');
+  function invalid(field: HTMLInputElement | null, message: string) {
+    showToast(message, 'error');
+    field?.focus();
+    return false;
+  }
+  if (!name?.value.trim())
+    return invalid(
+      name,
+      agent
+        ? 'El Nombre y Apellidos del Comercial Principal es obligatorio.'
+        : 'El Nombre de la Consultora es obligatorio.',
+    );
+  if (email?.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))
+    return invalid(email, 'El formato del correo electrónico no es válido.');
+  if (phone?.value.trim() && !/^\+?[0-9\s-]{9,15}$/.test(phone.value.trim()))
+    return invalid(phone, 'El formato del teléfono no es válido (debe tener entre 9 y 15 dígitos).');
+  return true;
+}
+
+export async function persistLogo(logo: Awaited<ReturnType<typeof optimizeSvgLogo>>) {
+  if (getTauri()?.core) await invoke('save_company_logo', { base64Data: logo.base64Data, extension: logo.extension });
+  await saveCompanyLogo(logo.dataUri);
+}

@@ -1,11 +1,39 @@
-/* src/js/views/home.js */
+import { element } from '../utils/forms.ts';
+
+interface Price {
+  value: number;
+  datetime: string;
+}
+function isPrice(item: unknown): item is Price {
+  return (
+    !!item &&
+    typeof item === 'object' &&
+    'value' in item &&
+    typeof item.value === 'number' &&
+    Number.isFinite(item.value) &&
+    'datetime' in item &&
+    typeof item.datetime === 'string' &&
+    Number.isFinite(Date.parse(item.datetime))
+  );
+}
+
+interface Indicator {
+  id?: string;
+  type?: string;
+  attributes?: { values?: unknown };
+}
+function values(indicator?: Indicator): Price[] {
+  const prices: unknown = indicator?.attributes?.values;
+  if (!Array.isArray(prices) || !prices.every(isPrice)) return [];
+  return prices;
+}
 
 export async function initHomeView() {
   document.getElementById('refresh-market-btn')?.addEventListener('click', loadMarketData);
   await loadMarketData();
 }
 
-async function fetchDayData(date) {
+async function fetchDayData(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -16,34 +44,28 @@ async function fetchDayData(date) {
 
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error('Network response was not OK');
-  const json = await response.json();
-
-  if (!json || !json.included) {
-    throw new Error('Invalid response format from REE');
-  }
-
-  const pvpcIndicator = json.included.find(i => i.id === '1001' || i.type === 'PVPC');
-  const spotIndicator = json.included.find(i => i.id === '600' || i.type?.toLowerCase().includes('spot'));
-
-  if (!pvpcIndicator || !pvpcIndicator.attributes.values || pvpcIndicator.attributes.values.length === 0) {
-    throw new Error('PVPC data not found in REE response');
-  }
-
-  return { pvpcIndicator, spotIndicator };
+  const json: { included?: Indicator[] } = await response.json();
+  if (!Array.isArray(json?.included)) throw new Error('Respuesta de mercado no válida.');
+  const pvpcValues = values(json.included.find(i => i?.id === '1001' || i?.type === 'PVPC'));
+  if (!pvpcValues.length) throw new Error('No hay precios PVPC válidos.');
+  const spotValues = values(
+    json.included.find(i => i?.id === '600' || (typeof i?.type === 'string' && i.type.toLowerCase().includes('spot'))),
+  );
+  return { pvpcValues, spotValues };
 }
 
 async function loadMarketData() {
-  const loader = document.getElementById('market-loader');
-  const errorDiv = document.getElementById('market-error');
-  const breakdown = document.getElementById('market-hourly-breakdown');
-  const grid = document.getElementById('market-hourly-grid');
-  const avgKwhEl = document.getElementById('market-avg-kwh');
-  const avgMwhEl = document.getElementById('market-avg-mwh');
-  const dateLabel = document.getElementById('home-date-label');
-  const syncTimeEl = document.getElementById('market-sync-time');
-  const refreshButton = document.getElementById('refresh-market-btn');
+  const loader = element('market-loader');
+  const errorDiv = element('market-error');
+  const breakdown = element('market-hourly-breakdown');
+  const grid = element('market-hourly-grid');
+  const avgKwhEl = element('market-avg-kwh');
+  const avgMwhEl = element('market-avg-mwh');
+  const dateLabel = element('home-date-label');
+  const syncTimeEl = element('market-sync-time');
+  const refreshButton = element<HTMLButtonElement>('refresh-market-btn');
 
-  function clearPrices(dateText, priceText) {
+  function clearPrices(dateText: string, priceText: string) {
     if (dateLabel) dateLabel.innerText = dateText;
     if (syncTimeEl) syncTimeEl.innerText = '';
     avgKwhEl.innerText = priceText;
@@ -74,9 +96,7 @@ async function loadMarketData() {
       isFallback = true;
     }
 
-    const { pvpcIndicator, spotIndicator } = data;
-    const pvpcValues = pvpcIndicator.attributes.values;
-    const spotValues = spotIndicator ? spotIndicator.attributes.values : [];
+    const { pvpcValues, spotValues } = data;
 
     // Calcular los precios medios
     // PVPC viene en €/MWh. Dividimos entre 1000 para pasarlo a €/kWh
@@ -107,7 +127,7 @@ async function loadMarketData() {
     if (dateLabel) dateLabel.innerText = friendlyDate;
 
     // Renderizar rejilla horaria de precios
-    renderHourlyGrid(grid, pvpcValues);
+    renderHourlyGrid(grid, pvpcValues, !isFallback);
 
     // Actualizar hora de sincronización
     if (syncTimeEl) {
@@ -129,7 +149,7 @@ async function loadMarketData() {
   }
 }
 
-function renderHourlyGrid(grid, values) {
+function renderHourlyGrid(grid: HTMLElement, values: Price[], today: boolean) {
   // Calcular distribución de precios para asignar tramos (Valle / Llano / Punta) dinámicamente hoy
   const prices = values.map(v => v.value / 1000);
   const minPrice = Math.min(...prices);
@@ -167,7 +187,7 @@ function renderHourlyGrid(grid, values) {
 
     // Si la hora es la actual de la máquina, la remarcamos con un borde especial
     const currentHour = new Date().getHours();
-    if (date.getHours() === currentHour) {
+    if (today && date.getHours() === currentHour) {
       card.style.borderColor = 'var(--color-primary)';
       card.style.borderWidth = '2px';
       card.style.boxShadow = 'var(--shadow-2)';

@@ -1,5 +1,5 @@
 import { getDb } from './connection.ts';
-import { getCompanySnapshot, preserveComparisonCompanySnapshots } from './company.js';
+import { getCompanySnapshot, preserveComparisonCompanySnapshots } from './company.ts';
 import {
   COMPARISON_STATUS_GRACE_MS,
   CONTRACT_STATUSES_LOCKING_COMPARISON,

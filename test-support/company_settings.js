@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initSettingsView } from '../src/js/views/settings.js';
+import { initSettingsView } from '../src/js/views/settings.ts';
 
 export const previousLogo = 'data:image/png;base64,bG9nbyBhbnRlcmlvcg==';
 export const newLogo =
@@ -46,6 +46,7 @@ export async function setup(
     extension = 'svg',
     includeCsv = false,
     includeWizard = false,
+    extraControls = [],
     readLogo = null,
     saveConfig = null,
     deleteLogo = null,
@@ -73,6 +74,7 @@ export async function setup(
   globalThis.confirm = () => true;
   const nodes = new Map();
   for (const id of [
+    ...extraControls,
     'settings-company-form',
     'settings-company-logo',
     'settings-company-logo-preview',
