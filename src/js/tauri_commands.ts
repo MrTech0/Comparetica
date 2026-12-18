@@ -37,6 +37,7 @@ export interface SqlStatement {
 export interface TauriCommands {
   read_text_file: Command<{ path: string }, Array<number>>;
   read_dropped_logo_file: Command<{ path: string }, Array<number>>;
+  encrypt_pdf: Command<{ base64Data: string; password: string }, string>;
   save_pdf: Command<{ filename: string; base64Data: string }, string>;
   export_backup: Command<never, string>;
   import_backup: Command<{ password?: string | null }, string>;

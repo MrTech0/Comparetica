@@ -7,6 +7,7 @@ export function setupLogoConverter(
   t,
   {
     PDF = jsPDF,
+    password = '',
     config = {},
     logo = null,
     onRead = () => {},
@@ -26,11 +27,29 @@ export function setupLogoConverter(
       queueMicrotask(() => (broken ? this.onerror() : this.onload()));
     }
   }
-  const document = {
-    querySelector() {
-      return null;
+  const passwordInput = new EventTarget();
+  const cancel = new EventTarget();
+  const submit = new EventTarget();
+  const dialog = {
+    classList: {
+      add() {
+        queueMicrotask(() => {
+          passwordInput.value = password ?? '';
+          (password === null ? cancel : submit).dispatchEvent(new Event('click'));
+        });
+      },
+      remove() {},
+      contains: () => false,
     },
-    getElementById() {
+  };
+  const document = {
+    querySelector(selector) {
+      return selector === '#pdf-password-input' ? passwordInput : null;
+    },
+    getElementById(id) {
+      if (id === 'dialog-pdf-password') return dialog;
+      if (id === 'btn-pdf-password-cancel') return cancel;
+      if (id === 'btn-pdf-password-submit') return submit;
       return null;
     },
     createElement(tag) {

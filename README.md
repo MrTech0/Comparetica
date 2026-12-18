@@ -104,6 +104,12 @@ El [catálogo](src/js/views/tariffs.ts) usa los mismos campos para crear y edita
 
 Los [informes](src/js/pdf.ts) conservan la oferta y la identidad de la consultora guardadas en cada comparativa. Al reimprimir una comparativa antigua, el historial puede recuperar un total a partir del otro y del ahorro. El PDF indica qué precios o desgloses faltan. La eliminación de una tarifa no elimina el historial.
 
+Al guardar o adjuntar una comparativa desde el historial, deja el campo vacío solo si quieres un PDF sin protección. Con contraseña, la aplicación de escritorio [cifra el informe en memoria](src-tauri/src/commands/pdf.rs) con AES-256 (PDF 2.0, revisión 6). Usa una contraseña larga y única y comunícala por otro canal. El correo y el nombre del archivo quedan fuera del cifrado. Los lectores compatibles permiten imprimir y copiar. Las restricciones de edición dependen del lector.
+
+Si la contraseña excede 127 bytes UTF-8 o contiene caracteres que el formato rechazaría o transformaría, la exportación se cancela. Al abrir un archivo, algunos lectores ignoran lo que se escriba después del byte 127. La exportación también se cancela si falta el diálogo o falla el cifrado. La vista previa y los certificados LOPD no se cifran. Los archivos ya exportados se conservan tal cual. Para proteger una comparativa anterior, vuelve a exportarla con contraseña desde el historial.
+
+Para verificar el cifrado y el adjunto sin abrir el gestor de correo, ejecuta `node --test test/pdf_protection.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib commands::pdf`.
+
 Para verificar el catálogo, los informes y el certificado con datos ficticios, ejecuta `node --test test/tariffs_catalog.test.js test/tariffs_delete.test.js test/history_email.test.js test/pdf_logo.test.js test/client_lifecycle.test.js`.
 
 La [vista del historial](src/js/views/history.ts) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
@@ -270,7 +276,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │           └── backup/                # Restauración desde la bienvenida y la sesión
 │
 ├── src-tauri/                         # Backend nativo
-│   ├── Cargo.toml                     # Dependencias Rust, entre ellas rusqlite, aes-gcm y argon2
+│   ├── Cargo.toml                     # Dependencias Rust, entre ellas rusqlite, aes-gcm, argon2 y lopdf
 │   ├── build.rs                       # Preparación de la compilación Tauri
 │   ├── tauri.conf.json                # Ventana, empaquetado, actualizaciones y CSP
 │   ├── capabilities/default.json      # Permisos de la ventana principal
@@ -307,6 +313,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── home_market.test.js            # Precios del panel de Inicio
 │   ├── ipc_and_ui.test.js             # IPC, eventos y componentes comunes
 │   ├── pdf_logo.test.js               # Tamaño y compresión del logo en los PDF
+│   ├── pdf_protection.test.js         # Exportación, cancelación y adjunto cifrado
 │   ├── renewals_calendar.test.js      # Navegación del calendario
 │   ├── renewals_html.test.js          # Texto seguro en renovaciones
 │   ├── settings_dom.test.js           # Estructura y comportamiento del DOM

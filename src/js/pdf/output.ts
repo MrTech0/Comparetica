@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import { invoke } from '../ipc.ts';
+import { getTauri, invoke } from '../ipc.ts';
 import { showToast } from '../ui.ts';
 
 type PasswordChoice = { cancelled: true } | { cancelled: false; password: string | null };
@@ -11,7 +11,8 @@ export function promptPdfPassword() {
     const btnSubmit = document.getElementById('btn-pdf-password-submit');
 
     if (!overlay || !input || !btnCancel || !btnSubmit) {
-      resolve({ cancelled: false, password: null });
+      showToast('No se puede elegir la protección del PDF. Exportación cancelada.', 'error');
+      resolve({ cancelled: true });
       return;
     }
 
@@ -72,9 +73,26 @@ export function previewPdf(doc: jsPDF) {
     showToast('Error al previsualizar el reporte.', 'error');
   }
 }
-export async function savePdf(doc: jsPDF, filename: string, certificate = false) {
-  if (typeof window !== 'undefined' && '__TAURI__' in window && window.__TAURI__) {
-    const base64Data = doc.output('datauristring').split(',')[1];
+export function pdfBase64(report: jsPDF | string) {
+  return typeof report === 'string' ? report : report.output('datauristring').split(',')[1];
+}
+
+export async function encryptPdf(doc: jsPDF, password: string) {
+  if (!getTauri()?.core) {
+    showToast('Para proteger el PDF con contraseña, usa la aplicación de escritorio.', 'error');
+    return null;
+  }
+  try {
+    return await invoke('encrypt_pdf', { base64Data: pdfBase64(doc), password });
+  } catch (error) {
+    showToast(typeof error === 'string' ? error : 'No se ha podido cifrar el PDF. Exportación cancelada.', 'error');
+    return null;
+  }
+}
+
+export async function savePdf(doc: jsPDF | string, filename: string, certificate = false) {
+  if (typeof doc === 'string' || getTauri()) {
+    const base64Data = pdfBase64(doc);
     try {
       const path = await invoke('save_pdf', { filename, base64Data });
       if (certificate) showToast('Certificado LOPD descargado con éxito.', 'success');

@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 9.2 · Validación de escritorio documentada con límites y pruebas manuales pendientes |
+| Último paso completado | 10.1 · Cifrado AES-256 de las comparativas PDF y adjuntos |
 | Paso en curso | Ninguno |
-| Siguiente paso | Decidir si se aborda primero la protección de los PDF |
-| Autorización | Pendiente para cualquier corrección posterior. Sin fusión ni publicación |
+| Siguiente paso | 10.2 · Evitar la pérdida de cambios al abrir Consultora |
+| Autorización | Pendiente para el paso 10.2. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -94,6 +94,11 @@
 
 - [x] **9.1** Activar el tipado estricto en todo el frontend migrado. Retirar configuraciones transitorias, revisar excepciones y repetir todos los controles desde una instalación limpia.
 - [x] **9.2** Validar en un perfil aislado el instalador local, datos anteriores, copias, PDF, arrastre y correo. Distinguir las pruebas realizadas de las pendientes, incluido el actualizador si requiere una versión firmada. Entregar el resumen al usuario sin fusionar ni publicar.
+
+### 10 · Correcciones tras la validación de escritorio
+
+- [x] **10.1** Sustituir RC4 por AES-256 en las comparativas protegidas. Comprobar la apertura, los permisos, la descarga y el adjunto de correo.
+- [ ] **10.2** Evitar que la respuesta de carga de Consultora sobrescriba lo escrito al abrir la pestaña. Pendiente de autorización.
 
 ## Verificación y registro
 
@@ -557,6 +562,26 @@ Antes de la interrupción, la rama estaba en `981e2f0` y faltaba registrar el re
 **Cierre**
 
 El único archivo modificado en 9.2 es esta checklist. Commit local `docs: record desktop validation and remaining manual checks (step 9.2)`. Al revisar, GitHub seguía en `043fed5` para la rama de modernización y en `395a608` para `main`. Sin envío a GitHub, fusión ni publicación. Solicitar autorización antes de iniciar una corrección.
+
+### 2026-12-18 · Paso 10.1 completado
+
+#### Protección del PDF
+
+- [x] Se retiró la opción RC4 de jsPDF en [las comparativas](../../../src/js/pdf.ts). La [salida común](../../../src/js/pdf/output.ts) usa el resultado de `encrypt_pdf` para guardar o preparar el adjunto. [El comando nativo](../../../src-tauri/src/commands/pdf.rs) procesa el informe en memoria y fuera del hilo de la interfaz. Usa PDF 2.0, AES-256, revisión 6, y genera una clave de archivo y una contraseña de propietario aleatorias e independientes en cada exportación. La elección sigue la [recomendación de qpdf](https://qpdf.readthedocs.io/en/stable/weak-crypto.html).
+- [x] La [contraseña](../../../src/html/dialogs/pdf-password.html) queda oculta mientras se escribe. El campo se vacía al cerrar el diálogo. Cancelar, perder el diálogo o no disponer del cifrado impide guardar y adjuntar. Una confirmación en blanco conserva la salida sin contraseña. La vista previa, los certificados LOPD y los archivos antiguos no se modifican.
+- [x] Se rechazan las contraseñas que SASLprep rechazaría o cambiaría y las que exceden 127 bytes UTF-8. Así se evita que el formato recorte la contraseña del usuario. En la prueba con una clave de 127 bytes, pypdf ignoró un sufijo posterior al límite al abrir el archivo y mantuvo los permisos de usuario. Cambiar el último byte válido impidió abrirlo.
+- [x] Se incorporaron `lopdf 0.48.0` sin funciones predeterminadas y `stringprep 0.1.5`. El árbol de Windows sigue sin activar Chrono. Se contrastaron las 18 entradas añadidas a `Cargo.lock` con [RustSec](https://github.com/RustSec/advisory-db) en la revisión `d1dd20e`. El único aviso encontrado, [RUSTSEC-2026-0187](https://rustsec.org/advisories/RUSTSEC-2026-0187.html), está corregido desde lopdf 0.42.0.
+
+#### Pruebas y alcance
+
+- [x] Las [pruebas del historial](../../../test/pdf_protection.test.js) detectaron que la ausencia del diálogo permitía exportar en claro. Cubren también la cancelación, el fallo del cifrado, la ausencia de Tauri, la salida sin contraseña y el uso de los bytes protegidos. Las [pruebas nativas](../../../src-tauri/tests/unit/pdf.rs) verifican claves, permisos, contenido, cifrado distinto en exportaciones repetidas y conservación exacta del adjunto en [el borrador MIME](../../../src-tauri/src/commands/files.rs).
+- [x] Pasaron Oxfmt, Oxlint, TypeScript, Vite, las 479 pruebas del frontend, Rustfmt, Clippy con advertencias tratadas como errores y las 73 pruebas de Rust. Se compiló la aplicación 0.3.0 con dependencias bloqueadas, sin instalador ni artefactos de actualización.
+- [x] En Windows y WebView2 se probaron gas y luz de seis periodos con datos ficticios. Se capturaron las salidas justo antes del diálogo de disco y del cliente de correo. pypdf y Poppler verificaron los seis PDF cifrados, las claves válidas e incorrectas, los permisos de impresión y copia y las restricciones de edición y anotación. El texto y el renderizado a 96 ppp coincidieron con los originales. Poppler mostró los mismos avisos de fuentes locales en ambas versiones. También se comprobaron la salida sin contraseña, la cancelación y el rechazo de claves de 128 bytes.
+- [x] Retirados el perfil aislado, la compilación y los archivos de prueba. No se abrió Outlook ni se envió correo. La apertura del borrador en un perfil de correo de prueba sigue pendiente en el apartado 9.2.
+
+**Reanudación**
+
+Commit local `fix: protect comparison PDFs with AES-256 (step 10.1)`. Sin envío a GitHub, fusión ni publicación. Solicitar autorización antes de iniciar el paso 10.2. La incidencia se reproduce al escribir en Consultora antes de que termine [la carga de los ajustes](../../../src/js/views/settings/company.ts).
 
 ### Plantilla para la siguiente entrada
 

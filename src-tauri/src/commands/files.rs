@@ -53,6 +53,29 @@ pub(crate) fn open_email_with_attachment(
     use std::fs::File;
     use std::io::Write;
 
+    let eml_content = compose_draft(&recipient, &pdf_filename, &pdf_base64)?;
+
+    // Save EML to temporary file
+    let temp_dir = std::env::temp_dir();
+    let random_id = rand::random::<u128>();
+    let eml_filename = format!("comparativa_correo_{}.eml", random_id);
+    let eml_path = temp_dir.join(&eml_filename);
+
+    let mut file = File::create_new(&eml_path).map_err(|e| e.to_string())?;
+    file.write_all(eml_content.as_bytes())
+        .map_err(|e| e.to_string())?;
+
+    drop(file);
+    open::that_detached(&eml_path).map_err(|e| e.to_string())?;
+
+    Ok("Correo abierto correctamente".to_string())
+}
+
+pub(super) fn compose_draft(
+    recipient: &str,
+    pdf_filename: &str,
+    pdf_base64: &str,
+) -> Result<String, String> {
     if recipient.contains(['\r', '\n']) || pdf_filename.contains(['\r', '\n', '"']) {
         return Err("El destinatario o el nombre del archivo no son válidos.".to_string());
     }
@@ -67,7 +90,7 @@ pub(crate) fn open_email_with_attachment(
     }
 
     // Generate EML content with X-Unsent: 1 to force compose mode
-    let eml_content = format!(
+    Ok(format!(
         "X-Unsent: 1\r\n\
          To: {}\r\n\
          Subject: \r\n\
@@ -87,20 +110,5 @@ pub(crate) fn open_email_with_attachment(
          {}\r\n\
          --boundary--\r\n",
         recipient, pdf_filename, pdf_filename, wrapped_base64
-    );
-
-    // Save EML to temporary file
-    let temp_dir = std::env::temp_dir();
-    let random_id = rand::random::<u128>();
-    let eml_filename = format!("comparativa_correo_{}.eml", random_id);
-    let eml_path = temp_dir.join(&eml_filename);
-
-    let mut file = File::create_new(&eml_path).map_err(|e| e.to_string())?;
-    file.write_all(eml_content.as_bytes())
-        .map_err(|e| e.to_string())?;
-
-    drop(file);
-    open::that_detached(&eml_path).map_err(|e| e.to_string())?;
-
-    Ok("Correo abierto correctamente".to_string())
+    ))
 }

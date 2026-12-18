@@ -52,6 +52,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::files::read_text_file,
             commands::files::read_dropped_logo_file,
+            commands::pdf::encrypt_pdf,
             commands::files::save_pdf,
             commands::backups::export_backup,
             commands::backups::import_backup,
