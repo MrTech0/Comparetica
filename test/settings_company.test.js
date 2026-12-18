@@ -1,0 +1,173 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, newLogo } from '../test-support/company_settings.js';
+import { refreshCompanySettings } from '../src/js/views/settings.ts';
+
+async function company(t, options = {}) {
+  const f = await setup(t, {
+    extraControls: ['tab-btn-settings-company', 'panel-settings-company'],
+    ...options,
+  });
+  const field = name => f.get('settings-company-' + name);
+  field('logo').files = [];
+  return {
+    ...f,
+    field,
+    edit(name, value) {
+      const input = field(name);
+      input.value = value;
+      input.oninput?.({ target: input });
+    },
+    open: () => f.get('tab-btn-settings-company').onclick(),
+    stored: () => JSON.parse(f.settings.get('company_config')),
+    store: data => f.settings.set('company_config', JSON.stringify(data)),
+  };
+}
+
+// Pausar una respuesta de lectura o una escritura permite invertir el orden sin temporizadores.
+function pauseRequest(expected, key) {
+  const core = globalThis.window.__TAURI__.core;
+  const invoke = core.invoke;
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  core.invoke = async (command, args) => {
+    if (command !== expected || (key && args.params[0] !== key)) return invoke(command, args);
+    core.invoke = invoke;
+    const reading = command === 'db_select';
+    const rows = reading ? await invoke(command, args) : null;
+    started.resolve();
+    await response.promise;
+    return reading ? rows : invoke(command, args);
+  };
+  return { started: started.promise, release: response.resolve, fail: response.reject };
+}
+
+for (const key of ['company_config', 'company_logo']) {
+  test(`Consultora respeta lo escrito y borrado mientras se lee ${key} y carga los demás campos`, async t => {
+    const f = await company(t);
+    f.store({ consultora_nombre: 'En disco', consultora_ciudad: 'Oviedo', consultora_email: 'info@example.com' });
+    const read = pauseRequest('db_select', key);
+    const opening = f.open();
+    await read.started;
+    f.edit('name', '  Nueva consultora ');
+    f.edit('email', 'temporal@example.com');
+    f.edit('email', '');
+    read.release();
+    await opening;
+    assert.equal(f.field('name').value, '  Nueva consultora ');
+    assert.equal(f.field('email').value, '');
+    assert.equal(f.field('city').value, 'Oviedo');
+    assert.equal(f.stored().consultora_nombre, 'En disco');
+    await f.submit();
+    assert.equal(f.stored().consultora_nombre, 'Nueva consultora');
+    assert.equal(f.stored().consultora_email, '');
+    assert.equal(f.stored().consultora_ciudad, 'Oviedo');
+    f.store({ consultora_nombre: 'Cambio posterior' });
+    await f.open();
+    assert.equal(f.field('name').value, 'Cambio posterior');
+  });
+}
+
+test('la lectura de Ajustes no pisa ediciones si se solapa con una apertura más reciente', async t => {
+  const f = await company(t);
+  const read = pauseRequest('db_select', 'company_logo');
+  const first = refreshCompanySettings();
+  await read.started;
+  f.edit('name', 'Escrito antes de volver a la pestaña');
+  f.store({ consultora_nombre: 'En disco', consultora_calle: 'Calle Nueva' });
+  f.settings.set('company_logo', newLogo);
+  await f.open();
+  read.release();
+  await first;
+  assert.equal(f.field('street').value, 'Calle Nueva');
+  assert.equal(f.field('name').value, 'Escrito antes de volver a la pestaña');
+  assert.equal(f.field('logo-preview').children[0].src, newLogo);
+});
+
+test('el texto que se sigue editando durante el guardado queda pendiente para el próximo envío', async t => {
+  const f = await company(t);
+  const writing = pauseRequest('db_execute', 'company_config');
+  f.edit('name', 'Primera versión');
+  const save = f.submit();
+  await writing.started;
+  f.edit('name', 'Segunda versión');
+  writing.release();
+  await save;
+  assert.equal(f.stored().consultora_nombre, 'Primera versión');
+  assert.equal(f.field('name').value, 'Segunda versión');
+  await f.submit();
+  assert.equal(f.stored().consultora_nombre, 'Segunda versión');
+});
+
+test('borrar solo el logo conserva los campos editados sin guardarlos', async t => {
+  const f = await company(t);
+  f.edit('city', 'Sevilla');
+  await f.field('logo-clear-btn').onclick();
+  assert.equal(f.field('city').value, 'Sevilla');
+  assert.equal(f.stored().consultora_ciudad, undefined);
+  assert.equal(f.settings.has('company_logo'), false);
+});
+
+test('una lectura incompleta no permite guardar datos parciales y se puede reintentar', async t => {
+  const f = await company(t);
+  f.store({ consultora_nombre: 'En disco', consultora_ciudad: 'Valencia' });
+  const read = pauseRequest('db_select', 'company_config');
+  const opening = f.open();
+  await read.started;
+  f.edit('name', 'Borrador');
+  await f.submit();
+  read.fail(new Error('Lectura interrumpida'));
+  await opening;
+  assert.equal(f.field('name').value, 'Borrador');
+  assert.equal(f.stored().consultora_nombre, 'En disco');
+  assert.equal(f.submitButton.disabled, true);
+  assert.equal(f.get('toast-container').children.at(-1)?.className, 'm3-toast error');
+  await f.open();
+  assert.equal(f.submitButton.disabled, false);
+  assert.equal(f.field('name').value, 'Borrador');
+  assert.equal(f.field('city').value, 'Valencia');
+  await f.submit();
+  assert.equal(f.stored().consultora_ciudad, 'Valencia');
+  assert.equal(f.stored().consultora_nombre, 'Borrador');
+});
+
+test('un fallo al guardar conserva el borrador al reabrir Consultora y permite reintentar', async t => {
+  let attempts = 0;
+  const f = await company(t, {
+    saveConfig: () => {
+      if (++attempts === 1) throw new Error('Error de escritura');
+    },
+  });
+  f.edit('phone', '612345678');
+  await f.submit();
+  assert.equal(f.stored().consultora_telefono, undefined);
+  await f.open();
+  assert.equal(f.field('phone').value, '612345678');
+  await f.submit();
+  assert.equal(f.stored().consultora_telefono, '612345678');
+});
+
+test('una lectura anterior al guardado no restaura el valor antiguo mientras se escribe el logo', async t => {
+  const f = await company(t);
+  f.field('logo').files = [new File(['logo'], 'logo.svg')];
+  const writing = pauseRequest('db_execute', 'company_config');
+  f.edit('name', 'Nueva empresa');
+  const save = f.submit();
+  await writing.started;
+  const read = pauseRequest('db_select', 'company_config');
+  const reopening = f.open();
+  await read.started;
+  const savingLogo = pauseRequest('save_company_logo');
+  writing.release();
+  await savingLogo.started;
+  read.release();
+  await reopening;
+  const duringSave = f.field('name').value;
+  f.edit('city', 'Toledo');
+  savingLogo.release();
+  await save;
+  assert.equal(duringSave, 'Nueva empresa');
+  assert.equal(f.field('name').value, 'Nueva empresa');
+  assert.equal(f.field('city').value, 'Toledo');
+  assert.equal(f.settings.get('company_logo'), newLogo);
+});

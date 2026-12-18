@@ -134,6 +134,14 @@ Las vistas llaman a [las operaciones públicas](src/js/db.ts). Añade consultas 
 
 Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. La importación CSV se confirma en una sola operación, incluidos los agentes nuevos, clientes, puntos y contratos. La vista conserva el archivo y la asociación de campos si la escritura falla. El consumo de memoria depende del tamaño del archivo y de la base.
 
+### Edición de la consultora
+
+Al abrir [Consultora](src/js/views/settings/company.ts), puedes escribir mientras se cargan los datos. Solo se actualizan los campos que no has editado. Si cambias de pestaña o borras el logotipo, el formulario conserva los cambios pendientes durante la sesión. Si falla la lectura, vuelve a pulsar **Consultora** para reintentar. El botón de guardado se activa al cargar la configuración.
+
+**Guardar Datos de Consultora** guarda los valores que había al pulsar el botón. Si sigues escribiendo durante el guardado, pulsa de nuevo para guardar los cambios posteriores. Al cerrar la sesión se pierden los cambios sin guardar.
+
+Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/settings_company.test.js test/settings_logo_save.test.js test/settings_logo_optimization.test.js`.
+
 ### Clientes, agentes e importación CSV
 
 [Clientes](src/js/views/clients.ts) busca también por los CUPS secundarios. Al guardar se comprueban los documentos sin espacios ni guiones y se evitan puntos repetidos en la misma ficha. La selección de historial usa el identificador de cliente. Si hay homónimos, el borrado conserva el historial antiguo que no se puede atribuir a una ficha concreta. Los plazos de conservación se mantienen.
@@ -317,6 +325,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── renewals_calendar.test.js      # Navegación del calendario
 │   ├── renewals_html.test.js          # Texto seguro en renovaciones
 │   ├── settings_dom.test.js           # Estructura y comportamiento del DOM
+│   ├── settings_company.test.js       # Ediciones durante la carga y el guardado de Consultora
 │   ├── settings_logo_html.test.js     # Vista previa segura del logo de empresa
 │   ├── settings_logo_drop.test.js     # Arrastre de logos y separación del importador CSV
 │   ├── settings_logo_optimization.test.js # Conversión única y guardado del PNG optimizado

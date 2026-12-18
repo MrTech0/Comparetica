@@ -19,12 +19,38 @@ const fields = {
 export function optionalInput(id: string) {
   return document.getElementById(id) as HTMLInputElement | null;
 }
-export function displayCompany(data: Company) {
-  for (const [suffix, key] of Object.entries(fields)) {
+
+// El evento input también registra un borrado que deja un campo inicialmente vacío.
+export function bindCompanyFields() {
+  const edited = new Set<HTMLInputElement>();
+  const inputs = Object.entries(fields).map(([suffix, key]) => {
     const input = optionalInput('settings-company-' + suffix);
-    if (input) input.value = data[key] ?? '';
+    if (input) input.addEventListener('input', () => edited.add(input));
+    return { input, key };
+  });
+
+  function display(data: Company) {
+    for (const { input, key } of inputs) {
+      if (input && !edited.has(input)) input.value = data[key] ?? '';
+    }
   }
+
+  function snapshot() {
+    const submitted = Array.from(edited, input => ({ input, value: input.value }));
+    return {
+      data: readCompany('settings'),
+      markSaved() {
+        // Durante la escritura en SQLite el usuario puede seguir editando.
+        for (const { input, value } of submitted) {
+          if (input.value === value) edited.delete(input);
+        }
+      },
+    };
+  }
+
+  return { display, snapshot };
 }
+
 export function readCompany(view: 'wizard' | 'settings') {
   const data: Company = {};
   for (const [suffix, key] of Object.entries(fields)) {

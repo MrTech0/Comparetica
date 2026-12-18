@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 10.1 · Cifrado AES-256 de las comparativas PDF y adjuntos |
+| Último paso completado | 10.2 · Conservación de ediciones durante la carga y el guardado de Consultora |
 | Paso en curso | Ninguno |
-| Siguiente paso | 10.2 · Evitar la pérdida de cambios al abrir Consultora |
-| Autorización | Pendiente para el paso 10.2. Sin fusión ni publicación |
+| Siguiente paso | Decidir si se suben a GitHub los pasos 10.1 y 10.2. Ver también las pruebas manuales del 9.2 |
+| Autorización | Pendiente para cualquier acción posterior. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -98,7 +98,7 @@
 ### 10 · Correcciones tras la validación de escritorio
 
 - [x] **10.1** Sustituir RC4 por AES-256 en las comparativas protegidas. Comprobar la apertura, los permisos, la descarga y el adjunto de correo.
-- [ ] **10.2** Evitar que la respuesta de carga de Consultora sobrescriba lo escrito al abrir la pestaña. Pendiente de autorización.
+- [x] **10.2** Evitar que la respuesta de carga de Consultora sobrescriba lo escrito al abrir la pestaña.
 
 ## Verificación y registro
 
@@ -582,6 +582,26 @@ El único archivo modificado en 9.2 es esta checklist. Commit local `docs: recor
 **Reanudación**
 
 Commit local `fix: protect comparison PDFs with AES-256 (step 10.1)`. Sin envío a GitHub, fusión ni publicación. Solicitar autorización antes de iniciar el paso 10.2. La incidencia se reproduce al escribir en Consultora antes de que termine [la carga de los ajustes](../../../src/js/views/settings/company.ts).
+
+### 2026-12-18 · Paso 10.2 completado
+
+#### Corrección
+
+- [x] Se reprodujo la pérdida de lo escrito al abrir Consultora tanto cuando se retrasaba la configuración como cuando se retrasaba el logo. La navegación a Ajustes y la activación de la pestaña podían iniciar dos lecturas seguidas. La que terminaba en último lugar sustituía el formulario completo.
+- [x] [Consultora](../../../src/js/views/settings/company.ts) aplica solo la última lectura solicitada. [Los campos de contacto](../../../src/js/views/settings/contact.ts) registran las ediciones antes de empezar a cargar, incluidos los borrados. Se actualizan los demás campos y se conserva el borrador al cambiar de pestaña o borrar el logotipo.
+- [x] El usuario puede escribir durante la carga. El guardado queda desactivado mientras se lee la configuración o se procesa otra operación. Si la lectura de la configuración falla, se informa de cómo reintentar sin perder lo escrito. Tras guardar texto y logo se dejan de proteger solo los campos que siguen teniendo el valor enviado. Si el usuario sigue escribiendo, debe guardar esos cambios posteriores antes de cerrar la sesión. El [README](../../../README.md) explica el flujo.
+
+#### Verificación
+
+- [x] Se añadieron [ocho pruebas de regresión](../../../test/settings_company.test.js) con respuestas controladas, sin esperas arbitrarias. Cubren ambas lecturas, respuestas fuera de orden, edición durante el guardado, borrado del logo, fallos de lectura y escritura, reintentos y reapertura durante la escritura del logo.
+- [x] Pasaron Oxfmt, Oxlint, TypeScript, Vite, las 487 pruebas del frontend, Rustfmt, Clippy con advertencias tratadas como errores y las 73 pruebas de Rust. La compilación de escritorio de prueba usó dependencias bloqueadas, versión 0.3.0 y un identificador temporal, sin instalador ni artefactos de actualización.
+- [x] En Windows y WebView2 se retrasaron respuestas reales de SQLite en un perfil aislado con datos ficticios. El formulario conservó el nombre y el borrado del correo mientras se actualizaba la ciudad. Una respuesta anterior al volver a Ajustes no reemplazó los valores nuevos. Se comprobó el primer guardado mientras se seguía escribiendo, se simuló un fallo de lectura y se reintentó con éxito.
+- [x] Al reiniciar y desbloquear la base cifrada se verificaron los cuatro campos guardados. La edición posterior sin enviar se mantuvo al cambiar de vista y se descartó al cerrar la sesión. La prueba se ejecutó sin acceso a los servicios de precios. No hubo excepciones de interfaz.
+- [x] Los 358 archivos comparados de la copia de prueba coincidían con la rama al normalizar los finales de línea. Se excluyeron los dos documentos actualizados durante la validación. Se retiraron el perfil, las copias y la compilación temporales.
+
+**Reanudación**
+
+Commit local `fix: preserve edits while company settings load (step 10.2)`. Las casillas numeradas del plan están completas. Quedan las comprobaciones manuales indicadas en 9.2. Al cerrar el paso, los commits del 10.1 y 10.2 estaban pendientes de envío a GitHub. Revisar `git status -sb` y `git log --oneline '@{upstream}..HEAD'` antes de continuar. Pedir autorización para la siguiente acción. Sin fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 

@@ -3,32 +3,78 @@ import { createLogoSelection } from '../../utils/logo.ts';
 import { setupFileDropzone } from '../../utils/file_drop.ts';
 import { invoke } from '../../ipc.ts';
 import { showToast, showConfirm } from '../../ui.ts';
-import { displayCompany, optionalInput, persistLogo, readCompany, validContact } from './contact.ts';
+import { bindCompanyFields, optionalInput, persistLogo, validContact } from './contact.ts';
 import { loadParameters } from './parameters.ts';
-import type { Company } from '../../domain/company.ts';
+
+const editors = new WeakMap<Document, ReturnType<typeof createCompanyEditor>>();
+
+function companyEditor() {
+  let editor = editors.get(document);
+  if (!editor) {
+    editor = createCompanyEditor();
+    editors.set(document, editor);
+  }
+  return editor;
+}
+
+function createCompanyEditor() {
+  const form = document.getElementById('settings-company-form');
+  const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const logoInput = optionalInput('settings-company-logo');
+  const clearLogoBtn = document.getElementById('settings-company-logo-clear-btn') as HTMLButtonElement | null;
+  const fields = bindCompanyFields();
+  let latestLoad = 0;
+  let loaded = false;
+  let busy = false;
+
+  function updateSubmit() {
+    if (submitBtn) submitBtn.disabled = busy || !loaded;
+  }
+
+  function setBusy(value: boolean) {
+    busy = value;
+    if (logoInput) logoInput.disabled = value;
+    if (clearLogoBtn) clearLogoBtn.disabled = value;
+    updateSubmit();
+  }
+
+  async function refresh() {
+    const request = ++latestLoad;
+    loaded = false;
+    updateSubmit();
+    const [config, logo] = await Promise.allSettled([getCompanyConfig(), getCompanyLogo()]);
+
+    // Entrar en Ajustes y abrir Consultora pueden lanzar dos lecturas seguidas.
+    if (request === latestLoad) {
+      if (config.status === 'fulfilled') {
+        fields.display(config.value);
+        loaded = true;
+      } else {
+        console.error('Error al cargar company_config:', config.reason);
+        showToast('No se pudieron cargar los datos. Vuelve a abrir Consultora antes de guardar.', 'error');
+      }
+      if (logo.status === 'fulfilled') displayLogo(logo.value);
+      else console.error('Error al cargar company_logo:', logo.reason);
+      updateSubmit();
+    }
+
+    return {
+      config: config.status === 'fulfilled' ? config.value : {},
+      logo: logo.status === 'fulfilled' ? logo.value : null,
+    };
+  }
+
+  return { form, submitBtn, fields, logoInput, clearLogoBtn, setBusy, refresh };
+}
 
 export async function setupCompanySettings() {
-  const form = document.getElementById('settings-company-form');
-  const logoInput = optionalInput('settings-company-logo');
+  const { form, submitBtn, fields, logoInput, clearLogoBtn, setBusy } = companyEditor();
+  if (!form || !submitBtn) return;
   const logoDropzone = document.getElementById('settings-company-logo-dropzone');
-  const clearLogoBtn = document.getElementById('settings-company-logo-clear-btn') as HTMLButtonElement | null;
-
-  if (!form) return;
-
-  const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (!submitBtn) return;
-  const setLogoBusy = (busy: boolean) => {
-    if (logoInput) logoInput.disabled = busy;
-    if (clearLogoBtn) clearLogoBtn.disabled = busy;
-    if (submitBtn) submitBtn.disabled = busy;
-  };
-
-  // Cargar datos actuales
-  await loadSettings();
 
   const logoSelection = createLogoSelection(logoInput, showToast);
   logoInput?.addEventListener('change', () => !logoInput.disabled && logoSelection.select());
-  await setupFileDropzone(logoDropzone, {
+  const dropzoneReady = setupFileDropzone(logoDropzone, {
     onFile: file => !logoInput?.disabled && logoSelection.select(file, true),
     onPaths: async paths => {
       if (logoInput?.disabled) return;
@@ -49,21 +95,21 @@ export async function setupCompanySettings() {
   // Escuchar envío del formulario
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (submitBtn?.disabled) return;
+    if (submitBtn.disabled) return;
 
     if (!validContact('settings-company')) return;
-    const configData = readCompany('settings');
+    const changes = fields.snapshot();
     try {
-      setLogoBusy(true);
+      setBusy(true);
       submitBtn.innerText = 'Guardando...';
 
       const { ok, logo } = await logoSelection.ready();
       if (!ok) return;
 
-      // 1. Guardar Configuración de Texto
-      await saveCompanyConfig(configData);
-
+      await saveCompanyConfig(changes.data);
       if (logo) await persistLogo(logo);
+
+      changes.markSaved();
 
       showToast('Configuración de la consultora guardada correctamente.', 'success');
       await refreshCompanySettings();
@@ -71,10 +117,8 @@ export async function setupCompanySettings() {
       console.error('Error al guardar la configuración de la consultora:', error);
       showToast('Error al guardar los datos de configuración.', 'error');
     } finally {
-      if (submitBtn) {
-        submitBtn.innerText = 'Guardar Datos de Consultora';
-      }
-      setLogoBusy(false);
+      submitBtn.innerText = 'Guardar Datos de Consultora';
+      setBusy(false);
     }
   });
 
@@ -92,7 +136,7 @@ export async function setupCompanySettings() {
       }
       if (clearLogoBtn.disabled) return;
 
-      setLogoBusy(true);
+      setBusy(true);
       logoSelection.clear();
       try {
         await deleteCompanyLogo();
@@ -102,29 +146,18 @@ export async function setupCompanySettings() {
         console.error('Error al eliminar el logotipo:', error);
         showToast('Error al eliminar el logotipo personalizado.', 'error');
       } finally {
-        setLogoBusy(false);
+        setBusy(false);
       }
     });
   }
+  await Promise.all([loadSettings(), dropzoneReady]);
 }
 
-export async function refreshCompanySettings() {
-  let config: Company = {};
-  let logoDataUri: string | null = null;
-  try {
-    config = await getCompanyConfig();
-  } catch (e) {
-    console.error('Error al cargar company_config:', e);
-  }
+export function refreshCompanySettings() {
+  return companyEditor().refresh();
+}
 
-  try {
-    logoDataUri = await getCompanyLogo();
-  } catch (e) {
-    console.error('Error al cargar company_logo:', e);
-  }
-
-  displayCompany(config);
-  // Pintar preview de logo
+function displayLogo(logoDataUri: string | null) {
   const logoPreview = document.getElementById('settings-company-logo-preview');
   if (logoPreview) {
     if (logoDataUri) {
@@ -138,8 +171,6 @@ export async function refreshCompanySettings() {
       logoPreview.innerHTML = `<span class="text-muted" style="font-size: 9px; text-align: center; padding: 4px;">Bombilla (Defecto)</span>`;
     }
   }
-
-  return { config, logo: logoDataUri };
 }
 
 export async function loadSettings() {
