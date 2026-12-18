@@ -1,4 +1,4 @@
-import { addTarifaGas, addTarifaLuz, updateTarifaGas, updateTarifaLuz } from '../../db.js';
+import { addTarifaGas, addTarifaLuz, updateTarifaGas, updateTarifaLuz } from '../../db.ts';
 import { formatPriceDecimals } from '../../calculator.ts';
 import {
   powerKeys,
@@ -11,7 +11,7 @@ import {
   type EntradaGas,
 } from '../../domain/tariffs.ts';
 import { element, input, onSave, message } from '../../utils/forms.ts';
-import { showToast } from '../../ui.js';
+import { showToast } from '../../ui.ts';
 import { readTiers, showTiers, setupTiers } from './tiers.ts';
 
 type Kind = 'light' | 'gas';

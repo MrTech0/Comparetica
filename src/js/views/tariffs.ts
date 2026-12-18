@@ -6,9 +6,9 @@ import {
   deleteTarifaLuz,
   getTarifasGas,
   deleteTarifaGas,
-} from '../db.js';
+} from '../db.ts';
 import type { Comercializadora } from '../data/suppliers.ts';
-import { showToast, showConfirm } from '../ui.js';
+import { showToast, showConfirm } from '../ui.ts';
 import { element, input, escapeHtml } from '../utils/forms.ts';
 import { setupForms } from './tariffs/forms.ts';
 import { setupTable } from './tariffs/table.ts';

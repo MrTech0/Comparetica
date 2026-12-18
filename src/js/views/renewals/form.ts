@@ -1,19 +1,27 @@
-import { addRenovacion, getPuntosSuministroByCliente, getRenewalThresholds } from '../../db.js';
-import { showToast } from '../../ui.js';
+import { element } from '../../utils/forms.ts';
+import type { Comparativa } from '../../comparison_status.ts';
+import type { RenovacionManual } from '../../data/renewals.ts';
+import { addRenovacion, getPuntosSuministroByCliente, getRenewalThresholds } from '../../db.ts';
+import { showToast } from '../../ui.ts';
 import { normalizeCups, isValidSpanishCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply } from '../../domain/supplies.ts';
 import { calendarDay, localDay, contractEnd, noticeDay } from './dates.ts';
-import { createSupplySelection } from './supplies.js';
-import { createSuggestions } from './suggestions.js';
+import { createSupplySelection, type SupplyContext } from './supplies.ts';
+import { createSuggestions } from './suggestions.ts';
 
-export function createRenewalForm(document, refreshRenewals) {
-  const get = id => document.getElementById(id);
+interface Callbacks {
+  onSaved?: () => void;
+  onCancelled?: () => void;
+}
+
+export function createRenewalForm(document: Document, refreshRenewals: () => Promise<void>) {
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => element<T>(id, document);
   const dialog = get('dialog-renewal-form');
-  const form = get('form-renewal-manual');
-  const add = get('btn-open-add-renewal');
-  const close = get('btn-cancel-renewal-manual');
-  const submit = get('btn-save-renewal-manual');
-  const field = key => get('manual-ren-' + key);
+  const form = get<HTMLFormElement>('form-renewal-manual');
+  const add = get<HTMLButtonElement>('btn-open-add-renewal');
+  const close = get<HTMLButtonElement>('btn-cancel-renewal-manual');
+  const submit = get<HTMLButtonElement>('btn-save-renewal-manual');
+  const field = <T extends HTMLElement = HTMLInputElement>(key: string) => get<T>('manual-ren-' + key);
   const company = field('comercializadora');
   const tariff = field('tarifa');
   const start = field('date-start');
@@ -21,7 +29,7 @@ export function createRenewalForm(document, refreshRenewals) {
   const end = field('date-end');
   const supplies = createSupplySelection(document, () => suggestions.hideTariffs());
   const suggestions = createSuggestions(document, supplies);
-  let callbacks = null;
+  let callbacks: Callbacks | null = null;
   let writing = false;
 
   function updateEnd() {
@@ -49,7 +57,7 @@ export function createRenewalForm(document, refreshRenewals) {
     return true;
   }
 
-  async function openFromHistory(record, handlers = null) {
+  async function openFromHistory(record: Comparativa, handlers: Callbacks | null = null) {
     if (!record || !open(true)) return;
     callbacks = handlers;
     try {
@@ -78,15 +86,16 @@ export function createRenewalForm(document, refreshRenewals) {
     if (writing) return;
     return dismiss()?.onCancelled?.();
   }
-  function read(context) {
+  function read(context: SupplyContext): Omit<RenovacionManual, 'fecha_aviso_personalizada'> | undefined {
     const cliente_id = Number(field('client-id').value);
     if (!cliente_id) {
       showToast('Selecciona un cliente existente en las sugerencias.', 'error');
       return;
     }
-    const tipo_energia = field('tipo').value;
-    const cups = normalizeCups(field('cups').value);
+    const tipo_energia = field<HTMLSelectElement>('tipo').value;
+    const cups = normalizeCups(field<HTMLSelectElement>('cups').value);
     if (
+      (tipo_energia !== 'Luz' && tipo_energia !== 'Gas') ||
       !context.ready ||
       context.clientId !== cliente_id ||
       !isValidSpanishCups(cups) ||
@@ -115,10 +124,10 @@ export function createRenewalForm(document, refreshRenewals) {
       fecha_firma,
       duracion_meses,
       fecha_vencimiento,
-      notas: field('notes').value.trim(),
+      notas: field<HTMLTextAreaElement>('notes').value.trim(),
     };
   }
-  function setWriting(active) {
+  function setWriting(active: boolean) {
     writing = active;
     submit.disabled = active;
     close.disabled = active;

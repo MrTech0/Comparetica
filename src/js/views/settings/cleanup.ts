@@ -1,5 +1,5 @@
 import { getTauri, invoke } from '../../ipc.ts';
-import { showToast } from '../../ui.js';
+import { showToast } from '../../ui.ts';
 import { input, element } from '../../utils/forms.ts';
 import { scheduleRestart } from '../backup/restore.ts';
 

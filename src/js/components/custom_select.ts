@@ -1,5 +1,5 @@
 export function initCustomSelects() {
-  const nativeSelects = document.querySelectorAll('select.m3-select');
+  const nativeSelects = document.querySelectorAll<HTMLSelectElement>('select.m3-select');
   nativeSelects.forEach(select => {
     if (select.dataset.customized) return;
     select.dataset.customized = 'true';
@@ -66,20 +66,21 @@ export function initCustomSelects() {
     populateOptions();
 
     const protoDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-    if (protoDescriptor) {
+    const { get: readValue, set: writeValue } = protoDescriptor ?? {};
+    if (readValue && writeValue) {
       Object.defineProperty(select, 'value', {
         get() {
-          return protoDescriptor.get.call(this);
+          return readValue.call(this);
         },
-        set(val) {
-          protoDescriptor.set.call(this, val);
+        set(val: string) {
+          writeValue.call(this, val);
           populateOptions();
         },
         configurable: true,
       });
     }
 
-    select.parentNode.insertBefore(wrapper, select.nextSibling);
+    select.parentNode?.insertBefore(wrapper, select.nextSibling);
 
     trigger.addEventListener('click', e => {
       e.stopPropagation();

@@ -1,6 +1,13 @@
-import { calendarDay } from './dates.ts';
+import { calendarDay, type classifyRenewals } from './dates.ts';
+import type { Renovacion } from '../../data/renewals.ts';
 
-function escapeHtml(value) {
+export type RenewalRow = ReturnType<typeof classifyRenewals<Renovacion>>['rows'][number];
+export interface RenewalActions {
+  complete(id: number): Promise<void>;
+  compare(id: number): Promise<void>;
+}
+
+function escapeHtml(value: unknown) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -9,7 +16,7 @@ function escapeHtml(value) {
     .replace(/'/g, '&#039;');
 }
 
-function formatDate(value) {
+function formatDate(value: string | null) {
   const day = calendarDay(value);
   return day ? new Date(day).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : '—';
 }
@@ -24,12 +31,12 @@ const labels = {
   INVALID: 'Fecha inválida',
 };
 
-function statusBadge({ status, days }) {
+function statusBadge({ status, days }: RenewalRow) {
   const remaining = ['CRITICAL', 'WARNING', 'RADAR', 'PENDING'].includes(status) ? ` (${days}d)` : '';
   return `<span class="m3-badge renewal-status ${status.toLowerCase()}">${labels[status]}${remaining}</span>`;
 }
 
-function rowHtml(row, compact) {
+function rowHtml(row: RenewalRow, compact: boolean) {
   const { record: ren, date, days, status } = row;
   const prefix = compact ? 'btn-day' : 'btn-action';
   const closed = status === 'DONE' || status === 'CANCELLED';
@@ -72,7 +79,13 @@ function rowHtml(row, compact) {
     `;
 }
 
-export function renderRows(document, tbody, rows, actions, dialog = null) {
+export function renderRows(
+  document: Document,
+  tbody: HTMLElement,
+  rows: RenewalRow[],
+  actions: RenewalActions,
+  dialog: HTMLElement | null = null,
+) {
   for (const row of rows) {
     const tr = document.createElement('tr');
     tr.innerHTML = rowHtml(row, Boolean(dialog));
@@ -82,7 +95,7 @@ export function renderRows(document, tbody, rows, actions, dialog = null) {
   for (const [suffix, action] of [
     ['compare', actions.compare],
     ['mark-done', actions.complete],
-  ]) {
+  ] as const) {
     tbody.querySelectorAll(prefix + '-' + suffix).forEach(button => {
       button.addEventListener('click', () => {
         dialog?.classList.remove('active');

@@ -9,13 +9,12 @@ export const APP_EVENTS = Object.freeze({
   SETTINGS_UPDATED: 'settings-updated',
 });
 
+export type AppEvent = (typeof APP_EVENTS)[keyof typeof APP_EVENTS];
+
 /**
  * Emite un evento de aplicación desacoplado a través del objeto global.
- *
- * @param {string} eventName - Nombre del evento (utilizar constantes de APP_EVENTS).
- * @param {any} [detail=null] - Payload asociado al evento.
  */
-export function emitAppEvent(eventName, detail = null) {
+export function emitAppEvent(eventName: AppEvent, detail: unknown = null) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent(eventName, { detail }));
   }
@@ -23,12 +22,8 @@ export function emitAppEvent(eventName, detail = null) {
 
 /**
  * Suscribe un manejador a un evento de aplicación y retorna la función de desuscripción.
- *
- * @param {string} eventName - Nombre del evento (utilizar constantes de APP_EVENTS).
- * @param {(event: CustomEvent) => void} handler - Callback a ejecutar al dispararse el evento.
- * @returns {() => void} Función para desuscribir el listener.
  */
-export function onAppEvent(eventName, handler) {
+export function onAppEvent(eventName: AppEvent, handler: EventListener) {
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener(eventName, handler);
     return () => window.removeEventListener(eventName, handler);

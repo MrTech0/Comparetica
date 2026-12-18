@@ -2,8 +2,8 @@ import { formatPriceDecimals as format } from '../../calculator.ts';
 import { powerKeys, energyKeys, type TarifaGas, type TarifaLuz } from '../../domain/tariffs.ts';
 import { tiersFromJson } from '../../domain/commissions.ts';
 import { escapeHtml } from '../../utils/forms.ts';
-import { showConfirm, showToast } from '../../ui.js';
-import { M3DateRangePicker } from '../../components/date_range_picker.js';
+import { showConfirm, showToast } from '../../ui.ts';
+import { M3DateRangePicker } from '../../components/date_range_picker.ts';
 import { openTariff } from './forms.ts';
 
 function commission(source: string | null, label: string, unit: string) {
@@ -71,7 +71,8 @@ export function setupTable(
   const energy = label.toLowerCase();
   const body = document.querySelector<HTMLTableSectionElement>('#table-' + energy + ' tbody')!;
   const filter = document.getElementById('filter-' + kind + '-type') as HTMLSelectElement | null;
-  const picker = new M3DateRangePicker('filter-' + kind + '-date-range-container', load);
+  const containerId = 'filter-' + kind + '-date-range-container';
+  const picker = document.getElementById(containerId) ? new M3DateRangePicker(containerId, load) : null;
   filter?.addEventListener('change', load);
   let revision = 0;
   const info = (text: string, style = 'text-muted') => {
@@ -85,8 +86,8 @@ export function setupTable(
       if (request !== revision) return;
       if (!items.length) return info('No hay tarifas de ' + energy + ' registradas.');
       const type = filter?.value || 'ALL';
-      const start = picker.startDate,
-        end = picker.endDate ?? start;
+      const start = picker?.startDate,
+        end = picker?.endDate ?? start;
       const rows = items.filter(t => {
         if (type !== 'ALL' && type !== t.tipo_tarifa) return false;
         if (!start || !end) return true;

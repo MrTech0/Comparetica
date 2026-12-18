@@ -1,20 +1,20 @@
-import { initCustomSelects } from './components/custom_select.js';
-import { purgeOldData } from './db.js';
+import { initCustomSelects } from './components/custom_select.ts';
+import { purgeOldData } from './db.ts';
 import { initAuthGuard } from './auth.ts';
 import { initStartupUpdateCheck } from './views/updates.ts';
 import { initNavigation } from './navigation.ts';
 import { element, input } from './utils/forms.ts';
 import { initHomeView } from './views/home.ts';
-import { initCalculatorView } from './views/calculator_view.js';
+import { initCalculatorView } from './views/calculator_view.ts';
 import { initClientsView, loadClientsTable } from './views/clients.ts';
 import { initTariffsView, updateComercializadorasSelectors } from './views/tariffs.ts';
-import { initHistoryView } from './views/history.js';
+import { initHistoryView } from './views/history.ts';
 import { initBackupView, loadBackupConfig } from './views/backup.ts';
-import { initRenewalsView, refreshRenewals } from './views/renewals.js';
+import { initRenewalsView, refreshRenewals } from './views/renewals.ts';
 import { initWizard } from './views/wizard.ts';
 import { initSettingsView, refreshCompanySettings } from './views/settings.ts';
 import { initAgentsView, loadAgentsTable, ensureInitialAgentFlow } from './views/agents.ts';
-import { emitAppEvent, APP_EVENTS } from './events.js';
+import { emitAppEvent, APP_EVENTS } from './events.ts';
 
 document.addEventListener(
   'DOMContentLoaded',

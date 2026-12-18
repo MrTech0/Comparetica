@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.js';
 import { initTariffsView } from '../src/js/views/tariffs.ts';
-import * as db from '../src/js/db.js';
+import * as db from '../src/js/db.ts';
 
 function catalog(t) {
   const sql = connectSqlite(t);

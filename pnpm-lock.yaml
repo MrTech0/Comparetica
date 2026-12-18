@@ -192,9 +192,6 @@ importers:
       '@tauri-apps/cli':
         specifier: ^2.13.0
         version: 2.13.0
-      acorn:
-        specifier: 8.19.2
-        version: 8.19.2
       oxfmt:
         specifier: 0.82.0
         version: 0.82.0
@@ -770,11 +767,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  acorn@8.19.2:
-    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
-
   base64-arraybuffer@1.0.2:
     resolution: {integrity: sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==}
     engines: {node: '>= 0.6.0'}
@@ -1332,8 +1324,6 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
-
-  acorn@8.19.2: {}
 
   base64-arraybuffer@1.0.2:
     optional: true

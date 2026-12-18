@@ -15,7 +15,7 @@ import type {
   updateComparativaEstado,
   updateTarifaGas,
   updateTarifaLuz,
-} from '../../src/js/db.js';
+} from '../../src/js/db.ts';
 import type { getComparisonStatusLock } from '../../src/js/comparison_status.ts';
 import type { normalizeSupplyPoints } from '../../src/js/domain/supplies.ts';
 

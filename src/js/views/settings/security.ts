@@ -1,5 +1,5 @@
-import { changeMasterPassword } from '../../db.js';
-import { showToast } from '../../ui.js';
+import { changeMasterPassword } from '../../db.ts';
+import { showToast } from '../../ui.ts';
 import { input, element, onSave } from '../../utils/forms.ts';
 import { bindRecoveryActions } from '../../pdf/recovery.ts';
 

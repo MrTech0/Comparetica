@@ -9,10 +9,8 @@
     "isolatedModules": true,
     "erasableSyntaxOnly": true,
     "types": [],
-    "allowJs": true,
-    "checkJs": false,
     "strict": true,
     "noEmit": true
   },
-  "include": ["src/js/**/*.js", "src/js/**/*.ts", "test-support/types/**/*.ts"]
+  "include": ["src/js/**/*.ts", "test-support/types/**/*.ts"]
 }

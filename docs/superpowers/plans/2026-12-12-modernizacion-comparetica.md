@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 8.2 · Módulos Rust, contrato Tauri y recuperación del restablecimiento verificados |
+| Último paso completado | 9.1 · Frontend completo en TypeScript estricto y controles desde una instalación limpia |
 | Paso en curso | Ninguno |
-| Siguiente paso | 9.1 · Completar la comprobación estricta de tipos |
-| Autorización | Envío de los pasos 7.5 a 8.2 autorizado. Preguntar antes de empezar 9.1 |
+| Siguiente paso | 9.2 · Validación final de escritorio en un perfil aislado |
+| Autorización | Pendiente de autorización para empezar 9.2 |
 | Cambios de aplicación pendientes de verificar | Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2 |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -92,7 +92,7 @@
 
 ### 9 · Cierre técnico
 
-- [ ] **9.1** Activar el tipado estricto en todo el frontend migrado. Retirar configuraciones transitorias, revisar excepciones y repetir todos los controles desde una instalación limpia.
+- [x] **9.1** Activar el tipado estricto en todo el frontend migrado. Retirar configuraciones transitorias, revisar excepciones y repetir todos los controles desde una instalación limpia.
 - [ ] **9.2** Validar en un perfil aislado el instalador local, datos anteriores, copias, PDF, arrastre y correo. Distinguir las pruebas realizadas de las pendientes, incluido el actualizador si requiere una versión firmada. Entregar el resumen al usuario sin fusionar ni publicar.
 
 ## Verificación y registro
@@ -105,7 +105,7 @@ pnpm build:frontend
 pnpm format:check
 pnpm lint
 pnpm typecheck
-node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/view_script.test.js
+node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/history_column_search.test.js
 pnpm test
 cargo +stable fmt --manifest-path src-tauri/Cargo.toml --all --check
 cargo +stable clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
@@ -513,6 +513,19 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - El borrado completo se probó en Rust con datos ficticios. El ejercicio de escritorio se limitó al fallo recuperable y al arranque tras interrupción. El reinicio automático de la instalación queda para 9.2. Se retiraron los perfiles y la compilación temporales.
 
 - Commit `refactor: organize Rust modules and handle interrupted factory resets (step 8.2)`. Al cerrar, enviar 7.5, 7.6, 8.1 y 8.2 a `origin/codex/modernizacion-comparetica` y comprobar el SHA remoto y CI. Si se interrumpe el envío, consultar `git status -sb`, `git ls-remote origin refs/heads/codex/modernizacion-comparetica` y `gh run list --branch codex/modernizacion-comparetica` antes de reintentarlo. Esperar autorización para 9.1.
+
+### 2026-12-18 · Paso 9.1 completado
+
+- [x] **Alcance**. La rama partió de `043fed5`, sincronizada con GitHub al cerrar 8.2. La línea base superó las 473 pruebas, aunque la configuración mixta dejaba 24 módulos de JavaScript sin comprobar. Al activar `--checkJs` se detectaron 418 diagnósticos.
+- [x] **Migración**. Se pasaron a TypeScript los 24 módulos de eventos, interfaz, selectores, acceso a datos, comparador, historial y renovaciones. Se actualizaron las importaciones, el README y las pruebas. [El formato de las comparativas guardadas](../../../src/js/domain/comparisons.ts) se comparte entre el comparador, los informes y la renovación. Se distinguen las facturas de luz y gas y se conserva la recuperación de precios antiguos.
+- [x] **Controles**. Se retiraron `allowJs`, `checkJs` y la inclusión de JavaScript en `tsconfig.json`. Se comprobó con `tsc --listFilesOnly` que entran los 93 archivos de `src/js/` y las cuatro pruebas de tipos. [Los contratos entre vistas](../../../test-support/types/views.ts) comprueban eventos, fechas, estados, suministros y firmas de cálculo. Oxlint rechaza `any` explícito en el frontend. [La prueba de cobertura](../../../test/runtime_assets.test.js) detecta módulos sin migrar, comprobación desactivada y directivas de omisión.
+- [x] **Excepciones**. No hay directivas de omisión en el frontend. Se mantienen los 17 `@ts-expect-error` de pruebas negativas de cálculo e IPC. El compilador debe rechazar esas llamadas. Los scripts de Node.js y las pruebas de comportamiento siguen en JavaScript y se revisan con Oxlint. La biblioteca jsPDF distribuida se compara con la copia instalada. Los tipos estáticos no validan por sí solos el contenido de SQLite o JSON.
+- [x] **Regresiones**. Se conservó la carga de tarifas sin calendario y se corrigió la lectura de valores históricos como «Luz». Los suministros desconocidos se mantienen visibles sin asignarles un tipo y los nombres ausentes no se convierten en texto. Se ajustaron dos comprobaciones de consumos restaurados a la representación textual de los campos HTML. No cambian el esquema de base de datos ni los importes de prueba.
+- [x] **Pruebas**. Se añadieron tres pruebas de comportamiento y se retiraron dos exclusivas del cargador obsoleto `test-support/view_script.js`. Las vistas ya se importan directamente. Se eliminó Acorn 8.19.2 y se actualizó el fichero de bloqueo. Pasaron 474 pruebas, frente a las 473 iniciales.
+- [x] **Instalación limpia**. Se extrajo el índice de Git a una carpeta temporal sin dependencias ni compilaciones anteriores. Se instalaron los paquetes de la caché con `pnpm install --offline --frozen-lockfile --ignore-scripts`. Se cotejaron los archivos con el índice. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`. Se comprobó por separado que Oxlint rechaza un ejemplo deliberado con `any`.
+- [x] **Windows**. Pasaron `pnpm build:frontend` y la compilación optimizada de Tauri con `--no-bundle`, Cargo bloqueado e identificador de prueba. En WebView2, con la base cifrada de pruebas y sin acceso a la red externa, se comprobaron el acceso por teclado, los diálogos de confirmación y contraseña, las nueve vistas y la selección y limpieza de fechas de luz y gas. Se calculó y guardó una oferta de gas, se buscó por CUPS y se recuperaron desde una renovación el consumo de 317 kWh y el término fijo de 6,25 €. Un mes a partir del 31/01/2028 dio 29/02/2028. Cero excepciones, cinco avisos de red con la conexión externa bloqueada.
+- [x] **Rust**. Desde la misma copia limpia se ejecutaron con la cadena estable `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings` y `cargo test --locked` sobre el manifiesto de `src-tauri`. Pasaron las 70 pruebas nativas. Se retiraron el perfil y las compilaciones de prueba.
+- [x] **Reanudación**. Commit local identificable por `refactor: complete strict TypeScript coverage of the frontend (step 9.1)` en `codex/modernizacion-comparetica`. La aplicación sigue en 0.3.0. Sin envío a GitHub, fusión en `main` ni publicación. Esperar autorización para 9.2. Quedan la validación del instalador, las operaciones de escritorio con archivos, el reinicio automático, el arrastre, la apertura del gestor de correo y la revisión del actualizador según la disponibilidad de una versión firmada.
 
 ### Plantilla para la siguiente entrada
 

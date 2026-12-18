@@ -1,12 +1,13 @@
-import { getRenovaciones, marcarRenovacionCompletada, getRenewalThresholds } from '../db.js';
-import { showToast, showConfirm } from '../ui.js';
-import { prefillCalculatorForRenewal } from './calculator_view.js';
+import { getRenovaciones, marcarRenovacionCompletada, getRenewalThresholds } from '../db.ts';
+import { showToast, showConfirm } from '../ui.ts';
+import { prefillCalculatorForRenewal } from './calculator_view.ts';
 import { classifyRenewals } from './renewals/dates.ts';
-import { createRenewalTable } from './renewals/table.js';
-import { createRenewalCalendar } from './renewals/calendar.js';
-import { createRenewalForm } from './renewals/form.js';
+import { createRenewalTable } from './renewals/table.ts';
+import { createRenewalCalendar } from './renewals/calendar.ts';
+import { createRenewalForm } from './renewals/form.ts';
 
-let view;
+type Thresholds = Awaited<ReturnType<typeof getRenewalThresholds>>;
+let view: ReturnType<typeof createRenewalsView> | undefined;
 function currentView() {
   view ??= createRenewalsView(document);
   return view;
@@ -17,23 +18,26 @@ export function loadRenewals() {
 }
 export { loadRenewals as initRenewalsView, loadRenewals as refreshRenewals };
 export { getRenewalThresholds };
-export function updateRenewalsBadge(thresholds) {
+export function updateRenewalsBadge(thresholds?: Thresholds) {
   currentView().updateBadge(thresholds);
 }
 export function openManualAddModal() {
   return currentView().form.open();
 }
-export function openNewRenewalDialogFromHistory(record, callbacks) {
-  return currentView().form.openFromHistory(record, callbacks);
+export function openNewRenewalDialogFromHistory(
+  ...args: Parameters<ReturnType<typeof createRenewalForm>['openFromHistory']>
+) {
+  return currentView().form.openFromHistory(...args);
 }
 export function handleRenewalModalCancel() {
   return currentView().form.cancel();
 }
 
-function createRenewalsView(document) {
-  const get = id => document.getElementById(id);
-  let mode = 'list';
-  let records = [];
+function createRenewalsView(document: Document) {
+  const get = (id: string) => document.getElementById(id);
+  type Mode = 'list' | 'calendar';
+  let mode: Mode = 'list';
+  let records: Awaited<ReturnType<typeof getRenovaciones>> = [];
   let limits = { critical: 30, warning: 60, radar: 90 };
   let revision = 0;
   const actions = { complete, compare };
@@ -41,7 +45,7 @@ function createRenewalsView(document) {
   const calendar = createRenewalCalendar(document, actions, render);
   const form = createRenewalForm(document, load);
 
-  function setView(next) {
+  function setView(next: Mode) {
     mode = next;
     for (const name of ['list', 'calendar']) {
       const button = get('btn-renewals-view-' + name);
@@ -55,7 +59,7 @@ function createRenewalsView(document) {
   get('btn-renewals-view-list')?.addEventListener('click', () => setView('list'));
   get('btn-renewals-view-calendar')?.addEventListener('click', () => setView('calendar'));
 
-  function showBadge(count) {
+  function showBadge(count: number) {
     const badge = get('renewals-badge');
     if (!badge) return;
     badge.textContent = String(count);
@@ -92,8 +96,8 @@ function createRenewalsView(document) {
     }
     render();
   }
-  const pending = new Set();
-  async function complete(id) {
+  const pending = new Set<number>();
+  async function complete(id: number) {
     if (pending.has(id)) return;
     pending.add(id);
     try {
@@ -113,7 +117,7 @@ function createRenewalsView(document) {
     await load();
   }
 
-  async function compare(id) {
+  async function compare(id: number) {
     const record = records.find(r => r.id === id);
     if (!record) return;
     get('nav-calculator')?.click();

@@ -10,6 +10,20 @@ import { format } from 'oxfmt';
 
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
+test('todo el código del frontend se comprueba con TypeScript estricto', () => {
+  const { compilerOptions, include } = JSON.parse(read('tsconfig.json'));
+  assert.equal(compilerOptions.strict, true);
+  assert.ok(!compilerOptions.allowJs);
+  assert.ok(!compilerOptions.noCheck);
+  assert.ok(include.includes('src/js/**/*.ts'));
+  assert.ok(include.includes('test-support/types/**/*.ts'));
+  const scripts = globSync('src/js/**/*.{js,mjs,cjs,jsx,tsx,mts,cts}');
+  assert.deepEqual(scripts, []);
+  for (const file of globSync('src/js/**/*.ts')) {
+    assert.doesNotMatch(read(file), /@ts-(?:ignore|nocheck|expect-error)\b/, file);
+  }
+});
+
 test('la página principal se analiza sin errores de sintaxis HTML', async () => {
   const { errors } = await format('src/index.html', html, { embeddedLanguageFormatting: 'off' });
   assert.deepEqual(errors, []);

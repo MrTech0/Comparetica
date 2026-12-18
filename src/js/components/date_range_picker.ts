@@ -1,48 +1,29 @@
-/* src/js/components/date_range_picker.js */
+/* src/js/components/date_range_picker.ts */
 
-/**
- * Componente de calendario interactivo para seleccionar rangos de fechas (inicio - fin)
- * con estética adaptada a Material Design 3.
- */
+import { element, child } from '../utils/forms.ts';
+type RangeChanged = (start: Date | null, end: Date | null) => void;
+
+/** Selección de una fecha o un intervalo. Solo puede abrirse un calendario a la vez. */
 export class M3DateRangePicker {
-  /**
-   * Crea una instancia del selector de rango de fechas.
-   * @param {string} containerId - ID del elemento HTML contenedor.
-   * @param {function(Date|null, Date|null): void} onChangeCallback - Callback que recibe la fecha de inicio y de fin al cambiar el rango.
-   */
-  constructor(containerId, onChangeCallback) {
-    this.container = document.getElementById(containerId);
-    if (!this.container) return;
+  private static active: M3DateRangePicker | null = null;
+  private readonly input: HTMLInputElement;
+  private readonly onChangeCallback?: RangeChanged;
+  private readonly dropdown = document.createElement('div');
+  startDate: Date | null = null;
+  endDate: Date | null = null;
+  currentMonth: number;
+  currentYear: number;
+  get isOpen() {
+    return M3DateRangePicker.active === this;
+  }
 
-    this.input = this.container.querySelector('input');
+  constructor(containerId: string, onChangeCallback?: RangeChanged) {
+    const container = element(containerId);
+    this.input = child<HTMLInputElement>(container, 'input');
     this.onChangeCallback = onChangeCallback;
-
-    /** @type {Date|null} Fecha de inicio seleccionada */
-    this.startDate = null;
-    /** @type {Date|null} Fecha de fin seleccionada */
-    this.endDate = null;
-
     const today = new Date();
     this.currentMonth = today.getMonth();
     this.currentYear = today.getFullYear();
-
-    this.isOpen = false;
-
-    // Attach picker instance to container to reference it globally if needed
-    this.container._picker = this;
-
-    this.initDOM();
-    this.bindEvents();
-    this.render();
-  }
-
-  /**
-   * Inicializa la estructura del menú desplegable del calendario en el DOM.
-   * @private
-   */
-  initDOM() {
-    // Create dropdown element
-    this.dropdown = document.createElement('div');
     this.dropdown.className = 'm3-calendar-dropdown';
     this.dropdown.style.display = 'none';
 
@@ -81,28 +62,41 @@ export class M3DateRangePicker {
       </div>
     `;
 
-    this.container.appendChild(this.dropdown);
+    container.appendChild(this.dropdown);
 
-    this.monthTrigger = this.dropdown.querySelector('.month-trigger span');
-    this.monthOptions = this.dropdown.querySelector('.month-options');
-    this.monthSelectContainer = this.dropdown.querySelector('.month-select-container');
+    this.monthTrigger = child(this.dropdown, '.month-trigger span');
+    this.monthOptions = child(this.dropdown, '.month-options');
+    this.monthSelectContainer = child(this.dropdown, '.month-select-container');
 
-    this.yearTrigger = this.dropdown.querySelector('.year-trigger span');
-    this.yearOptions = this.dropdown.querySelector('.year-options');
-    this.yearSelectContainer = this.dropdown.querySelector('.year-select-container');
+    this.yearTrigger = child(this.dropdown, '.year-trigger span');
+    this.yearOptions = child(this.dropdown, '.year-options');
+    this.yearSelectContainer = child(this.dropdown, '.year-select-container');
 
-    this.daysGrid = this.dropdown.querySelector('.m3-calendar-days');
-    this.prevBtn = this.dropdown.querySelector('.prev-btn');
-    this.nextBtn = this.dropdown.querySelector('.next-btn');
-    this.clearBtn = this.dropdown.querySelector('.btn-clear');
-    this.applyBtn = this.dropdown.querySelector('.btn-apply');
+    this.daysGrid = child(this.dropdown, '.m3-calendar-days');
+    this.prevBtn = child(this.dropdown, '.prev-btn');
+    this.nextBtn = child(this.dropdown, '.next-btn');
+    this.clearBtn = child(this.dropdown, '.btn-clear');
+    this.applyBtn = child(this.dropdown, '.btn-apply');
+    this.bindEvents();
+    this.render();
   }
+
+  private readonly monthTrigger: HTMLElement;
+  private readonly monthOptions: HTMLElement;
+  private readonly monthSelectContainer: HTMLElement;
+  private readonly yearTrigger: HTMLElement;
+  private readonly yearOptions: HTMLElement;
+  private readonly yearSelectContainer: HTMLElement;
+  private readonly daysGrid: HTMLElement;
+  private readonly prevBtn: HTMLElement;
+  private readonly nextBtn: HTMLElement;
+  private readonly clearBtn: HTMLElement;
+  private readonly applyBtn: HTMLElement;
 
   /**
    * Vincula los controladores de eventos para las interacciones del calendario.
-   * @private
    */
-  bindEvents() {
+  private bindEvents() {
     // Toggle dropdown
     this.input.addEventListener('click', e => {
       e.stopPropagation();
@@ -133,8 +127,8 @@ export class M3DateRangePicker {
     });
 
     // Custom month/year selectors toggle
-    const monthTriggerBtn = this.dropdown.querySelector('.month-trigger');
-    const yearTriggerBtn = this.dropdown.querySelector('.year-trigger');
+    const monthTriggerBtn = child(this.dropdown, '.month-trigger');
+    const yearTriggerBtn = child(this.dropdown, '.year-trigger');
 
     monthTriggerBtn.addEventListener('click', e => {
       e.stopPropagation();
@@ -167,14 +161,9 @@ export class M3DateRangePicker {
       this.closeDropdown();
     } else {
       // Close other instances
-      document.querySelectorAll('.m3-calendar-dropdown').forEach(d => {
-        d.style.display = 'none';
-        const p = d.parentNode;
-        if (p && p._picker) p._picker.isOpen = false;
-      });
-
+      M3DateRangePicker.active?.closeDropdown();
       this.dropdown.style.display = 'block';
-      this.isOpen = true;
+      M3DateRangePicker.active = this;
       this.render();
     }
   }
@@ -184,7 +173,7 @@ export class M3DateRangePicker {
    */
   closeDropdown() {
     this.dropdown.style.display = 'none';
-    this.isOpen = false;
+    if (this.isOpen) M3DateRangePicker.active = null;
     this.monthSelectContainer.classList.remove('open');
     this.yearSelectContainer.classList.remove('open');
   }
@@ -193,7 +182,7 @@ export class M3DateRangePicker {
    * Cambia el mes actual visualizado en el calendario.
    * @param {number} direction - Dirección del cambio: `1` para el mes siguiente, `-1` para el anterior.
    */
-  changeMonth(direction) {
+  changeMonth(direction: number) {
     this.currentMonth += direction;
     if (this.currentMonth < 0) {
       this.currentMonth = 11;
@@ -236,11 +225,10 @@ export class M3DateRangePicker {
 
   /**
    * Actualiza el valor del input de texto de acuerdo con las fechas seleccionadas.
-   * @private
    */
-  updateInputText() {
+  private updateInputText() {
     if (this.startDate && this.endDate) {
-      const format = d => {
+      const format = (d: Date) => {
         const day = String(d.getDate()).padStart(2, '0');
         const month = String(d.getMonth() + 1).padStart(2, '0');
         const year = d.getFullYear();
@@ -255,7 +243,7 @@ export class M3DateRangePicker {
   /**
    * Renderiza dinámicamente los días, meses y años en el calendario.
    */
-  render() {
+  private render() {
     // Render month custom options list
     this.monthOptions.innerHTML = '';
     const monthNames = [
@@ -301,7 +289,7 @@ export class M3DateRangePicker {
       const optEl = document.createElement('div');
       optEl.className = 'm3-calendar-select-option';
       if (y === this.currentYear) optEl.classList.add('active');
-      optEl.textContent = y;
+      optEl.textContent = String(y);
       optEl.addEventListener('click', e => {
         e.stopPropagation();
         this.currentYear = y;
@@ -310,7 +298,7 @@ export class M3DateRangePicker {
       });
       this.yearOptions.appendChild(optEl);
     });
-    this.yearTrigger.textContent = this.currentYear;
+    this.yearTrigger.textContent = String(this.currentYear);
 
     this.daysGrid.innerHTML = '';
 
@@ -335,7 +323,7 @@ export class M3DateRangePicker {
     for (let day = 1; day <= totalDays; day++) {
       const dayEl = document.createElement('div');
       dayEl.className = 'm3-calendar-day';
-      dayEl.textContent = day;
+      dayEl.textContent = String(day);
 
       const date = new Date(this.currentYear, this.currentMonth, day);
       date.setHours(0, 0, 0, 0);
@@ -376,9 +364,8 @@ export class M3DateRangePicker {
   /**
    * Gestiona la selección interactiva de fechas al hacer clic.
    * @param {Date} date - Objeto de fecha seleccionado.
-   * @private
    */
-  selectDate(date) {
+  selectDate(date: Date) {
     if (!this.startDate || (this.startDate && this.endDate)) {
       this.startDate = date;
       this.endDate = null;

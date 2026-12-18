@@ -1,7 +1,23 @@
-import { createHistoryDialogs } from './dialogs.js';
+import type { Comparativa, EstadoComparativa, EstadoContrato } from '../../comparison_status.ts';
+import type { HistoryServices } from '../history.ts';
+import { message } from '../../utils/forms.ts';
+import { createHistoryDialogs } from './dialogs.ts';
 import { createReportActions } from './reports.ts';
 
-export function createHistoryActions(document, window, services, { pending, find, reload, refreshContract }) {
+export interface HistoryState {
+  pending: Set<number>;
+  find(id: number): Comparativa | undefined;
+  reload(): Promise<void>;
+  refreshContract(id: number): void | Promise<void>;
+}
+export type HistoryActions = ReturnType<typeof createHistoryActions>;
+
+export function createHistoryActions(
+  document: Document,
+  window: Window,
+  services: HistoryServices,
+  { pending, find, reload, refreshContract }: HistoryState,
+) {
   const { showToast } = services;
   const dialogs = createHistoryDialogs(document, {
     pending,
@@ -12,7 +28,7 @@ export function createHistoryActions(document, window, services, { pending, find
     showToast,
   });
 
-  async function remove(c) {
+  async function remove(c: Comparativa) {
     if (pending.has(c.id)) return;
     if (c.estado === 'Aceptada') return dialogs.showLegalRetentionCompWarning();
     if (
@@ -27,7 +43,7 @@ export function createHistoryActions(document, window, services, { pending, find
     try {
       await services.deleteComparativa(c.id);
     } catch (error) {
-      if (error.message === 'COMPARISON_DELETE_LOCKED')
+      if (message(error) === 'COMPARISON_DELETE_LOCKED')
         showToast('La comparativa ya no se puede eliminar. Revisa el historial.', 'error');
       else showToast('No se pudo eliminar la comparativa.', 'error');
       console.error(error);
@@ -37,7 +53,7 @@ export function createHistoryActions(document, window, services, { pending, find
     await reload();
   }
 
-  async function changeStatus(c, value) {
+  async function changeStatus(c: Comparativa, value: EstadoComparativa) {
     if (pending.has(c.id)) return;
     pending.add(c.id);
     let updated = false;
@@ -47,7 +63,7 @@ export function createHistoryActions(document, window, services, { pending, find
       updated = true;
     } catch (error) {
       showToast(
-        error.message === 'COMPARISON_STATUS_LOCKED'
+        message(error) === 'COMPARISON_STATUS_LOCKED'
           ? 'El estado ya está bloqueado y no se puede modificar.'
           : 'Error al actualizar el estado.',
         'error',
@@ -62,14 +78,14 @@ export function createHistoryActions(document, window, services, { pending, find
   }
 
   // Al cerrar un diálogo, la tabla puede haber recibido una copia más reciente del mismo registro.
-  function setContract(c, value, reason) {
+  function setContract(c: Comparativa, value: EstadoContrato, reason: string) {
     const patch = { estado_contrato: value, motivo_rechazo_scoring: reason };
     Object.assign(c, patch);
     const current = find(c.id);
     if (current && current !== c) Object.assign(current, patch);
   }
 
-  async function saveContract(c, value, { reason = '', cancelSignature = false } = {}) {
+  async function saveContract(c: Comparativa, value: EstadoContrato, { reason = '', cancelSignature = false } = {}) {
     if (pending.has(c.id)) return false;
     pending.add(c.id);
     refreshContract(c.id);
@@ -81,7 +97,7 @@ export function createHistoryActions(document, window, services, { pending, find
       return true;
     } catch (error) {
       console.error(error);
-      stale = cancelSignature || error.message === 'CONTRACT_STATUS_LOCKED';
+      stale = cancelSignature || message(error) === 'CONTRACT_STATUS_LOCKED';
       showToast(
         cancelSignature
           ? 'No se pudo devolver el contrato a «En trámite». Revisa su estado en el historial.'
@@ -98,7 +114,7 @@ export function createHistoryActions(document, window, services, { pending, find
     }
   }
 
-  async function changeContract(c, value) {
+  async function changeContract(c: Comparativa, value: EstadoContrato) {
     if (value === 'Rechazado por Scoring') return dialogs.openScoring(c);
     if (!(await saveContract(c, value))) return;
     if (value === 'Firmado y Activado') {
@@ -115,13 +131,13 @@ export function createHistoryActions(document, window, services, { pending, find
     } else showToast(`Estado de contrato actualizado a: ${value}`, 'success');
   }
 
-  async function savePayment(c, date) {
+  async function savePayment(c: Comparativa, date: string) {
     pending.add(c.id);
     try {
       await services.updateComparativaCobro(c.id, 'Cobrado', date);
       showToast('✅ Comisión marcada como COBRADA.', 'success');
     } catch (error) {
-      const stale = error.message === 'COMMISSION_COLLECTION_LOCKED';
+      const stale = message(error) === 'COMMISSION_COLLECTION_LOCKED';
       showToast(
         stale
           ? 'Solo se puede registrar un cobro pendiente con el contrato firmado y activado.'

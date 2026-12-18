@@ -1,5 +1,5 @@
 import type { jsPDFOptions } from 'jspdf';
-import { showToast } from './ui.js';
+import { showToast } from './ui.ts';
 import { pdfConstructor, type Report } from './pdf/model.ts';
 import { resolveBranding } from './pdf/branding.ts';
 import { drawReport } from './pdf/report.ts';

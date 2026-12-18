@@ -1,5 +1,5 @@
-export function showNoTariffsAlert(document, mensaje) {
-  return new Promise(resolve => {
+export function showNoTariffsAlert(document: Document, mensaje: string) {
+  return new Promise<'omit' | 'redirect'>(resolve => {
     const overlay = document.getElementById('dialog-no-tariffs');
     const msgEl = document.getElementById('dialog-no-tariffs-message');
     const btnOmit = document.getElementById('dialog-no-tariffs-omit');
@@ -32,8 +32,8 @@ export function showNoTariffsAlert(document, mensaje) {
   });
 }
 
-export function showNoClientAlert(document) {
-  return new Promise(resolve => {
+export function showNoClientAlert(document: Document) {
+  return new Promise<'omit' | 'redirect'>(resolve => {
     const overlay = document.getElementById('dialog-no-client');
     const btnOmit = document.getElementById('dialog-no-client-omit');
     const btnRedirect = document.getElementById('dialog-no-client-redirect');

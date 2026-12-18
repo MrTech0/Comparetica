@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { invoke } from '../ipc.ts';
-import { showToast } from '../ui.js';
+import { showToast } from '../ui.ts';
 
 type PasswordChoice = { cancelled: true } | { cancelled: false; password: string | null };
 export function promptPdfPassword() {

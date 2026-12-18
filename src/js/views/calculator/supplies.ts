@@ -1,21 +1,40 @@
+import { element } from '../../utils/forms.ts';
+import type { Cliente } from '../../domain/clients.ts';
+import type { Renovacion } from '../../data/renewals.ts';
+import type { CalculatorServices } from '../calculator_view.ts';
 import { normalizeCups, isValidSpanishCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../../domain/supplies.ts';
 
-export function setEnergySelectLocked(locked, reason = '', root = document) {
-  const energy = root.getElementById('calc-energy-type');
+export type SupplyOrigin = Pick<Renovacion, 'cliente_nombre' | 'tipo_energia' | 'cups'> & { cliente_id?: number };
+interface SelectionContext {
+  client: Cliente;
+  points: ReturnType<typeof normalizeSupplyPoints>;
+  ready: boolean;
+}
+
+export function setEnergySelectLocked(locked: boolean, reason = '', root = document) {
+  const energy = root.getElementById('calc-energy-type') as HTMLSelectElement | null;
   if (!energy) return;
   energy.disabled = locked;
   energy.title = locked ? reason : '';
 }
 
-export function createSupplySelection(document, { getClientes, getPuntosSuministroByCliente, showToast }, onChange) {
-  const nameInput = document.getElementById('calc-client-name');
-  const energyInput = document.getElementById('calc-energy-type');
-  const cupsInput = document.getElementById('calc-client-cups');
-  const consent = document.getElementById('calc-client-consent');
+export function createSupplySelection(
+  document: Document,
+  {
+    getClientes,
+    getPuntosSuministroByCliente,
+    showToast,
+  }: Pick<CalculatorServices, 'getClientes' | 'getPuntosSuministroByCliente' | 'showToast'>,
+  onChange: () => void,
+) {
+  const nameInput = element<HTMLInputElement>('calc-client-name', document);
+  const energyInput = element<HTMLSelectElement>('calc-energy-type', document);
+  const cupsInput = element<HTMLSelectElement>('calc-client-cups', document);
+  const consent = element<HTMLInputElement>('calc-client-consent', document);
 
   // Los puntos registrados del cliente determinan los selectores de energía y CUPS.
-  let selectionContext = null;
+  let selectionContext: SelectionContext | null = null;
   let selectionVersion = 0;
   let suggestionRequest = 0;
 
@@ -26,11 +45,16 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
       list.classList.remove('open');
       list.innerHTML = '';
     }
-    document.getElementById('calc-client-name')?.setAttribute('aria-expanded', 'false');
-    document.getElementById('calc-client-name')?.removeAttribute('aria-activedescendant');
+    nameInput?.setAttribute('aria-expanded', 'false');
+    nameInput?.removeAttribute('aria-activedescendant');
   }
 
-  function setOptions(select, entries, placeholder, selected = '') {
+  function setOptions(
+    select: HTMLSelectElement,
+    entries: { value: string; label: string }[],
+    placeholder: string,
+    selected = '',
+  ) {
     select.innerHTML = '';
     if (placeholder) entries = [{ value: '', label: placeholder }, ...entries];
     entries.forEach(({ value, label }) => {
@@ -42,7 +66,7 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
     select.value = selected;
   }
 
-  function setHelp(message) {
+  function setHelp(message: string) {
     const help = document.getElementById('calc-supply-help');
     if (help) help.textContent = message;
   }
@@ -52,8 +76,8 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
     selectionContext = null;
 
     closeSuggestions();
-    const energy = document.getElementById('calc-energy-type');
-    const cups = document.getElementById('calc-client-cups');
+    const energy = energyInput;
+    const cups = cupsInput;
     setOptions(energy, [], 'Selecciona primero un cliente');
     setEnergySelectLocked(true, message, document);
     setOptions(cups, [], 'Selecciona primero un cliente');
@@ -66,8 +90,8 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
   function renderOptions(preferredCups = '', allowAutomaticSelection = true) {
     const context = selectionContext;
     if (!context?.ready) return;
-    const energy = document.getElementById('calc-energy-type').value;
-    const cups = document.getElementById('calc-client-cups');
+    const energy = energyInput.value;
+    const cups = cupsInput;
     const points = context.points.filter(point => point.tipo_energia === energy);
     const selected =
       points.find(point => point.cups === preferredCups)?.cups ||
@@ -90,11 +114,15 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
     );
   }
 
-  async function selectClient(client, preferredSupply = null, keepConsent = false) {
+  async function selectClient(
+    client: Cliente,
+    preferredSupply: Pick<SupplyOrigin, 'cups' | 'tipo_energia'> | null = null,
+    keepConsent = false,
+  ) {
     reset('Cargando los suministros del cliente…', keepConsent);
-    const name = document.getElementById('calc-client-name');
+    const name = nameInput;
     name.value = client.nombre_empresa;
-    const context = { client, points: [], ready: false };
+    const context: SelectionContext = { client, points: [], ready: false };
     selectionContext = context;
     try {
       const points = await getPuntosSuministroByCliente(client.id);
@@ -116,7 +144,7 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
             ? matches[0]
             : null
           : matches.find(point => point.tipo_energia === preferredEnergy);
-      const energy = document.getElementById('calc-energy-type');
+      const energy = energyInput;
       setOptions(
         energy,
         types.map(type => ({ value: type, label: type === 'LUZ' ? 'Luz' : 'Gas' })),
@@ -151,7 +179,7 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
   }
 
   function bindEvents() {
-    const name = document.getElementById('calc-client-name');
+    const name = nameInput;
     const list = document.getElementById('clients-autocomplete-list');
     if (!name || !list) return;
     let activeIndex = -1;
@@ -181,7 +209,7 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
           item.className = 'm3-autocomplete-item';
           item.setAttribute('role', 'option');
           item.setAttribute('aria-selected', 'false');
-          item.setAttribute('data-index', index);
+          item.setAttribute('data-index', String(index));
           const content = document.createElement('div');
           content.className = 'm3-autocomplete-item-content';
           const title = document.createElement('strong');
@@ -209,10 +237,11 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
     });
     name.addEventListener('focus', renderSuggestions);
     document.addEventListener('click', event => {
-      if (!name.contains(event.target) && !list.contains(event.target)) closeSuggestions();
+      if (event.target instanceof Node && !name.contains(event.target) && !list.contains(event.target))
+        closeSuggestions();
     });
     name.addEventListener('keydown', event => {
-      const items = list.querySelectorAll('.m3-autocomplete-item');
+      const items = list.querySelectorAll<HTMLElement>('.m3-autocomplete-item');
       if (!items.length || !list.classList.contains('open')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -236,16 +265,16 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
         items[activeIndex].click();
       }
     });
-    document.getElementById('calc-energy-type').addEventListener('change', () => {
+    energyInput.addEventListener('change', () => {
       selectionVersion++;
       onChange();
 
       renderOptions();
     });
-    document.getElementById('calc-client-cups').addEventListener('change', event => {
+    cupsInput.addEventListener('change', () => {
       selectionVersion++;
       onChange();
-      event.target.title = event.target.value;
+      cupsInput.title = cupsInput.value;
     });
     reset();
   }
@@ -269,7 +298,10 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
     };
   }
 
-  async function validate(selection, showNoClientAlert) {
+  async function validate(
+    selection: ReturnType<typeof current>,
+    showNoClientAlert: () => Promise<'omit' | 'redirect'>,
+  ) {
     const { client, clientName, clientCups, energyType, isCurrent } = selection;
     const clients = await getClientes();
     if (!isCurrent()) return false;
@@ -323,10 +355,10 @@ export function createSupplySelection(document, { getClientes, getPuntosSuminist
       cupsInput.focus();
       return false;
     }
-    return true;
+    return { client, energyType };
   }
 
-  async function selectOrigin({ cliente_id, cliente_nombre, cups, tipo_energia }) {
+  async function selectOrigin({ cliente_id, cliente_nombre, cups, tipo_energia }: SupplyOrigin) {
     const previous = selectionContext?.client;
     const sameClient =
       previous && (cliente_id != null ? cliente_id === previous.id : cliente_nombre === previous.nombre_empresa);

@@ -1,5 +1,5 @@
 import { element } from './utils/forms.ts';
-import { showToast } from './ui.js';
+import { showToast } from './ui.ts';
 
 const titles = {
   home: 'Precio de la Energía',

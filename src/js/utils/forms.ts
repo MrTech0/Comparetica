@@ -1,8 +1,13 @@
 // Los controles obligatorios viven en index.html. Si falta uno, fallar al abrir la vista.
-export function element<T extends HTMLElement = HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
+export function element<T extends HTMLElement = HTMLElement>(id: string, root: Document = document): T {
+  const el = root.getElementById(id);
   if (!el) throw new Error('Falta el control ' + id);
   return el as T;
+}
+export function child<T extends HTMLElement = HTMLElement>(parent: HTMLElement, selector: string) {
+  const control = parent.querySelector<T>(selector);
+  if (!control) throw new Error('Falta el control ' + selector);
+  return control;
 }
 export function input(id: string) {
   return element<HTMLInputElement>(id);
@@ -37,7 +42,7 @@ export function onSave(form: HTMLFormElement, save: () => Promise<void>) {
   });
 }
 
-export function escapeHtml(str: string) {
+export function escapeHtml(str: string | null | undefined) {
   if (!str) return '';
   return str
     .replace(/&/g, '&amp;')

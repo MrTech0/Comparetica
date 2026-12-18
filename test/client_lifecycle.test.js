@@ -8,10 +8,10 @@ import {
   syncClientesEstadoAutomatico,
   getClientesForSelect,
   searchClientes,
-} from '../src/js/db.js';
+} from '../src/js/db.ts';
 import { generateLopdCertificatePdf } from '../src/js/pdf.ts';
 
-describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.js)', () => {
+describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
   let sql;
   const addClient = ({ id, nombre_empresa, estado, creado_en = null, bloqueado_en = null, bloqueado_hasta = null }) => {
     sql

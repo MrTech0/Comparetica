@@ -1,5 +1,5 @@
-import { checkDbStatus, setupMasterPassword, loginDb, logoutDb, recoverDbAccess } from './db.js';
-import { showToast, showConfirm } from './ui.js';
+import { checkDbStatus, setupMasterPassword, loginDb, logoutDb, recoverDbAccess } from './db.ts';
+import { showToast, showConfirm } from './ui.ts';
 import { element, input } from './utils/forms.ts';
 import { bindRestore } from './views/backup/restore.ts';
 import { bindRecoveryActions } from './pdf/recovery.ts';

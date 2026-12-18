@@ -8,9 +8,9 @@ import {
   checkAgenteSetupStatus,
   transferirYEliminarAgente,
   crearAgentePrincipal,
-} from '../db.js';
+} from '../db.ts';
 import type { Agente } from '../data/agents.ts';
-import { showToast, showConfirm } from '../ui.js';
+import { showToast, showConfirm } from '../ui.ts';
 import { element, input, message, onSave } from '../utils/forms.ts';
 import { renderAgentsTable } from './agents/table.ts';
 

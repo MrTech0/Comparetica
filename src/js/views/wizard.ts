@@ -1,8 +1,8 @@
 import { loadBackupConfig } from './backup.ts';
 import { loadAgentsTable } from './agents.ts';
-import { saveCompanyConfig, crearAgentePrincipal } from '../db.js';
+import { saveCompanyConfig, crearAgentePrincipal } from '../db.ts';
 import { createLogoSelection } from '../utils/logo.ts';
-import { showToast } from '../ui.js';
+import { showToast } from '../ui.ts';
 import { getTauri, invoke } from '../ipc.ts';
 import { optionalInput, persistLogo, readCompany, validContact } from './settings/contact.ts';
 import { input, element } from '../utils/forms.ts';

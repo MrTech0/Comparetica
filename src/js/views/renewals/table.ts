@@ -1,11 +1,11 @@
-import { renderRows } from './rows.js';
+import { renderRows, type RenewalRow, type RenewalActions } from './rows.ts';
 
 const RENEWALS_PER_PAGE = 25;
-export function createRenewalTable(document, actions, refresh) {
+export function createRenewalTable(document: Document, actions: RenewalActions, refresh: () => void) {
   let currentRenewalPage = 1;
-  const get = id => document.getElementById(id);
-  const search = get('search-renewals-input');
-  const filter = get('filter-renewals-status');
+  const get = (id: string) => document.getElementById(id);
+  const search = get('search-renewals-input') as HTMLInputElement | null;
+  const filter = get('filter-renewals-status') as HTMLSelectElement | null;
 
   function resetPage() {
     currentRenewalPage = 1;
@@ -22,11 +22,11 @@ export function createRenewalTable(document, actions, refresh) {
     refresh();
   });
 
-  function updateRenewalsPaginationUI(totalCount, totalPages, startIdx, endIdx) {
+  function updateRenewalsPaginationUI(totalCount: number, totalPages: number, startIdx: number, endIdx: number) {
     const infoEl = document.getElementById('renewals-pagination-info');
     const indicatorEl = document.getElementById('renewals-page-indicator');
-    const btnPrev = document.getElementById('btn-prev-page-renewals');
-    const btnNext = document.getElementById('btn-next-page-renewals');
+    const btnPrev = document.getElementById('btn-prev-page-renewals') as HTMLButtonElement | null;
+    const btnNext = document.getElementById('btn-next-page-renewals') as HTMLButtonElement | null;
 
     if (infoEl) {
       if (totalCount === 0) {
@@ -50,7 +50,7 @@ export function createRenewalTable(document, actions, refresh) {
       btnNext.disabled = currentRenewalPage >= totalPages;
     }
   }
-  function render(rows) {
+  function render(rows: RenewalRow[]) {
     const tbody = get('renewals-tbody');
     if (!tbody) return;
     tbody.innerHTML = '';

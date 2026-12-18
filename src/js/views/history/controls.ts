@@ -1,12 +1,24 @@
-import { getComparisonStatusLock, canManageCommissionCollection } from '../../comparison_status.ts';
+import { child } from '../../utils/forms.ts';
+import type { HistoryActions } from './actions.ts';
+import {
+  type BloqueoComparativa,
+  type Comparativa,
+  type EstadoContrato,
+  isComparisonStatus,
+  isContractStatus,
+  getComparisonStatusLock,
+  canManageCommissionCollection,
+} from '../../comparison_status.ts';
 
-export function getStatusLockTitle(reason) {
+type LockReason = NonNullable<BloqueoComparativa['reason']> | 'pending';
+
+export function getStatusLockTitle(reason: LockReason) {
   if (reason === 'contract') return 'El estado está bloqueado por el estado del contrato.';
   if (reason === 'pending') return 'Guardando el cambio. Espera un momento.';
   return 'El estado ya no se puede modificar al haber transcurrido los 5 segundos de margen.';
 }
 
-export function getCommissionControlTitle(c, pendingHistoryChanges) {
+export function getCommissionControlTitle(c: Comparativa, pendingHistoryChanges: ReadonlySet<number>) {
   if (c.estado_cobro === 'Cobrado') {
     const date = c.fecha_cobro ? new Date(c.fecha_cobro).toLocaleDateString('es-ES') : '';
     return `${date ? `Cobrado el ${date}.` : 'Cobrado.'} El cobro es definitivo y no se puede modificar.`;
@@ -24,34 +36,39 @@ const contractClasses = {
   'Rechazado por Scoring': 'contrato-scoring',
 };
 
-export function contractClassFor(value) {
+export function contractClassFor(value: EstadoContrato) {
   return contractClasses[value] ?? contractClasses.Pendiente;
 }
 
-export function createRowControls(document, actions, pendingHistoryChanges, showToast) {
-  const timers = new Map();
-  const refreshers = new Map();
+export function createRowControls(
+  document: Document,
+  actions: HistoryActions,
+  pendingHistoryChanges: ReadonlySet<number>,
+  showToast: typeof import('../../ui.ts').showToast,
+) {
+  const timers = new Map<number, number>();
+  const refreshers = new Map<number, () => boolean>();
 
   function clear() {
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
     refreshers.clear();
   }
-  function stopTimer(id) {
+  function stopTimer(id: number) {
     clearTimeout(timers.get(id));
     timers.delete(id);
   }
 
-  function syncCommissionControl(control, c) {
+  function syncCommissionControl(control: HTMLButtonElement | null, c: Comparativa) {
     if (!control) return;
     control.disabled = !canManageCommissionCollection(c) || pendingHistoryChanges.has(c.id);
     control.setAttribute('title', getCommissionControlTitle(c, pendingHistoryChanges));
-    const arrow = control.querySelector('.status-select-arrow');
+    const arrow = control.querySelector<HTMLElement>('.status-select-arrow');
     if (arrow) arrow.style.display = control.disabled ? 'none' : '';
   }
 
-  function bindMenu(select, unavailable, choose) {
-    select.querySelector('.status-select-trigger').addEventListener('click', e => {
+  function bindMenu(select: HTMLElement, unavailable: () => boolean, choose: (value: string | null) => void) {
+    child(select, '.status-select-trigger').addEventListener('click', e => {
       e.stopPropagation();
       if (unavailable()) return;
       document.querySelectorAll('.m3-custom-status-select, .m3-custom-contract-select').forEach(cs => {
@@ -69,16 +86,16 @@ export function createRowControls(document, actions, pendingHistoryChanges, show
     });
   }
 
-  function bind(tr, c) {
-    const btnCobro = tr.querySelector('.btn-manage-cobro');
+  function bind(tr: HTMLTableRowElement, c: Comparativa) {
+    const btnCobro = tr.querySelector<HTMLButtonElement>('.btn-manage-cobro');
     btnCobro?.addEventListener('click', () => actions.openPayment(c));
-    tr.querySelector('.btn-preview-history').addEventListener('click', () => actions.reprint(c, true));
-    tr.querySelector('.btn-print-history').addEventListener('click', () => actions.reprint(c, false));
-    tr.querySelector('.btn-email-history').addEventListener('click', () => actions.draft(c));
-    tr.querySelector('.btn-delete-history').addEventListener('click', () => actions.remove(c));
-    const customSelect = tr.querySelector('.m3-custom-status-select');
-    const trigger = customSelect.querySelector('.status-select-trigger');
-    const lockStatus = reason => {
+    child(tr, '.btn-preview-history').addEventListener('click', () => actions.reprint(c, true));
+    child(tr, '.btn-print-history').addEventListener('click', () => actions.reprint(c, false));
+    child(tr, '.btn-email-history').addEventListener('click', () => actions.draft(c));
+    child(tr, '.btn-delete-history').addEventListener('click', () => actions.remove(c));
+    const customSelect = child(tr, '.m3-custom-status-select');
+    const trigger = child(customSelect, '.status-select-trigger');
+    const lockStatus = (reason: LockReason) => {
       stopTimer(c.id);
       customSelect.classList.add('disabled');
       customSelect.classList.remove('open');
@@ -118,16 +135,18 @@ export function createRowControls(document, actions, pendingHistoryChanges, show
     };
     syncStatusLock();
     bindMenu(customSelect, isStatusUnavailable, value => {
-      if (value === c.estado) return;
+      if (!isComparisonStatus(value) || value === c.estado) return;
       lockStatus('pending');
       return actions.changeStatus(c, value);
     });
-    const contractSelect = tr.querySelector('.m3-custom-contract-select');
+    const contractSelect = tr.querySelector<HTMLElement>('.m3-custom-contract-select');
     if (contractSelect) {
       bindMenu(
         contractSelect,
         () => pendingHistoryChanges.has(c.id) || c.estado_contrato === 'Firmado y Activado',
-        value => actions.changeContract(c, value),
+        value => {
+          if (isContractStatus(value)) return actions.changeContract(c, value);
+        },
       );
     }
 
@@ -139,10 +158,10 @@ export function createRowControls(document, actions, pendingHistoryChanges, show
       const value = c.estado_contrato || 'Pendiente';
       const signed = value === 'Firmado y Activado';
       const pending = pendingHistoryChanges.has(c.id);
-      const contractTrigger = contractSelect.querySelector('.status-select-trigger');
+      const contractTrigger = child(contractSelect, '.status-select-trigger');
       contractTrigger.classList.remove(...Object.values(contractClasses));
       contractTrigger.classList.add(contractClassFor(value));
-      contractTrigger.querySelector('span').textContent = signed ? '✅ Firmado y Activado' : value;
+      child(contractTrigger, 'span').textContent = signed ? '✅ Firmado y Activado' : value;
       contractTrigger.style.cursor = signed ? 'default' : pending ? 'wait' : 'pointer';
       contractSelect.classList.remove('open');
       contractSelect.setAttribute('aria-disabled', String(signed || pending));
@@ -150,10 +169,10 @@ export function createRowControls(document, actions, pendingHistoryChanges, show
         'title',
         signed ? 'Contrato firmado y activado (bloqueado)' : pending ? getStatusLockTitle('pending') : '',
       );
-      const arrow = contractTrigger.querySelector('.status-select-arrow');
+      const arrow = contractTrigger.querySelector<HTMLElement>('.status-select-arrow');
       if (arrow) arrow.style.display = signed ? 'none' : '';
       return true;
     });
   }
-  return { bind, clear, refresh: id => refreshers.get(id)?.() };
+  return { bind, clear, refresh: (id: number) => refreshers.get(id)?.() };
 }

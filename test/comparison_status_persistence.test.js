@@ -11,7 +11,7 @@ import {
   updateComparativaEstado,
   updateComparativaContrato,
   updateComparativaCobro,
-} from '../src/js/db.js';
+} from '../src/js/db.ts';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
 

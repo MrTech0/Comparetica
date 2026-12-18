@@ -2,7 +2,7 @@ import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
 import type { RenovacionImportRow } from '../tauri_commands.ts';
 
-interface RenovacionManual {
+export interface RenovacionManual {
   cliente_id: number;
   tipo_energia: 'Luz' | 'Gas';
   cups: string;
@@ -15,7 +15,24 @@ interface RenovacionManual {
   notas: string;
 }
 
-export async function getRenovaciones() {
+export interface Renovacion {
+  id: number;
+  cliente_id: number;
+  cliente_nombre: string;
+  cliente_cif: string | null;
+  tipo_energia: string | null;
+  cups: string | null;
+  comercializadora_actual: string | null;
+  tarifa_actual: string | null;
+  fecha_firma: string | null;
+  duracion_meses: number | null;
+  fecha_vencimiento: string;
+  fecha_aviso_personalizada: string | null;
+  notas: string | null;
+  estado_renovacion: string | null;
+}
+
+export async function getRenovaciones(): Promise<Renovacion[]> {
   const db = await getDb();
   const rows = await db.select(`
     SELECT r.*, c.nombre_empresa as cliente_nombre, c.cif as cliente_cif
@@ -24,7 +41,24 @@ export async function getRenovaciones() {
     WHERE (c.estado = 'activo' OR c.estado IS NULL)
     ORDER BY r.fecha_vencimiento ASC;
   `);
-  return Array.isArray(rows) ? rows : [];
+  if (!Array.isArray(rows)) return [];
+  const optional = (value: (typeof rows)[number][string]) => (value == null ? null : String(value));
+  return rows.map(row => ({
+    id: Number(row.id),
+    cliente_id: Number(row.cliente_id),
+    cliente_nombre: String(row.cliente_nombre),
+    fecha_vencimiento: String(row.fecha_vencimiento ?? ''),
+    duracion_meses: row.duracion_meses == null ? null : Number(row.duracion_meses),
+    cliente_cif: optional(row.cliente_cif),
+    tipo_energia: optional(row.tipo_energia),
+    cups: optional(row.cups),
+    comercializadora_actual: optional(row.comercializadora_actual),
+    tarifa_actual: optional(row.tarifa_actual),
+    fecha_firma: optional(row.fecha_firma),
+    fecha_aviso_personalizada: optional(row.fecha_aviso_personalizada),
+    notas: optional(row.notas),
+    estado_renovacion: optional(row.estado_renovacion),
+  }));
 }
 
 export async function addRenovacion(input: RenovacionManual) {

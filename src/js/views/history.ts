@@ -1,3 +1,4 @@
+import type { Comparativa } from '../comparison_status.ts';
 import {
   getComparativas,
   deleteComparativa,
@@ -5,45 +6,49 @@ import {
   updateComparativaCobro,
   updateComparativaContrato,
   cancelarFirmaPorRenovacion,
-} from '../db.js';
+} from '../db.ts';
 import { generatePDFReport } from '../pdf.ts';
 import { loadClientsTable } from './clients.ts';
-import { openNewRenewalDialogFromHistory } from './renewals.js';
-import { relaunchComparisonForScoring } from './calculator_view.js';
+import { openNewRenewalDialogFromHistory } from './renewals.ts';
+import { relaunchComparisonForScoring } from './calculator_view.ts';
 import { invoke } from '../ipc.ts';
-import { showToast, showConfirm } from '../ui.js';
-import { onAppEvent, APP_EVENTS } from '../events.js';
-import { createHistoryFilters } from './history/filters.js';
-import { createHistoryActions } from './history/actions.js';
-import { createHistoryTable } from './history/table.js';
+import { showToast, showConfirm } from '../ui.ts';
+import { onAppEvent, APP_EVENTS } from '../events.ts';
+import { createHistoryFilters } from './history/filters.ts';
+import { createHistoryActions } from './history/actions.ts';
+import { createHistoryTable } from './history/table.ts';
 
-let historyView;
+function historyServices() {
+  return {
+    getComparativas,
+    deleteComparativa,
+    updateComparativaEstado,
+    updateComparativaCobro,
+    updateComparativaContrato,
+    cancelarFirmaPorRenovacion,
+    generatePDFReport,
+    loadClientsTable,
+    openNewRenewalDialogFromHistory,
+    relaunchComparisonForScoring,
+    invoke,
+    showToast,
+    showConfirm,
+  };
+}
+export type HistoryServices = ReturnType<typeof historyServices>;
+let historyView: ReturnType<typeof createHistoryView> | undefined;
 export async function initHistoryView() {
   if (!historyView) {
-    historyView = createHistoryView(document, window, {
-      getComparativas,
-      deleteComparativa,
-      updateComparativaEstado,
-      updateComparativaCobro,
-      updateComparativaContrato,
-      cancelarFirmaPorRenovacion,
-      generatePDFReport,
-      loadClientsTable,
-      openNewRenewalDialogFromHistory,
-      relaunchComparisonForScoring,
-      invoke,
-      showToast,
-      showConfirm,
-    });
+    historyView = createHistoryView(document, window, historyServices());
     onAppEvent(APP_EVENTS.COMPARISON_SAVED, historyView.reload);
   }
   await historyView.init();
 }
 
-export function createHistoryView(document, window, services) {
+export function createHistoryView(document: Document, window: Window, services: HistoryServices) {
   /** @type {import('../comparison_status.ts').Comparativa[]} */
-  let records = [];
-  const pending = new Set();
+  let records: Comparativa[] = [];
+  const pending = new Set<number>();
   let revision = 0;
   let ready = false;
   const filters = createHistoryFilters(document, window, render);
@@ -59,7 +64,7 @@ export function createHistoryView(document, window, services) {
     if (ready) table.render(filters.select(records));
   }
 
-  function refreshContract(id) {
+  function refreshContract(id: number) {
     // Si la lectura en curso comenzó antes de la escritura, su respuesta ya no es fiable.
     if (!ready) return pending.has(id) ? undefined : reload();
     table.updateTotals(records);

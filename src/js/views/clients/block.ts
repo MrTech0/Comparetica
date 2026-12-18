@@ -1,6 +1,6 @@
-import { updateClienteEstado } from '../../db.js';
+import { updateClienteEstado } from '../../db.ts';
 import { element, input, message } from '../../utils/forms.ts';
-import { showToast } from '../../ui.js';
+import { showToast } from '../../ui.ts';
 import type { Cliente } from '../../domain/clients.ts';
 export function createBlockDialog(refresh: () => Promise<void>) {
   let pendingLopdClient: Cliente | null = null;

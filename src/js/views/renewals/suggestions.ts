@@ -1,6 +1,10 @@
-import { searchClientes, getComercializadoras, getTarifasLuz, getTarifasGas } from '../../db.js';
+import { element } from '../../utils/forms.ts';
+import type { createSupplySelection } from './supplies.ts';
+import { searchClientes, getComercializadoras, getTarifasLuz, getTarifasGas } from '../../db.ts';
 
-function itemFor(document, name, detail) {
+type Suggestion = { nombre_empresa: string; cif: string } | { nombre: string; comercializadora_nombre?: string | null };
+
+function itemFor(document: Document, name: string, detail?: string | null) {
   const item = document.createElement('div');
   item.className = 'renewal-suggestion';
   const label = document.createElement('strong');
@@ -14,17 +18,22 @@ function itemFor(document, name, detail) {
   return item;
 }
 
-export function createSuggestions(document, supplies) {
-  const get = key => document.getElementById('manual-ren-' + key);
+export function createSuggestions(document: Document, supplies: ReturnType<typeof createSupplySelection>) {
+  const get = <T extends HTMLElement = HTMLInputElement>(key: string) => element<T>('manual-ren-' + key, document);
   const company = get('comercializadora');
   const tariff = get('tarifa');
-  const energy = get('tipo');
-  const fields = [];
-  let timer;
+  const energy = get<HTMLSelectElement>('tipo');
+  const fields: { input: HTMLInputElement; list: HTMLElement; hide: () => void }[] = [];
+  let timer: number | undefined;
 
-  function connect(key, search, choose, client = false) {
+  function connect<T extends Suggestion>(
+    key: string,
+    search: (text: string) => Promise<T[]>,
+    choose: (result: T) => void,
+    client = false,
+  ) {
     const input = get(key);
-    const list = get(client ? 'client-suggestions' : key + '-suggestions');
+    const list = get<HTMLElement>(client ? 'client-suggestions' : key + '-suggestions');
     let revision = 0;
     const hide = () => {
       revision++;
@@ -55,8 +64,8 @@ export function createSuggestions(document, supplies) {
           for (const result of results) {
             const item = itemFor(
               document,
-              client ? result.nombre_empresa : result.nombre,
-              client ? result.cif : result.comercializadora_nombre,
+              'nombre_empresa' in result ? result.nombre_empresa : result.nombre,
+              'nombre_empresa' in result ? result.cif : result.comercializadora_nombre,
             );
             item.onclick = () => {
               if (!valid()) return;
@@ -81,11 +90,11 @@ export function createSuggestions(document, supplies) {
     };
     return hide;
   }
-  async function tariffs(text) {
+  async function tariffs(text: string) {
     const name = company.value.trim().toLowerCase();
     const term = text.toLowerCase();
     const rows = await (energy.value === 'Gas' ? getTarifasGas() : getTarifasLuz());
-    const matches = new Map();
+    const matches = new Map<string, (typeof rows)[number]>();
     for (const row of rows) {
       const retailer = (row.comercializadora_nombre || '').toLowerCase();
       if (name && name !== retailer) continue;
@@ -123,6 +132,7 @@ export function createSuggestions(document, supplies) {
     for (const field of fields) field.hide();
   }
   document.addEventListener('click', event => {
+    if (!(event.target instanceof Node)) return;
     for (const { input, list, hide } of fields) {
       if (!input.contains(event.target) && !list.contains(event.target)) hide();
     }

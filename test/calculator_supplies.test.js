@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.js';
-import { createCalculatorView } from '../src/js/views/calculator_view.js';
+import { createCalculatorView } from '../src/js/views/calculator_view.ts';
 
 const customers = [
   { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo' },
@@ -420,7 +420,7 @@ test('renewal prefill selects the exact registered point and its matching histor
   );
   assert.equal(f.get('calc-client-cups').value, points[1].cups);
   assert.equal(f.get('calc-energy-type').disabled, false);
-  assert.equal(f.get('calc-light-p1-cons').value, 123);
+  assert.equal(f.get('calc-light-p1-cons').value, '123');
 });
 
 test('prefill cannot inject an unregistered CUPS or automatically relaunch a missing supply', async () => {
@@ -854,7 +854,7 @@ test('la renovación recupera la factura por cliente y CUPS aunque haya cambiado
     ],
   });
   await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
-  assert.equal(f.get('calc-light-p1-cons').value, 115);
+  assert.equal(f.get('calc-light-p1-cons').value, '115');
 });
 
 test('la renovación no atribuye consumos históricos sin id cuando el nombre es ambiguo', async () => {

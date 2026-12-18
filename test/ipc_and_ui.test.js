@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { html } from '../test-support/page.js';
 import { invoke, listen } from '../src/js/ipc.ts';
 import { setupFileDropzone } from '../src/js/utils/file_drop.ts';
-import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.js';
-import { showToast, showActionToast, showConfirm } from '../src/js/ui.js';
+import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.ts';
+import { showToast, showActionToast, showConfirm } from '../src/js/ui.ts';
 
 describe('Tauri IPC Module (src/js/ipc.ts)', () => {
   const originalWindow = globalThis.window;
@@ -235,7 +235,7 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
   });
 });
 
-describe('Application Event Bus Module (src/js/events.js)', () => {
+describe('Application Event Bus Module (src/js/events.ts)', () => {
   const originalWindow = globalThis.window;
 
   afterEach(() => {
@@ -394,7 +394,7 @@ describe('Application Event Bus Module (src/js/events.js)', () => {
   });
 });
 
-describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
+describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
   const originalWindow = globalThis.window;
   const originalDocument = globalThis.document;
   const originalConfirm = globalThis.confirm;
@@ -570,7 +570,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
     test('el módulo no añade funciones globales', async () => {
       globalThis.window = {};
-      await import('../src/js/ui.js?moduleOnly');
+      await import('../src/js/ui.ts?moduleOnly');
       assert.deepEqual(globalThis.window, {});
     });
   });
@@ -846,7 +846,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
   describe('showBackupPasswordPrompt()', () => {
     test('devuelve la contraseña introducida y borra el campo al aceptar', async () => {
       const elements = setupPasswordDOM();
-      const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
+      const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
       const overlay = elements.get('dialog-backup-password');
       const input = elements.get('dialog-backup-password-input');
@@ -860,7 +860,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
     test('al cancelar devuelve null y borra la contraseña', async () => {
       const elements = setupPasswordDOM();
-      const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
+      const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
       const input = elements.get('dialog-backup-password-input');
       input.value = 'SourcePassword123';
@@ -872,7 +872,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
     test('Escape desde los botones también descarta y limpia la contraseña', async () => {
       const elements = setupPasswordDOM();
-      const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
+      const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const overlay = elements.get('dialog-backup-password');
       const input = elements.get('dialog-backup-password-input');
       const prompt = showBackupPasswordPrompt();
@@ -886,7 +886,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
     test('permite dejar la contraseña vacía para una copia SQLite antigua', async () => {
       const elements = setupPasswordDOM();
-      const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
+      const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
       elements.get('dialog-backup-password-input').value = '';
       elements.get('dialog-backup-password-accept').click();

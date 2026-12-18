@@ -1,5 +1,5 @@
-import { getSqliteVersion } from '../db.js';
-import { showToast } from '../ui.js';
+import { getSqliteVersion } from '../db.ts';
+import { showToast } from '../ui.ts';
 import { getTauri, invoke } from '../ipc.ts';
 import { pdfConstructor } from '../pdf/model.ts';
 import { initCsvImporter } from '../csv_importer.ts';

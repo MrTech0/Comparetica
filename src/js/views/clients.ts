@@ -4,9 +4,9 @@ import {
   getAgentes,
   updateClienteEstado,
   syncClientesEstadoAutomatico,
-} from '../db.js';
+} from '../db.ts';
 import { generateLopdCertificatePdf } from '../pdf.ts';
-import { showToast, showConfirm } from '../ui.js';
+import { showToast, showConfirm } from '../ui.ts';
 import { element, message } from '../utils/forms.ts';
 import { createClientForm } from './clients/form.ts';
 import { createClientFilters } from './clients/filters.ts';

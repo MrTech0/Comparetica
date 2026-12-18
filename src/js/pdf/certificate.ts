@@ -1,5 +1,5 @@
 import type { Cliente } from '../domain/clients.ts';
-import { showToast } from '../ui.js';
+import { showToast } from '../ui.ts';
 import { pdfConstructor, address, type Company } from './model.ts';
 import { resolveBranding } from './branding.ts';
 import { drawLogo } from './logo.ts';

@@ -7,7 +7,7 @@ import {
   saveCompanyConfig,
   saveCompanyLogo,
   deleteCompanyLogo,
-} from '../src/js/db.js';
+} from '../src/js/db.ts';
 
 const logoA = 'data:image/png;base64,bG9nbyBB';
 const logoB = 'data:image/png;base64,bG9nbyBC';

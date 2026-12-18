@@ -3,10 +3,10 @@ import {
   getRenewalThresholds,
   saveRenewalThresholds,
   saveClientInactivityParams,
-} from '../../db.js';
+} from '../../db.ts';
 import { defaultThresholds } from '../../data/settings.ts';
-import { showToast } from '../../ui.js';
-import { refreshRenewals } from '../renewals.js';
+import { showToast } from '../../ui.ts';
+import { refreshRenewals } from '../renewals.ts';
 import { optionalInput } from './contact.ts';
 
 const ids = {

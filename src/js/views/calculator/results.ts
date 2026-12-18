@@ -1,7 +1,31 @@
+import type { CalculatorServices } from '../calculator_view.ts';
+import type { compareLight, compareGas } from './offers.ts';
+import type { TipoEnergia } from '../../domain/supplies.ts';
+import { element, escapeHtml } from '../../utils/forms.ts';
 import { formatPriceDecimals } from '../../calculator.ts';
 
-export function createResults(document, { addComparativa, generatePDFReport, showToast, notifySaved }) {
-  const get = id => document.getElementById(id);
+type Compare = typeof compareLight | typeof compareGas;
+type Offer = ReturnType<Compare>['results'][number];
+interface Comparison {
+  clientName: string;
+  clientId: number;
+  clientCups: string;
+  energyType: TipoEnergia;
+  companySnapshot: Awaited<ReturnType<CalculatorServices['getCompanySnapshot']>>;
+  input: Parameters<Compare>[0];
+  current: ReturnType<Compare>['current'];
+}
+
+export function createResults(
+  document: Document,
+  {
+    addComparativa,
+    generatePDFReport,
+    showToast,
+    notifySaved,
+  }: Pick<CalculatorServices, 'addComparativa' | 'generatePDFReport' | 'showToast' | 'notifySaved'>,
+) {
+  const get = (id: string) => element(id, document);
   const wrapper = get('calc-results-wrapper');
   const form = get('calc-form-container');
   const modify = get('calc-modify-btn');
@@ -25,7 +49,7 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
     showForm();
   }
 
-  function show(comparison, results) {
+  function show(comparison: Comparison, results: Offer[]) {
     clear();
     const { energyType, current } = comparison;
     const prefix = energyType === 'LUZ' ? 'light' : 'gas';
@@ -45,9 +69,9 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
     wrapper.scrollIntoView({ behavior: 'smooth' });
   }
 
-  function renderResultsList(containerId, results, comparison) {
+  function renderResultsList(containerId: string, results: Offer[], comparison: Comparison) {
     const type = comparison.energyType;
-    const container = document.getElementById(containerId);
+    const container = get(containerId);
     container.innerHTML = '';
 
     results.forEach((item, index) => {
@@ -98,7 +122,7 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
           </h4>
           <p class="text-muted" style="font-size: 12px; margin-top: 4px;">
             ${
-              type === 'LUZ'
+              'potencia_p1' in item.tariff
                 ? item.tariff.tipo_tarifa === '3.0TD'
                   ? `Precios Pot: P1 ${formatPriceDecimals(item.tariff.potencia_p1 / 365)}, P2 ${formatPriceDecimals(item.tariff.potencia_p2 / 365)}, P3 ${formatPriceDecimals((item.tariff.potencia_p3 || 0) / 365)}, P4 ${formatPriceDecimals((item.tariff.potencia_p4 || 0) / 365)}, P5 ${formatPriceDecimals((item.tariff.potencia_p5 || 0) / 365)}, P6 ${formatPriceDecimals((item.tariff.potencia_p6 || 0) / 365)} €/kW/día<br>
                    Precios Ene: P1 ${formatPriceDecimals(item.tariff.energia_p1)}, P2 ${formatPriceDecimals(item.tariff.energia_p2)}, P3 ${formatPriceDecimals(item.tariff.energia_p3)}, P4 ${formatPriceDecimals(item.tariff.energia_p4 || 0)}, P5 ${formatPriceDecimals(item.tariff.energia_p5 || 0)}, P6 ${formatPriceDecimals(item.tariff.energia_p6 || 0)} €/kWh${item.tariff.excedente ? `<br><span class="text-success" style="font-weight: 500;">Excedente: ${formatPriceDecimals(item.tariff.excedente)} €/kWh</span>` : ''}`
@@ -139,19 +163,16 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
     `;
 
       // Enlazar eventos de cada tarjeta
-      card.querySelector('.btn-preview-report').addEventListener('click', () => {
-        return preview(item, comparison);
-      });
-
-      card.querySelector('.btn-save-comparison').addEventListener('click', async () => {
-        await saveComparisonToDb(item, comparison, card.querySelector('.btn-save-comparison'));
-      });
-
+      const previewButton = card.querySelector<HTMLButtonElement>('.btn-preview-report');
+      const saveButton = card.querySelector<HTMLButtonElement>('.btn-save-comparison');
+      if (!previewButton || !saveButton) throw new Error('Faltan los botones de la oferta.');
+      previewButton.addEventListener('click', () => preview(item, comparison));
+      saveButton.addEventListener('click', () => saveComparisonToDb(item, comparison, saveButton));
       container.appendChild(card);
     });
   }
 
-  async function saveComparisonToDb(item, comparison, buttonEl) {
+  async function saveComparisonToDb(item: Offer, comparison: Comparison, buttonEl: HTMLButtonElement) {
     if (buttonEl.disabled) return;
     const { clientName, clientId, clientCups, energyType, companySnapshot, input, current } = comparison;
     const light = energyType === 'LUZ';
@@ -194,13 +215,17 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
     } catch (error) {
       buttonEl.disabled = false;
       buttonEl.innerHTML = 'Guardar Comparativa';
-      const errMsg = error?.message || (typeof error === 'string' ? error : 'Error al guardar la comparativa');
+      const errMsg =
+        error instanceof Error ? error.message : typeof error === 'string' ? error : 'Error al guardar la comparativa';
       showToast(`Error al guardar la comparativa en el historial: ${errMsg}`, 'error');
       console.error('Error al guardar comparativa:', error);
     }
   }
 
-  async function preview(item, { clientName, clientCups, energyType, companySnapshot, current, input }) {
+  async function preview(
+    item: Offer,
+    { clientName, clientCups, energyType, companySnapshot, current, input }: Comparison,
+  ) {
     try {
       await generatePDFReport(
         {
@@ -225,14 +250,4 @@ export function createResults(document, { addComparativa, generatePDFReport, sho
   }
 
   return { show, clear };
-}
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

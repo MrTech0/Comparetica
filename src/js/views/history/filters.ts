@@ -1,12 +1,15 @@
-import { selectHistory } from './selection.ts';
+import { isComparisonStatus, isContractStatus, type Comparativa } from '../../comparison_status.ts';
+import { selectHistory, type HistoryFilters, type HistorySort } from './selection.ts';
 
-const searches = ['client', 'cups'];
+const searches = ['client', 'cups'] as const;
 const sorts = [
   ['date', 'fecha', 'Más reciente a más antigua', 'Más antigua a más reciente'],
   ['savings', 'ahorro anual', 'Mayor a menor ahorro', 'Menor a mayor ahorro'],
   ['commission', 'comisión', 'Mayor a menor comisión', 'Menor a mayor comisión'],
-];
-const labels = {
+] as const;
+const menuKeys = ['estado', 'contract', 'cobro'] as const;
+type Menu = (typeof menuKeys)[number];
+const labels: Record<Menu, Record<string, string>> = {
   estado: {
     ALL: 'Estado',
     Aceptada: 'Estado: Aceptadas',
@@ -17,12 +20,12 @@ const labels = {
   cobro: { ALL: 'Cobro Comisión', PENDIENTE: 'Cobro: 🟡 Pendientes', COBRADO: 'Cobro: ✅ Cobrados' },
 };
 
-export function createHistoryFilters(document, window, render) {
-  const get = id => document.getElementById(id);
+export function createHistoryFilters(document: Document, window: Window, render: () => void) {
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
   const container = document.querySelector('#section-history .table-container');
-  const filters = { client: '', cups: '', type: 'ALL', estado: 'ALL', contract: 'ALL', cobro: 'ALL' };
-  const sort = { column: 'date', direction: 'desc' };
-  const headers = Object.keys(labels)
+  const filters: HistoryFilters = { client: '', cups: '', type: 'ALL', estado: 'ALL', contract: 'ALL', cobro: 'ALL' };
+  const sort: HistorySort = { column: 'date', direction: 'desc' };
+  const headers = menuKeys
     .map(key => ({
       key,
       th: get(`th-history-${key}`),
@@ -30,7 +33,9 @@ export function createHistoryFilters(document, window, render) {
       arrow: get(`th-history-${key}-arrow`),
       caption: get(`th-history-${key}-label`),
     }))
-    .filter(header => header.th && header.dropdown);
+    .filter((header): header is typeof header & { th: HTMLElement; dropdown: HTMLElement } =>
+      Boolean(header.th && header.dropdown),
+    );
 
   function closeMenus() {
     container?.classList.remove('has-open-dropdown');
@@ -48,7 +53,7 @@ export function createHistoryFilters(document, window, render) {
   }
   for (const { key, th, dropdown, arrow, caption } of headers) {
     th.addEventListener('click', event => {
-      if (dropdown.contains(event.target)) return;
+      if (dropdown.contains(event.target as Node | null)) return;
       const wasOpen = dropdown.style.display === 'block';
       closeMenus();
       if (wasOpen) return;
@@ -57,7 +62,7 @@ export function createHistoryFilters(document, window, render) {
       container?.classList.add('has-open-dropdown');
       if (arrow) arrow.style.transform = 'rotate(180deg)';
     });
-    const items = dropdown.querySelectorAll(`.history-${key}-filter-item`);
+    const items = dropdown.querySelectorAll<HTMLElement>(`.history-${key}-filter-item`);
     items.forEach(item => {
       item.addEventListener('mouseenter', () => {
         item.style.backgroundColor = 'var(--color-surface-variant)';
@@ -68,9 +73,13 @@ export function createHistoryFilters(document, window, render) {
       item.addEventListener('click', e => {
         e.stopPropagation();
         const value = item.getAttribute(`data-${key}`) || 'ALL';
-        filters[key] = value;
+        if (key === 'estado' && (value === 'ALL' || isComparisonStatus(value))) filters.estado = value;
+        else if (key === 'contract' && (value === 'ALL' || isContractStatus(value))) filters.contract = value;
+        else if (key === 'cobro' && (value === 'ALL' || value === 'PENDIENTE' || value === 'COBRADO'))
+          filters.cobro = value;
+        else return;
         items.forEach(el => {
-          const check = el.querySelector(`.history-${key}-check`);
+          const check = el.querySelector<HTMLElement>(`.history-${key}-check`);
           if (check) check.style.display = el === item ? 'inline' : 'none';
           el.classList.toggle('active', el === item);
         });
@@ -81,15 +90,15 @@ export function createHistoryFilters(document, window, render) {
     });
   }
   document.addEventListener('click', e => {
-    if (!headers.some(({ th }) => th.contains(e.target))) closeMenus();
+    if (!headers.some(({ th }) => th.contains(e.target as Node | null))) closeMenus();
   });
   container?.addEventListener('scroll', closeOnScroll);
   window.addEventListener('scroll', closeOnScroll, true);
 
   for (const column of searches) {
-    const input = document.getElementById(`search-history-${column}`);
-    const details = document.getElementById(`history-${column}-search`);
-    const clearButton = document.getElementById(`btn-clear-history-${column}`);
+    const input = get<HTMLInputElement>(`search-history-${column}`);
+    const details = get<HTMLDetailsElement>(`history-${column}-search`);
+    const clearButton = get<HTMLButtonElement>(`btn-clear-history-${column}`);
     if (!input || !details) continue;
 
     input.addEventListener('input', render);
@@ -109,11 +118,13 @@ export function createHistoryFilters(document, window, render) {
       input.focus();
     });
   }
-  const type = get('filter-history-type');
+  const type = get<HTMLSelectElement>('filter-history-type');
   if (type) {
     type.value = filters.type;
     type.addEventListener('change', () => {
-      filters.type = type.value;
+      const value = type.value;
+      if (value !== 'LUZ' && value !== 'GAS' && value !== 'DUAL' && value !== 'ALL') return;
+      filters.type = value;
       render();
     });
   }
@@ -147,18 +158,18 @@ export function createHistoryFilters(document, window, render) {
   function resetSearches() {
     closeMenus();
     for (const column of searches) {
-      const input = get(`search-history-${column}`);
-      const details = get(`history-${column}-search`);
+      const input = get<HTMLInputElement>(`search-history-${column}`);
+      const details = get<HTMLDetailsElement>(`history-${column}-search`);
       if (input) input.value = '';
       if (details) details.open = false;
     }
   }
-  function select(rows) {
+  function select(rows: readonly Comparativa[]) {
     for (const column of searches) {
-      const query = get(`search-history-${column}`)?.value.trim() || '';
+      const query = get<HTMLInputElement>(`search-history-${column}`)?.value.trim() || '';
       filters[column] = query;
-      const details = document.getElementById(`history-${column}-search`);
-      const clearButton = document.getElementById(`btn-clear-history-${column}`);
+      const details = get<HTMLDetailsElement>(`history-${column}-search`);
+      const clearButton = get<HTMLButtonElement>(`btn-clear-history-${column}`);
       details?.classList.toggle('is-filtered', Boolean(query));
       const label = column === 'client' ? 'Cliente' : 'CUPS';
       details

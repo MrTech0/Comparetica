@@ -1,7 +1,20 @@
-import { canManageCommissionCollection } from '../../comparison_status.ts';
-export function createHistoryDialogs(document, { pending, find, savePayment, saveContract, recompare, showToast }) {
+import type { HistoryState } from './actions.ts';
+import type { HistoryServices } from '../history.ts';
+import { element } from '../../utils/forms.ts';
+import { canManageCommissionCollection, type Comparativa } from '../../comparison_status.ts';
+
+type DialogActions = Pick<HistoryState, 'pending' | 'find'> & {
+  savePayment(c: Comparativa, date: string): Promise<boolean>;
+  saveContract(c: Comparativa, value: 'Rechazado por Scoring', options: { reason: string }): Promise<boolean>;
+  recompare: HistoryServices['relaunchComparisonForScoring'];
+  showToast: HistoryServices['showToast'];
+};
+export function createHistoryDialogs(
+  document: Document,
+  { pending, find, savePayment, saveContract, recompare, showToast }: DialogActions,
+) {
   function showLegalRetentionCompWarning() {
-    return new Promise(resolve => {
+    return new Promise<void>(resolve => {
       const overlay = document.getElementById('dialog-legal-retention-comp-warn');
       const closeBtn = document.getElementById('dialog-legal-retention-comp-close');
       if (!overlay || !closeBtn) {
@@ -19,19 +32,19 @@ export function createHistoryDialogs(document, { pending, find, savePayment, sav
       overlay.classList.add('active');
     });
   }
-  function openScoring(c) {
+  function openScoring(c: Comparativa) {
     const dialog = document.getElementById('dialog-scoring-rejection');
     if (!dialog) return;
 
     const clientEl = document.getElementById('dialog-scoring-client');
-    const idEl = document.getElementById('dialog-scoring-id');
-    const reasonEl = document.getElementById('dialog-scoring-reason');
+    const idEl = document.getElementById('dialog-scoring-id') as HTMLInputElement | null;
+    const reasonEl = document.getElementById('dialog-scoring-reason') as HTMLTextAreaElement | null;
     const closeX = document.getElementById('btn-close-scoring-dialog-x');
-    const btnSaveOnly = document.getElementById('btn-scoring-save-only');
-    const btnRecompare = document.getElementById('btn-scoring-recompare');
+    const btnSaveOnly = document.getElementById('btn-scoring-save-only') as HTMLButtonElement | null;
+    const btnRecompare = document.getElementById('btn-scoring-recompare') as HTMLButtonElement | null;
 
     if (clientEl) clientEl.textContent = c.cliente_nombre || 'Cliente';
-    if (idEl) idEl.value = c.id;
+    if (idEl) idEl.value = String(c.id);
     if (reasonEl) reasonEl.value = c.motivo_rechazo_scoring || '';
 
     const closeDialog = () => dialog.classList.remove('active');
@@ -40,7 +53,7 @@ export function createHistoryDialogs(document, { pending, find, savePayment, sav
       if (e.target === dialog) closeDialog();
     };
 
-    const submit = recalculate => async e => {
+    const submit = (recalculate: boolean) => async (e: Event) => {
       e.preventDefault();
       if (pending.has(c.id)) return;
       if (btnSaveOnly) btnSaveOnly.disabled = true;
@@ -65,15 +78,15 @@ export function createHistoryDialogs(document, { pending, find, savePayment, sav
     dialog.classList.add('active');
   }
 
-  function openPayment(c) {
+  function openPayment(c: Comparativa) {
     if (!canManageCommissionCollection(c) || pending.has(c.id) || !paymentDialog) return;
-    const inputId = document.getElementById('dialog-cobro-id');
+    const inputId = document.getElementById('dialog-cobro-id') as HTMLInputElement | null;
     const clientEl = document.getElementById('dialog-cobro-client');
     const amountEl = document.getElementById('dialog-cobro-amount');
     const badgeEl = document.getElementById('dialog-cobro-status-badge');
-    const dateInput = document.getElementById('dialog-cobro-date');
+    const dateInput = document.getElementById('dialog-cobro-date') as HTMLInputElement | null;
 
-    if (inputId) inputId.value = c.id;
+    if (inputId) inputId.value = String(c.id);
     if (clientEl) clientEl.textContent = c.cliente_nombre || 'Cliente';
     if (amountEl)
       amountEl.textContent = `${(c.comision_total || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -102,8 +115,8 @@ export function createHistoryDialogs(document, { pending, find, savePayment, sav
     if (close) close.onclick = dismiss;
     form.onsubmit = async e => {
       e.preventDefault();
-      const id = Number(document.getElementById('dialog-cobro-id').value);
-      const date = document.getElementById('dialog-cobro-date').value;
+      const id = Number(element<HTMLInputElement>('dialog-cobro-id', document).value);
+      const date = element<HTMLInputElement>('dialog-cobro-date', document).value;
       const comparison = find(id);
       if (!comparison || !canManageCommissionCollection(comparison) || pending.has(id)) return;
       if (await savePayment(comparison, date)) dismiss();

@@ -1,6 +1,6 @@
-import { getAgentes, getPuntosSuministroByCliente, saveClienteConPuntos } from '../../db.js';
-import { initCustomSelects } from '../../components/custom_select.js';
-import { showToast } from '../../ui.js';
+import { getAgentes, getPuntosSuministroByCliente, saveClienteConPuntos } from '../../db.ts';
+import { initCustomSelects } from '../../components/custom_select.ts';
+import { showToast } from '../../ui.ts';
 import { isValidSpanishId, normalizeCups, normalizeDocument } from '../../utils/validators.ts';
 import { element, input, onSave, message, escapeHtml } from '../../utils/forms.ts';
 import { getClientSupplyError, isSupplyEnergy, type EntradaSuministro } from '../../domain/supplies.ts';

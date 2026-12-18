@@ -1,25 +1,14 @@
 import type { Comparativa } from '../../comparison_status.ts';
 import { isLightType, isGasType } from '../../domain/tariffs.ts';
-import { hasPrices, type Report, type CostDetail, type TariffSnapshot } from '../../pdf/model.ts';
+import { hasPrices, type Report } from '../../pdf/model.ts';
 import type { generatePDFReport } from '../../pdf.ts';
 import type { invoke } from '../../ipc.ts';
-import type { showToast } from '../../ui.js';
-
-interface SavedComparison {
-  companySnapshot?: Report['companySnapshot'];
-  proposedTariffSnapshot?: TariffSnapshot | null;
-  lightInput?: Report['inputDetails'];
-  gasInput?: Report['inputDetails'];
-  currentLightCost?: number;
-  currentGasCost?: number;
-  currentLightCostDetail?: CostDetail;
-  currentGasCostDetail?: CostDetail;
-  proposedCostDetail?: CostDetail;
-}
+import type { showToast } from '../../ui.ts';
+import { readComparison, type SavedComparison } from '../../domain/comparisons.ts';
 
 // Las claves de catálogo se ponen a NULL al borrar una tarifa. La oferta guardada sigue identificando el suministro.
 function isLight(record: Comparativa, data: SavedComparison) {
-  if (record.tipo_energia !== 'DUAL') return record.tipo_energia === 'LUZ';
+  if (record.tipo_energia && record.tipo_energia !== 'DUAL') return record.tipo_energia === 'LUZ';
   const tariff = data.proposedTariffSnapshot;
   if (isLightType(tariff?.tipo_tarifa) || tariff?.potencia_p1 != null) return true;
   if (isGasType(tariff?.tipo_tarifa) || tariff?.termino_fijo != null) return false;
@@ -33,7 +22,7 @@ function isLight(record: Comparativa, data: SavedComparison) {
 }
 
 function reportFor(record: Comparativa): Report {
-  const data: SavedComparison = JSON.parse(record.datos_cliente_json);
+  const data = readComparison(record.datos_cliente_json);
   const light = isLight(record, data);
   const energyType = light ? 'LUZ' : 'GAS';
   const currentCostDetail = light ? data.currentLightCostDetail : data.currentGasCostDetail;

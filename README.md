@@ -78,23 +78,23 @@ Tauri ejecuta `pnpm dev`, espera a que Vite responda en `http://127.0.0.1:1420` 
 
 ### Análisis estático
 
-Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el código JavaScript y TypeScript de la aplicación, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
+Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el frontend TypeScript, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.
 
 ### Comprobación de tipos
 
 Ejecuta `pnpm typecheck` desde la raíz. El comando usa TypeScript sin emitir archivos y devuelve un error si encuentra tipos incompatibles. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
 
-La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. Los archivos TypeScript se comprueban en modo estricto. Los módulos JavaScript pueden activar la comprobación con `// @ts-check` y describir sus tipos con JSDoc. Mantén la extensión del archivo al importar un módulo para que tanto Node.js como Vite lo localicen.
+La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio.
 
-[Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
+[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
 
 El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.js` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
 
-Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en JavaScript y TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
+Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
 
 El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.js test/calculator_supplies.test.js`.
 
-El [comparador](src/js/views/calculator_view.js) coordina [el formulario, la selección de suministros, las ofertas, los resultados y los diálogos](src/js/views/calculator/). Cada tarjeta conserva los datos del cálculo que se envían al PDF y al historial. Las nuevas comparativas incluyen el tipo de tarifa y los precios unitarios originales en `lightInput` o `gasInput`. El precio de potencia se guarda en €/kW/día y se convierte a €/kW/año al calcular.
+El [comparador](src/js/views/calculator_view.ts) coordina [el formulario, la selección de suministros, las ofertas, los resultados y los diálogos](src/js/views/calculator/). Cada tarjeta conserva los datos del cálculo que se envían al PDF y al historial. Las nuevas comparativas incluyen el tipo de tarifa y los precios unitarios originales en `lightInput` o `gasInput`. El precio de potencia se guarda en €/kW/día y se convierte a €/kW/año al calcular.
 
 Tras un rechazo por scoring, «Ver Listado Completo de Ofertas» recupera la factura elegida y compara con el catálogo actual. El recálculo requiere el suministro registrado y la confirmación de consentimiento del mismo cliente en el formulario. Si la factura antigua carece de precios, se recuperan del desglose del período cuando es posible. Si faltan datos o la confirmación, revisa el formulario antes de pulsar «Calcular Comparativa». El nuevo resultado solo se guarda al elegir «Guardar Comparativa».
 
@@ -106,13 +106,13 @@ Los [informes](src/js/pdf.ts) conservan la oferta y la identidad de la consultor
 
 Para verificar el catálogo, los informes y el certificado con datos ficticios, ejecuta `node --test test/tariffs_catalog.test.js test/tariffs_delete.test.js test/history_email.test.js test/pdf_logo.test.js test/client_lifecycle.test.js`.
 
-La [vista del historial](src/js/views/history.js) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
+La [vista del historial](src/js/views/history.ts) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
 
 La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha mediante el identificador guardado. Para comparativas antiguas sin identificador se exige que el nombre corresponda a una única ficha. Si hay varias, el historial conserva una fila y deja el correo sin asignar. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
 
 Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.js test/history_status_lock.test.js test/history_email.test.js test/comparison_status_persistence.test.js test/comparison_branding.test.js`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
-La [vista de renovaciones](src/js/views/renewals.js) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/views/renewals/dates.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
+La [vista de renovaciones](src/js/views/renewals.ts) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/views/renewals/dates.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
 
 Al sumar meses, el formulario ajusta el vencimiento al último día del mes de destino si el día original no existe. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
 
@@ -124,7 +124,7 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 ### Acceso a datos y recuperación de escrituras
 
-Las vistas llaman a [las operaciones públicas](src/js/db.js). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
+Las vistas llaman a [las operaciones públicas](src/js/db.ts). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
 
 Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. La importación CSV se confirma en una sola operación, incluidos los agentes nuevos, clientes, puntos y contratos. La vista conserva el archivo y la asociación de campos si la escritura falla. El consumo de memoria depende del tamaño del archivo y de la base.
 
@@ -208,7 +208,7 @@ pnpm tauri build
 
 ## 📂 Estructura del Código
 
-Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interfaz. Tauri conecta esa interfaz con el backend nativo en Rust.
+Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri conecta esa interfaz con el backend nativo en Rust.
 
 ```
 ├── src/                               # Interfaz de la aplicación
@@ -230,12 +230,12 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── app.ts                     # Inicio de la aplicación y carga de vistas tras el desbloqueo
 │       ├── navigation.ts              # Cambio de vista y actualización de sus datos
 │       ├── auth.ts                    # Acceso con contraseña maestra y recuperación
-│       ├── db.js                      # Operaciones de datos para las vistas
+│       ├── db.ts                      # Operaciones de datos para las vistas
 │       ├── data/                      # Consultas por entidad y transacciones nativas
 │       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
 │       ├── tauri_commands.ts          # Tipos generados desde Rust
-│       ├── events.js                  # Eventos internos de la interfaz
-│       ├── ui.js                      # Notificaciones y diálogos comunes
+│       ├── events.ts                  # Eventos internos de la interfaz
+│       ├── ui.ts                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
 │       ├── comparison_status.ts       # Estados y bloqueos de comparativas, contratos y cobros
 │       ├── pdf.ts                     # Generación y vista previa de PDF con jsPDF
@@ -246,14 +246,14 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo
-│       ├── components/custom_select.js    # Selectores de formularios estáticos y dinámicos
-│       ├── components/date_range_picker.js
+│       ├── components/custom_select.ts    # Selectores de formularios estáticos y dinámicos
+│       ├── components/date_range_picker.ts
 │       └── views/                     # Controladores de cada pantalla
 │           ├── home.ts                # Precios PVPC y mayoristas
-│           ├── calculator_view.js     # Coordinación del comparador
+│           ├── calculator_view.ts     # Coordinación del comparador
 │           ├── calculator/            # Formulario, suministros, ofertas, resultados y diálogos
 │           ├── wizard.ts              # Configuración inicial guiada
-│           ├── history.js             # Coordinación del historial de comparativas
+│           ├── history.ts             # Coordinación del historial de comparativas
 │           ├── history/               # Filtros, ordenación, tabla, controles, acciones, diálogos e informes
 │           ├── tariffs.ts             # Comercializadoras y tarifas
 │           ├── tariffs/               # Formularios, tablas y tramos de comisión
@@ -261,7 +261,7 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │           ├── clients/               # Ficha, puntos, tabla, filtros y bloqueo
 │           ├── agents.ts              # Agentes comerciales y transferencias
 │           ├── agents/                # Tabla de comerciales
-│           ├── renewals.js            # Coordinación de renovaciones
+│           ├── renewals.ts            # Coordinación de renovaciones
 │           ├── renewals/              # Fechas, tabla, calendario, formulario y suministros
 │           ├── settings.ts            # Ajustes y datos de la consultora
 │           ├── settings/              # Consultora, contacto, parámetros, seguridad y borrado

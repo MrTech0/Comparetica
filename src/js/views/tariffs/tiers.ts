@@ -1,5 +1,5 @@
 import { element } from '../../utils/forms.ts';
-import { initCustomSelects } from '../../components/custom_select.js';
+import { initCustomSelects } from '../../components/custom_select.ts';
 import { minimum, tier, tiersFromJson, type Tramo } from '../../domain/commissions.ts';
 
 type Group = 'light-tramos-consumo' | 'light-tramos-potencia' | 'gas-tramos-consumo';

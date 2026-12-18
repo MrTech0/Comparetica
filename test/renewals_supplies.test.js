@@ -116,7 +116,7 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
       else globalThis[key] = value;
     }
   });
-  const view = await import(`../src/js/views/renewals.js?supplies-case=${++caseId}`);
+  const view = await import(`../src/js/views/renewals.ts?supplies-case=${++caseId}`);
   await view.openManualAddModal();
   async function suggestion(client) {
     const input = get('manual-ren-client-search');

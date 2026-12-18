@@ -1,8 +1,8 @@
-import { getCompanyConfig, saveCompanyConfig, getCompanyLogo, deleteCompanyLogo } from '../../db.js';
+import { getCompanyConfig, saveCompanyConfig, getCompanyLogo, deleteCompanyLogo } from '../../db.ts';
 import { createLogoSelection } from '../../utils/logo.ts';
 import { setupFileDropzone } from '../../utils/file_drop.ts';
 import { invoke } from '../../ipc.ts';
-import { showToast, showConfirm } from '../../ui.js';
+import { showToast, showConfirm } from '../../ui.ts';
 import { displayCompany, optionalInput, persistLogo, readCompany, validContact } from './contact.ts';
 import { loadParameters } from './parameters.ts';
 import type { Company } from '../../domain/company.ts';

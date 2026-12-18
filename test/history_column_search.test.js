@@ -159,7 +159,7 @@ async function mount(t, records = comparisons) {
       else globalThis[key] = value;
     }
   });
-  const view = await import(`../src/js/views/history.js?column-search-case=${++caseId}`);
+  const view = await import(`../src/js/views/history.ts?column-search-case=${++caseId}`);
   await view.initHistoryView();
   const ids = () => tbody.children.map(row => Number(row.innerHTML.match(/data-id="(\d+)"/)[1]));
   const search = (column, value) => {
@@ -174,6 +174,27 @@ async function mount(t, records = comparisons) {
   };
   return { get, tbody, ids, search, supply, view, filters };
 }
+
+test('el historial normaliza tipos antiguos sin asignar a gas o luz un suministro desconocido', async t => {
+  const f = await mount(t, [
+    { ...comparisons[0], tipo_energia: ' Gas ' },
+    { ...comparisons[1], tipo_energia: 'Desconocido' },
+    comparisons[2],
+  ]);
+  assert.deepEqual(f.ids(), [3, 2, 1]);
+  f.supply('LUZ');
+  assert.deepEqual(f.ids(), [3]);
+  f.supply('GAS');
+  assert.deepEqual(f.ids(), [1]);
+  f.supply('DUAL');
+  assert.deepEqual(f.ids(), []);
+});
+
+test('la búsqueda no convierte un nombre ausente en texto', async t => {
+  const f = await mount(t);
+  f.search('client', 'null');
+  assert.deepEqual(f.ids(), []);
+});
 
 test('el historial admite comisiones nulas y suma los ahorros de ambos suministros al ordenar', async t => {
   const f = await mount(t, [

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.js';
-import { purgeOldData } from '../src/js/db.js';
+import { purgeOldData } from '../src/js/db.ts';
 
 test('la purga respeta los plazos por estado y conserva clientes con comparativas vigentes', async t => {
   const sql = connectSqlite(t);

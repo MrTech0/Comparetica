@@ -1,22 +1,19 @@
-import { getComparisonStatusLock, canManageCommissionCollection } from '../../comparison_status.ts';
+import { escapeHtml } from '../../utils/forms.ts';
+import type { HistoryActions } from './actions.ts';
+import { type Comparativa, getComparisonStatusLock, canManageCommissionCollection } from '../../comparison_status.ts';
 import { annualSavings, summarizeHistory } from './selection.ts';
-import { createRowControls, contractClassFor, getStatusLockTitle, getCommissionControlTitle } from './controls.js';
+import { createRowControls, contractClassFor, getStatusLockTitle, getCommissionControlTitle } from './controls.ts';
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-export function createHistoryTable(document, actions, pendingHistoryChanges, showToast) {
+export function createHistoryTable(
+  document: Document,
+  actions: HistoryActions,
+  pendingHistoryChanges: ReadonlySet<number>,
+  showToast: typeof import('../../ui.ts').showToast,
+) {
   const controls = createRowControls(document, actions, pendingHistoryChanges, showToast);
   const tbody = document.querySelector('#table-history tbody');
   const money = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  function updateTotals(records) {
+  function updateTotals(records: readonly Comparativa[]) {
     const { total, accepted, pending, collected } = summarizeHistory(records);
     const fields = {
       total,
@@ -36,7 +33,7 @@ export function createHistoryTable(document, actions, pendingHistoryChanges, sho
       ? '<tr><td colspan="10" class="text-error">Error al cargar el historial.</td></tr>'
       : '<tr><td colspan="10" class="text-muted">Cargando historial...</td></tr>';
   }
-  function render({ rows, active }) {
+  function render({ rows, active }: { rows: Comparativa[]; active: boolean }) {
     if (!tbody) return;
     controls.clear();
     tbody.innerHTML = '';
@@ -57,16 +54,17 @@ export function createHistoryTable(document, actions, pendingHistoryChanges, sho
     }
   }
 
-  function createRow(c) {
-    const dateStr = !Number.isFinite(Date.parse(c.fecha))
-      ? '—'
-      : new Date(c.fecha).toLocaleString('es-ES', {
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        });
+  function createRow(c: Comparativa) {
+    const dateStr =
+      !c.fecha || !Number.isFinite(Date.parse(c.fecha))
+        ? '—'
+        : new Date(c.fecha).toLocaleString('es-ES', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
     const totalAhorro = annualSavings(c);
     const currentEstado = c.estado || 'Pendiente de aceptación';
 
@@ -147,7 +145,7 @@ export function createHistoryTable(document, actions, pendingHistoryChanges, sho
       <td><small class="text-muted">${escapeHtml(c.cliente_cups || '-')}</small></td>
       <td>
         <span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px;">
-          ${escapeHtml(c.tipo_energia)}
+          ${escapeHtml(c.tipo_energia ?? '—')}
         </span>
       </td>
       <td class="text-success">${money.format(totalAhorro)} €/año</td>

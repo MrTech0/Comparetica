@@ -1,9 +1,23 @@
-import { getClientes, getPuntosSuministroByCliente } from '../../db.js';
+import { element } from '../../utils/forms.ts';
+import type { Comparativa } from '../../comparison_status.ts';
+import type { ClienteResumen } from '../../domain/clients.ts';
+import { readComparison, type SavedComparison } from '../../domain/comparisons.ts';
+import { getClientes, getPuntosSuministroByCliente } from '../../db.ts';
 import { normalizeCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply, normalizeSupplyPoints, renewalEnergy } from '../../domain/supplies.ts';
-import { showToast } from '../../ui.js';
+import { showToast } from '../../ui.ts';
 
-async function resolveClient(record, data) {
+export interface SupplyContext {
+  clientId: number | null;
+  points: ReturnType<typeof normalizeSupplyPoints>;
+  ready: boolean;
+  locked: boolean;
+  fixedCups: string;
+  fixedEnergy: ReturnType<typeof renewalEnergy>;
+  saving: boolean;
+}
+
+async function resolveClient(record: Comparativa, data: SavedComparison) {
   const clients = await getClientes({ soloActivos: true });
   if (Object.hasOwn(data, 'clientId')) {
     return clients.find(client => client.id === data.clientId);
@@ -26,9 +40,9 @@ async function resolveClient(record, data) {
   if (compatible.length === 1) return compatible[0];
 }
 
-export function createSupplySelection(document, energyChanged) {
-  let renewalSupplyContext = null;
-  function setRenewalSelectDisabled(select, disabled) {
+export function createSupplySelection(document: Document, energyChanged: () => void) {
+  let renewalSupplyContext: SupplyContext | null = null;
+  function setRenewalSelectDisabled(select: HTMLSelectElement, disabled: boolean) {
     if (!select) return;
     select.disabled = disabled;
     const wrapper = document.getElementById(`custom-select-for-${select.id}`);
@@ -40,7 +54,7 @@ export function createSupplySelection(document, energyChanged) {
     }
   }
 
-  function setRenewalOptions(select, options, placeholder = '') {
+  function setRenewalOptions(select: HTMLSelectElement, options: [string, string][], placeholder = '') {
     if (!select) return;
     select.innerHTML = '';
     for (const [value, text] of [...(placeholder ? [['', placeholder]] : []), ...options]) {
@@ -54,8 +68,8 @@ export function createSupplySelection(document, energyChanged) {
 
   function renderRenewalSupplyOptions() {
     const context = renewalSupplyContext;
-    const energySelect = document.getElementById('manual-ren-tipo');
-    const cupsSelect = document.getElementById('manual-ren-cups');
+    const energySelect = element<HTMLSelectElement>('manual-ren-tipo', document);
+    const cupsSelect = element<HTMLSelectElement>('manual-ren-cups', document);
     const help = document.getElementById('manual-ren-supply-help');
     if (!context || !energySelect || !cupsSelect) return;
     const compatible = context.points.filter(
@@ -90,10 +104,18 @@ export function createSupplySelection(document, energyChanged) {
   }
 
   function resetRenewalSupplySelection() {
-    renewalSupplyContext = { clientId: null, points: [], ready: false, locked: false };
-    const searchInput = document.getElementById('manual-ren-client-search');
+    renewalSupplyContext = {
+      clientId: null,
+      points: [],
+      ready: false,
+      locked: false,
+      fixedCups: '',
+      fixedEnergy: null,
+      saving: false,
+    };
+    const searchInput = element<HTMLInputElement>('manual-ren-client-search', document);
     if (searchInput) searchInput.readOnly = false;
-    const energySelect = document.getElementById('manual-ren-tipo');
+    const energySelect = element<HTMLSelectElement>('manual-ren-tipo', document);
     setRenewalOptions(energySelect, [
       ['Luz', 'Luz'],
       ['Gas', 'Gas'],
@@ -101,7 +123,7 @@ export function createSupplySelection(document, energyChanged) {
     if (energySelect) {
       energySelect.value = 'Luz';
       energySelect.onchange = () => {
-        if (renewalSupplyContext?.locked) energySelect.value = renewalSupplyContext.fixedEnergy;
+        if (renewalSupplyContext?.locked) energySelect.value = renewalSupplyContext.fixedEnergy ?? '';
         energyChanged();
         renderRenewalSupplyOptions();
       };
@@ -109,8 +131,13 @@ export function createSupplySelection(document, energyChanged) {
     setRenewalSelectDisabled(energySelect, true);
     renderRenewalSupplyOptions();
   }
-  async function selectRenewalClient(client, fixedSupply = null) {
-    const context = {
+  async function selectRenewalClient(
+    client: ClienteResumen,
+    fixedSupply: { cups: string | null; energy: Comparativa['tipo_energia'] } | null = null,
+  ) {
+    const context: SupplyContext = {
+      saving: false,
+      fixedEnergy: null,
       clientId: Number(client.id),
       points: [],
       ready: false,
@@ -118,9 +145,9 @@ export function createSupplySelection(document, energyChanged) {
       fixedCups: normalizeCups(fixedSupply?.cups),
     };
     renewalSupplyContext = context;
-    const searchInput = document.getElementById('manual-ren-client-search');
-    const energySelect = document.getElementById('manual-ren-tipo');
-    document.getElementById('manual-ren-client-id').value = String(client.id);
+    const searchInput = element<HTMLInputElement>('manual-ren-client-search', document);
+    const energySelect = element<HTMLSelectElement>('manual-ren-tipo', document);
+    element<HTMLInputElement>('manual-ren-client-id', document).value = String(client.id);
     searchInput.value = client.nombre_empresa;
     searchInput.readOnly = context.locked;
     setRenewalSelectDisabled(energySelect, true);
@@ -142,7 +169,7 @@ export function createSupplySelection(document, energyChanged) {
       );
       if (context.locked) {
         const point = context.points.find(point => point.cups === context.fixedCups);
-        context.fixedEnergy = renewalEnergy(fixedSupply.energy) || renewalEnergy(point?.tipo_energia);
+        context.fixedEnergy = renewalEnergy(fixedSupply?.energy) || renewalEnergy(point?.tipo_energia);
         energySelect.value = context.fixedEnergy || '';
       } else {
         energySelect.value = energies.includes(previousEnergy) ? previousEnergy : energies[0] || '';
@@ -158,15 +185,15 @@ export function createSupplySelection(document, energyChanged) {
     return context;
   }
 
-  async function fromHistory(record) {
+  async function fromHistory(record: Comparativa) {
     const initial = renewalSupplyContext;
+    if (!initial) return;
     initial.locked = true;
-    const input = document.getElementById('manual-ren-client-search');
+    const input = element<HTMLInputElement>('manual-ren-client-search', document);
     const help = document.getElementById('manual-ren-supply-help');
     input.readOnly = true;
     input.value = record.cliente_nombre || '';
-    const raw = record.datos_cliente_json;
-    const data = typeof raw === 'string' ? JSON.parse(raw) : (raw ?? {});
+    const data = readComparison(record.datos_cliente_json ?? {});
     const client = await resolveClient(record, data);
     if (initial !== renewalSupplyContext) return;
     if (!client) {
@@ -178,7 +205,7 @@ export function createSupplySelection(document, energyChanged) {
     }
     const selected = await selectRenewalClient(client, { cups: record.cliente_cups, energy: record.tipo_energia });
     if (!selected?.ready || selected !== renewalSupplyContext) return;
-    if (!hasRegisteredSupply(selected.points, selected.fixedCups, selected.fixedEnergy)) {
+    if (!selected.fixedEnergy || !hasRegisteredSupply(selected.points, selected.fixedCups, selected.fixedEnergy)) {
       const message = 'El suministro de la comparativa ya no coincide con los puntos registrados del cliente.';
       if (help) help.textContent = message;
       showToast(message, 'error');

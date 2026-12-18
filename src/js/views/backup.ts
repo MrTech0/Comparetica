@@ -1,5 +1,5 @@
 import { getTauri, invoke } from '../ipc.ts';
-import { showToast } from '../ui.js';
+import { showToast } from '../ui.ts';
 import { bindRestore } from './backup/restore.ts';
 
 const directory = () => document.getElementById('backup-directory-input') as HTMLInputElement | null;

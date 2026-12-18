@@ -1,12 +1,9 @@
-/* src/js/ui.js */
+/* src/js/ui.ts */
 
 /**
  * Muestra una notificación emergente Toast con estilo Material 3.
- *
- * @param {string} message - Mensaje a mostrar.
- * @param {'success'|'error'|'info'|'warning'} [type='success'] - Tipo de notificación.
  */
-export function showToast(message, type = 'success') {
+export function showToast(message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') {
   if (typeof document === 'undefined') return;
   const container = document.getElementById('toast-container');
   if (!container) return;
@@ -34,11 +31,11 @@ export function showToast(message, type = 'success') {
 
 /**
  * Muestra una notificación emergente con acciones interactivas.
- *
- * @param {string} message - Texto informativo.
- * @param {Array<{text: string, class?: string, callback: () => void}>} [actions=[]]
  */
-export function showActionToast(message, actions = []) {
+export function showActionToast(
+  message: string,
+  actions: readonly { text: string; class?: string; callback?: () => void }[] = [],
+) {
   if (typeof document === 'undefined') return;
   const container = document.getElementById('toast-container');
   if (!container) return;
@@ -79,7 +76,7 @@ export function showActionToast(message, actions = []) {
 }
 
 // El diálogo nativo mantiene el foco dentro del modal y maneja Escape desde cualquier botón.
-function openModal(overlay, onCancel) {
+function openModal(overlay: HTMLDialogElement, onCancel: () => void) {
   overlay.oncancel = event => {
     event.preventDefault();
     onCancel();
@@ -88,7 +85,7 @@ function openModal(overlay, onCancel) {
   overlay.showModal();
 }
 
-function closeModal(overlay) {
+function closeModal(overlay: HTMLDialogElement) {
   overlay.oncancel = null;
   overlay.classList.remove('active');
   overlay.close();
@@ -96,19 +93,15 @@ function closeModal(overlay) {
 
 /**
  * Muestra un diálogo modal de confirmación personalizado de Material Design 3.
- *
- * @param {string} mensaje - Mensaje a mostrar.
- * @param {string} [titulo="Confirmación"] - Título del diálogo.
- * @returns {Promise<boolean>} Resuelve a true si el usuario acepta, o false si cancela.
  */
-export function showConfirm(mensaje, titulo = 'Confirmación') {
-  return new Promise(resolve => {
+export function showConfirm(mensaje: string, titulo = 'Confirmación') {
+  return new Promise<boolean>(resolve => {
     if (typeof document === 'undefined') {
       resolve(typeof confirm === 'function' && confirm(mensaje));
       return;
     }
 
-    const overlay = document.getElementById('dialog-confirm');
+    const overlay = document.getElementById('dialog-confirm') as HTMLDialogElement | null;
     const titleEl = document.getElementById('dialog-confirm-title');
     const msgEl = document.getElementById('dialog-confirm-message');
     const btnCancel = document.getElementById('dialog-confirm-cancel');
@@ -128,7 +121,7 @@ export function showConfirm(mensaje, titulo = 'Confirmación') {
     btnCancel.replaceWith(cancelClone);
     btnAccept.replaceWith(acceptClone);
 
-    const finish = answer => {
+    const finish = (answer: boolean) => {
       closeModal(overlay);
       resolve(answer);
     };
@@ -141,16 +134,15 @@ export function showConfirm(mensaje, titulo = 'Confirmación') {
 /**
  * Solicita la contraseña de una copia cifrada. Una cadena vacía permite
  * seleccionar copias SQLite antiguas sin cifrar; null indica cancelación.
- * @returns {Promise<string|null>}
  */
 export function showBackupPasswordPrompt() {
-  return new Promise(resolve => {
+  return new Promise<string | null>(resolve => {
     if (typeof document === 'undefined') {
       resolve(null);
       return;
     }
-    const overlay = document.getElementById('dialog-backup-password');
-    const input = document.getElementById('dialog-backup-password-input');
+    const overlay = document.getElementById('dialog-backup-password') as HTMLDialogElement | null;
+    const input = document.getElementById('dialog-backup-password-input') as HTMLInputElement | null;
     const cancelButton = document.getElementById('dialog-backup-password-cancel');
     const acceptButton = document.getElementById('dialog-backup-password-accept');
     if (!overlay || !input || !cancelButton || !acceptButton) {
@@ -165,7 +157,7 @@ export function showBackupPasswordPrompt() {
     cancelButton.replaceWith(cancelClone);
     acceptButton.replaceWith(acceptClone);
 
-    const finish = value => {
+    const finish = (value: string | null) => {
       closeModal(overlay);
       input.value = '';
       input.onkeydown = null;

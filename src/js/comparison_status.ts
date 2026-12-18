@@ -16,7 +16,7 @@ export interface Comparativa {
   id: number;
   cliente_nombre: string;
   cliente_cups: string | null;
-  tipo_energia: 'LUZ' | 'GAS' | 'DUAL';
+  tipo_energia: 'LUZ' | 'GAS' | 'DUAL' | null;
   fecha: string | null;
   datos_cliente_json: string;
   comercializadora_luz_propuesta_id: number | null;

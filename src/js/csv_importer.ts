@@ -1,8 +1,8 @@
-import { importClientesBatch } from './db.js';
-import { refreshRenewals } from './views/renewals.js';
+import { importClientesBatch } from './db.ts';
+import { refreshRenewals } from './views/renewals.ts';
 import { invoke } from './ipc.ts';
 import { setupFileDropzone } from './utils/file_drop.ts';
-import { showToast } from './ui.js';
+import { showToast } from './ui.ts';
 import { autoMatchColumns, mapRecords, type Mapping } from './csv/mapping.ts';
 import { decodeCsv, parseCSVText, type CsvData } from './csv/parser.ts';
 import { renderMappingUI } from './csv/preview.ts';

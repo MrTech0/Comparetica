@@ -54,7 +54,7 @@ export {
   updateComparativaContrato,
   cancelarFirmaPorRenovacion,
   updateComparativaCobro,
-} from './data/comparisons.js';
+} from './data/comparisons.ts';
 export { importClientesBatch } from './data/client_import.ts';
 export {
   getClientes,

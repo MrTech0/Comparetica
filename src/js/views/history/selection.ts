@@ -3,7 +3,7 @@ import type { Comparativa } from '../../comparison_status.ts';
 export interface HistoryFilters {
   client: string;
   cups: string;
-  type: 'ALL' | Comparativa['tipo_energia'];
+  type: 'ALL' | NonNullable<Comparativa['tipo_energia']>;
   estado: 'ALL' | Comparativa['estado'];
   contract: 'ALL' | Comparativa['estado_contrato'];
   cobro: 'ALL' | 'COBRADO' | 'PENDIENTE';

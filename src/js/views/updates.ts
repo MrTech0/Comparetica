@@ -1,5 +1,5 @@
 import { getTauri, invoke } from '../ipc.ts';
-import { showToast } from '../ui.js';
+import { showToast } from '../ui.ts';
 import { element, message } from '../utils/forms.ts';
 
 function details(update: { date?: string; body?: string }) {

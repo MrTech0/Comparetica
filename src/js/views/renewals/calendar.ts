@@ -1,10 +1,10 @@
 import { calendarStatus } from './dates.ts';
-import { renderRows } from './rows.js';
+import { renderRows, type RenewalRow, type RenewalActions } from './rows.ts';
 
-export function createRenewalCalendar(document, actions, refresh) {
+export function createRenewalCalendar(document: Document, actions: RenewalActions, refresh: () => void) {
   let currentCalendarDate = new Date();
-  const get = id => document.getElementById(id);
-  function move(months) {
+  const get = (id: string) => document.getElementById(id);
+  function move(months: number) {
     currentCalendarDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() + months, 1);
     refresh();
   }
@@ -30,12 +30,13 @@ export function createRenewalCalendar(document, actions, refresh) {
     };
   }
 
-  function render(rows) {
-    const events = new Map();
+  function render(rows: RenewalRow[]) {
+    const events = new Map<string, RenewalRow[]>();
     for (const row of rows) {
       if (!row.date) continue;
-      if (!events.has(row.date)) events.set(row.date, []);
-      events.get(row.date).push(row);
+      const group = events.get(row.date);
+      if (group) group.push(row);
+      else events.set(row.date, [row]);
     }
     const grid = document.getElementById('renewals-calendar-grid');
     const titleEl = document.getElementById('calendar-month-year-title');
@@ -121,7 +122,7 @@ export function createRenewalCalendar(document, actions, refresh) {
       grid.appendChild(cell);
     }
   }
-  function openCalendarDayModal(day, monthName, year, dayEvents) {
+  function openCalendarDayModal(day: number, monthName: string, year: number, dayEvents: RenewalRow[]) {
     const dialog = document.getElementById('dialog-calendar-day-renewals');
     const titleEl = document.getElementById('dialog-calendar-day-title');
     const subtitleEl = document.getElementById('dialog-calendar-day-subtitle');

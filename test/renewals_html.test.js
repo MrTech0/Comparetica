@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initRenewalsView, openManualAddModal } from '../src/js/views/renewals.js';
+import { initRenewalsView, openManualAddModal } from '../src/js/views/renewals.ts';
 
 const payload = '<img src=x onerror=alert(1)>';
 

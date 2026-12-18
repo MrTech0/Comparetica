@@ -72,7 +72,7 @@ test('calendar navigation visits every month when today is the 31st', async () =
   };
 
   try {
-    const { initRenewalsView } = await import('../src/js/views/renewals.js?calendar-navigation-test');
+    const { initRenewalsView } = await import('../src/js/views/renewals.ts?calendar-navigation-test');
     await initRenewalsView();
     get('btn-renewals-view-calendar').click();
     get('btn-calendar-today').click();
@@ -134,7 +134,7 @@ async function mount(t, rows, thresholds = { critical: 30, warning: 60, radar: 9
     }
   });
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 1, 0, 15).getTime() });
-  const view = await import(`../src/js/views/renewals.js?expiry-test=${++caseId}`);
+  const view = await import(`../src/js/views/renewals.ts?expiry-test=${++caseId}`);
   await view.initRenewalsView();
   const list = () => get('renewals-tbody').children.map(row => row.innerHTML);
   const filter = status => {

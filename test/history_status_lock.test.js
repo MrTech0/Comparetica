@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.js';
-import { createHistoryView } from '../src/js/views/history.js';
+import { createHistoryView } from '../src/js/views/history.ts';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
 

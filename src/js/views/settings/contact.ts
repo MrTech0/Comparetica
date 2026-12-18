@@ -1,8 +1,8 @@
 import type { Company } from '../../domain/company.ts';
-import { saveCompanyLogo } from '../../db.js';
+import { saveCompanyLogo } from '../../db.ts';
 import { getTauri, invoke } from '../../ipc.ts';
 import type { optimizeSvgLogo } from '../../utils/logo.ts';
-import { showToast } from '../../ui.js';
+import { showToast } from '../../ui.ts';
 
 const fields = {
   name: 'consultora_nombre',

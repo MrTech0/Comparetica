@@ -1,5 +1,5 @@
 import { getTauri, invoke } from '../../ipc.ts';
-import { showBackupPasswordPrompt, showConfirm } from '../../ui.js';
+import { showBackupPasswordPrompt, showConfirm } from '../../ui.ts';
 
 type Notify = (message: string, type: 'error' | 'success') => void;
 

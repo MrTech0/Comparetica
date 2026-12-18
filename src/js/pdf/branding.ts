@@ -1,4 +1,4 @@
-import { getCompanyConfig, getCompanyLogo } from '../db.js';
+import { getCompanyConfig, getCompanyLogo } from '../db.ts';
 import type { Company, Branding } from './model.ts';
 
 // Un logotipo nulo en una comparativa significa que se eligió el predeterminado.

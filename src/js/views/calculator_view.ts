@@ -1,3 +1,7 @@
+import type { Comparativa } from '../comparison_status.ts';
+import { readComparison } from '../domain/comparisons.ts';
+import { isSupplyEnergy } from '../domain/supplies.ts';
+import { element } from '../utils/forms.ts';
 import {
   getClientes,
   getPuntosSuministroByCliente,
@@ -6,22 +10,21 @@ import {
   addComparativa,
   getComparativas,
   getCompanySnapshot,
-} from '../db.js';
+} from '../db.ts';
 import { generatePDFReport } from '../pdf.ts';
-import { showToast } from '../ui.js';
-import { emitAppEvent, APP_EVENTS } from '../events.js';
+import { showToast } from '../ui.ts';
+import { emitAppEvent, APP_EVENTS } from '../events.ts';
 import { normalizeCups } from '../utils/validators.ts';
-import { createSupplySelection } from './calculator/supplies.js';
-import { createBillForm } from './calculator/form.js';
-import { createResults } from './calculator/results.js';
+import { createSupplySelection, type SupplyOrigin } from './calculator/supplies.ts';
+import { createBillForm } from './calculator/form.ts';
+import { createResults } from './calculator/results.ts';
 import { compareLight, compareGas } from './calculator/offers.ts';
-import { showNoTariffsAlert, showNoClientAlert } from './calculator/dialogs.js';
+import { showNoTariffsAlert, showNoClientAlert } from './calculator/dialogs.ts';
 
-export { setEnergySelectLocked } from './calculator/supplies.js';
+export { setEnergySelectLocked } from './calculator/supplies.ts';
 
-let calculator;
-export function initCalculatorView() {
-  calculator ??= createCalculatorView(document, {
+function services() {
+  return {
     getClientes,
     getPuntosSuministroByCliente,
     getTarifasLuz,
@@ -32,34 +35,41 @@ export function initCalculatorView() {
     generatePDFReport,
     showToast,
     notifySaved: () => emitAppEvent(APP_EVENTS.COMPARISON_SAVED),
-  });
+  };
+}
+export type CalculatorServices = ReturnType<typeof services>;
+let calculator: ReturnType<typeof createCalculatorView> | undefined;
+function currentView() {
+  return (calculator ??= createCalculatorView(document, services()));
+}
+export function initCalculatorView() {
+  currentView();
 }
 
-export function prefillCalculatorForRenewal(renewal) {
-  return calculator.prefill(renewal);
+export function prefillCalculatorForRenewal(renewal: SupplyOrigin) {
+  return currentView().prefill(renewal);
 }
 
-export function relaunchComparisonForScoring(record) {
-  return calculator.relaunch(record);
+export function relaunchComparisonForScoring(record: Comparativa) {
+  return currentView().relaunch(record);
 }
 
-function savedData(record) {
-  const value = record?.datos_cliente_json;
-  if (typeof value !== 'string') return value;
+function savedData(record?: Comparativa) {
+  if (!record) return null;
   try {
-    return JSON.parse(value);
+    return readComparison(record.datos_cliente_json);
   } catch {
     return null;
   }
 }
 
-export function createCalculatorView(document, services) {
-  const get = id => document.getElementById(id);
+export function createCalculatorView(document: Document, services: CalculatorServices) {
+  const get = (id: string) => document.getElementById(id);
   const { showToast, getTarifasLuz, getTarifasGas, getCompanySnapshot, getComparativas } = services;
   const bill = createBillForm(document);
   const results = createResults(document, services);
   const supplies = createSupplySelection(document, services, results.clear);
-  const consent = get('calc-client-consent');
+  const consent = element<HTMLInputElement>('calc-client-consent', document);
   let revision = 0;
 
   // Descartar respuestas anteriores si se edita la factura o se envía de nuevo.
@@ -87,14 +97,17 @@ export function createCalculatorView(document, services) {
       consent.focus();
       return false;
     }
-    const { energyType, clientName, clientCups } = selection;
+    const { clientName, clientCups } = selection;
     try {
-      if (!(await supplies.validate(selection, () => showNoClientAlert(document))) || !current()) return false;
+      const validated = await supplies.validate(selection, () => showNoClientAlert(document));
+      if (!validated || !current()) return false;
+      const { client, energyType } = validated;
       const light = energyType === 'LUZ';
-      const input = bill.read(energyType);
-      const tariffs = await (light ? getTarifasLuz() : getTarifasGas());
+      const proposal = light
+        ? ({ energyType, input: bill.readLight(), tariffs: await getTarifasLuz() } as const)
+        : ({ energyType, input: bill.readGas(), tariffs: await getTarifasGas() } as const);
       if (!current()) return false;
-      if (!tariffs.length) {
+      if (!proposal.tariffs.length) {
         const label = light ? 'Luz' : 'Gas';
         const choice = await showNoTariffsAlert(
           document,
@@ -110,9 +123,20 @@ export function createCalculatorView(document, services) {
       }
       const companySnapshot = await getCompanySnapshot();
       if (!current()) return false;
-      const { current: cost, results: offers } = light ? compareLight(input, tariffs) : compareGas(input, tariffs);
+      const { current: cost, results: offers } =
+        proposal.energyType === 'LUZ'
+          ? compareLight(proposal.input, proposal.tariffs)
+          : compareGas(proposal.input, proposal.tariffs);
       results.show(
-        { clientId: selection.client.id, clientName, clientCups, energyType, companySnapshot, input, current: cost },
+        {
+          clientId: client.id,
+          clientName,
+          clientCups,
+          energyType,
+          companySnapshot,
+          input: proposal.input,
+          current: cost,
+        },
         offers,
       );
       return true;
@@ -125,7 +149,7 @@ export function createCalculatorView(document, services) {
     }
   }
 
-  async function loadOrigin(origin, record) {
+  async function loadOrigin(origin: SupplyOrigin, record?: Comparativa) {
     const request = ++revision;
     results.clear();
     bill.clearBills();
@@ -133,7 +157,7 @@ export function createCalculatorView(document, services) {
       const source = await supplies.selectOrigin(origin);
       if (!source || request !== revision) return false;
       const selected = supplies.current();
-      if (!selected.clientCups) {
+      if (!selected.client || !isSupplyEnergy(selected.energyType) || !selected.clientCups) {
         showToast('Selecciona el punto de suministro que quieres comparar.', 'warning');
         return false;
       }
@@ -147,7 +171,7 @@ export function createCalculatorView(document, services) {
           if (c.tipo_energia && c.tipo_energia !== selected.energyType && c.tipo_energia !== 'DUAL') return false;
           const saved = savedData(c);
           if (!saved) return false;
-          if (Object.hasOwn(saved, 'clientId')) return saved.clientId === selected.client.id;
+          if (Object.hasOwn(saved, 'clientId')) return saved.clientId === selected.client?.id;
           return source.uniqueName && c.cliente_nombre === selected.clientName;
         });
       }
@@ -169,14 +193,14 @@ export function createCalculatorView(document, services) {
     }
   }
 
-  async function prefill(renewal) {
+  async function prefill(renewal: SupplyOrigin) {
     if (!renewal || !(await loadOrigin(renewal))) return false;
-    get('calc-client-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    get('calc-client-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     showToast(`Datos de ${renewal.cliente_nombre} cargados en el comparador.`, 'success');
     return true;
   }
 
-  async function relaunch(record) {
+  async function relaunch(record: Comparativa) {
     if (!record) return false;
     get('nav-calculator')?.click();
     const origin = {

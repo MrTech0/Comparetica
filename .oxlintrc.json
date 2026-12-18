@@ -10,7 +10,9 @@
   "overrides": [
     {
       "files": ["src/js/**"],
-      "env": { "browser": true }
+      "env": { "browser": true },
+      "plugins": ["typescript"],
+      "rules": { "typescript/no-explicit-any": "error" }
     },
     {
       "files": ["scripts/**", "test/**", "test-support/**"],
