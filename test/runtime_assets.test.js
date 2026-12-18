@@ -38,6 +38,27 @@ test('las versiones de la aplicación coinciden en los tres manifiestos', () => 
   assert.equal(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)[1], version);
 });
 
+test('el contrato resuelve el módulo registrado y conserva los nombres de los comandos', () => {
+  const sources = {
+    session: '#[tauri::command]\npub(crate) async fn db_login(password: String) -> Result<(), String> {',
+    files: '#[tauri::command]\npub(crate) fn save_pdf(base64_data: String) -> Result<String, String> {',
+  };
+  const registry = names => 'tauri::generate_handler![' + names + ']';
+  const load = name => sources[name];
+  const commands = readCommands(registry('commands::files::save_pdf, commands::session::db_login,'), load);
+  assert.deepEqual(
+    commands.map(({ name }) => name),
+    ['save_pdf', 'db_login'],
+  );
+  assert.equal(commands[0].args[0].key, 'base64Data');
+  assert.throws(() => readCommands(registry('commands::files::db_login'), load), /db_login/);
+  assert.throws(
+    () => readCommands(registry('commands::files::save_pdf, commands::files::save_pdf'), load),
+    /duplicado/,
+  );
+  assert.throws(() => readCommands(registry('commands::..::db_login'), load), /Ruta/);
+});
+
 test('el contrato TypeScript coincide con las firmas y estructuras de Rust', async () => {
   assert.equal(
     read('src/js/tauri_commands.ts'),
@@ -85,7 +106,7 @@ function checkCall(call, commands, location) {
 }
 
 test('los comandos invocados y sus argumentos coinciden con el registro de Tauri', () => {
-  const commands = new Map(readCommands(read('src-tauri/src/lib.rs')).map(cmd => [cmd.name, cmd]));
+  const commands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
   const invoked = new Set();
   for (const file of readdirSync('src/js', { recursive: true })) {
     if (!/\.[jt]s$/.test(file)) continue;
@@ -95,7 +116,7 @@ test('los comandos invocados y sus argumentos coinciden con el registro de Tauri
 });
 
 test('la comprobación detecta argumentos incorrectos incluso si el comando ya se utiliza bien', () => {
-  const commands = new Map(readCommands(read('src-tauri/src/lib.rs')).map(cmd => [cmd.name, cmd]));
+  const commands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
   const check = source => checkCalls('ejemplo.js', source, commands);
   assert.doesNotThrow(() => check("invoke('db_select', { query }); invoke('import_backup');"));
   assert.throws(() => check("invoke('db_login', { password }); invoke('db_login');"), /Falta password/);

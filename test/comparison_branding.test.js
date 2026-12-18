@@ -86,6 +86,26 @@ function setup(t, logo = logoA) {
   };
 }
 
+test('si falla el borrado nativo del logo, se conserva la configuración y se permite reintentar', async t => {
+  const { sql } = setup(t);
+  const local = globalThis.localStorage;
+  local.setItem('company_logo', logoA);
+  const core = globalThis.window.__TAURI__.core;
+  const invoke = core.invoke;
+  core.invoke = async (command, args) => {
+    if (command === 'delete_company_logo') throw new Error('Logo bloqueado');
+    return invoke(command, args);
+  };
+  await assert.rejects(deleteCompanyLogo(), /Logo bloqueado/);
+  const logo = () => sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_logo'").get()?.valor;
+  assert.equal(logo(), logoA);
+  assert.equal(local.getItem('company_logo'), logoA);
+  core.invoke = invoke;
+  await deleteCompanyLogo();
+  assert.equal(logo(), undefined);
+  assert.equal(local.getItem('company_logo'), null);
+});
+
 test('el historial conserva una fila y el destinatario por identificador aunque cambie el nombre', async t => {
   const f = setup(t);
   f.sql.exec(`INSERT INTO clientes VALUES

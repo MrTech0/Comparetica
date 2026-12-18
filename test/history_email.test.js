@@ -1,21 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { readCommands } from '../scripts/tauri-contract.js';
 import { createHistoryView } from '../src/js/views/history.js';
 import { generatePDFReport } from '../src/js/pdf.ts';
 import { setupLogoConverter } from '../test-support/pdf_logo.js';
 
-const backend = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
-const registeredCommands = backend
-  .match(/generate_handler!\[([\s\S]*?)\]/)[1]
-  .split(',')
-  .map(name => name.trim());
-const emailArguments = backend
-  .match(/fn open_email_with_attachment\(([\s\S]*?)\) ->/)[1]
-  .split(',')
-  .map(parameter => parameter.trim().split(':')[0])
-  .filter(name => name && name !== 'app_handle')
-  .map(name => name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()));
+const registeredCommands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
+const emailArguments = registeredCommands.get('open_email_with_attachment').args.map(arg => arg.key);
+
 test('el borrador antiguo usa el coste actual guardado y resta el ahorro al calcular la propuesta', async () => {
   const f = await mount();
   await f.click();
@@ -153,7 +145,7 @@ async function mount({
     showToast: (message, type) => toasts.push({ message, type }),
     invoke: async (command, args) => {
       calls.push({ command, args: JSON.parse(JSON.stringify(args)) });
-      if (!registeredCommands.includes(command)) throw new Error(`Command ${command} not found`);
+      if (!registeredCommands.has(command)) throw new Error(`Command ${command} not found`);
       for (const name of emailArguments) assert.equal(typeof args[name], 'string', `missing native argument: ${name}`);
       if (failOpening) throw new Error('No hay una aplicación asociada para abrir el correo');
       return 'Correo abierto correctamente';

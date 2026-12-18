@@ -1,4 +1,4 @@
-// Generado con node scripts/tauri-contract.js a partir de src-tauri/src/{lib,db}.rs.
+// Generado con node scripts/tauri-contract.js a partir de src-tauri/src/{lib.rs,db.rs,commands/}.
 // Los argumentos de las órdenes usan camelCase. Las estructuras de Serde conservan sus nombres.
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type Command<Args, Result> = { args: Args; result: Result };

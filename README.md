@@ -88,7 +88,7 @@ La [configuración](tsconfig.json) admite módulos `.js` y `.ts` en `src/js/`. L
 
 [Los tipos de clientes, suministros y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.js). [Las pruebas de tipos](test-support/types/) comprueban esas firmas con `pnpm typecheck`. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
 
-El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.js` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
+El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.js` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
 
 Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en JavaScript y TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
 
@@ -148,6 +148,12 @@ Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_
 Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 
 Los dos comandos de Oxfmt se aplican a `vite.config.js` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
+
+### Restablecimiento y recuperación local
+
+El [restablecimiento de fábrica](src-tauri/src/reset.rs) solo actúa sobre los archivos locales enumerados por la aplicación. Conserva las copias de seguridad externas. Durante la preparación, mueve los archivos a `.comparetica-reset-staged` en la carpeta de datos. Si un archivo está bloqueado, intenta revertir los movimientos y comunica el error. Tras confirmar todos los movimientos, cambia el nombre de la carpeta a `.comparetica-reset-committed`, cierra la sesión y elimina los archivos preparados.
+
+Si el proceso se interrumpe, el siguiente arranque revierte una preparación incompleta o termina un borrado ya confirmado. Si encuentra archivos en conflicto, detiene la recuperación para evitar sobrescribirlos. La marca anterior `reset_db.flag` sigue limitada al borrado de la base y la bóveda. Para comprobar estas rutas sin usar una instalación real, ejecuta `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib reset::`.
 
 ### Ejecutar Pruebas Automatizadas
 El [informe de auditoría del 12 de diciembre de 2026](docs/auditoria-2026-12-12.md) recoge las versiones comprobadas, las correcciones y las pruebas manuales pendientes.
@@ -271,9 +277,22 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │   ├── icons/                         # Iconos para los instaladores
 │   └── src/
 │       ├── main.rs                    # Punto de entrada de escritorio
-│       ├── lib.rs                     # Comandos Tauri, archivos y copias de seguridad
+│       ├── lib.rs                     # Inicio, eventos de ventana y registro de comandos
+│       ├── commands/                  # Puente nativo de sesión, datos, archivos, copias, consultora y aplicación
 │       ├── dropped_files.rs           # Lectura de CSV/TXT y logos limitada a archivos arrastrados
-│       └── db.rs                      # SQLite en memoria, cifrado, bóveda y restauración
+│       ├── logos.rs                   # Formatos, escritura y borrado de logotipos
+│       ├── reset.rs                   # Preparación y recuperación del restablecimiento
+│       ├── reset/tests.rs             # Fallos de borrado, bloqueos y recuperación
+│       ├── db.rs                      # Estado de la sesión y estructuras compartidas con Tauri
+│       └── db/
+│           ├── crypto.rs              # Derivación de claves y cifrado
+│           ├── session.rs             # Acceso, cierre y recuperación de credenciales
+│           ├── storage.rs             # Lectura y persistencia de la bóveda y la base cifrada
+│           ├── restore.rs             # Copias, importación y recuperación de interrupciones
+│           ├── schema.rs              # Esquema SQLite y migraciones
+│           ├── queries.rs             # Consultas, transacciones y lotes
+│           ├── client_import.rs       # Importación de clientes
+│           └── tests/                 # Pruebas nativas de datos por funcionalidad
 │
 ├── test-support/types/                # Pruebas de tipos con pnpm typecheck
 ├── test/                              # Pruebas de comportamiento con node --test
@@ -308,6 +327,7 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 ├── scripts/                           # Preparación y distribución
 │   ├── build.js                       # Compilación y copia del instalador MSI
 │   ├── html.js                        # Composición de la página en Vite y pruebas
+│   ├── tauri-contract.js              # Generación de tipos a partir del registro y los módulos de Rust
 │   ├── setup-windows.ps1              # Preparación del entorno en Windows
 │   └── update-latest-json.js          # Metadatos de actualización
 │

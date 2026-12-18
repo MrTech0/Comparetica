@@ -71,14 +71,11 @@ export async function saveCompanyLogo(logoDataUri: string) {
 export async function deleteCompanyLogo() {
   const db = await getDb();
   await preserveComparisonCompanySnapshots();
+  // Si el archivo anterior está bloqueado, conservar la copia cifrada y permitir reintentar.
+  await invoke('delete_company_logo');
   await db.execute("DELETE FROM ajustes WHERE clave = 'company_logo';");
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('company_logo');
-  }
-  try {
-    await invoke('delete_company_logo');
-  } catch (err) {
-    console.warn('Error al borrar logo en backend:', err);
   }
 }
 

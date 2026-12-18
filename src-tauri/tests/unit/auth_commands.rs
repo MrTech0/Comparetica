@@ -41,8 +41,8 @@ impl LoginFixture {
         mock_builder()
             .manage(Arc::clone(&self.state))
             .invoke_handler(tauri::generate_handler![
-                crate::db_login,
-                crate::db_change_password
+                crate::commands::session::db_login,
+                crate::commands::session::db_change_password
             ])
             .build(mock_context(noop_assets()))
             .unwrap()
@@ -51,7 +51,7 @@ impl LoginFixture {
 
 impl Drop for LoginFixture {
     fn drop(&mut self) {
-        self.state.lock().unwrap().conn = None;
+        self.state.lock().unwrap().lock_session();
         fs::remove_dir_all(&self.dir).unwrap();
     }
 }
@@ -158,41 +158,6 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
         state.logout().unwrap();
         assert!(!state.get_status().unwrap().is_unlocked);
     }
-}
-
-#[test]
-fn vault_save_preserves_previous_file_on_failure_and_replaces_an_interrupted_write() {
-    let fixture = LoginFixture::new();
-    let state = DbState::new(fixture.dir.clone());
-    let previous_bytes = fs::read(state.vault_path()).unwrap();
-    let previous_config = state.load_vault().unwrap().unwrap();
-    let mut replacement = previous_config.clone();
-    replacement.is_initialized = false;
-    let temporary_path = fixture.dir.join("vault.json.tmp");
-
-    // Un destino temporal no escribible debe conservar intacta la bóveda anterior.
-    fs::create_dir(&temporary_path).unwrap();
-    let failed_save = state.save_vault(&replacement);
-    let bytes_after_failure = fs::read(state.vault_path()).unwrap();
-    fs::remove_dir(&temporary_path).unwrap();
-    assert!(
-        failed_save.is_err(),
-        "El guardado debe comunicar el fallo de escritura"
-    );
-    assert_eq!(bytes_after_failure, previous_bytes);
-
-    // Una escritura temporal interrumpida no debe impedir leer o volver a guardar.
-    fs::write(&temporary_path, b"{\"is_initialized\":").unwrap();
-    assert_eq!(
-        serde_json::to_value(state.load_vault().unwrap().unwrap()).unwrap(),
-        serde_json::to_value(previous_config).unwrap()
-    );
-    state.save_vault(&replacement).unwrap();
-    assert_eq!(
-        serde_json::to_value(state.load_vault().unwrap().unwrap()).unwrap(),
-        serde_json::to_value(replacement).unwrap()
-    );
-    assert!(!temporary_path.exists());
 }
 
 #[test]

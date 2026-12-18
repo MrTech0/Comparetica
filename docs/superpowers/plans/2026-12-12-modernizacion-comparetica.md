@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 8.1 · HTML y estilos por componentes, con verificación de teclado y temas en Windows |
+| Último paso completado | 8.2 · Módulos Rust, contrato Tauri y recuperación del restablecimiento verificados |
 | Paso en curso | Ninguno |
-| Siguiente paso | 8.2 · Organizar los módulos de Rust por responsabilidad |
-| Autorización | Pendiente. Preguntar antes de empezar 8.2 |
-| Cambios de aplicación pendientes de verificar | Revisar errores de borrado nativo en 8.2. Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2. Revisar CI tras el siguiente envío autorizado |
+| Siguiente paso | 9.1 · Completar la comprobación estricta de tipos |
+| Autorización | Envío de los pasos 7.5 a 8.2 autorizado. Preguntar antes de empezar 9.1 |
+| Cambios de aplicación pendientes de verificar | Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2 |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -88,7 +88,7 @@
 ### 8 · Organización interna
 
 - [x] **8.1** Dividir `src/index.html` y los estilos por componentes. Comprobar identificadores, foco, teclado, temas y tamaños de ventana.
-- [ ] **8.2** Organizar los módulos de Rust por responsabilidad conservando comandos y formatos de datos. Ejecutar las pruebas nativas y las de integración con el frontend.
+- [x] **8.2** Organizar los módulos de Rust por responsabilidad conservando comandos y formatos de datos. Ejecutar las pruebas nativas y las de integración con el frontend.
 
 ### 9 · Cierre técnico
 
@@ -493,6 +493,26 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (471 pruebas). Se verificó el contenido preparado en una copia limpia con instalación sin red y se repitieron los controles. Se compiló la aplicación para Windows con `pnpm exec tauri build --config <perfil-aislado> --no-bundle -- --locked`. Se retiraron los archivos y perfiles temporales. No se modificaron Rust, las dependencias, la versión `0.3.0` ni los metadatos de publicación.
 
 - Commit local `refactor: split HTML and CSS by component and fix dialog focus (step 8.1)`. Los pasos 7.5, 7.6 y 8.1 quedan pendientes de envío a GitHub. Esperar autorización para 8.2.
+
+### 2026-12-18 · Paso 8.2 completado
+
+- Autorizado el paso 8.2 y el envío de la rama de modernización al terminar. Inicio en `73e70af` con la rama limpia y tres commits pendientes. Revisar la distribución de responsabilidades, los comandos Tauri, las pruebas de compatibilidad y las operaciones de restablecimiento antes de editar el backend.
+
+- Referencia verificada. Pasaron 63 pruebas nativas y 64 de integración, IPC, ajustes y copias. Hay 31 comandos registrados. Se identificaron errores de borrado ignorados en el restablecimiento, la limpieza con `reset_db.flag` al arrancar y el borrado de logotipos. Se extrae el código actual para probar sus fallos con datos ficticios antes de corregirlo.
+
+- Se reprodujeron tres fallos del restablecimiento original. El código nuevo prepara los archivos conocidos en el mismo directorio de datos, revierte un fallo de preparación y permite completar un borrado ya confirmado tras una interrupción. Pasaron seis pruebas específicas, incluida una con bloqueo exclusivo de Windows. Se conservan las copias del usuario. La marca `reset_db.flag` mantiene el alcance histórico limitado a la base.
+
+- Se separaron el registro, siete módulos de comandos, la persistencia, la autenticación, el cifrado, la restauración, el esquema, las consultas, los logotipos y las pruebas. Pasaron 70 pruebas de Rust. Se adaptaron el generador del contrato y la prueba del correo. La comparación con `73e70af` mantuvo las 31 firmas TypeScript sin cambios. Pasaron 77 pruebas de contrato, correo, IPC, ajustes y copias. Se reprodujo el error oculto al borrar un logo, se propagó a la vista sin vaciar antes la configuración y pasaron 29 pruebas relacionadas. Queda validar los controles finales, el ejecutable de Windows y el envío autorizado.
+
+- `src-tauri/src/lib.rs` coordina el arranque, la ventana y el registro de los comandos de `commands/`. `db.rs` mantiene las estructuras compartidas y el estado. `db/` separa las responsabilidades y `db/tests/` conserva las 38 pruebas originales de la base y la de escritura de la bóveda. `logos.rs`, `reset.rs` y `reset/tests.rs` aíslan los archivos de aplicación. Se actualizaron el mapa y las indicaciones de `README.md`, `scripts/tauri-contract.js`, las pruebas del contrato y de correo y la gestión de errores en `src/js/data/company.ts`.
+
+- Se verificaron el mismo esquema SQLite y las mismas firmas de las órdenes. En `src/js/tauri_commands.ts` solo cambió el comentario de origen. Sin cambios en dependencias, formatos, versión `0.3.0` ni metadatos de publicación. Pasaron `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (70), `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (473). Se repitieron los controles del frontend desde la copia limpia con instalación sin red, se contrastaron los archivos con el índice y se compiló el ejecutable de Windows con `pnpm exec tauri build --config <perfil-aislado> --no-bundle -- --locked`.
+
+- En WebView2 se abrió la bóveda de ejemplo de rusqlite 0.32.1. Se verificaron el cliente, la tarifa de gas con decimales, el registro de una comparativa, la configuración de copias y el guardado, lectura y eliminación del logotipo. La doble confirmación de restablecimiento devolvió un error provocado con un directorio en lugar de un archivo. Se compararon las huellas SHA-256 de la base, la bóveda y la configuración antes y después. Se conservaron las tres y la sesión activa. Tras cerrar y abrir sesión persistieron las escrituras. Otro arranque recuperó la bóveda de una preparación interrumpida. Sin excepciones de página. Red externa bloqueada en WebView2.
+
+- El borrado completo se probó en Rust con datos ficticios. El ejercicio de escritorio se limitó al fallo recuperable y al arranque tras interrupción. El reinicio automático de la instalación queda para 9.2. Se retiraron los perfiles y la compilación temporales.
+
+- Commit `refactor: organize Rust modules and handle interrupted factory resets (step 8.2)`. Al cerrar, enviar 7.5, 7.6, 8.1 y 8.2 a `origin/codex/modernizacion-comparetica` y comprobar el SHA remoto y CI. Si se interrumpe el envío, consultar `git status -sb`, `git ls-remote origin refs/heads/codex/modernizacion-comparetica` y `gh run list --branch codex/modernizacion-comparetica` antes de reintentarlo. Esperar autorización para 9.1.
 
 ### Plantilla para la siguiente entrada
 

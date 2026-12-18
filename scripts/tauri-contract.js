@@ -61,36 +61,50 @@ function objectType(members) {
   return '{' + members.map(({ key, optional, type }) => key + (optional ? '?: ' : ': ') + type).join('; ') + '}';
 }
 
-export function readCommands(rust) {
-  const registered = rust.match(/tauri::generate_handler!\s*\[([^\]]+)\]/)?.[1];
-  if (!registered) throw new Error('No se encontró el registro de comandos de Tauri');
+function moduleSignatures(source) {
   const signatures = new Map();
-  for (const match of rust.matchAll(
-    /#\[tauri::command\]\s*(?:async\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*([^{]+))?\{/g,
+  for (const match of source.matchAll(
+    /#\[tauri::command\]\s*pub\(crate\)\s+(?:async\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*([^{]+))?\{/g,
   )) {
     const [, name, args, response] = match;
     const result = response?.trim().match(/^Result<(.+),\s*String>$/)?.[1] ?? response?.trim() ?? '()';
     const returnsJson = result === 'serde_json::Value' || result === 'Vec<serde_json::Value>';
     const output = returnsJson ? jsonResponses[name] : tsType(result);
     if (!output) throw new Error('Falta describir la respuesta JSON de ' + name);
+    if (signatures.has(name)) throw new Error('Comando duplicado ' + name);
     signatures.set(name, { name, args: fields(args, true), output });
   }
-  return registered
+  return signatures;
+}
+
+const readModule = name => read('src-tauri/src/commands/' + name + '.rs');
+
+export function readCommands(rust = read('src-tauri/src/lib.rs'), load = readModule) {
+  const registered = rust.match(/tauri::generate_handler!\s*\[([^\]]+)\]/)?.[1];
+  if (!registered) throw new Error('No se encontró el registro de comandos de Tauri');
+  const modules = new Map();
+  const commands = new Map();
+  for (const path of registered
     .split(',')
-    .map(name => name.trim())
-    .filter(Boolean)
-    .map(name => {
-      const signature = signatures.get(name);
-      if (!signature) throw new Error('Firma de Tauri no reconocida: ' + name);
-      return signature;
-    });
+    .map(s => s.trim())
+    .filter(Boolean)) {
+    const match = /^commands::([a-z_]\w*)::([a-z_]\w*)$/.exec(path);
+    if (!match) throw new Error('Ruta de comando no reconocida ' + path);
+    const [, module, name] = match;
+    if (commands.has(name)) throw new Error('Comando duplicado ' + name);
+    if (!modules.has(module)) modules.set(module, moduleSignatures(load(module)));
+    const signature = modules.get(module).get(name);
+    if (!signature) throw new Error('Firma de Tauri no reconocida: ' + path);
+    commands.set(name, signature);
+  }
+  return [...commands.values()];
 }
 
 export async function renderContract() {
   const db = read('src-tauri/src/db.rs');
-  const commands = readCommands(read('src-tauri/src/lib.rs'));
+  const commands = readCommands();
   const declarations = [
-    '// Generado con node scripts/tauri-contract.js a partir de src-tauri/src/{lib,db}.rs.',
+    '// Generado con node scripts/tauri-contract.js a partir de src-tauri/src/{lib.rs,db.rs,commands/}.',
     '// Los argumentos de las órdenes usan camelCase. Las estructuras de Serde conservan sus nombres.',
     'type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };',
     'type Command<Args, Result> = {args: Args; result: Result};',
