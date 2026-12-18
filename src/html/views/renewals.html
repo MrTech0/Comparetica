@@ -1,0 +1,131 @@
+<!-- ==========================================
+     SECTION: RENEWALS
+     ========================================== -->
+<section id="section-renewals" class="view-section">
+  <div class="m3-card margin-top-md" style="margin-bottom: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+      <div>
+        <h2 class="m3-card-title" style="margin-top: 0; margin-bottom: 6px;">Gestión de Renovaciones y Vencimientos</h2>
+        <p class="text-muted" style="font-size: 13px; line-height: 1.5; margin: 0;">
+          Controla los vencimientos de contratos de tus clientes y prepara con antelación ofertas de renovación.
+        </p>
+      </div>
+      <!-- Toggle View Mode: Lista vs Calendario -->
+      <div style="display: flex; gap: 4px; background-color: var(--color-surface-variant); padding: 4px; border-radius: var(--radius-md);">
+        <button type="button" id="btn-renewals-view-list" class="m3-btn m3-btn-sm" style="font-size: 12.5px;">
+          <span>📊 Vista Lista / CRM</span>
+        </button>
+        <button type="button" id="btn-renewals-view-calendar" class="m3-btn m3-btn-text m3-btn-sm" style="font-size: 12.5px;">
+          <span>📅 Vista Calendario</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 16px;">
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid var(--color-primary);">
+        <div style="font-size: 11px; color: var(--color-on-surface-variant); font-weight: 600;">TOTAL CONTRATOS</div>
+        <div id="renewals-kpi-total" style="font-size: 18px; font-weight: 700; color: var(--color-on-surface);">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #ef4444;">
+        <div style="font-size: 11px; color: #ef4444; font-weight: 600;">🔴 CRÍTICOS</div>
+        <div id="renewals-kpi-critical" style="font-size: 18px; font-weight: 700; color: #ef4444;">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #f59e0b;">
+        <div style="font-size: 11px; color: #f59e0b; font-weight: 600;">🟡 PRÓXIMOS</div>
+        <div id="renewals-kpi-warning" style="font-size: 18px; font-weight: 700; color: #f59e0b;">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #3b82f6;">
+        <div style="font-size: 11px; color: #3b82f6; font-weight: 600;">🔵 EN RADAR</div>
+        <div id="renewals-kpi-radar" style="font-size: 18px; font-weight: 700; color: #3b82f6;">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid var(--color-outline);">
+        <div style="font-size: 11px; color: var(--color-on-surface-variant); font-weight: 600;">FUERA DE AVISO</div>
+        <div id="renewals-kpi-pending" style="font-size: 18px; font-weight: 700; color: var(--color-on-surface);">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #10b981;">
+        <div style="font-size: 11px; color: #10b981; font-weight: 600;">✅ RENOVADOS</div>
+        <div id="renewals-kpi-done" style="font-size: 18px; font-weight: 700; color: #10b981;">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA 1: LISTA / CRM -->
+  <div id="renewals-container-list">
+    <div class="m3-card" style="margin-bottom: 16px; padding: 12px 16px;">
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px; position: relative;">
+          <input type="text" id="search-renewals-input" class="m3-input" placeholder="Buscar por cliente, CIF o CUPS..." style="width: 100%; box-sizing: border-box;" />
+        </div>
+        <button type="button" id="btn-open-add-renewal" class="m3-btn">
+          <span>+ Añadir Renovación</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="table-container margin-top-none">
+      <table class="m3-table" id="table-renewals">
+        <thead>
+          <tr>
+            <th>Cliente / CIF</th>
+            <th>Suministro / CUPS</th>
+            <th>Comercializadora & Tarifa</th>
+            <th>Fecha Firma</th>
+            <th>Vencimiento</th>
+            <th>Días Restantes</th>
+            <th scope="col" aria-label="Estado">
+              <select id="filter-renewals-status" class="m3-input m3-native-select m3-table-column-filter" aria-label="Filtrar renovaciones por estado">
+                <option value="ALL">Estado: Todos</option>
+                <option value="CRITICAL">🔴 Estado: Críticos</option>
+                <option value="WARNING">🟡 Estado: Próximos</option>
+                <option value="RADAR">🔵 Estado: En Radar</option>
+                <option value="PENDING">Pendientes fuera de aviso</option>
+                <option value="DONE">✅ Estado: Renovados</option>
+                <option value="CANCELLED">Cancelados</option>
+                <option value="INVALID">Fecha inválida</option>
+              </select>
+            </th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="renewals-tbody">
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Controles de Paginación de Renovaciones -->
+    <div id="renewals-pagination" class="flex-row-center-between" style="margin-top: 16px; flex-wrap: wrap; gap: 12px; align-items: center;">
+      <div id="renewals-pagination-info" class="text-muted" style="font-size: 13px;">
+        Mostrando 0 - 0 de 0 renovaciones
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button type="button" id="btn-prev-page-renewals" class="m3-btn m3-btn-outlined" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>
+          ‹ Anterior
+        </button>
+        <span id="renewals-page-indicator" style="font-size: 13px; font-weight: 600; min-width: 100px; text-align: center; color: var(--color-on-surface);">Página 1 de 1</span>
+        <button type="button" id="btn-next-page-renewals" class="m3-btn m3-btn-outlined" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>
+          Siguiente ›
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA 2: CALENDARIO MENSUAL -->
+  <div id="renewals-container-calendar" class="hidden">
+    <div class="m3-card" style="margin-bottom: 16px; padding: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" id="btn-calendar-prev-month" class="m3-btn m3-btn-outlined m3-btn-sm">&lt; Mes Anterior</button>
+          <button type="button" id="btn-calendar-today" class="m3-btn m3-btn-tonal m3-btn-sm">Hoy</button>
+          <button type="button" id="btn-calendar-next-month" class="m3-btn m3-btn-outlined m3-btn-sm">Mes Siguiente &gt;</button>
+        </div>
+        <h3 id="calendar-month-year-title" style="margin: 0; color: var(--color-primary); font-size: 18px; font-weight: 700;">Julio 2026</h3>
+      </div>
+
+      <div id="renewals-calendar-grid" class="renewals-calendar-grid">
+        <!-- Inyectado dinámicamente -->
+      </div>
+    </div>
+  </div>
+</section>

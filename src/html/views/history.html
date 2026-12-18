@@ -1,0 +1,186 @@
+<!-- ==========================================
+     SECTION: HISTORY
+     ========================================== -->
+<section id="section-history" class="view-section">
+  <div class="m3-card margin-top-md" style="margin-bottom: 16px;">
+    <h2 class="m3-card-title" style="margin-top: 0; margin-bottom: 8px;">Historial de Comparativas</h2>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
+      Consulta las comparativas generadas, realiza el seguimiento del estado de aceptación, controla el cobro de comisiones y descarga los reportes detallados en PDF.
+    </p>
+
+    <!-- Summary KPI Cards de Historial & Cobros -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px;">
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid var(--color-primary);">
+        <div style="font-size: 11px; color: var(--color-on-surface-variant); font-weight: 600;">TOTAL ESTUDIOS</div>
+        <div id="history-kpi-total" style="font-size: 18px; font-weight: 700; color: var(--color-on-surface);">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #3b82f6;">
+        <div style="font-size: 11px; color: #3b82f6; font-weight: 600;">ACEPTADAS</div>
+        <div id="history-kpi-aceptadas" style="font-size: 18px; font-weight: 700; color: #3b82f6;">0</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #f59e0b;">
+        <div style="font-size: 11px; color: #f59e0b; font-weight: 600;">🟡 PENDIENTE COBRO</div>
+        <div id="history-kpi-pendientes" style="font-size: 18px; font-weight: 700; color: #f59e0b;" class="private-value">0,00 €</div>
+      </div>
+      <div style="background-color: var(--color-surface-variant); padding: 10px 14px; border-radius: var(--radius-sm); border-left: 4px solid #10b981;">
+        <div style="font-size: 11px; color: #10b981; font-weight: 600;">✅ COBRADO REAL</div>
+        <div id="history-kpi-cobradas" style="font-size: 18px; font-weight: 700; color: #10b981;" class="private-value">0,00 €</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Tabla del Historial -->
+  <div class="table-container margin-top-md">
+    <table class="m3-table" id="table-history">
+      <thead>
+        <tr>
+          <!-- Fecha (Ordenable) -->
+          <th id="th-history-date" style="cursor: pointer; user-select: none;" title="Ordenar por fecha">
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+              <span>Fecha</span>
+              <span id="th-history-date-sort-icon" style="display: inline-flex; font-size: 13px; color: var(--color-primary); font-weight: bold;">↓</span>
+            </div>
+          </th>
+          <th scope="col" aria-label="Cliente">
+            <details id="history-client-search" class="m3-table-column-search">
+              <summary>
+                <span>Cliente</span>
+                <svg class="m3-table-column-search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3a6.5 6.5 0 1 0 3.98 11.64L19.84 21 21 19.84l-6.36-6.36A6.5 6.5 0 0 0 9.5 3zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>
+              </summary>
+              <label class="m3-label" for="search-history-client">Buscar cliente</label>
+              <div class="m3-table-column-search-field">
+                <input type="search" id="search-history-client" class="m3-input" placeholder="Nombre del cliente…" />
+                <button type="button" id="btn-clear-history-client" class="m3-btn-icon" aria-label="Borrar búsqueda de cliente" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+              </div>
+            </details>
+          </th>
+          <th scope="col" aria-label="CUPS">
+            <details id="history-cups-search" class="m3-table-column-search">
+              <summary>
+                <span>CUPS</span>
+                <svg class="m3-table-column-search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3a6.5 6.5 0 1 0 3.98 11.64L19.84 21 21 19.84l-6.36-6.36A6.5 6.5 0 0 0 9.5 3zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>
+              </summary>
+              <label class="m3-label" for="search-history-cups">Buscar CUPS</label>
+              <div class="m3-table-column-search-field">
+                <input type="search" id="search-history-cups" class="m3-input" placeholder="CUPS o parte del código…" spellcheck="false" />
+                <button type="button" id="btn-clear-history-cups" class="m3-btn-icon" aria-label="Borrar búsqueda de CUPS" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+              </div>
+            </details>
+          </th>
+          <th scope="col" aria-label="Tipo">
+            <select id="filter-history-type" class="m3-input m3-native-select m3-table-column-filter" aria-label="Filtrar comparativas por tipo de suministro">
+              <option value="ALL">Tipo: Todos</option>
+              <option value="LUZ">Tipo: Luz</option>
+              <option value="GAS">Tipo: Gas</option>
+              <option value="DUAL">Tipo: Dual</option>
+            </select>
+          </th>
+          <!-- Ahorro Anual (Ordenable) -->
+          <th id="th-history-savings" style="cursor: pointer; user-select: none;" title="Ordenar por ahorro anual">
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+              <span>Ahorro Anual</span>
+              <span id="th-history-savings-sort-icon" style="display: inline-flex; font-size: 13px; color: var(--color-on-surface-variant);">↕</span>
+            </div>
+          </th>
+          <!-- Estado Comparativa (Filtrable con menú desplegable) -->
+          <th id="th-history-estado" style="cursor: pointer; position: relative; user-select: none;">
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+              <span id="th-history-estado-label">Estado</span>
+              <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; transition: transform 0.2s;" id="th-history-estado-arrow">
+                <path d="M7 10l5 5 5-5z"/>
+              </svg>
+            </div>
+            <div id="dropdown-history-estado-filter" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 180px; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: var(--z-dropdown); padding: 4px 0; font-weight: normal; text-transform: none;">
+              <div class="history-estado-filter-item active" data-estado="ALL" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                <span>● Todos</span>
+                <span class="history-estado-check" style="font-weight: bold; color: var(--color-primary);">✓</span>
+              </div>
+              <div class="history-estado-filter-item" data-estado="Aceptada" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #166534;">
+                <span>● Aceptadas</span>
+                <span class="history-estado-check" style="display: none; font-weight: bold; color: #166534;">✓</span>
+              </div>
+              <div class="history-estado-filter-item" data-estado="Pendiente de aceptación" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #854d0e;">
+                <span>● Pendientes</span>
+                <span class="history-estado-check" style="display: none; font-weight: bold; color: #854d0e;">✓</span>
+              </div>
+              <div class="history-estado-filter-item" data-estado="Rechazada" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #991b1b;">
+                <span>● Rechazadas</span>
+                <span class="history-estado-check" style="display: none; font-weight: bold; color: #991b1b;">✓</span>
+              </div>
+            </div>
+          </th>
+          <!-- Contrato (Filtrable con menú desplegable) -->
+          <th id="th-history-contract" style="cursor: pointer; position: relative; user-select: none;">
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+              <span id="th-history-contract-label">Contrato</span>
+              <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; transition: transform 0.2s;" id="th-history-contract-arrow">
+                <path d="M7 10l5 5 5-5z"/>
+              </svg>
+            </div>
+            <div id="dropdown-history-contract-filter" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 200px; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: var(--z-dropdown); padding: 4px 0; font-weight: normal; text-transform: none;">
+              <div class="history-contract-filter-item active" data-contract="ALL" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                <span>● Todos los Contratos</span>
+                <span class="history-contract-check" style="font-weight: bold; color: var(--color-primary);">✓</span>
+              </div>
+              <div class="history-contract-filter-item" data-contract="Pendiente" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                <span>● Pendiente</span>
+                <span class="history-contract-check" style="display: none; font-weight: bold; color: var(--color-primary);">✓</span>
+              </div>
+              <div class="history-contract-filter-item" data-contract="En trámite" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #1e40af;">
+                <span>● En trámite</span>
+                <span class="history-contract-check" style="display: none; font-weight: bold; color: #1e40af;">✓</span>
+              </div>
+              <div class="history-contract-filter-item" data-contract="Firmado y Activado" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #166534;">
+                <span>● Firmado y Activado</span>
+                <span class="history-contract-check" style="display: none; font-weight: bold; color: #166534;">✓</span>
+              </div>
+              <div class="history-contract-filter-item" data-contract="Rechazado por Scoring" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #991b1b;">
+                <span>● Rechazado por Scoring</span>
+                <span class="history-contract-check" style="display: none; font-weight: bold; color: #991b1b;">✓</span>
+              </div>
+            </div>
+          </th>
+          <!-- Comisión (Ordenable) -->
+          <th id="th-history-commission" scope="col" class="private-value" aria-sort="none">
+            <button type="button" id="btn-history-commission-sort" class="m3-table-column-sort" title="Ordenar por comisión">
+              <span>Comisión</span>
+              <span id="th-history-commission-sort-icon" aria-hidden="true">↕</span>
+            </button>
+          </th>
+          <!-- Cobro Comisión (Filtrable con menú desplegable) -->
+          <th id="th-history-cobro" style="cursor: pointer; position: relative; user-select: none;">
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+              <span id="th-history-cobro-label">Cobro Comisión</span>
+              <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; transition: transform 0.2s;" id="th-history-cobro-arrow">
+                <path d="M7 10l5 5 5-5z"/>
+              </svg>
+            </div>
+            <div id="dropdown-history-cobro-filter" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; min-width: 195px; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: var(--z-dropdown); padding: 4px 0; font-weight: normal; text-transform: none;">
+              <div class="history-cobro-filter-item active" data-cobro="ALL" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                <span>● Todos los Cobros</span>
+                <span class="history-cobro-check" style="font-weight: bold; color: var(--color-primary);">✓</span>
+              </div>
+              <div class="history-cobro-filter-item" data-cobro="PENDIENTE" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #854d0e;">
+                <span>● 🟡 Pendiente de cobro</span>
+                <span class="history-cobro-check" style="display: none; font-weight: bold; color: #854d0e;">✓</span>
+              </div>
+              <div class="history-cobro-filter-item" data-cobro="COBRADO" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #166534;">
+                <span>● ✅ Cobrado</span>
+                <span class="history-cobro-check" style="display: none; font-weight: bold; color: #166534;">✓</span>
+              </div>
+            </div>
+          </th>
+          <th style="text-align: right;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Inyectado dinámicamente -->
+      </tbody>
+    </table>
+  </div>
+</section>

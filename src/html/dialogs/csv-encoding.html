@@ -1,0 +1,36 @@
+<!-- DIÁLOGO: DETECCIÓN Y CONVERSIÓN DE CODIFICACIÓN CSV (WINDOWS-1252 / LATIN-1) -->
+<div id="dialog-csv-encoding" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 520px;">
+    <h3 class="m3-dialog-title" style="color: var(--color-primary); display: flex; align-items: center; gap: 10px;">
+      <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      Codificación no UTF-8 Detectada
+    </h3>
+    <p id="dialog-csv-encoding-file" style="font-weight: 600; font-size: 13.5px; color: var(--color-primary); margin-top: 10px; margin-bottom: 12px;"></p>
+    <p style="margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; color: var(--color-on-surface-variant);">
+      El archivo seleccionado está codificado en formato <strong>Windows-1252 / Latin-1</strong> (típico de exportaciones de Microsoft Excel en español).
+    </p>
+    <div style="background-color: var(--color-surface-variant); padding: 14px 16px; border-radius: var(--radius-sm); margin-bottom: 24px; border-left: 4px solid var(--color-primary); font-size: 13px; line-height: 1.5;">
+      Para prevenir que los caracteres especiales (<code>Ñ</code>, <code>ñ</code>, tildes, <code>º</code>) se corrompan, ¿deseas convertir el contenido a UTF-8 antes de continuar con la importación?
+    </div>
+    <div class="m3-dialog-actions" style="display: flex; gap: 8px; justify-content: flex-end;">
+      <button type="button" id="btn-csv-encoding-cancel" class="m3-btn m3-btn-text">Cancelar</button>
+      <button type="button" id="btn-csv-encoding-convert" class="m3-btn">Convertir a UTF-8 y Continuar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DIÁLOGO: ADVERTENCIA DE CODIFICACIÓN NO COMPATIBLE -->
+<div id="dialog-csv-encoding-invalid" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 480px;">
+    <h3 class="m3-dialog-title" style="color: var(--color-error); display: flex; align-items: center; gap: 10px;">
+      <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: currentColor;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+      Formato de Archivo No Compatible
+    </h3>
+    <p style="margin-top: 12px; margin-bottom: 20px; font-size: 13.5px; line-height: 1.5; color: var(--color-on-surface-variant);">
+      El archivo seleccionado utiliza una codificación no reconocida. Por favor, guarda el archivo en formato <strong>CSV UTF-8 (delimitado por comas)</strong> desde Microsoft Excel o LibreOffice antes de volver a intentarlo.
+    </p>
+    <div class="m3-dialog-actions" style="display: flex; justify-content: flex-end;">
+      <button type="button" id="btn-csv-encoding-invalid-close" class="m3-btn">Entendido</button>
+    </div>
+  </div>
+</div>

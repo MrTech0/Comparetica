@@ -1,11 +1,8 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
+import { html } from '../test-support/page.js';
 
 describe('Asistente de Configuración Inicial (Wizard de 3 Pasos)', () => {
-  const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
   test('el diálogo welcome wizard existe y contiene los 3 pasos numerados', () => {
     assert.ok(html.includes('id="dialog-welcome-wizard"'), 'El elemento #dialog-welcome-wizard debe existir');
     assert.ok(html.includes('id="wizard-step-1"'), 'El paso 1 (#wizard-step-1) debe existir');

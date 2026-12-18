@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { html } from '../test-support/page.js';
 import { createHistoryView } from '../src/js/views/history.js';
 
 const start = Date.parse('2026-10-03T12:00:00.000Z');
@@ -279,7 +279,6 @@ test('recording a pending commission closes the form and locks the collected val
 test('the collection dialog offers no action to revert a collected commission to pending', async t => {
   const f = await mount(t);
   assert.equal(f.nodes.get('btn-cobro-mark-pending').onclick, undefined);
-  const html = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /id="btn-cobro-mark-pending"/);
 });
 

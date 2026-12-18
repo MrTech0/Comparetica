@@ -3,11 +3,27 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { build, createLogger, resolveConfig } from 'vite';
+import { build, createLogger, createServer, resolveConfig } from 'vite';
+import { html as sourcePage } from '../test-support/page.js';
 
 const read = file => readFileSync(file, 'utf8');
 const { build: tauri } = JSON.parse(read('src-tauri/tauri.conf.json'));
 const { scripts } = JSON.parse(read('package.json'));
+
+function checkPage(page) {
+  const ids = text => Array.from(text.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  assert.doesNotMatch(page, /<!--\s*include\b/);
+  assert.deepEqual(ids(page), ids(sourcePage));
+}
+
+test('el servidor de desarrollo entrega la página completa en el mismo orden', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => server.close());
+  checkPage(await server.transformIndexHtml('/', read('src/index.html')));
+});
 
 test('Tauri espera al servidor local de Vite en un puerto fijo', async () => {
   assert.equal(tauri.beforeDevCommand, 'pnpm dev');
@@ -34,6 +50,7 @@ test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async
   await build({ customLogger: logger, build: { outDir } });
   assert.equal(logger.hasWarned, false, 'La compilación del frontend emitió advertencias');
   const html = read(join(outDir, 'index.html'));
+  checkPage(html);
 
   function readAsset(src) {
     assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i, `El recurso debe estar disponible sin red: ${src}`);
@@ -56,6 +73,7 @@ test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async
   await t.test('se incluyen los estilos del tema y de los diálogos', () => {
     const links = html.matchAll(/<link\b(?=[^>]*\srel=["']stylesheet["'])[^>]*\shref=["']([^"']+)["']/gi);
     const css = Array.from(links, ([, href]) => readAsset(href).toString('utf8')).join('\n');
+    assert.doesNotMatch(css, /@import\s+(?:url\()?["']?\.{1,2}\//, 'Quedan importaciones CSS locales');
     assert.match(css, /--color-primary\s*:/, 'Faltan los colores del tema');
     assert.match(css, /\.m3-dialog-overlay\b/, 'Faltan los estilos de los diálogos');
   });

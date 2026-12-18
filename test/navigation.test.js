@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { html } from '../test-support/page.js';
 import { initNavigation } from '../src/js/navigation.ts';
 import { initStartupUpdateCheck } from '../src/js/views/updates.ts';
 
@@ -11,7 +11,6 @@ test('la navegación activa una sola vista y reserva el modo privado para tarifa
     if (original === undefined) delete globalThis.document;
     else globalThis.document = original;
   });
-  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
   for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
     const classes = new Set();
     nodes.set(id, {

@@ -1,0 +1,195 @@
+/* ==========================================================================
+   MODAL / DIALOG (Material 3)
+   ========================================================================== */
+.m3-dialog-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: var(--color-scrim);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: var(--z-modal);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity var(--transition-medium), visibility var(--transition-medium);
+}
+
+/* El fondo y las medidas son los mismos en los diálogos nativos. */
+dialog.m3-dialog-overlay {
+  border: 0;
+  color: inherit;
+  max-width: none;
+  max-height: none;
+}
+
+dialog.m3-dialog-overlay:not([open]) {
+  display: none !important;
+}
+
+dialog.m3-dialog-overlay::backdrop {
+  background: transparent;
+}
+
+#dialog-confirm {
+  z-index: var(--z-modal-priority);
+}
+
+#dialog-backup-password {
+  z-index: calc(var(--z-auth) + 1);
+}
+
+.m3-dialog-overlay.active {
+  visibility: visible;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.m3-dialog {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  width: 100%;
+  max-width: 720px;
+  box-shadow: var(--shadow-4);
+  transform: translateY(30px);
+  transition: transform var(--transition-medium);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.m3-dialog form {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  overflow: hidden;
+}
+
+.dialog-form-content {
+  flex-grow: 1;
+  overflow-y: auto;
+  padding-right: 8px;
+  margin-bottom: 16px;
+}
+
+.m3-dialog-overlay.active .m3-dialog {
+  transform: translateY(0);
+}
+
+/* Estilos para Constructor de Tramos de Comisión */
+.comision-tramos-container {
+  margin-top: 8px;
+  border: 1px dashed var(--color-outline-variant);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background-color: var(--color-surface-container-low);
+}
+
+.comision-tramo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.comision-tramo-row:last-child {
+  margin-bottom: 0;
+}
+
+.comision-tramo-row .m3-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px !important;
+  padding: 6px 8px !important;
+  font-size: 13.5px !important;
+}
+
+.comision-tramo-row .m3-custom-select {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.comision-tramo-row .m3-custom-select-trigger {
+  padding: 6px 8px !important;
+  height: 36px !important;
+  font-size: 13.5px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+.comision-tramo-row .m3-custom-select-trigger span {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+  margin-right: 4px !important;
+  flex-grow: 1;
+}
+
+.comision-tramo-row .m3-custom-select-options {
+  font-size: 13.5px !important;
+}
+
+.comision-tramo-remove-btn {
+  color: var(--color-error) !important;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background-color: transparent !important;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-short), color var(--transition-short);
+}
+
+.comision-tramo-remove-btn:hover {
+  background-color: var(--color-error-container) !important;
+  color: var(--color-error) !important;
+}
+
+.comision-tramo-remove-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.comision-tramo-add-btn {
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.m3-dialog-title {
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 500;
+  margin-bottom: 16px;
+  color: var(--color-on-surface);
+}
+
+.m3-dialog-body {
+  margin-bottom: 24px;
+  color: var(--color-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.5;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.m3-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

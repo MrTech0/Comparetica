@@ -1,7 +1,31 @@
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
+import { assemblePage } from './scripts/html.js';
+
+function htmlComponents() {
+  return {
+    name: 'comparetica-html',
+    transformIndexHtml: {
+      // Procesar logotipos, enlaces y scripts después de montar la página.
+      order: 'pre',
+      handler(html) {
+        return assemblePage(html);
+      },
+    },
+    hotUpdate({ file }) {
+      // Vite solo recarga automáticamente el HTML de la URL abierta.
+      const { environment } = this;
+      const root = normalizePath(environment.config.root);
+      if (environment.name === 'client' && normalizePath(file).startsWith(root + '/html/') && file.endsWith('.html')) {
+        environment.hot.send({ type: 'full-reload', path: '*' });
+        return [];
+      }
+    },
+  };
+}
 
 export default defineConfig({
   root: 'src',
+  plugins: [htmlComponents()],
   // jsPDF se carga como script clásico antes de la entrada de la aplicación.
   publicDir: 'assets/lib',
   clearScreen: false,

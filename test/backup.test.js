@@ -9,6 +9,15 @@ function setup(t, store) {
       style: {},
       value: '',
       disabled: false,
+      focus() {
+        this.focused = true;
+      },
+      showModal() {
+        this.open = true;
+      },
+      close() {
+        this.open = false;
+      },
       children: [],
       addEventListener(type, fn) {
         this[type] = fn;
@@ -79,6 +88,7 @@ test('una restauración cancelada o rechazada permite reintentar sin reiniciar',
   get('dialog-confirm-cancel').click();
   await action;
   assert.deepEqual(writes, []);
+  assert.equal(button.focused, true);
   action = button.click();
   get('dialog-confirm-accept').click();
   await Promise.resolve();

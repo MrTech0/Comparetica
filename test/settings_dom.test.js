@@ -1,7 +1,7 @@
+import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
+import { html } from '../test-support/page.js';
 
 describe('Integridad del DOM y Prototipos', () => {
   test('HTMLSelectElement.prototype no debe ser mutado con propiedades custom', () => {
@@ -75,8 +75,6 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('los campos de inactividad de clientes en index.html definen valores y placeholders por defecto', () => {
-    const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
     const monthsInputMatch = html.match(/id="settings-client-inactive-new-months"[^>]+/);
     assert.ok(monthsInputMatch, 'Debe existir #settings-client-inactive-new-months');
     assert.ok(monthsInputMatch[0].includes('value="3"'), 'Debe tener value="3" por defecto');
@@ -92,8 +90,6 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('el bloque de Retención Legal de los Datos está ubicado dentro del panel de Información Legal', () => {
-    const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
     const paramsPanelMatch = html.match(/id="panel-settings-params"[^>]*>([\s\S]*?)id="panel-settings-legal"/);
     assert.ok(paramsPanelMatch, 'Debe encontrarse el panel de parámetros antes del panel legal');
     assert.ok(
@@ -110,8 +106,6 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('el filtro de Agente Comercial está integrado en la columna de la tabla y no en la barra superior', () => {
-    const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
     assert.ok(
       !html.includes('id="filter-client-agent"'),
       'No debe existir el selector filter-client-agent en la barra superior',
@@ -127,8 +121,8 @@ describe('Integridad del DOM y Prototipos', () => {
     );
   });
 
-  test('components.css permite que los desplegables de tabla floten sin recortes verticales mediante overflow visible', () => {
-    const css = fs.readFileSync(path.resolve('src/styles/components.css'), 'utf8');
+  test('tables.css permite que los desplegables de tabla floten sin recortes verticales mediante overflow visible', () => {
+    const css = readFileSync('src/styles/components/tables.css', 'utf8');
 
     assert.ok(css.includes('.table-container:has(.open)'), 'Debe incluir regla para .table-container:has(.open)');
     assert.ok(
@@ -143,8 +137,6 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('la columna Clientes Asignados en Agentes es interactiva para ordenación', () => {
-    const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
     assert.ok(html.includes('id="th-agent-clients-count"'), 'Debe existir la cabecera th-agent-clients-count');
     assert.ok(
       html.includes('id="th-agent-clients-arrow"'),
@@ -153,8 +145,6 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('los filtros y ordenación del Historial están integrados en las columnas y no en la barra superior', () => {
-    const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
-
     assert.ok(
       !html.includes('id="filter-history-estado"'),
       'No debe existir filter-history-estado en la barra superior',

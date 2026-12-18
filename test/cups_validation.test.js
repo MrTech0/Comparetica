@@ -1,5 +1,6 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { html } from '../test-support/page.js';
 import {
   getClientSupplyError,
   hasRegisteredSupply,
@@ -183,10 +184,7 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.ts)', ()
       assert.equal(hasRegisteredSupply([{ cups: '', tipo_energia: 'LUZ' }], '', 'LUZ'), false);
     });
 
-    test('el selector del comparador en index.html solo contiene LUZ y GAS, excluyendo DUAL', async () => {
-      const fs = await import('node:fs');
-      const path = await import('node:path');
-      const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
+    test('el selector del comparador en index.html solo contiene LUZ y GAS, excluyendo DUAL', () => {
       const selectMatch = html.match(/<select id="calc-energy-type"[\s\S]*?<\/select>/);
       assert.ok(selectMatch, 'El elemento select #calc-energy-type debe existir en src/index.html');
       const selectHtml = selectMatch[0];
@@ -195,10 +193,7 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.ts)', ()
       assert.strictEqual(selectHtml.includes('DUAL'), false, 'No debe contener la opción DUAL');
     });
 
-    test('el selector de renovaciones en index.html solo contiene Luz y Gas, excluyendo Dual', async () => {
-      const fs = await import('node:fs');
-      const path = await import('node:path');
-      const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
+    test('el selector de renovaciones en index.html solo contiene Luz y Gas, excluyendo Dual', () => {
       const selectMatch = html.match(/<select id="manual-ren-tipo"[\s\S]*?<\/select>/);
       assert.ok(selectMatch, 'El elemento select #manual-ren-tipo debe existir en src/index.html');
       const selectHtml = selectMatch[0];

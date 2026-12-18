@@ -1,7 +1,7 @@
+import { globSync, readFileSync } from 'node:fs';
 import test, { describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
+import { html } from '../test-support/page.js';
 import { invoke, listen } from '../src/js/ipc.ts';
 import { setupFileDropzone } from '../src/js/utils/file_drop.ts';
 import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.js';
@@ -451,6 +451,12 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
         remove: cls => classes.delete(cls),
         contains: cls => classes.has(cls),
       },
+      showModal() {
+        this.open = true;
+      },
+      close() {
+        this.open = false;
+      },
       appendChild: child => {
         children.push(child);
         child.parentNode = el;
@@ -778,6 +784,18 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.strictEqual(result, true);
     });
 
+    test('el cierre nativo de la confirmación equivale a cancelar y admite volver a abrir', async () => {
+      const { overlay } = setupModalDOM();
+      for (let i = 0; i < 2; i++) {
+        const answer = showConfirm('¿Continuar?');
+        assert.equal(overlay.open, true);
+        overlay.oncancel({ preventDefault() {} });
+        assert.equal(await answer, false);
+        assert.equal(overlay.open, false);
+        assert.equal(overlay.oncancel, null);
+      }
+    });
+
     test('al hacer clic en aceptar, remueve la clase active y resuelve la promesa a true', async () => {
       const { overlay, btnAccept } = setupModalDOM();
 
@@ -852,6 +870,20 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.strictEqual(input.value, '');
     });
 
+    test('Escape desde los botones también descarta y limpia la contraseña', async () => {
+      const elements = setupPasswordDOM();
+      const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
+      const overlay = elements.get('dialog-backup-password');
+      const input = elements.get('dialog-backup-password-input');
+      const prompt = showBackupPasswordPrompt();
+      input.value = 'prueba';
+      assert.equal(overlay.open, true);
+      overlay.oncancel({ preventDefault() {} });
+      assert.equal(await prompt, null);
+      assert.equal(input.value, '');
+      assert.equal(overlay.open, false);
+    });
+
     test('permite dejar la contraseña vacía para una copia SQLite antigua', async () => {
       const elements = setupPasswordDOM();
       const { showBackupPasswordPrompt } = await import('../src/js/ui.js');
@@ -864,8 +896,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
 
   describe('Tipografía y salto de línea en notificaciones y alertas', () => {
     test('.m3-toast conserva los saltos normales entre palabras y no añade guiones', () => {
-      const cssPath = path.resolve('src/styles/components.css');
-      const css = fs.readFileSync(cssPath, 'utf8');
+      const css = readFileSync('src/styles/components/toasts.css', 'utf8');
 
       const toastMatch = css.match(/\.m3-toast\s*\{([^}]+)\}/);
       assert.ok(toastMatch, 'Debe existir la regla .m3-toast');
@@ -882,8 +913,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     });
 
     test('#toast-container dispone de ancho responsivo y z-index tipificado mediante tokens', () => {
-      const cssPath = path.resolve('src/styles/components.css');
-      const css = fs.readFileSync(cssPath, 'utf8');
+      const css = readFileSync('src/styles/components/toasts.css', 'utf8');
 
       const containerMatch = css.match(/#toast-container\s*\{([^}]+)\}/);
       assert.ok(containerMatch, 'Debe existir la regla #toast-container');
@@ -897,18 +927,18 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     });
 
     test('el sistema de capas z-index está normalizado con variables y sin números inflados ni !important', () => {
-      const mainCss = fs.readFileSync(path.resolve('src/styles/main.css'), 'utf8');
-      const compCss = fs.readFileSync(path.resolve('src/styles/components.css'), 'utf8');
-      const html = fs.readFileSync(path.resolve('src/index.html'), 'utf8');
+      const css = globSync('src/styles/**/*.css')
+        .map(file => readFileSync(file, 'utf8'))
+        .join('\n');
 
-      // 1. Verificar tokens en :root de main.css
+      // 1. Verificar tokens en :root
       const tokens = {
-        sticky: parseInt(mainCss.match(/--z-sticky:\s*(\d+)/)?.[1], 10),
-        dropdown: parseInt(mainCss.match(/--z-dropdown:\s*(\d+)/)?.[1], 10),
-        modal: parseInt(mainCss.match(/--z-modal:\s*(\d+)/)?.[1], 10),
-        modalPriority: parseInt(mainCss.match(/--z-modal-priority:\s*(\d+)/)?.[1], 10),
-        auth: parseInt(mainCss.match(/--z-auth:\s*(\d+)/)?.[1], 10),
-        toast: parseInt(mainCss.match(/--z-toast:\s*(\d+)/)?.[1], 10),
+        sticky: parseInt(css.match(/--z-sticky:\s*(\d+)/)?.[1], 10),
+        dropdown: parseInt(css.match(/--z-dropdown:\s*(\d+)/)?.[1], 10),
+        modal: parseInt(css.match(/--z-modal:\s*(\d+)/)?.[1], 10),
+        modalPriority: parseInt(css.match(/--z-modal-priority:\s*(\d+)/)?.[1], 10),
+        auth: parseInt(css.match(/--z-auth:\s*(\d+)/)?.[1], 10),
+        toast: parseInt(css.match(/--z-toast:\s*(\d+)/)?.[1], 10),
       };
 
       assert.ok(tokens.toast > tokens.auth, 'Toast debe estar por encima de Auth');
@@ -918,14 +948,12 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
       assert.ok(tokens.dropdown > tokens.sticky, 'Dropdown debe estar por encima de Sticky');
 
       // 2. Ningún z-index debe llevar !important
-      assert.ok(!compCss.match(/z-index:[^;]+!important/i), 'components.css no debe contener !important en z-index');
-      assert.ok(!mainCss.match(/z-index:[^;]+!important/i), 'main.css no debe contener !important en z-index');
+      assert.ok(!css.match(/z-index:[^;]+!important/i), 'El CSS no debe contener !important en z-index');
       assert.ok(!html.match(/z-index:[^;"]+!important/i), 'index.html no debe contener !important en z-index');
 
       // 3. Ningún z-index numérico debe ser superior a 9999
       const allZIndexNumbers = [
-        ...(compCss.match(/z-index:\s*(\d+)/g) || []),
-        ...(mainCss.match(/z-index:\s*(\d+)/g) || []),
+        ...(css.match(/z-index:\s*(\d+)/g) || []),
         ...(html.match(/z-index:\s*(\d+)/g) || []),
       ].map(str => parseInt(str.replace(/\D/g, ''), 10));
 
@@ -935,8 +963,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     });
 
     test('.m3-toast.warning define color de acento amber/amarillo', () => {
-      const cssPath = path.resolve('src/styles/components.css');
-      const css = fs.readFileSync(cssPath, 'utf8');
+      const css = readFileSync('src/styles/components/toasts.css', 'utf8');
 
       const warningMatch = css.match(/\.m3-toast\.warning\s*\{([^}]+)\}/);
       assert.ok(warningMatch, 'Debe existir la regla .m3-toast.warning');
@@ -947,8 +974,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.js)', () => {
     });
 
     test('.auth-alert no divide palabras a la mitad con overflow-wrap agresivo', () => {
-      const cssPath = path.resolve('src/styles/components.css');
-      const css = fs.readFileSync(cssPath, 'utf8');
+      const css = readFileSync('src/styles/views/auth.css', 'utf8');
 
       const alertMatch = css.match(/\.auth-alert\s*\{([^}]+)\}/);
       assert.ok(alertMatch, 'Debe existir la regla .auth-alert');

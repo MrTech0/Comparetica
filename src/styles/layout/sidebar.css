@@ -1,0 +1,60 @@
+/* ==========================================================================
+   COLLAPSED SIDEBAR (Navigation Rail) OVERRIDES
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .collapsed-sidebar .logo-text,
+  .collapsed-sidebar .nav-item span {
+    display: none !important;
+  }
+
+  .collapsed-sidebar aside.app-navigation {
+    align-items: center;
+    padding: 24px 8px;
+  }
+
+  .collapsed-sidebar .nav-header {
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+    align-items: center;
+  }
+
+  .collapsed-sidebar .logo-group {
+    justify-content: center;
+    width: 100%;
+  }
+
+  #sidebar-logo-toggle img {
+    transition: transform var(--transition-fast);
+  }
+
+  #sidebar-logo-toggle:hover img {
+    transform: scale(1.08);
+  }
+
+  #sidebar-logo-toggle:active img {
+    transform: scale(0.95);
+  }
+
+  .collapsed-sidebar .nav-item {
+    justify-content: center;
+    padding: 0;
+    width: 48px;
+    height: 48px;
+  }
+
+  .collapsed-sidebar .nav-bottom {
+    flex-direction: column !important;
+    gap: 12px !important;
+    width: 100%;
+    align-items: center;
+  }
+}
+
+/* Disable logo toggle interaction on smaller devices where sidebar is always collapsed */
+@media (max-width: 1023px) {
+  #sidebar-logo-toggle {
+    cursor: default !important;
+    pointer-events: none;
+  }
+}

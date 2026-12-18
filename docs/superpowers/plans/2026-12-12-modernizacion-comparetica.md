@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 7.6 · Inicio, ajustes, acceso, asistente y copias migrados y verificados en Windows |
+| Último paso completado | 8.1 · HTML y estilos por componentes, con verificación de teclado y temas en Windows |
 | Paso en curso | Ninguno |
-| Siguiente paso | 8.1 · Dividir el HTML y los estilos por componentes |
-| Autorización | Pendiente. Preguntar antes de empezar 8.1 |
+| Siguiente paso | 8.2 · Organizar los módulos de Rust por responsabilidad |
+| Autorización | Pendiente. Preguntar antes de empezar 8.2 |
 | Cambios de aplicación pendientes de verificar | Revisar errores de borrado nativo en 8.2. Verificar los diálogos de archivos, el reinicio automático y la apertura del gestor de correo en 9.2. Revisar CI tras el siguiente envío autorizado |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -87,7 +87,7 @@
 
 ### 8 · Organización interna
 
-- [ ] **8.1** Dividir `src/index.html` y los estilos por componentes. Comprobar identificadores, foco, teclado, temas y tamaños de ventana.
+- [x] **8.1** Dividir `src/index.html` y los estilos por componentes. Comprobar identificadores, foco, teclado, temas y tamaños de ventana.
 - [ ] **8.2** Organizar los módulos de Rust por responsabilidad conservando comandos y formatos de datos. Ejecutar las pruebas nativas y las de integración con el frontend.
 
 ### 9 · Cierre técnico
@@ -471,6 +471,28 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - El error de restablecimiento se probó con un servicio simulado. No se ejecutó el borrado nativo. Queda para 8.2 revisar los errores de eliminación que `factory_reset` omite en `src-tauri/src/lib.rs`. Para 9.2 quedan los diálogos nativos y el reinicio automático tras restaurar con el instalador. Se retiraron los perfiles, las copias ficticias y las compilaciones de prueba. Sin cambios en Rust, dependencias, versión `0.3.0` ni publicación.
 
 - Commit local `refactor: migrate startup, settings, access, wizard and backups to TypeScript (step 7.6)`. Los pasos 7.5 y 7.6 quedan pendientes de envío a GitHub. Esperar autorización para 8.1.
+
+### 2026-12-18 · Paso 8.1 completado
+
+- Autorizado el paso 8.1. Rama limpia al comenzar en `f0d2ef7`, con 7.5 y 7.6 pendientes de envío. Obtener una referencia del HTML, los estilos, las pruebas y el comportamiento en Windows antes de dividir la interfaz.
+
+- Se compiló la referencia y pasaron las 462 pruebas existentes. Los 530 identificadores son únicos y las referencias de etiquetas y accesibilidad apuntan a elementos presentes. Cuatro pruebas nuevas reproducen la ausencia de composición HTML, validación de inclusiones y hojas por componente. Se continúa con la composición estática antes de que Vite procese los recursos.
+
+- Se separaron 45 fragmentos en `src/html/` y 27 hojas locales en `src/styles/`, manteniendo el orden de las reglas. Las pruebas que antes leían la plantilla vacía ya analizan la página completa. Pasaron 194 pruebas específicas. WebView2 en `f0d2ef7` reprodujo un fallo de teclado previo. Tab recorría controles de diálogos invisibles desde el acceso y Copias. La confirmación no capturaba el foco y Escape dejaba el foco en el campo oculto. Siguiente acción, corregir estos casos en los componentes compartidos y comparar ambos ejecutables.
+
+- `src/index.html` conserva la estructura y el orden de montaje. `scripts/html.js` y `vite.config.js` incorporan los fragmentos antes de transformar recursos en desarrollo y producción. Se rechazan rutas no válidas e inclusiones repetidas o circulares. Vite detectó un cambio en el fragmento de inicio y volvió a servir la página completa. No se añadieron dependencias ni peticiones en tiempo de ejecución para montar la interfaz.
+
+- `main.css` y `components.css` ordenan las importaciones de base, estructura, controles y vistas. Se conservaron las reglas y los estilos en línea existentes. Se documentó la composición en `README.md`. `test-support/page.js` comparte la página con las pruebas. `test/ui_structure.test.js`, `test/frontend_build.test.js` y las pruebas de cada vista comprueban composición, identificadores, referencias y sintaxis.
+
+- Los diálogos inactivos quedan ocultos al teclado. La confirmación general y la contraseña de copia usan `<dialog>` y `showModal()` con nombre y descripción accesibles. Se añadieron pruebas de cancelación, limpieza, reapertura y devolución del foco. El cambio se limita a estos dos diálogos compartidos y a la visibilidad de los demás.
+
+- En WebView2 se compararon los ejecutables de `f0d2ef7` y 8.1 con la base cifrada de ejemplo y un identificador de prueba. Se mantuvieron los 530 identificadores en orden y coincidieron 24 mediciones de dimensiones y colores con 177 controles registrados. Se probaron las nueve vistas, el menú plegado, las cuatro paletas con temas claro y oscuro y ventanas de 800 × 600, 1023 × 740, 1024 × 740 y 1440 × 900. Se compararon las medidas de los elementos visibles, sin exigir que un diálogo cerrado ocupe espacio.
+
+- Se completó el alta del agente ficticio y se repitió la navegación sin modales pendientes. Se verificaron Tab, Mayús+Tab, Intro, barra espaciadora y Escape. El foco vuelve al botón tras cancelar la restauración o el cierre de sesión. También se probó la bienvenida en un perfil vacío, el tema automático claro y oscuro y el bloqueo del contenido hasta autenticarse. Sin excepciones de página. Red externa bloqueada para las vistas de prueba.
+
+- Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (471 pruebas). Se verificó el contenido preparado en una copia limpia con instalación sin red y se repitieron los controles. Se compiló la aplicación para Windows con `pnpm exec tauri build --config <perfil-aislado> --no-bundle -- --locked`. Se retiraron los archivos y perfiles temporales. No se modificaron Rust, las dependencias, la versión `0.3.0` ni los metadatos de publicación.
+
+- Commit local `refactor: split HTML and CSS by component and fix dialog focus (step 8.1)`. Los pasos 7.5, 7.6 y 8.1 quedan pendientes de envío a GitHub. Esperar autorización para 8.2.
 
 ### Plantilla para la siguiente entrada
 

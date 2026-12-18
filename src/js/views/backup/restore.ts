@@ -42,6 +42,8 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
       if (!restored) {
         button.disabled = false;
         button.innerHTML = label;
+        // Estaba deshabilitado al cerrar el diálogo y el navegador no pudo devolverle el foco.
+        button.focus({ preventScroll: true });
       }
     }
   });

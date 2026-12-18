@@ -1,0 +1,57 @@
+<!-- PANEL: INFORMACIÓN LEGAL -->
+<div id="panel-settings-legal" class="tab-panel" style="display:none;">
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Términos de Uso y Descargo de Responsabilidad</h3>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.6; margin-bottom: 0; text-align: justify;">
+      Este software se proporciona "tal cual" (<em>as is</em>), sin garantías de ningún tipo respecto a la exactitud, actualización o ausencia de errores en sus cálculos o tarifas. El autor (MrTech0) no será responsable de reclamaciones, pérdidas financieras, perjuicios comerciales o cualquier otro daño directo o indirecto derivado del uso del programa. El usuario es el único responsable de verificar la veracidad de los precios y condiciones directamente con las comercializadoras antes de emitir propuestas comerciales.
+    </p>
+  </div>
+
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Política de Privacidad y Flujo de Datos</h3>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.6; margin-bottom: 12px; text-align: justify;">
+      <strong>Funcionamiento Local y Offline:</strong> Comparetica funciona localmente en su ordenador. Toda la información introducida (clientes, CUPS, consumos, tarifas y logotipos) se almacena únicamente en su disco duro en una base de datos local y privada (SQLite). El desarrollador de la aplicación no recopila, almacena ni tiene acceso a ninguno de estos datos.
+    </p>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.6; margin-bottom: 0; text-align: justify;">
+      <strong>Conexiones Externas Requeridas:</strong> Para su correcto funcionamiento, la aplicación realiza las siguientes peticiones de red salientes desde su equipo, las cuales transmiten metadatos técnicos habituales (como la dirección IP del equipo, considerada dato de carácter personal según el RGPD):
+    </p>
+    <ul style="font-size: 13px; line-height: 1.6; color: var(--color-on-surface-variant); margin-top: 8px; margin-left: 20px;">
+      <li><strong>Consulta de Precios del Mercado Diario (PVPC):</strong> Conexión a la API oficial de Red Eléctrica de España (REE) en <code>apidatos.ree.es</code>.</li>
+      <li><strong>Actualizaciones de Software:</strong> Conexión a los servidores de GitHub en <code>raw.githubusercontent.com</code> para verificar si hay nuevas versiones de la aplicación disponibles y descargar sus respectivos instaladores.</li>
+    </ul>
+  </div>
+
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Retención Legal de los Datos</h3>
+    <p class="text-muted" style="margin-bottom: 16px; font-size: 13px; line-height: 1.6; text-align: justify;">
+      De acuerdo con el Reglamento General de Protección de Datos (RGPD), la LOPDGDD y el Código de Comercio de España, la aplicación aplica plazos automáticos y fijos de retención de la información para garantizar el cumplimiento normativo. Los datos de comparativas e historial se depuran conforme a las siguientes reglas:
+    </p>
+    <div style="margin-bottom: 0; font-size: 12.5px; line-height: 1.6; color: var(--color-on-surface-variant); background-color: var(--color-surface-variant); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--color-outline-variant);">
+      <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px;">
+        <li><strong>Comparativas Aceptadas (Aprobadas):</strong> Se conservan obligatoriamente durante <strong>6 años (72 meses)</strong> tras su aceptación. Actúan como justificación mercantil de la transacción comercial y la base de cálculo de las comisiones (según lo exigido por el Art. 30 del Código de Comercio).</li>
+        <li><strong>Comparativas Pendientes de aceptación:</strong> Se conservan activas durante un período fijo de <strong>12 meses (365 días)</strong> al tratarse de propuestas y estimaciones comerciales precontractuales.</li>
+        <li><strong>Comparativas Rechazadas (no aceptadas):</strong> Se conservan durante <strong>12 meses (365 días)</strong> tras haber sido descartadas para control comercial y auditoría de ofertas comerciales.</li>
+        <li><strong>Datos de Clientes:</strong>
+          <ul>
+            <li style="margin-top: 4px;"><strong>Cliente Real:</strong> Es aquel que cuenta con al menos una comparativa en estado <em>Aceptada</em> activa en el sistema. Se conservará durante 6 años.</li>
+            <li style="margin-top: 4px;"><strong>Cliente Potencial:</strong> Es aquel que no tiene comparativas aceptadas (solo pendientes o rechazadas). Se purgará automáticamente de la base de datos tras 12 meses desde su registro.</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Licencias de Software de Terceros</h3>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.6; margin-bottom: 12px; text-align: justify;">
+      Comparetica utiliza y agradece el uso de las siguientes tecnologías y librerías de código abierto bajo sus respectivas licencias:
+    </p>
+    <ul style="font-size: 13px; line-height: 1.6; color: var(--color-on-surface-variant); margin-left: 20px;">
+      <li><strong>Tauri Framework:</strong> Licencia MIT / Apache 2.0. Utilizado para empaquetar y ejecutar la aplicación de escritorio.</li>
+      <li><strong>jsPDF:</strong> Licencia MIT. Utilizado para la generación de reportes ejecutivos en PDF.</li>
+      <li><strong>SQLite:</strong> Dominio público. Motor de base de datos local de la aplicación.</li>
+      <li><strong>rusqlite:</strong> Licencia MIT. Biblioteca Rust utilizada para acceder a SQLite.</li>
+      <li><strong>Jiff, open y RFD:</strong> Licencia MIT. Se usan para las fechas, la apertura de borradores y los diálogos del sistema.</li>
+    </ul>
+  </div>
+</div>

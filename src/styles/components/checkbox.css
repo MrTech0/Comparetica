@@ -1,0 +1,59 @@
+/* Custom Checkbox (Material 3) */
+.m3-checkbox-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.m3-checkbox-container input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.m3-checkbox-control {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-outline);
+  border-radius: 4px;
+  position: relative;
+  transition: all var(--transition-fast);
+  background-color: transparent;
+  flex-shrink: 0;
+}
+
+/* Estado seleccionado */
+.m3-checkbox-container input[type="checkbox"]:checked + .m3-checkbox-control {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* Icono de check */
+.m3-checkbox-control::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--transition-fast);
+}
+
+.m3-checkbox-container input[type="checkbox"]:checked + .m3-checkbox-control::after {
+  transform: rotate(45deg) scale(1);
+}
+
+.m3-checkbox-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-on-surface);
+}

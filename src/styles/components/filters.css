@@ -1,0 +1,78 @@
+/* ==========================================================================
+   FILTER BARS & COMPACT CONTROLS
+   ========================================================================== */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background-color: var(--color-surface-variant);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+
+.agent-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.agent-filter-check {
+  font-weight: bold;
+  color: var(--color-primary);
+}
+
+.agent-filter-item:hover,
+.status-filter-item:hover {
+  background-color: var(--color-surface-variant);
+}
+
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+}
+
+.m3-input-sm {
+  height: 36px !important;
+  padding: 0 12px !important;
+  font-size: 13px !important;
+  border-radius: var(--radius-sm) !important;
+  border: 1px solid var(--color-outline) !important;
+  background-color: var(--color-surface) !important;
+  color: var(--color-on-surface) !important;
+  width: auto;
+}
+
+.m3-custom-select.m3-select-sm {
+  width: auto;
+  min-width: 140px;
+}
+
+.m3-custom-select.m3-select-sm .m3-custom-select-trigger {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.m3-custom-select.m3-select-sm.open .m3-custom-select-trigger {
+  height: 36px;
+  padding: 0 11px;
+}
+
+.m3-custom-select.m3-select-sm .m3-custom-select-arrow {
+  width: 20px;
+  height: 20px;
+}

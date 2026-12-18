@@ -1,0 +1,23 @@
+/* ==========================================================================
+   PRIVATE MODE (Consultant Commissions Blurring)
+   ========================================================================== */
+/* Cuando el modo privado está activo, los valores privados se ocultan con blur y transición */
+body.private-mode-active .private-value {
+  filter: blur(5px) grayscale(0.5);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.4;
+  position: relative;
+}
+
+body.private-mode-active .private-value::after {
+  content: '🔒';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 10px;
+  filter: none;
+  opacity: 1;
+  pointer-events: auto;
+}

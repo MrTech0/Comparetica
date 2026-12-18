@@ -1,0 +1,66 @@
+<!-- ==========================================
+     SECTION: BACKUP (SETTINGS)
+     ========================================== -->
+<section id="section-backup" class="view-section">
+  <div class="m3-card margin-top-md">
+    <h2 class="m3-card-title">Copias de Seguridad de Datos</h2>
+    <p class="text-muted" style="margin-bottom: 20px;">
+      Crea una copia de seguridad manual de toda la información de la aplicación (comercializadoras, tarifas y el historial de comparativas) para poder migrarla o restaurarla en otro equipo.
+    </p>
+
+    <!-- Info alert box -->
+    <div class="m3-card m3-card-outlined" style="border-left: 5px solid var(--color-primary); background-color: var(--color-primary-container); color: var(--color-on-primary-container); margin-bottom: 24px; padding: 16px;">
+      <h4 style="font-weight: 600; margin-bottom: 6px;">¿Qué se incluye en la copia de seguridad?</h4>
+      <ul style="margin-left: 20px; font-size: 13px; line-height: 1.5;">
+        <li>Todas las comercializadoras registradas.</li>
+        <li>Todas las tarifas de luz y de gas guardadas con sus comisiones.</li>
+        <li>Todo el historial de comparativas de facturas y clientes generados.</li>
+      </ul>
+    </div>
+
+    <!-- Action buttons row -->
+    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+      <button id="export-backup-btn" class="m3-btn">
+        <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+        Crear Copia...
+      </button>
+      <button id="import-backup-btn" class="m3-btn m3-btn-outlined">
+        <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13h-4v3H8l4 4 4-4h-2z"/></svg>
+        Restaurar Copia...
+      </button>
+    </div>
+  </div>
+
+  <!-- Configuración del Directorio de Copia Automática -->
+  <div class="m3-card margin-top-lg">
+    <h3 class="m3-card-title">Configuración de Copias de Seguridad Automáticas</h3>
+    <p class="text-muted" style="margin-bottom: 16px; font-size: 13px;">
+      La aplicación creará automáticamente una copia de seguridad con fecha y hora en este directorio cada vez que la cierres, eliminando los archivos que superen los días de retención.
+    </p>
+
+    <div class="m3-field">
+      <label class="m3-label">Directorio Destino</label>
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <input type="text" id="backup-directory-input" class="m3-input" readonly style="flex-grow: 1; background-color: var(--color-surface-variant); cursor: default;" placeholder="Cargando directorio..." />
+        <button id="change-backup-dir-btn" class="m3-btn m3-btn-outlined" style="height: 48px; flex-shrink: 0; padding: 0 16px;">Seleccionar Carpeta...</button>
+        <button id="reset-backup-dir-btn" class="m3-btn m3-btn-text" style="height: 48px; flex-shrink: 0; padding: 0 16px; color: var(--color-error)">Restablecer</button>
+      </div>
+    </div>
+
+    <div class="m3-field" style="margin-bottom: 0; margin-top: 16px; max-width: 250px;">
+      <label class="m3-label" for="backup-retention-input">Días de Retención *</label>
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <input type="number" id="backup-retention-input" class="m3-input" min="1" max="365" value="7" required style="width: 100px;" />
+        <span class="text-muted" style="font-size: 13px;">días</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Danger Alert Box for Restore -->
+  <div class="m3-card m3-card-outlined" style="border-left: 5px solid var(--color-error); background-color: var(--color-error-container); color: var(--color-on-error-container); margin-top: 24px; padding: 16px;">
+    <h4 style="font-weight: 600; margin-bottom: 6px;">⚠️ Advertencia de Seguridad</h4>
+    <p style="font-size: 13px; line-height: 1.5;">
+      Al restaurar una copia de seguridad, <strong>se eliminarán y sobrescribirán todos los datos locales actuales</strong> de la aplicación por los datos contenidos en el archivo seleccionado. Esta operación no se puede deshacer. La aplicación se <strong>reiniciará automáticamente</strong> tras completar la importación para cargar los datos de forma segura.
+    </p>
+  </div>
+</section>

@@ -78,6 +78,22 @@ export function showActionToast(message, actions = []) {
   container.appendChild(toast);
 }
 
+// El diálogo nativo mantiene el foco dentro del modal y maneja Escape desde cualquier botón.
+function openModal(overlay, onCancel) {
+  overlay.oncancel = event => {
+    event.preventDefault();
+    onCancel();
+  };
+  overlay.classList.add('active');
+  overlay.showModal();
+}
+
+function closeModal(overlay) {
+  overlay.oncancel = null;
+  overlay.classList.remove('active');
+  overlay.close();
+}
+
 /**
  * Muestra un diálogo modal de confirmación personalizado de Material Design 3.
  *
@@ -103,6 +119,7 @@ export function showConfirm(mensaje, titulo = 'Confirmación') {
       return;
     }
 
+    if (overlay.open) return resolve(false);
     titleEl.innerText = titulo;
     msgEl.innerText = mensaje;
 
@@ -111,17 +128,13 @@ export function showConfirm(mensaje, titulo = 'Confirmación') {
     btnCancel.replaceWith(cancelClone);
     btnAccept.replaceWith(acceptClone);
 
-    cancelClone.addEventListener('click', () => {
-      overlay.classList.remove('active');
-      resolve(false);
-    });
-
-    acceptClone.addEventListener('click', () => {
-      overlay.classList.remove('active');
-      resolve(true);
-    });
-
-    overlay.classList.add('active');
+    const finish = answer => {
+      closeModal(overlay);
+      resolve(answer);
+    };
+    cancelClone.addEventListener('click', () => finish(false));
+    acceptClone.addEventListener('click', () => finish(true));
+    openModal(overlay, () => finish(false));
   });
 }
 
@@ -145,6 +158,7 @@ export function showBackupPasswordPrompt() {
       return;
     }
 
+    if (overlay.open) return resolve(null);
     input.value = '';
     const cancelClone = cancelButton.cloneNode(true);
     const acceptClone = acceptButton.cloneNode(true);
@@ -152,7 +166,7 @@ export function showBackupPasswordPrompt() {
     acceptButton.replaceWith(acceptClone);
 
     const finish = value => {
-      overlay.classList.remove('active');
+      closeModal(overlay);
       input.value = '';
       input.onkeydown = null;
       resolve(value);
@@ -163,11 +177,8 @@ export function showBackupPasswordPrompt() {
       if (event.key === 'Enter') {
         event.preventDefault();
         finish(input.value);
-      } else if (event.key === 'Escape') {
-        finish(null);
       }
     };
-    overlay.classList.add('active');
-    input.focus?.();
+    openModal(overlay, () => finish(null));
   });
 }

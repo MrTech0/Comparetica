@@ -1,0 +1,53 @@
+<!-- DIÁLOGO: NUEVO/EDITAR AGENTE -->
+<div id="dialog-agent" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 500px;">
+    <h3 class="m3-dialog-title" id="dialog-agent-title">Registrar Agente Comercial</h3>
+
+    <form id="dialog-agent-form">
+      <input type="hidden" id="dialog-agent-id" value="" />
+
+      <div class="dialog-form-content">
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-agent-name">Nombre y Apellidos del Agente *</label>
+          <input type="text" id="dialog-agent-name" class="m3-input" placeholder="Ej. Juan Pérez García" required />
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-agent-phone">Teléfono de contacto</label>
+          <input type="tel" id="dialog-agent-phone" class="m3-input" placeholder="Ej. 612345678" />
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-agent-email">Email de contacto</label>
+          <input type="email" id="dialog-agent-email" class="m3-input" placeholder="Ej. juan.perez@consultoria.com" />
+        </div>
+      </div>
+
+      <div class="m3-dialog-actions">
+        <button type="button" id="dialog-agent-close" class="m3-btn m3-btn-outlined">Cancelar</button>
+        <button type="submit" class="m3-btn">Guardar Agente</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- DIÁLOGO: REASIGNAR CLIENTES DE AGENTE -->
+<div id="dialog-reassign-agent" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 520px;">
+    <h3 class="m3-dialog-title">Reasignación de Clientes</h3>
+    <p id="dialog-reassign-desc" class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
+      El agente seleccionado posee clientes vinculados. Para proceder, debes seleccionar a qué otro agente comercial deseas transferir estos clientes.
+    </p>
+    <form id="dialog-reassign-form">
+      <input type="hidden" id="dialog-reassign-old-agent-id" value="" />
+      <div class="m3-field">
+        <label class="m3-label" for="dialog-reassign-target-agent">Seleccionar Nuevo Agente Comercial *</label>
+        <select id="dialog-reassign-target-agent" class="m3-input m3-select" required></select>
+      </div>
+      <div class="m3-dialog-actions" style="margin-top: 24px;">
+        <button type="button" id="dialog-reassign-cancel" class="m3-btn m3-btn-outlined">Cancelar</button>
+        <button type="submit" class="m3-btn">Transferir Clientes y Continuar</button>
+      </div>
+    </form>
+  </div>
+</div>

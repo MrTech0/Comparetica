@@ -1,0 +1,14 @@
+<!-- DIÁLOGO: PREVISUALIZAR PDF -->
+<div id="dialog-pdf-preview" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 90%; width: 900px; height: 90vh; display: flex; flex-direction: column; padding: 24px;">
+    <div class="flex-row-center-between" style="margin-bottom: 16px; align-items: center;">
+      <h3 class="m3-dialog-title" style="margin: 0;">Previsualización de Comparativa</h3>
+      <button id="dialog-pdf-preview-close" class="m3-btn-icon" title="Cerrar Previsualización">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div style="flex-grow: 1; position: relative; border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); overflow-y: auto; background-color: #525659;">
+      <iframe id="pdf-preview-iframe" style="width: 100%; height: 1250px; border: none; pointer-events: none; display: block;" src=""></iframe>
+    </div>
+  </div>
+</div>

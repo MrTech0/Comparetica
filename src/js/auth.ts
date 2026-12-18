@@ -134,6 +134,7 @@ export async function initAuthGuard(onUnlocked?: Unlock) {
       showToast('No se ha podido cerrar la sesión. Vuelve a intentarlo.', 'error');
     } finally {
       logout.disabled = false;
+      if (!app.inert) logout.focus({ preventScroll: true });
     }
   });
 

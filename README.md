@@ -172,6 +172,13 @@ Para probar la recuperación en escritorio, usa un perfil de prueba aislado, dat
 
 Para compilar solo el frontend, ejecuta `pnpm build:frontend`. Vite toma `src/index.html` como entrada y regenera `dist/`. La carpeta contiene el HTML, los estilos y módulos empaquetados y la copia local de jsPDF. No guardes archivos propios en `dist/`.
 
+#### Cómo modificar la interfaz
+
+- Edita los fragmentos de `src/html/`. Para añadir uno, coloca `<!-- include views/home.html -->` en su propia línea y sustituye el nombre por su ruta desde esa carpeta. Usa minúsculas, números y guiones. Los paneles pueden incluir otros fragmentos. Cada archivo se incorpora una vez y los identificadores deben ser únicos en toda la página.
+- Vite compone la página tanto en desarrollo como al compilar. Las rutas de imágenes y otros recursos se resuelven desde `src/index.html`. La aplicación instalada recibe el documento completo antes de ejecutar TypeScript.
+- Añade las hojas locales mediante `@import` en `src/styles/main.css` o `src/styles/components.css`. El orden de esas entradas y sus importaciones determina la cascada. Conserva los estilos en línea que consultan o modifican los controladores al mostrar y ocultar elementos.
+- Ejecuta `pnpm test` y `pnpm build:frontend`. En el escritorio comprueba Tab y Mayús+Tab en el acceso, y abre una restauración en Copias. Escape debe cancelar desde cualquier botón del diálogo y devolver el foco al botón de importación.
+
 Tauri ejecuta ese comando antes de compilar el escritorio y empaqueta el contenido de `dist/`. Para verificar el ejecutable sin crear un instalador, usa `pnpm exec tauri build --no-bundle -- --locked`. El comando `pnpm build` conserva el proceso local de empaquetado y copia a Descargas de `scripts/build.js`.
 
 En GitHub Actions, una etiqueta de versión prepara un borrador. La [guía de publicación](RELEASE_CHECKLIST.md) detalla la revisión de los metadatos y la publicación tras su integración.
@@ -199,10 +206,19 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 
 ```
 ├── src/                               # Interfaz de la aplicación
-│   ├── index.html                     # Navegación, vistas y diálogos
+│   ├── index.html                     # Estructura y orden de la página
+│   ├── html/
+│   │   ├── auth.html                  # Acceso y recuperación
+│   │   ├── layout/                    # Navegación y cabecera
+│   │   ├── views/                     # Pantallas, comparador y paneles de ajustes
+│   │   └── dialogs/                   # Diálogos por función
 │   ├── styles/
-│   │   ├── main.css                   # Estilos globales y variables de diseño
-│   │   └── components.css             # Componentes y estados visuales
+│   │   ├── main.css                   # Orden de los estilos generales
+│   │   ├── components.css             # Orden de los estilos de los controles
+│   │   ├── base/                      # Temas, colores y utilidades
+│   │   ├── layout/                    # Estructura y navegación adaptable
+│   │   ├── components/                # Formularios, tablas, selectores y diálogos
+│   │   └── views/                     # Reglas de pantallas concretas
 │   ├── assets/                        # Imágenes y biblioteca jsPDF incluida
 │   └── js/
 │       ├── app.ts                     # Inicio de la aplicación y carga de vistas tras el desbloqueo
@@ -281,14 +297,17 @@ Vite compila los módulos JavaScript y TypeScript y los estilos CSS de la interf
 │   ├── settings_logo_save.test.js     # Guardado del logo y conservación ante errores
 │   ├── settings_logo_resolution.test.js # Avisos de dimensiones y compatibilidad con CSP
 │   ├── settings_logo_svg.test.js      # Restricción a SVG en selección, arrastre y asistente
+│   ├── ui_structure.test.js           # Composición, identificadores y referencias
 │   └── wizard_steps.test.js           # Asistente inicial
 │
 ├── test-support/                      # Utilidades compartidas de las pruebas
 │   ├── company_settings.js            # Entorno de pruebas de los datos y el logo de consultora
+│   ├── page.js                        # Página completa para pruebas de la interfaz
 │   └── pdf_logo.js                    # Entorno de pruebas de conversión y generación de PDF
 │
 ├── scripts/                           # Preparación y distribución
 │   ├── build.js                       # Compilación y copia del instalador MSI
+│   ├── html.js                        # Composición de la página en Vite y pruebas
 │   ├── setup-windows.ps1              # Preparación del entorno en Windows
 │   └── update-latest-json.js          # Metadatos de actualización
 │

@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { html } from '../test-support/page.js';
 import { initAuthGuard } from '../src/js/auth.ts';
-
-const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
 function setup(t, { unlocked = true, logout = async () => {}, statusError = false } = {}) {
   const original = { document: globalThis.document, window: globalThis.window };
@@ -16,6 +14,12 @@ function setup(t, { unlocked = true, logout = async () => {}, statusError = fals
     const classes = new Set((attributes.match(/\bclass="([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean));
     return {
       id,
+      showModal() {
+        this.open = true;
+      },
+      close() {
+        this.open = false;
+      },
       children: [],
       value: '',
       type: 'password',

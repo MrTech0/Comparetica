@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { html } from '../test-support/page.js';
+import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseSync, Visitor } from 'vite';
 import { readCommands, renderContract } from '../scripts/tauri-contract.js';
@@ -8,17 +9,17 @@ import test from 'node:test';
 import { format } from 'oxfmt';
 
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
-const html = read('src/index.html');
 
 test('la página principal se analiza sin errores de sintaxis HTML', async () => {
   const { errors } = await format('src/index.html', html, { embeddedLanguageFormatting: 'off' });
   assert.deepEqual(errors, []);
 });
 
-test('la hoja de estilos principal se analiza sin errores de sintaxis CSS', async () => {
-  const file = 'src/styles/main.css';
-  const { errors } = await format(file, read(file));
-  assert.deepEqual(errors, []);
+test('las hojas de estilo se analizan sin errores de sintaxis CSS', async () => {
+  for (const file of globSync('src/styles/**/*.css')) {
+    const { errors } = await format(file, read(file));
+    assert.deepEqual(errors, [], file);
+  }
 });
 
 test('el PDF sin conexión se genera con la misma biblioteca que se prueba en Node', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { html } from '../test-support/page.js';
 import { createCalculatorView } from '../src/js/views/calculator_view.js';
 
 const customers = [
@@ -17,7 +17,6 @@ const points = [
   { id: 5, cliente_id: 2, tipo_energia: 'LUZ', cups: 'ES0021000000000002EF', direccion_alias: 'Oficina' },
   { id: 6, cliente_id: 3, tipo_energia: 'GAS', cups: 'ES0031000000000002EF', direccion_alias: 'Oficina' },
 ];
-const html = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 
 function element(tagName = 'div') {
   const listeners = new Map(),

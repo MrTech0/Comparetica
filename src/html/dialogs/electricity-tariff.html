@@ -1,0 +1,129 @@
+<!-- DIÁLOGO: NUEVA TARIFA LUZ -->
+<div id="dialog-light" class="m3-dialog-overlay">
+  <div class="m3-dialog">
+    <h3 class="m3-dialog-title" id="dialog-light-title">Registrar Tarifa Luz</h3>
+
+    <form id="dialog-light-form">
+      <input type="hidden" id="dialog-light-id" value="" />
+
+      <div class="dialog-form-content">
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-light-com">Comercializadora *</label>
+          <select id="dialog-light-com" class="m3-input m3-select" required></select>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-light-name">Nombre de Tarifa *</label>
+          <input type="text" id="dialog-light-name" class="m3-input" placeholder="Ej. Tarifa Fija Luz" required />
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-light-tariff-type">Tipo de Tarifa *</label>
+          <select id="dialog-light-tariff-type" class="m3-input m3-select" required>
+            <option value="2.0TD">Tarifa 2.0TD (&le; 15 kW)</option>
+            <option value="3.0TD">Tarifa 3.0TD (&gt; 15 kW)</option>
+          </select>
+        </div>
+
+        <div class="m3-field-row">
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p1-pot">Pot. P1 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p1-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p2-pot">Pot. P2 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p2-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+        </div>
+
+        <!-- Campos de potencia P3-P6 para 3.0TD -->
+        <div id="dialog-light-30td-pot-row" class="m3-field-row" style="display: none;">
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p3-pot">Pot. P3 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p3-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p4-pot">Pot. P4 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p4-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p5-pot">Pot. P5 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p5-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p6-pot">Pot. P6 (&euro;/kW/d&iacute;a) *</label>
+            <input type="number" id="dialog-light-p6-pot" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+        </div>
+
+        <div class="m3-field-row">
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p1-ene">Ene. P1 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p1-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p2-ene">Ene. P2 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p2-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p3-ene">Ene. P3 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p3-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+        </div>
+
+        <!-- Campos de energía P4-P6 para 3.0TD -->
+        <div id="dialog-light-30td-ene-row" class="m3-field-row" style="display: none;">
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p4-ene">Ene. P4 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p4-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p5-ene">Ene. P5 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p5-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-light-p6-ene">Ene. P6 (&euro;/kWh) *</label>
+            <input type="number" id="dialog-light-p6-ene" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" />
+          </div>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-light-excedente">Precio Excedente (&euro;/kWh)</label>
+          <input type="number" id="dialog-light-excedente" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" value="0" />
+        </div>
+
+        <div style="font-family: var(--font-title); font-weight: 500; font-size: 14px; color: var(--color-primary); margin: 16px 0 8px 0; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 4px;">Comisiones de la Tarifa</div>
+
+        <div id="dialog-light-comision-tramos-consumo-group" style="margin-top: 12px;">
+          <label class="m3-label">Comisiones por Tramos de Consumo Anual (kWh)</label>
+          <div id="dialog-light-tramos-consumo-container" class="comision-tramos-container">
+            <!-- Filas dinámicas aquí -->
+          </div>
+          <button type="button" id="dialog-light-add-tramo-consumo-btn" class="m3-btn m3-btn-text comision-tramo-add-btn">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor; margin-right: 6px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Añadir Tramo de Consumo
+          </button>
+        </div>
+
+        <div id="dialog-light-comision-tramos-potencia-group" style="margin-top: 16px;">
+          <label class="m3-label">Comisiones por Tramos de Potencia Contratada (kW)</label>
+          <div id="dialog-light-tramos-potencia-container" class="comision-tramos-container">
+            <!-- Filas dinámicas aquí -->
+          </div>
+          <button type="button" id="dialog-light-add-tramo-potencia-btn" class="m3-btn m3-btn-text comision-tramo-add-btn">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor; margin-right: 6px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Añadir Tramo de Potencia
+          </button>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-light-notes">Notas / Condiciones</label>
+          <input type="text" id="dialog-light-notes" class="m3-input" placeholder="Detalles de la tarifa..." />
+        </div>
+      </div>
+
+      <div class="m3-dialog-actions">
+        <button type="button" id="dialog-light-close" class="m3-btn m3-btn-text">Cancelar</button>
+        <button type="submit" class="m3-btn">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>

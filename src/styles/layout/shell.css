@@ -1,0 +1,18 @@
+/* App Layout Grid */
+#app-container {
+  display: grid;
+  grid-template-columns: 80px 1fr; /* Navigation Rail + Main View */
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  transition: grid-template-columns var(--transition-medium);
+}
+
+@media (min-width: 1024px) {
+  #app-container {
+    grid-template-columns: 240px 1fr; /* Navigation Drawer + Main View */
+  }
+  #app-container.collapsed-sidebar {
+    grid-template-columns: 80px 1fr;
+  }
+}

@@ -1,0 +1,50 @@
+<!-- PANEL: ACTUALIZACIONES -->
+<div id="panel-settings-updates" class="tab-panel" style="display:none;">
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Actualizaciones de la Aplicación</h3>
+    <p class="text-muted" style="margin-bottom: 20px; font-size: 13px;">
+      Administra las actualizaciones del sistema. Comparetica puede buscar nuevas versiones publicadas de forma automática o manual.
+    </p>
+
+    <div class="m3-card m3-card-outlined" style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 16px; border-left: 5px solid var(--color-primary); flex-wrap: wrap; gap: 16px;">
+      <div>
+        <h4 style="font-weight: 600; font-size: 14px;">Versión Actual Instalada</h4>
+        <p class="text-muted" style="font-size: 12.5px; margin-top: 4px;">Comparetica v<span id="update-current-version">—</span></p>
+      </div>
+      <button id="settings-check-update-btn" class="m3-btn" style="display: flex; align-items: center; gap: 8px;">
+        <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor;"><path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L5.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z"/></svg>
+        Buscar Actualizaciones
+      </button>
+    </div>
+
+    <!-- Estado de la búsqueda/actualización -->
+    <div id="settings-update-status-card" class="m3-card m3-card-outlined" style="display: none; padding: 16px; margin-top: 16px;">
+      <h4 id="settings-update-status-title" style="font-weight: 600; font-size: 14px;">Buscando actualizaciones...</h4>
+      <p id="settings-update-status-desc" class="text-muted" style="font-size: 13px; margin-top: 4px; line-height: 1.5; white-space: pre-wrap;"></p>
+
+      <!-- Barra de progreso para descargas -->
+      <div id="settings-update-progress-container" style="display: none; margin-top: 12px; width: 100%; height: 8px; background-color: var(--color-surface-variant); border-radius: 4px; overflow: hidden;">
+        <div id="settings-update-progress-bar" style="width: 0%; height: 100%; background-color: var(--color-primary); transition: width 0.2s;"></div>
+      </div>
+
+      <div id="settings-update-actions" style="margin-top: 16px; display: flex; gap: 12px; justify-content: flex-end;">
+        <!-- Botones inyectados dinámicamente -->
+      </div>
+    </div>
+
+    <!-- Configuración Automática -->
+    <div class="m3-card m3-card-outlined" style="margin-top: 20px; padding: 16px;">
+      <h4 style="font-weight: 600; font-size: 14px; margin-bottom: 12px;">Preferencia de Actualización Automática</h4>
+      <div class="flex-row-center-between" style="gap: 16px; flex-wrap: wrap;">
+        <div>
+          <p class="text-muted" style="font-size: 13px;">Comprobar automáticamente si hay actualizaciones al iniciar la aplicación.</p>
+        </div>
+        <label class="m3-switch-container">
+          <input type="checkbox" id="settings-auto-update-checkbox" class="hidden-checkbox" checked />
+          <span class="m3-switch"></span>
+        </label>
+      </div>
+    </div>
+
+  </div>
+</div>

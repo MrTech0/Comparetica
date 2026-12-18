@@ -1,0 +1,33 @@
+<!-- DIÁLOGO: NUEVA CLAVE DE RECUPERACIÓN TRAS CAMBIAR CONTRASEÑA EN AJUSTES -->
+<div id="dialog-settings-new-key" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 500px;">
+    <h3 class="m3-dialog-title" style="color: var(--color-primary);">¡Contraseña Maestra Actualizada!</h3>
+    <div class="m3-dialog-body" style="margin-top: 12px;">
+      <div style="background-color: var(--color-surface-variant); padding: 14px; border-radius: var(--radius-md); border-left: 4px solid #e65100; margin-bottom: 16px;">
+        <strong style="color: #e65100; display: block; margin-bottom: 4px; font-size: 13.5px;">⚠️ Tu clave de recuperación anterior ha sido INVALIDADA</strong>
+        <p style="font-size: 12.5px; color: var(--color-on-surface); margin: 0; line-height: 1.4;">
+          Cada contraseña tiene su propia clave de recuperación. Guarda tu <strong>NUEVA Clave de Recuperación</strong> para poder restaurar tu acceso en el futuro.
+        </p>
+      </div>
+
+      <div class="m3-field">
+        <label class="m3-label">Tu NUEVA Clave de Recuperación (Caracteres No Ambiguos)</label>
+        <div style="display: flex; gap: 8px; align-items: center; margin-top: 6px;">
+          <input type="text" id="settings-display-new-key" class="m3-input" readonly style="font-family: monospace; font-size: 17px; font-weight: 700; letter-spacing: 2px; text-align: center; color: var(--color-primary); flex: 1;" />
+          <button type="button" id="btn-settings-copy-new-key" class="m3-btn m3-btn-outlined" title="Copiar al portapapeles">
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-dialog-actions" style="margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end;">
+      <button type="button" id="btn-settings-download-new-pdf" class="m3-btn m3-btn-tonal">
+        <span>📄 Descargar PDF</span>
+      </button>
+      <button type="button" id="btn-settings-close-new-key" class="m3-btn">
+        <span>Entendido y Guardado</span>
+      </button>
+    </div>
+  </div>
+</div>

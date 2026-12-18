@@ -1,0 +1,100 @@
+<!-- ==========================================
+     SECTION: CLIENTS
+     ========================================== -->
+<section id="section-clients" class="view-section" style="display:none;">
+  <div class="m3-card margin-top-md">
+    <div class="flex-row-center-between" style="align-items: center; margin-bottom: 8px;">
+      <h2 class="m3-card-title" style="margin: 0;">Gestión de Clientes</h2>
+      <button id="open-client-dialog-btn" class="m3-btn">
+        <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor;margin-right:8px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        Nuevo Cliente
+      </button>
+    </div>
+    <p class="text-muted" style="font-size: 13px; line-height: 1.5; margin-bottom: 20px;">
+      Crea, edita o elimina los datos de tus clientes (particulares y empresas). Los campos <strong>Nombre de la Empresa / Particular</strong> y <strong>CIF/DNI</strong> son obligatorios para poder registrar un cliente y realizar estudios comparativos de ahorro.
+    </p>
+
+    <!-- Buscador y Filtros de Clientes -->
+    <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+      <div style="position: relative; display: flex; align-items: center; flex: 1; min-width: 260px;">
+        <svg viewBox="0 0 24 24" style="position: absolute; left: 16px; width: 20px; height: 20px; fill: var(--color-on-surface-variant); pointer-events: none; opacity: 0.7;">
+          <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input type="text" id="search-clients-input" class="m3-input" placeholder="Buscar cliente por nombre, CIF/DNI o CUPS..." style="padding-left: 48px;" />
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="m3-table" id="table-clients">
+        <thead>
+          <tr>
+            <th>Empresa / Particular</th>
+            <th>CIF / DNI</th>
+            <th id="th-client-agent" style="cursor: pointer; position: relative; user-select: none;">
+              <div style="display: inline-flex; align-items: center; gap: 4px;">
+                <span id="th-client-agent-label">Agente Comercial</span>
+                <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; transition: transform 0.2s;" id="th-client-agent-arrow">
+                  <path d="M7 10l5 5 5-5z"/>
+                </svg>
+              </div>
+              <div id="dropdown-client-agent-filter" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 190px; max-height: 280px; overflow-y: auto; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: var(--z-dropdown); padding: 4px 0; font-weight: normal; text-transform: none;">
+                <!-- Agentes inyectados dinámicamente -->
+              </div>
+            </th>
+            <th>Representante</th>
+            <th>CUPS</th>
+            <th>Email</th>
+            <th>Tipo Cliente</th>
+            <th id="th-client-status" style="cursor: pointer; position: relative; user-select: none;">
+              <div style="display: inline-flex; align-items: center; gap: 4px;">
+                <span id="th-client-status-label">Estado</span>
+                <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; transition: transform 0.2s;" id="th-client-status-arrow">
+                  <path d="M7 10l5 5 5-5z"/>
+                </svg>
+              </div>
+              <div id="dropdown-client-status-filter" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 165px; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: var(--z-dropdown); padding: 4px 0; font-weight: normal; text-transform: none;">
+                <div class="status-filter-item active" data-status="" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                  <span>● Todos</span>
+                  <span class="status-filter-check" style="font-weight: bold; color: var(--color-primary);">✓</span>
+                </div>
+                <div class="status-filter-item" data-status="activo" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #166534;">
+                  <span>● Activos</span>
+                  <span class="status-filter-check" style="display: none; font-weight: bold; color: #166534;">✓</span>
+                </div>
+                <div class="status-filter-item" data-status="inactivo" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #854d0e;">
+                  <span>● Inactivos</span>
+                  <span class="status-filter-check" style="display: none; font-weight: bold; color: #854d0e;">✓</span>
+                </div>
+                <div class="status-filter-item" data-status="bloqueado" style="padding: 8px 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #991b1b;">
+                  <span>● Bloqueados (LOPD)</span>
+                  <span class="status-filter-check" style="display: none; font-weight: bold; color: #991b1b;">✓</span>
+                </div>
+              </div>
+            </th>
+            <th>Fecha Registro</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="table-clients-body">
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Controles de Paginación de Clientes -->
+    <div id="clients-pagination" class="flex-row-center-between" style="margin-top: 16px; flex-wrap: wrap; gap: 12px; align-items: center;">
+      <div id="clients-pagination-info" class="text-muted" style="font-size: 13px;">
+        Mostrando 0 - 0 de 0 clientes
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button type="button" id="btn-prev-page-clients" class="m3-btn m3-btn-outlined" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>
+          ‹ Anterior
+        </button>
+        <span id="clients-page-indicator" style="font-size: 13px; font-weight: 600; min-width: 100px; text-align: center; color: var(--color-on-surface);">Página 1 de 1</span>
+        <button type="button" id="btn-next-page-clients" class="m3-btn m3-btn-outlined" style="height: 36px; padding: 0 14px; font-size: 13px;" disabled>
+          Siguiente ›
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

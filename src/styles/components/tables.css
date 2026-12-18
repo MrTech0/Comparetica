@@ -1,0 +1,179 @@
+/* ==========================================================================
+   DATA TABLES (Material 3)
+   ========================================================================== */
+.table-container {
+  overflow-x: auto;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  margin-top: 16px;
+  position: relative;
+}
+
+/* Permitir que los menús desplegables de cabeceras floten libremente sin ser recortados */
+.table-container:has(.open),
+.table-container.has-open-dropdown {
+  overflow: visible;
+}
+
+.m3-table th:has(.open),
+.m3-table th.open,
+.m3-table td:has(.open),
+.m3-table td.open {
+  position: relative;
+  z-index: var(--z-dropdown);
+}
+
+.m3-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.m3-table th {
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  padding: 16px;
+  font-weight: 600;
+  font-family: var(--font-title);
+  border-bottom: 1px solid var(--color-outline-variant);
+}
+
+.m3-table td {
+  padding: 16px;
+  border-bottom: 1px solid var(--color-outline-variant);
+  color: var(--color-on-surface);
+}
+
+.m3-native-select.m3-table-column-filter {
+  height: 28px;
+  width: auto;
+  padding: 0 24px 0 0;
+  border-color: transparent;
+  background-color: transparent;
+  background-position: right center;
+  background-size: 18px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.m3-native-select.m3-table-column-filter:focus {
+  border-color: transparent;
+  border-width: 1px;
+  background-color: transparent;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.m3-table-column-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.m3-table-column-sort:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.m3-table-column-search {
+  min-width: 160px;
+}
+
+.m3-table-column-search > summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+.m3-table-column-search > summary::-webkit-details-marker {
+  display: none;
+}
+
+.m3-table-column-search > summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.m3-table-column-search-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.m3-table-column-search.is-filtered > summary {
+  color: var(--color-primary);
+}
+
+.m3-table-column-search.is-filtered > summary::after {
+  content: '•';
+}
+
+.m3-table-column-search > .m3-label {
+  display: block;
+  margin-top: 10px;
+}
+
+.m3-table-column-search-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.m3-table-column-search-field > .m3-input {
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.m3-table-column-search-field > input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.m3-table-column-search-field > .m3-btn-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+@supports (appearance: base-select) {
+  .m3-native-select.m3-table-column-filter,
+  .m3-native-select.m3-table-column-filter:focus,
+  .m3-native-select.m3-table-column-filter:open {
+    padding: 0;
+    border-color: transparent;
+    border-width: 1px;
+    background-color: transparent;
+  }
+
+  .m3-table-column-filter::picker-icon {
+    width: 18px;
+    height: 18px;
+    mask-size: 18px;
+  }
+}
+
+.m3-table tbody tr:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+[data-theme="dark"] .m3-table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
