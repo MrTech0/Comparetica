@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 11.1 · Protección de clientes en la purga automática |
+| Último paso completado | 11.2 · Proteger los borradores de Parámetros y el plazo de copias |
 | Paso en curso | Ninguno |
-| Siguiente paso | 11.2 · Proteger los borradores de Parámetros y el plazo de copias |
-| Autorización | Pendiente para 11.2. Sin fusión ni publicación |
-| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
+| Siguiente paso | 11.3 · Conservar las copias al volver a elegir la carpeta activa |
+| Autorización | Pendiente para 11.3. Sin fusión ni publicación |
+| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2 y la comprobación visual de 11.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -614,7 +614,7 @@ Commit local `fix: preserve edits while company settings load (step 10.2)`. Las 
 **11 · Correcciones de la auditoría**
 
 - [x] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
-- [ ] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
+- [x] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
 - [ ] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
 - [ ] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
 
@@ -645,6 +645,31 @@ Commit local `docs: record final modernization audit and integration risks`. La 
 La ficha sin vencimiento legible sobrevivió a ambos arranques y la revisión de inactividad la marcó como inactiva. Valorar este caso con el usuario en 11.4. No se recuperan datos ya eliminados. La corrección solo está en la rama de modernización y las comprobaciones manuales de 9.2 siguen pendientes.
 
 Commit local `fix: protect clients with retained contracts or active blocks during cleanup (step 11.1)`. Solicitar autorización para 11.2 antes de empezar. Sin envío a GitHub, fusión ni publicación.
+
+### 2026-12-19 · Paso 11.2 completado
+
+**Alcance** — El usuario autorizó el paso sobre `4d58a08` en la rama de modernización. Se mantienen los plazos, los límites del formulario y la selección de carpeta. El caso de volver a elegir la misma ubicación sigue en 11.3.
+
+**Cambios**
+
+- En `src/js/views/settings/parameters.ts` y `src/html/views/settings/parameters.html` los umbrales de renovación y los plazos de inactividad se cargan y guardan por separado. Se conservan las ediciones y los borrados desde el primer cambio. Una respuesta antigua se descarta. Si falla la lectura, solo se desactiva el guardado del grupo afectado y se ofrece **Reintentar lectura**. Guardar confirma los valores enviados y deja pendientes los cambios posteriores.
+- En `src/js/data/settings.ts` un ajuste ausente admite valores iniciales y uno ilegible no se presenta como listo para guardar. Al inicializar las claves se evita reemplazar una escritura concurrente. Si otra operación se adelanta, se vuelve a leer su valor.
+- En `src/js/views/backup.ts`, `src/js/views/backup/retention.ts` y `src/html/views/backup.html` el directorio y el plazo se leen de forma independiente. La respuesta del plazo no pisa lo escrito antes de salir del campo. Si el usuario confirma durante la lectura, el guardado espera a conocer el valor anterior. Tras un fallo de lectura se conserva el borrador y se pide confirmación después del reintento. Si falla la escritura se recupera el último plazo confirmado.
+- En `src-tauri/src/commands/`, `backup_config.rs` centraliza la lectura y el reemplazo del archivo compartido. Se integró en `mod.rs`, `backup_settings.rs` y `backups.rs`. El valor inicial de siete días se aplica cuando falta el ajuste. Se validan los límites de 1 a 365 días y se evita sobrescribir un JSON ilegible. Si no se conoce el plazo, se sigue intentando crear la copia automática y se omite la eliminación de copias anteriores. Se conserva la carpeta predeterminada de respaldo cuando no se puede leer la ruta.
+
+**Comprobaciones**
+
+- [x] Se reprodujeron los fallos antes de corregirlos. Una lectura tardía cambió 21 a 17. Tras un error se sustituyeron 17/45/100 por 30/60/90 al guardar. Una inicialización antigua también reemplazó ajustes recién escritos. Se verificaron los reintentos, el orden de las respuestas y la edición durante el guardado con `node --test test/settings_parameters.test.js test/backup.test.js`. Pasaron los 19 casos, incluidos 16 nuevos.
+- [x] Se reprodujo en Rust el uso de siete días ante JSON dañado, la sustitución del archivo y la aceptación de plazos inválidos. Con la bóveda de ejemplo, la versión anterior eliminó copias al leer un JSON incompleto. La corregida creó una copia y conservó las anteriores. Al recuperar un plazo de 19 días, solo se eliminó la automática de 30, respetando la de 10 y la manual de 30.
+- [x] En la rama y en una exportación con los cambios pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (511 casos, sin omisiones) y `pnpm build:frontend`. En Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 77 pruebas con dependencias bloqueadas. Se recompiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked` y la configuración original.
+- [x] En dos procesos independientes de Node con SQLite en disco, el segundo recuperó los valores guardados 21/45/100 y 11/75. La modificación posterior de 21 a 24 quedó en el borrador de la primera sesión. Pasó la comprobación de integridad de SQLite.
+
+**Límites y reanudación**
+
+- [ ] Pendiente la comprobación visual en WebView2 de los avisos y botones de reintento. El entorno bloqueó el inicio de la ventana instrumentada antes de crear el perfil. Las pruebas de interfaz se ejecutaron con controles simulados, SQLite y respuestas diferidas. Las copias se probaron directamente con Rust. La recuperación de archivos dañados requiere que vuelvan a ser legibles.
+- [ ] El entorno bloqueó la retirada de la copia temporal `%TEMP%\cmp-112-f913a040`. Cargo limpió los binarios y artefactos de compilación. La copia contiene únicamente archivos del proyecto, dependencias, registros de prueba y datos ficticios. No forma parte del repositorio.
+
+Commit local `fix: preserve parameter drafts and protect backup retention on read errors (step 11.2)`. Solicitar autorización para 11.3 antes de continuar. Sin envío a GitHub, fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 

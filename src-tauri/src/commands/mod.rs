@@ -1,4 +1,5 @@
 pub(crate) mod application;
+mod backup_config;
 pub(crate) mod backup_settings;
 pub(crate) mod backups;
 pub(crate) mod company;

@@ -32,7 +32,11 @@
       </div>
     </div>
 
-    <button type="button" id="btn-save-renewal-params" class="m3-btn">
+    <div id="renewal-params-error" role="alert" hidden>
+      No se pudieron leer los umbrales de renovación. Tus cambios siguen aquí.
+      <button type="button" id="btn-retry-renewal-params" class="m3-btn m3-btn-text">Reintentar lectura</button>
+    </div>
+    <button type="button" id="btn-save-renewal-params" class="m3-btn" disabled>
       <span>Guardar Parámetros de Renovación</span>
     </button>
   </div>
@@ -68,7 +72,11 @@
       </div>
     </div>
 
-    <button type="button" id="btn-save-client-inactivity-params" class="m3-btn">
+    <div id="client-inactivity-params-error" role="alert" hidden>
+      No se pudieron leer los plazos de inactividad. Tus cambios siguen aquí.
+      <button type="button" id="btn-retry-client-inactivity-params" class="m3-btn m3-btn-text">Reintentar lectura</button>
+    </div>
+    <button type="button" id="btn-save-client-inactivity-params" class="m3-btn" disabled>
       <span>Guardar Parámetros de Inactividad</span>
     </button>
   </div>

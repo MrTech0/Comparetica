@@ -1,3 +1,4 @@
+use super::backup_config;
 use crate::db;
 
 #[tauri::command]
@@ -92,6 +93,19 @@ pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
         Ok(dir) => dir,
         Err(_) => return,
     };
+    let backup_dir = match app_handle.path().home_dir() {
+        Ok(dir) => dir.join("Comparetica_backups"),
+        Err(_) => return,
+    };
+    let state = app_handle.state::<db::SharedDbState>();
+    save_auto_backup(&app_data_dir, backup_dir, &state);
+}
+
+fn save_auto_backup(
+    app_data_dir: &std::path::Path,
+    mut backup_dir: std::path::PathBuf,
+    state: &db::SharedDbState,
+) {
     let enc_db_path = app_data_dir.join("comparetica.db.enc");
     let vault_path = app_data_dir.join("vault.json");
 
@@ -99,26 +113,10 @@ pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
         return; // No hay base de datos cifrada aún para guardar
     }
 
-    let mut backup_dir = match app_handle.path().home_dir() {
-        Ok(dir) => dir.join("Comparetica_backups"),
-        Err(_) => return,
-    };
-
-    let mut retention_days = 7;
-
-    // Intentar leer la ruta personalizada y la retención de config.json
-    let config_path = app_data_dir.join("config.json");
-    if config_path.exists() {
-        if let Ok(config_str) = std::fs::read_to_string(&config_path) {
-            if let Ok(config) = serde_json::from_str::<serde_json::Value>(&config_str) {
-                if let Some(custom_path) = config.get("backup_dir").and_then(|v| v.as_str()) {
-                    let custom_dir = std::path::PathBuf::from(custom_path);
-                    backup_dir = custom_dir;
-                }
-                if let Some(days) = config.get("retention_days").and_then(|v| v.as_u64()) {
-                    retention_days = days as u32;
-                }
-            }
+    let config = backup_config::read(app_data_dir);
+    if let Ok(settings) = &config {
+        if let Some(path) = settings.get("backup_dir").and_then(|v| v.as_str()) {
+            backup_dir = std::path::PathBuf::from(path);
         }
     }
 
@@ -131,7 +129,6 @@ pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
     let backup_path = backup_dir.join(format!("comparetica_auto_backup_{}.bak", timestamp));
 
     // No ejecutar la retención si no se ha podido crear una copia completa.
-    let state = app_handle.state::<db::SharedDbState>();
     let result = state
         .lock()
         .map_err(|e| e.to_string())
@@ -142,7 +139,14 @@ pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
         return;
     }
 
-    // Limpieza de copias automáticas antiguas
+    // Una configuración ilegible no autoriza a eliminar copias con el plazo inicial.
+    let retention_days = match config.and_then(|settings| backup_config::retention(&settings)) {
+        Ok(days) => days,
+        Err(error) => {
+            eprintln!("Se omite la limpieza de copias. {error}");
+            return;
+        }
+    };
     if let Ok(entries) = std::fs::read_dir(&backup_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -166,5 +170,70 @@ pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{db, save_auto_backup};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::{Arc, Mutex},
+        time::{Duration, SystemTime},
+    };
+
+    struct Profile(PathBuf);
+    impl Drop for Profile {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn auto_backup_keeps_old_files_until_retention_is_readable() {
+        let path = std::env::temp_dir().join(format!("cmp-auto-backup-{}", rand::random::<u64>()));
+        fs::create_dir(&path).unwrap();
+        let dir = Profile(path);
+        let state = db::DbState::new(dir.0.clone());
+        fs::write(
+            state.vault_path(),
+            include_bytes!("../../tests/fixtures/rusqlite-0.32.1/vault.json"),
+        )
+        .unwrap();
+        fs::write(
+            state.enc_db_path(),
+            include_bytes!("../../tests/fixtures/rusqlite-0.32.1/database.enc"),
+        )
+        .unwrap();
+        let state = Arc::new(Mutex::new(state));
+        let folder = dir.0.join("copies");
+        fs::create_dir(&folder).unwrap();
+        let config = dir.0.join("config.json");
+        let old = folder.join("comparetica_auto_backup_old.bak");
+        let recent = folder.join("comparetica_auto_backup_recent.bak");
+        let manual = folder.join("comparetica_backup_manual.bak");
+        for (file, days) in [(&old, 30), (&recent, 10), (&manual, 30)] {
+            let sample = fs::File::create_new(file).unwrap();
+            sample
+                .set_modified(SystemTime::now() - Duration::from_secs(days * 86_400))
+                .unwrap();
+        }
+        for raw in ["{", r#"{"retention_days":0}"#] {
+            fs::write(&config, raw).unwrap();
+            save_auto_backup(&dir.0, folder.clone(), &state);
+            assert!(old.exists() && recent.exists() && manual.exists());
+            assert_eq!(fs::read_to_string(&config).unwrap(), raw);
+            assert!(fs::read_dir(&folder).unwrap().flatten().any(|entry| entry
+                .metadata()
+                .unwrap()
+                .len()
+                > 0));
+        }
+
+        fs::write(&config, r#"{"retention_days":19}"#).unwrap();
+        save_auto_backup(&dir.0, folder, &state);
+        assert!(!old.exists());
+        assert!(recent.exists() && manual.exists());
     }
 }

@@ -59,6 +59,7 @@ function setup(t, store) {
 }
 
 test('la retención respeta los límites del control y recupera el último valor guardado al fallar', async t => {
+  t.mock.method(console, 'error', () => {});
   const { field, writes } = setup(t, async (_command, { days }) => {
     if (days === 29) throw new Error('No se pudo escribir');
     return days;
@@ -121,4 +122,104 @@ test('una restauración correcta bloquea la edición hasta recargar y no permite
   assert.deepEqual(saved.mock.calls[0].arguments, ['first_run_completed', 'true']);
   t.mock.timers.tick(2000);
   assert.equal(reload.mock.callCount(), 1);
+});
+
+function nextRead(command = 'get_backup_retention') {
+  const core = globalThis.window.__TAURI__.core;
+  const invoke = core.invoke;
+  const gate = Promise.withResolvers();
+  core.invoke = (name, args) => {
+    if (name !== command) return invoke(name, args);
+    core.invoke = invoke;
+    return gate.promise;
+  };
+  return gate;
+}
+
+test('la lectura conserva los días editados antes de salir del campo y actualiza la referencia de guardado', async t => {
+  const { field, writes } = setup(t, async (_, { days }) => days);
+  const gate = nextRead();
+  const opening = initBackupView();
+  field.value = '19';
+  field.input?.();
+  gate.resolve(7);
+  await opening;
+  assert.equal(field.value, '19');
+  assert.equal(field.defaultValue, '7');
+  assert.deepEqual(writes, []);
+  await field.change();
+  assert.equal(field.defaultValue, '19');
+});
+
+test('salir del campo durante la lectura espera al valor guardado para poder recuperarlo si falla el cambio', async t => {
+  t.mock.method(console, 'error', () => {});
+  const { field, writes } = setup(t, async () => {
+    throw Error('ocupado');
+  });
+  const gate = nextRead();
+  const opening = initBackupView();
+  field.value = '20';
+  field.input?.();
+  const saving = field.change();
+  const early = writes.length;
+  gate.resolve(39);
+  await Promise.all([opening, saving]);
+  assert.equal(early, 0);
+  assert.equal(field.value, '39');
+  assert.equal(field.defaultValue, '39');
+  assert.deepEqual(writes, ['set_backup_retention']);
+});
+
+test('si falla la lectura de retención se conserva el borrador sin escribir y se puede reintentar', async t => {
+  const { field, get, writes } = setup(t, async (_, { days }) => days);
+  t.mock.method(console, 'error', () => {});
+  const gate = nextRead();
+  const opening = initBackupView();
+  field.value = '19';
+  field.input?.();
+  gate.reject(new Error('lectura fallida'));
+  await opening;
+  await field.change();
+  assert.deepEqual(writes, []);
+  assert.equal(get('backup-directory-input').value, 'directorio');
+  assert.equal(field.value, '19');
+  const retry = get('backup-retention-retry');
+  await retry.click();
+  assert.equal(field.value, '19');
+  assert.equal(field.defaultValue, '21');
+  assert.deepEqual(writes, []);
+  await retry.click();
+  assert.deepEqual(writes, ['set_backup_retention']);
+  assert.equal(field.defaultValue, '19');
+});
+
+test('un fallo del directorio permite recuperar el plazo y una lectura antigua no deshace su guardado', async t => {
+  const { field } = setup(t, async (_, { days }) => days);
+  t.mock.method(console, 'error', () => {});
+  const gate = nextRead('get_backup_directory');
+  const opening = initBackupView();
+  gate.reject(new Error('ruta no disponible'));
+  await opening;
+  assert.equal(field.value, '21');
+  const stale = nextRead();
+  const first = loadBackupConfig();
+  await loadBackupConfig();
+  field.value = '18';
+  field.input?.();
+  await field.change();
+  stale.resolve(7);
+  await first;
+  assert.equal(field.value, '18');
+  assert.equal(field.defaultValue, '18');
+});
+
+test('el cambio de directorio no invalida el plazo que se está leyendo', async t => {
+  const { field, get } = setup(t, async () => 'ruta nueva');
+  const gate = nextRead();
+  const loading = initBackupView();
+  await get('change-backup-dir-btn').click();
+  gate.resolve(13);
+  await loading;
+  assert.equal(get('backup-directory-input').value, 'ruta nueva');
+  assert.equal(field.value, '13');
 });

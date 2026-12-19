@@ -1,3 +1,5 @@
+use super::backup_config;
+
 fn ensure_backup_folder_setup(parent_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
     let target_dir = parent_dir.join("Comparetica_backups");
     if target_dir.exists() {
@@ -28,16 +30,12 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
         Err(_) => return,
     };
 
-    let config_path = app_data_dir.join("config.json");
-    let mut config = if config_path.exists() {
-        if let Ok(config_str) = std::fs::read_to_string(&config_path) {
-            serde_json::from_str::<serde_json::Value>(&config_str)
-                .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
-        } else {
-            serde_json::Value::Object(serde_json::Map::new())
+    let mut config = match backup_config::read(&app_data_dir) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("No se ha podido leer la configuración de copias. {error}");
+            return;
         }
-    } else {
-        serde_json::Value::Object(serde_json::Map::new())
     };
 
     let already_migrated = config
@@ -94,20 +92,13 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
         }
     }
 
-    if let Some(obj) = config.as_object_mut() {
-        obj.insert(
-            "backup_dir".to_string(),
-            serde_json::Value::String(target_dir.to_string_lossy().to_string()),
-        );
-        obj.insert(
-            "backups_migrated_v2".to_string(),
-            serde_json::Value::Bool(true),
-        );
-    }
-
-    if let Ok(config_str) = serde_json::to_string_pretty(&config) {
-        let _ = std::fs::create_dir_all(&app_data_dir);
-        let _ = std::fs::write(&config_path, config_str);
+    config.insert(
+        "backup_dir".into(),
+        target_dir.to_string_lossy().as_ref().into(),
+    );
+    config.insert("backups_migrated_v2".into(), true.into());
+    if let Err(error) = backup_config::write(&app_data_dir, &config) {
+        eprintln!("No se ha podido guardar la configuración de copias. {error}");
     }
 }
 
@@ -132,32 +123,12 @@ pub(crate) fn setup_backup_directory(
         return Err("La carpeta seleccionada no existe o no es un directorio válido.".to_string());
     }
 
+    let mut config = backup_config::read(&app_data_dir)?;
     let target_backup_dir = ensure_backup_folder_setup(&parent_dir)?;
     let path_str = target_backup_dir.to_string_lossy().to_string();
-
-    let config_path = app_data_dir.join("config.json");
-    let mut config = if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str)
-            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
-    } else {
-        serde_json::Value::Object(serde_json::Map::new())
-    };
-
-    if let Some(obj) = config.as_object_mut() {
-        obj.insert(
-            "backup_dir".to_string(),
-            serde_json::Value::String(path_str.clone()),
-        );
-        obj.insert(
-            "backups_migrated_v2".to_string(),
-            serde_json::Value::Bool(true),
-        );
-    }
-
-    let config_str = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    let _ = std::fs::create_dir_all(&app_data_dir);
-    std::fs::write(&config_path, config_str).map_err(|e| e.to_string())?;
+    config.insert("backup_dir".into(), path_str.clone().into());
+    config.insert("backups_migrated_v2".into(), true.into());
+    backup_config::write(&app_data_dir, &config)?;
 
     Ok(path_str)
 }
@@ -179,17 +150,10 @@ pub(crate) fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<Strin
         .path()
         .app_data_dir()
         .map_err(|e| e.to_string())?;
-    let config_path = app_data_dir.join("config.json");
-
-    if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        if let Ok(config) = serde_json::from_str::<serde_json::Value>(&config_str) {
-            if let Some(custom_path) = config.get("backup_dir").and_then(|v| v.as_str()) {
-                let pbuf = std::path::PathBuf::from(custom_path);
-                if pbuf.exists() {
-                    return Ok(custom_path.to_string());
-                }
-            }
+    let config = backup_config::read(&app_data_dir)?;
+    if let Some(path) = config.get("backup_dir").and_then(|v| v.as_str()) {
+        if std::path::Path::new(path).exists() {
+            return Ok(path.to_string());
         }
     }
 
@@ -219,18 +183,7 @@ pub(crate) fn get_backup_retention(app_handle: tauri::AppHandle) -> Result<u32, 
         .path()
         .app_data_dir()
         .map_err(|e| e.to_string())?;
-    let config_path = app_data_dir.join("config.json");
-
-    if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        if let Ok(config) = serde_json::from_str::<serde_json::Value>(&config_str) {
-            if let Some(days) = config.get("retention_days").and_then(|v| v.as_u64()) {
-                return Ok(days as u32);
-            }
-        }
-    }
-
-    Ok(7) // Por defecto 7 días
+    backup_config::get_retention(&app_data_dir)
 }
 
 #[tauri::command]
@@ -241,29 +194,5 @@ pub(crate) fn set_backup_retention(app_handle: tauri::AppHandle, days: u32) -> R
         .app_data_dir()
         .map_err(|e| e.to_string())?;
 
-    if !app_data_dir.exists() {
-        std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
-    }
-
-    let config_path = app_data_dir.join("config.json");
-
-    let mut config = if config_path.exists() {
-        let config_str = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&config_str)
-            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
-    } else {
-        serde_json::Value::Object(serde_json::Map::new())
-    };
-
-    if let Some(obj) = config.as_object_mut() {
-        obj.insert(
-            "retention_days".to_string(),
-            serde_json::Value::Number(serde_json::Number::from(days)),
-        );
-    }
-
-    let config_str = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    std::fs::write(&config_path, config_str).map_err(|e| e.to_string())?;
-
-    Ok(days)
+    backup_config::set_retention(&app_data_dir, days)
 }

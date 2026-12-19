@@ -45,18 +45,35 @@ const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
-export async function getRenewalThresholds(): Promise<Thresholds> {
-  const saved = await getAjuste('renewal_thresholds');
-  if (record(saved) && positive(saved.critical) && positive(saved.warning) && positive(saved.radar)) {
-    return { critical: saved.critical, warning: saved.warning, radar: saved.radar };
-  }
+// Una lectura tardía puede haber visto la clave ausente antes de que el usuario guardase.
+async function initializeSetting(key: string, value: unknown) {
+  const db = await getDb();
+  const result = await db.execute(
+    'INSERT INTO ajustes (clave, valor, actualizado_en) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(clave) DO NOTHING',
+    [key, JSON.stringify(value)],
+  );
+  return result.rowsAffected === 0 ? getAjuste(key) : value;
+}
+
+function initialThresholds() {
   const previous = (key: keyof Thresholds) => {
     const n = Number(globalThis.localStorage?.getItem('renewal_' + key + '_days'));
     return positive(n) ? n : defaultThresholds[key];
   };
-  const thresholds = { critical: previous('critical'), warning: previous('warning'), radar: previous('radar') };
-  if (saved == null) await setAjuste('renewal_thresholds', thresholds);
-  return thresholds;
+  return { critical: previous('critical'), warning: previous('warning'), radar: previous('radar') };
+}
+
+export async function readRenewalSettings(): Promise<Thresholds | null> {
+  const row = await readSetting('renewal_thresholds');
+  const saved = row ? decode(row.valor) : await initializeSetting('renewal_thresholds', initialThresholds());
+  if (record(saved) && positive(saved.critical) && positive(saved.warning) && positive(saved.radar)) {
+    return { critical: saved.critical, warning: saved.warning, radar: saved.radar };
+  }
+  return null;
+}
+
+export async function getRenewalThresholds(): Promise<Thresholds> {
+  return (await readRenewalSettings()) ?? defaultThresholds;
 }
 
 export async function saveRenewalThresholds(thresholds: Thresholds) {
@@ -96,8 +113,9 @@ export async function readInactivitySettings() {
 
 export async function getClientInactivityParams() {
   const { raw, params } = await readInactivitySettings();
-  if (raw === null) await setAjuste('client_inactivity_params', defaultInactivity);
-  return params ?? inactivity(defaultInactivity.mesesNuevo, defaultInactivity.diasVencimiento);
+  const saved =
+    raw === null ? parseInactivity(await initializeSetting('client_inactivity_params', defaultInactivity)) : params;
+  return saved ?? inactivity(defaultInactivity.mesesNuevo, defaultInactivity.diasVencimiento);
 }
 
 export async function saveClientInactivityParams(params: Partial<Inactivity> = {}) {
