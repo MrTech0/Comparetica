@@ -1,14 +1,168 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.js';
-import { purgeOldData } from '../src/js/db.ts';
+import { purgeOldData, saveClientInactivityParams, updateClienteEstado } from '../src/js/db.ts';
+
+function database(t) {
+  const sql = connectSqlite(t);
+  sql.exec(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT);
+    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TEXT, datos_cliente_json TEXT);
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, creado_en TEXT, estado TEXT DEFAULT 'activo',
+      bloqueado_en TEXT, bloqueado_hasta DATE);
+    CREATE TABLE puntos_suministro (cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE, cups TEXT);
+    CREATE TABLE renovaciones (cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE,
+      fecha_firma DATE DEFAULT '', fecha_vencimiento DATE);
+  `);
+  return sql;
+}
+
+function clients(sql) {
+  return sql
+    .prepare('SELECT nombre_empresa FROM clientes ORDER BY id')
+    .all()
+    .map(row => row.nombre_empresa);
+}
+
+test('dos purgas conservan el suministro y todos los contratos si alguno sigue vigente', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Con contrato', datetime('now', '-400 days'));
+    INSERT INTO puntos_suministro VALUES (1, 'ES01');
+    INSERT INTO renovaciones VALUES
+      (1, date('now','-2 years'), date('now','-1 year')),
+      (1, date('now','-15 days'), date('now','+350 days'));
+    INSERT INTO comparativas VALUES ('Con contrato', 'Rechazada', datetime('now','-380 days'), '{"clientId":1}');
+  `);
+
+  await purgeOldData();
+  await purgeOldData();
+
+  assert.deepEqual(clients(sql), ['Con contrato']);
+  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get().cups, 'ES01');
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 0);
+});
+
+test('la purga respeta el último día del margen configurado para cada contrato', async t => {
+  const sql = database(t);
+  await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 45 });
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES
+      ('Último día', datetime('now','-366 days')), ('Fuera de plazo', datetime('now','-366 days')),
+      ('Vence hoy', datetime('now','-400 days')), ('Sin contrato', datetime('now','-364 days'));
+    INSERT INTO puntos_suministro VALUES (2, 'ES02');
+    INSERT INTO renovaciones (cliente_id, fecha_vencimiento) VALUES
+      (1, date('now','localtime','-45 days')), (2, date('now','localtime','-46 days')),
+      (3, date('now','localtime')), (1, date('now','localtime','-2 years'));
+  `);
+
+  await purgeOldData();
+
+  assert.deepEqual(clients(sql), ['Último día', 'Vence hoy', 'Sin contrato']);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM puntos_suministro').get().n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 3);
+});
+
+test('el margen inicial y el formato anterior de ajustes se aplican sin reescribirlos', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES
+      ('En plazo', datetime('now','-400 days')), ('Vencido', datetime('now','-400 days'));
+    INSERT INTO renovaciones (cliente_id, fecha_vencimiento) VALUES
+      (1, date('now','localtime','-30 days')), (2, date('now','localtime','-31 days'));
+  `);
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['En plazo']);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM ajustes').get().n, 0);
+
+  sql.exec(`INSERT INTO ajustes (clave, valor) VALUES
+    ('client_inactivity_params','{"cliente_inactivo_meses_nuevo":3,"cliente_inactivo_dias_vencimiento":15}')`);
+  await purgeOldData();
+  assert.deepEqual(clients(sql), []);
+});
+
+test('la purga conserva las renovaciones si no puede confirmar la fecha de vencimiento', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES
+      ('Vacía', datetime('now','-400 days')), ('Nula', datetime('now','-400 days')),
+      ('Imposible', datetime('now','-400 days')), ('Incoherente', datetime('now','-400 days'));
+    INSERT INTO renovaciones VALUES
+      (1, '', ''), (2, '', NULL), (3, '', '2020-02-31'), (4, '2021-10-10', '2020-01-01'),
+      (1, '', '2020-01-01');
+  `);
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['Vacía', 'Nula', 'Imposible', 'Incoherente']);
+});
+
+test('la purga se adapta si se amplía el margen antes de borrar las fichas', async t => {
+  const sql = database(t);
+  await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('En el nuevo margen', datetime('now','-400 days'));
+    INSERT INTO renovaciones VALUES (1, '', date('now','localtime','-40 days'));
+    INSERT INTO comparativas VALUES ('En el nuevo margen', 'Rechazada', datetime('now','-380 days'), '{}');
+    CREATE TRIGGER ampliar AFTER DELETE ON comparativas BEGIN
+      UPDATE ajustes SET valor='{"mesesNuevo":3,"diasVencimiento":60}' WHERE clave='client_inactivity_params';
+    END;
+  `);
+  await purgeOldData();
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['En el nuevo margen']);
+});
+
+test('una configuración dañada impide borrar contratos incluso después de 30 días', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Con contrato', datetime('now','-400 days'));
+    INSERT INTO renovaciones VALUES (1, '', date('now','localtime','-60 days'));
+  `);
+  for (const raw of ['{', 'null', '{"mesesNuevo":3,"diasVencimiento":-1}', '{"mesesNuevo":3}']) {
+    sql.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('client_inactivity_params', ?)").run(raw);
+    await purgeOldData();
+    assert.deepEqual(clients(sql), ['Con contrato'], raw);
+  }
+});
+
+test('las fechas de alta o bloqueo dudosas impiden borrar la ficha por antigüedad', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en, estado, bloqueado_en, bloqueado_hasta) VALUES
+      ('Sin alta', '', 'activo', NULL, NULL),
+      ('Alta imposible', '2020-02-31 10:00:00', 'activo', NULL, NULL),
+      ('Plazo invertido', datetime('now','-400 days'), 'bloqueado', '2022-01-30T00:00:00Z', '2021-01-01'),
+      ('Cumplido', datetime('now','-400 days'), 'bloqueado', '2015-01-01T00:00:00.000Z', '2021-01-01');
+  `);
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['Sin alta', 'Alta imposible', 'Plazo invertido']);
+});
+
+test('un bloqueo protege hasta su último día y se conserva si faltan datos o son incoherentes', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, estado, bloqueado_hasta) VALUES
+      ('Normal', 'activo', NULL), ('Hoy', 'bloqueado', date('now','localtime')),
+      ('Vencido', 'bloqueado', date('now','localtime','-1 day')), ('Sin fecha', 'bloqueado', NULL),
+      ('Imposible', 'bloqueado', '2021-02-29'), ('Futura', 'activo', date('now','+1 year')),
+      ('Solo inicio', 'inactivo', NULL);
+    UPDATE clientes SET creado_en=datetime('now','-400 days');
+    UPDATE clientes SET bloqueado_en=datetime('now','-1 day') WHERE id=7;
+    INSERT INTO puntos_suministro VALUES (1, 'ES01');
+  `);
+  await updateClienteEstado(1, 'bloqueado');
+  await purgeOldData();
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['Normal', 'Hoy', 'Sin fecha', 'Imposible', 'Futura', 'Solo inicio']);
+  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get().cups, 'ES01');
+});
 
 test('la purga respeta los plazos por estado y conserva clientes con comparativas vigentes', async t => {
-  const sql = connectSqlite(t);
+  const sql = database(t);
 
   // Una hora de margen a cada lado evita depender del segundo en que se ejecuta la purga.
   sql.exec(`
-    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TEXT, datos_cliente_json TEXT);
     INSERT INTO comparativas (cliente_nombre,estado,fecha) VALUES
       ('Pendiente antigua', 'Pendiente de aceptación', datetime('now', '-365 days', '-1 hour')),
       ('Pendiente reciente', 'Pendiente de aceptación', datetime('now', '-365 days', '+1 hour')),
@@ -19,7 +173,6 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
       ('Aceptada antigua', 'Aceptada', datetime('now', '-6 years', '-1 hour')),
       ('Aceptada vigente', 'Aceptada', datetime('now', '-6 years', '+1 hour'));
 
-    CREATE TABLE clientes (id INTEGER PRIMARY KEY,nombre_empresa TEXT, creado_en TEXT);
     INSERT INTO clientes (nombre_empresa,creado_en) VALUES
       ('Aceptada vigente', datetime('now', '-7 years')),
       ('Aceptada antigua', datetime('now', '-7 years')),

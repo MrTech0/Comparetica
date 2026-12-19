@@ -1,15 +1,23 @@
 import { getDb } from './connection.ts';
 
-export async function getAjuste(clave: string, defaultValue: unknown = null): Promise<unknown> {
+async function readSetting(clave: string) {
   const db = await getDb();
   const [row] = await db.select('SELECT valor FROM ajustes WHERE clave = $1 LIMIT 1;', [clave]);
-  if (!row) return defaultValue;
-  if (typeof row.valor !== 'string') return row.valor;
+  return row;
+}
+
+function decode(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
   try {
-    return JSON.parse(row.valor);
+    return JSON.parse(value);
   } catch {
-    return row.valor;
+    return value;
   }
+}
+
+export async function getAjuste(clave: string, defaultValue: unknown = null): Promise<unknown> {
+  const row = await readSetting(clave);
+  return row ? decode(row.valor) : defaultValue;
 }
 
 export async function setAjuste(clave: string, valor: unknown) {
@@ -65,15 +73,31 @@ function inactivity(mesesNuevo: number, diasVencimiento: number) {
 }
 type Inactivity = ReturnType<typeof inactivity>;
 
-export async function getClientInactivityParams() {
-  const data = await getAjuste('client_inactivity_params');
+const defaultInactivity = { mesesNuevo: 3, diasVencimiento: 30 };
+
+function parseInactivity(data: unknown) {
   if (record(data)) {
     const months = positive(data.mesesNuevo) ? data.mesesNuevo : data.cliente_inactivo_meses_nuevo;
     const days = positive(data.diasVencimiento) ? data.diasVencimiento : data.cliente_inactivo_dias_vencimiento;
     if (positive(months) && positive(days)) return inactivity(months, days);
   }
-  if (data == null) await setAjuste('client_inactivity_params', { mesesNuevo: 3, diasVencimiento: 30 });
-  return inactivity(3, 30);
+  return null;
+}
+
+// La purga necesita distinguir un ajuste ausente de un valor ilegible y
+// comprobar dentro de la transacción que el plazo leído no ha cambiado.
+export async function readInactivitySettings() {
+  const row = await readSetting('client_inactivity_params');
+  return {
+    raw: row?.valor ?? null,
+    params: parseInactivity(row ? decode(row.valor) : defaultInactivity),
+  };
+}
+
+export async function getClientInactivityParams() {
+  const { raw, params } = await readInactivitySettings();
+  if (raw === null) await setAjuste('client_inactivity_params', defaultInactivity);
+  return params ?? inactivity(defaultInactivity.mesesNuevo, defaultInactivity.diasVencimiento);
 }
 
 export async function saveClientInactivityParams(params: Partial<Inactivity> = {}) {

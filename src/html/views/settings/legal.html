@@ -34,7 +34,8 @@
         <li><strong>Datos de Clientes:</strong>
           <ul>
             <li style="margin-top: 4px;"><strong>Cliente Real:</strong> Es aquel que cuenta con al menos una comparativa en estado <em>Aceptada</em> activa en el sistema. Se conservará durante 6 años.</li>
-            <li style="margin-top: 4px;"><strong>Cliente Potencial:</strong> Es aquel que no tiene comparativas aceptadas (solo pendientes o rechazadas). Se purgará automáticamente de la base de datos tras 12 meses desde su registro.</li>
+            <li style="margin-top: 4px;"><strong>Cliente Potencial:</strong> Es aquel que no tiene comparativas aceptadas. La limpieza automática solo elimina fichas con más de 365 días de antigüedad y sin comparativas conservadas.</li>
+            <li style="margin-top: 4px;">La limpieza conserva la ficha mientras haya un <strong>bloqueo activo</strong> o algún <strong>contrato vigente</strong>, dentro del margen de Parámetros o con vencimiento incierto. Al borrar la ficha, se eliminan también sus suministros y contratos.</li>
           </ul>
         </li>
       </ul>

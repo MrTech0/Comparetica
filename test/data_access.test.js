@@ -15,6 +15,7 @@ test('un CUPS no se repite en una ficha aunque cambien las mayúsculas o la ener
 function database(t) {
   const sql = connectSqlite(t);
   sql.exec(`
+    CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT, actualizado_en TEXT);
     CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT UNIQUE,
       representante TEXT, cups TEXT, email TEXT, agente_id INTEGER, estado TEXT DEFAULT 'activo',
       bloqueado_en TEXT, bloqueado_hasta TEXT, creado_en TEXT);
@@ -161,8 +162,7 @@ test('vaciar las tablas conserva todos los datos si una tabla no admite el borra
 
 test('la transición automática a inactivo se puede reintentar sin dejar clientes a medias', async t => {
   const sql = database(t);
-  sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT);
-    INSERT INTO ajustes VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
+  sql.exec(`INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
     UPDATE clientes SET creado_en=datetime('now','-2 years');
     CREATE TRIGGER espera BEFORE UPDATE OF estado ON clientes WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'estado temporalmente bloqueado'); END`);
   const estados = () =>
@@ -326,8 +326,7 @@ test('la purga mantiene una ficha renombrada con una comparativa vigente identif
 
 test('la revisión de inactividad limita las lecturas aunque crezca la cartera y respeta las comparativas recientes', async t => {
   const sql = cartera(t);
-  sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT);
- INSERT INTO ajustes VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
+  sql.exec(`INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
  WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
  INSERT INTO clientes(id,cif,nombre_empresa,creado_en) SELECT i,'DOC'||i,'Nombre'||i,datetime('now','-150 days') FROM n;
  INSERT INTO renovaciones(cliente_id,fecha_vencimiento) SELECT id,date('now','-90 days') FROM clientes WHERE id>11;

@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 10.2 · Conservación de ediciones durante la carga y el guardado de Consultora |
-| Paso en curso | Ninguno. Auditoría final de `c66238e` completada |
-| Siguiente paso | 11.1 · Proteger de la purga los contratos vigentes y los bloqueos activos |
-| Autorización | Pendiente para 11.1. Integración desaconsejada hasta resolver el riesgo de borrado |
+| Último paso completado | 11.1 · Protección de clientes en la purga automática |
+| Paso en curso | Ninguno |
+| Siguiente paso | 11.2 · Proteger los borradores de Parámetros y el plazo de copias |
+| Autorización | Pendiente para 11.2. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -611,16 +611,40 @@ Commit local `fix: preserve edits while company settings load (step 10.2)`. Las 
 - [x] Reproducción del borrado con SQLite en memoria en las dos revisiones. Confirmación en el ejecutable del MSI con perfil de prueba y base cifrada tras dos reinicios. Comprobados nueve apartados, nueve pestañas de Ajustes, edición durante lecturas, fallo simulado de parámetros y nueva selección de la carpeta de copias.
 - [x] Revisados dependencias, integración continua, ramas y automatización de versiones. Se retiraron los datos de prueba y los archivos temporales. Las verificaciones manuales de 9.2 siguen pendientes.
 
-**Propuestas pendientes de autorización**
+**11 · Correcciones de la auditoría**
 
-- [ ] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
+- [x] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
 - [ ] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
 - [ ] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
 - [ ] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
 
 **Reanudación**
 
-Commit local `docs: record final modernization audit and integration risks`. Solicitar autorización para 11.1 antes de modificar la aplicación. La renovación de dependencias y las reglas de GitHub se mantienen como recomendaciones independientes. Sin envío, fusión ni publicación.
+Commit local `docs: record final modernization audit and integration risks`. La renovación de dependencias y las reglas de GitHub se mantienen como recomendaciones independientes. Sin envío, fusión ni publicación.
+
+### 2026-12-19 · Paso 11.1 completado
+
+**Criterio acordado** — El usuario autorizó el paso sobre `3320402` y eligió permitir la purga tras el margen de inactividad configurado, una vez vencidos todos los contratos. El último día del margen y el del bloqueo están incluidos. Por ejemplo, con 45 días se conserva la ficha el día 45 y se puede borrar desde el día 46 si cumple el resto de condiciones.
+
+**Cambios**
+
+- En `src/js/data/maintenance.ts` la purga exige más de 365 días desde el alta, ninguna comparativa conservada por nombre o identificador, ningún bloqueo vigente y todos los contratos fuera del margen. Evalúa las fechas de vencimiento y de fin de bloqueo por día local. Protege las fichas ante fechas imposibles, vencimientos ausentes o plazos invertidos. El CSV admite una firma vacía si se conoce el vencimiento.
+- En `src/js/data/settings.ts` se reutiliza la lectura de parámetros actuales y anteriores. Si no existen, la purga aplica los 30 días iniciales sin escribir ajustes. Si no se pueden interpretar, conserva las fichas con contratos. Si el ajuste cambia antes de eliminar las fichas, se pospone su borrado. Se mantienen los plazos del historial, la transacción y el esquema nativo.
+- En `src/html/views/settings/parameters.html` y `legal.html` se explica el efecto del margen y el borrado en cascada. El cambio se limita a la limpieza automática. El borrado manual y la detección de inactividad conservan su comportamiento.
+
+**Comprobaciones**
+
+- [x] Ocho regresiones en `test/data_retention.test.js` con claves externas y eliminaciones en cascada. Se completó el esquema de pruebas en `test/data_access.test.js`. Las seis primeras fallaron con el código anterior. La séptima reprodujo el cambio de margen durante la purga y la octava detectó altas vacías o imposibles y bloqueos invertidos. Las 43 pruebas específicas pasaron con `node --test test/data_retention.test.js test/data_access.test.js test/client_lifecycle.test.js`.
+- [x] Se ejecutaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build:frontend` en la copia limpia con los cambios y en la rama. Al acortar el aviso, `test/settings_dom.test.js` detectó el cambio en la etiqueta de los 30 días. Se conservó la etiqueta original y en la verificación final pasaron los 495 casos sin omisiones y todos los controles. El código nativo se mantuvo intacto. Pasaron 73 pruebas con `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml`.
+- [x] En Windows se compilaron la aplicación y un controlador temporal de pruebas con `pnpm tauri build --debug --no-bundle -- --locked`. Identificador y directorio de copias exclusivos, red externa deshabilitada y credenciales de la muestra cifrada de rusqlite 0.32.1. El primer intento detectó un CIF duplicado en los datos ficticios. Se cambió el CIF de prueba y se repuso la muestra antes de repetir el ensayo.
+- [x] El alta manual, la importación CSV y los controles generaron 11 fichas, 11 suministros y 5 contratos. Tras cada uno de los dos reinicios posteriores se conservaron las mismas 7 fichas, 7 suministros y 4 contratos. Se verificaron los extremos de 364 y 366 días y ambas caras del límite de 365 días con una hora de margen. Con 45 días de cortesía se mantuvo el contrato del día 45 y se eliminó el del día 46. La ficha bloqueada continuó bloqueada. Sin errores de integridad referencial.
+- [x] Ensayo adicional en memoria con una vista que fija la edad exacta al ejecutar el borrado. Tras corregir un sufijo decimal en los nombres sintéticos, coincidieron las 7.200 combinaciones de antigüedad, estado, bloqueo, comparativa y contratos con márgenes de 1, 15, 30, 45 y 180 días. Se conservaron 6.885 fichas y se eliminaron 315. Se retiraron el entorno de compilación, la base ficticia, sus copias y el perfil de WebView2.
+
+**Límites y reanudación**
+
+La ficha sin vencimiento legible sobrevivió a ambos arranques y la revisión de inactividad la marcó como inactiva. Valorar este caso con el usuario en 11.4. No se recuperan datos ya eliminados. La corrección solo está en la rama de modernización y las comprobaciones manuales de 9.2 siguen pendientes.
+
+Commit local `fix: protect clients with retained contracts or active blocks during cleanup (step 11.1)`. Solicitar autorización para 11.2 antes de empezar. Sin envío a GitHub, fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 
