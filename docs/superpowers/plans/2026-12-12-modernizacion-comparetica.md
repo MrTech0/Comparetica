@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 11.2 · Proteger los borradores de Parámetros y el plazo de copias |
+| Último paso completado | 11.3 · Conservar las copias al volver a elegir la carpeta activa |
 | Paso en curso | Ninguno |
-| Siguiente paso | 11.3 · Conservar las copias al volver a elegir la carpeta activa |
-| Autorización | Pendiente para 11.3. Sin fusión ni publicación |
-| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2 y la comprobación visual de 11.2. |
+| Siguiente paso | 11.4 · Acordar la regla de inactividad y alinear lógica, texto y pruebas |
+| Autorización | Pendiente para 11.4. Sin fusión ni publicación |
+| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -615,7 +615,7 @@ Commit local `fix: preserve edits while company settings load (step 10.2)`. Las 
 
 - [x] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
 - [x] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
-- [ ] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
+- [x] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
 - [ ] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
 
 **Reanudación**
@@ -670,6 +670,26 @@ Commit local `fix: protect clients with retained contracts or active blocks duri
 - [ ] El entorno bloqueó la retirada de la copia temporal `%TEMP%\cmp-112-f913a040`. Cargo limpió los binarios y artefactos de compilación. La copia contiene únicamente archivos del proyecto, dependencias, registros de prueba y datos ficticios. No forma parte del repositorio.
 
 Commit local `fix: preserve parameter drafts and protect backup retention on read errors (step 11.2)`. Solicitar autorización para 11.3 antes de continuar. Sin envío a GitHub, fusión ni publicación.
+
+### 2026-12-19 · Paso 11.3 completado
+
+**Alcance** — El usuario autorizó subir los commits pendientes y continuar con el siguiente paso. Se subieron `3320402`, `4d58a08` y `8d56132` a `origin/codex/modernizacion-comparetica`. Se verificó la referencia remota y [GitHub Actions](https://github.com/MrTech0/Comparetica/actions/runs/50495242378) completó correctamente JavaScript y Rust para `8d56132`. La rama `main` se mantuvo en `395a608`.
+
+**Cambios**
+
+- En `src-tauri/src/commands/backup_directory.rs` se resuelve el destino para la vista previa y el guardado. Elegir la carpeta activa, su contenedora o una ruta equivalente conserva los archivos y la configuración sin pedir confirmación. Se respetan incluso las rutas anidadas que pudieron crear versiones anteriores.
+- Para un destino distinto se siguió la propuesta de la auditoría. Si está vacío, se reutiliza. Si tiene contenido, el aviso nativo de `backup_settings.rs` muestra el destino y el nombre de la carpeta que conservará los archivos anteriores. Solo aceptar permite renombrarla e iniciar una carpeta vacía. Cancelar conserva ambas ubicaciones. Se comprueba de nuevo la configuración después del aviso y se intenta revertir el cambio si falla el guardado. Si la reversión está bloqueada, se informa de la ruta de la carpeta anterior.
+- En `src/js/views/wizard.ts` el asistente consulta la ruta nativa con `preview_backup_directory` y vuelve al segundo paso al cancelar, antes de guardar la consultora. Se actualizaron el registro de Tauri, el contrato de TypeScript generado, las pruebas y el README. La política de retención y la migración automática inicial de perfiles anteriores conservan su comportamiento. Esta corrección no recupera carpetas apartadas en versiones anteriores.
+
+**Comprobaciones**
+
+- [x] Se reprodujeron los tres fallos originales con archivos ficticios. El directorio activo se vaciaba al volver a elegir el padre, se creaba otra carpeta al elegirlo directamente y se trataba una ruta con `..` como nueva.
+- [x] Pasaron las 14 pruebas de `backup_directory_tests.rs` en carpetas temporales. Incluyen confirmación, cancelación, reintento, conflictos de nombres, protección de datos de la aplicación, retención modificada durante la confirmación y vista previa sin escrituras. En Windows se verificó la recuperación al bloquear una copia y al impedir el reemplazo de `config.json`.
+- [x] Pasaron los 13 casos de `node --test test/backup.test.js test/settings_flow.test.js`. Las pruebas del asistente y de Copias usan controles simulados y respuestas de Tauri simuladas.
+- [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 513 pruebas. Con Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se compiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
+- [ ] Pendiente la comprobación visual del diálogo nativo. En un perfil de prueba, crear una segunda carpeta `Comparetica_backups` con un archivo ficticio. Elegirla desde Copias, cancelar y comprobar que la ruta sigue intacta. Repetir y aceptar. Comprobar que el archivo queda en la carpeta indicada en el aviso y volver a elegir la carpeta activa para confirmar que no aparece otro aviso.
+
+Commit local `fix: preserve the active backup directory on repeated selection (step 11.3)`. El paso 11.3 queda pendiente de envío. Solicitar autorización para 11.4 antes de continuar. Sin fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 

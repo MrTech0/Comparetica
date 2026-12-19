@@ -206,7 +206,7 @@ export async function setup(
           }
           if (command === 'delete_company_logo') return;
           if (command === 'get_company_logo') return null;
-          if (command === 'get_default_backup_path') return 'C:\\Temp\\Comparetica_backups';
+          if (command === 'preview_backup_directory') return 'C:\\Temp\\Comparetica_backups';
           if (command === 'setup_backup_directory') return;
           if (command === 'save_company_logo') {
             assert.equal(args.base64Data, newLogo.split(',')[1]);

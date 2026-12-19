@@ -49,7 +49,7 @@ export interface TauriCommands {
   get_backup_directory: Command<never, string>;
   select_backup_directory: Command<never, string>;
   setup_backup_directory: Command<{ parentPath?: string | null }, string>;
-  get_default_backup_path: Command<never, string>;
+  preview_backup_directory: Command<{ parentPath?: string | null }, string>;
   get_backup_retention: Command<never, number>;
   set_backup_retention: Command<{ days: number }, number>;
   save_company_logo: Command<{ base64Data: string; extension: string }, string>;

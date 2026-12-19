@@ -61,7 +61,7 @@ pub fn run() {
             commands::backup_settings::get_backup_directory,
             commands::backup_settings::select_backup_directory,
             commands::backup_settings::setup_backup_directory,
-            commands::backup_settings::get_default_backup_path,
+            commands::backup_settings::preview_backup_directory,
             commands::backup_settings::get_backup_retention,
             commands::backup_settings::set_backup_retention,
             commands::company::save_company_logo,

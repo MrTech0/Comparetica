@@ -30,6 +30,7 @@
 - **Copias de Seguridad (Backups)**:
   - **Manuales**: Exportación de copias cifradas `.bak` e importación con verificación de la contraseña y del contenido antes de sustituir los datos actuales. También se pueden importar bases SQLite antiguas `.db` sin cifrar.
   - **Automáticas**: Copia `.bak` generada al cerrar la aplicación en `Comparetica_backups` dentro del directorio personal (o en la ruta personalizada definida por el usuario).
+  - Para **cambiar la ubicación**, elige la carpeta contenedora o directamente `Comparetica_backups`. Volver a elegir la ubicación activa conserva todos los archivos. Si eliges otra ubicación que ya contiene archivos en `Comparetica_backups`, la aplicación pide confirmación antes de renombrar esa carpeta a `old_<fecha>_Comparetica_backups` y empezar con una carpeta vacía. Cancelar mantiene la configuración anterior.
   - **Política de Retención**: Limpieza automática de copias de seguridad antiguas basada en el número de días definidos por el usuario (por defecto, 7 días).
 
 ---

@@ -1,7 +1,11 @@
-use super::backup_config;
+use super::{
+    backup_config,
+    backup_directory::{configure_directory, preview_directory, CANCELLED, FOLDER},
+};
 
-fn ensure_backup_folder_setup(parent_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
-    let target_dir = parent_dir.join("Comparetica_backups");
+// Solo para la migración inicial de perfiles anteriores. La selección manual requiere confirmación.
+fn prepare_first_migration(parent_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let target_dir = parent_dir.join(FOLDER);
     if target_dir.exists() {
         let now = jiff::ZonedDateTime::now();
         let timestamp = now.strftime("%Y_%m_%d_%H_%M_%S").to_string();
@@ -54,21 +58,21 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
     let target_dir = match existing_custom_path {
         Some(ref p) => {
             let pbuf = std::path::PathBuf::from(p);
-            if pbuf.file_name().and_then(|f| f.to_str()) == Some("Comparetica_backups") {
+            if pbuf.file_name().and_then(|f| f.to_str()) == Some(FOLDER) {
                 if !pbuf.exists() {
                     let _ = std::fs::create_dir_all(&pbuf);
                 }
                 pbuf
             } else {
-                match ensure_backup_folder_setup(&pbuf) {
+                match prepare_first_migration(&pbuf) {
                     Ok(dir) => dir,
-                    Err(_) => home_dir.join("Comparetica_backups"),
+                    Err(_) => home_dir.join(FOLDER),
                 }
             }
         }
-        None => match ensure_backup_folder_setup(&home_dir) {
+        None => match prepare_first_migration(&home_dir) {
             Ok(dir) => dir,
-            Err(_) => home_dir.join("Comparetica_backups"),
+            Err(_) => home_dir.join(FOLDER),
         },
     };
 
@@ -105,6 +109,7 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
 #[tauri::command]
 pub(crate) fn setup_backup_directory(
     app_handle: tauri::AppHandle,
+    window: tauri::Window,
     parent_path: Option<String>,
 ) -> Result<String, String> {
     use tauri::Manager;
@@ -114,33 +119,41 @@ pub(crate) fn setup_backup_directory(
         .map_err(|e| e.to_string())?;
     let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
 
-    let parent_dir = match parent_path {
-        Some(ref p) if !p.trim().is_empty() => std::path::PathBuf::from(p),
-        _ => home_dir.clone(),
-    };
-
-    if !parent_dir.exists() || !parent_dir.is_dir() {
-        return Err("La carpeta seleccionada no existe o no es un directorio válido.".to_string());
-    }
-
-    let mut config = backup_config::read(&app_data_dir)?;
-    let target_backup_dir = ensure_backup_folder_setup(&parent_dir)?;
-    let path_str = target_backup_dir.to_string_lossy().to_string();
-    config.insert("backup_dir".into(), path_str.clone().into());
-    config.insert("backups_migrated_v2".into(), true.into());
-    backup_config::write(&app_data_dir, &config)?;
-
-    Ok(path_str)
+    let selected = parent_path
+        .as_deref()
+        .filter(|p| !p.trim().is_empty())
+        .map(std::path::Path::new);
+    configure_directory(&app_data_dir, &home_dir, selected, |target, archive| {
+        rfd::MessageDialog::new()
+            .set_parent(&window)
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("La carpeta de destino ya contiene archivos")
+            .set_description(format!(
+                "Se cambiará el nombre de «{}» a «{}» para conservar todos sus archivos por separado. \
+                 Las nuevas copias se guardarán en una carpeta vacía en la ubicación elegida.\n\n¿Quieres continuar?",
+                target.display(), archive.display()
+            ))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show() == rfd::MessageDialogResult::Yes
+    })
 }
 
 #[tauri::command]
-pub(crate) fn get_default_backup_path(app_handle: tauri::AppHandle) -> Result<String, String> {
+pub(crate) fn preview_backup_directory(
+    app_handle: tauri::AppHandle,
+    parent_path: Option<String>,
+) -> Result<String, String> {
     use tauri::Manager;
+    let app_data_dir = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?;
     let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-    Ok(home_dir
-        .join("Comparetica_backups")
-        .to_string_lossy()
-        .to_string())
+    preview_directory(
+        &app_data_dir,
+        &home_dir,
+        parent_path.as_deref().map(std::path::Path::new),
+    )
 }
 
 #[tauri::command]
@@ -158,7 +171,7 @@ pub(crate) fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<Strin
     }
 
     let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-    let default_dir = home_dir.join("Comparetica_backups");
+    let default_dir = home_dir.join(FOLDER);
     if !default_dir.exists() {
         let _ = std::fs::create_dir_all(&default_dir);
     }
@@ -172,7 +185,7 @@ pub(crate) fn select_backup_directory() -> Result<String, String> {
     if let Some(folder_path) = folder_path {
         Ok(folder_path.to_string_lossy().to_string())
     } else {
-        Err("Cancelado por el usuario".to_string())
+        Err(CANCELLED.to_string())
     }
 }
 

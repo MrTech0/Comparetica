@@ -22,7 +22,7 @@ export async function initWizard() {
   let parentPath: string | null = null;
   if (folder) {
     try {
-      folder.value = getTauri()?.core ? await invoke('get_default_backup_path') : 'Sin ruta local';
+      folder.value = getTauri()?.core ? await invoke('preview_backup_directory') : 'Sin ruta local';
     } catch (error) {
       console.error('No se pudo obtener la carpeta predeterminada.', error);
     }
@@ -37,9 +37,8 @@ export async function initWizard() {
     try {
       const chosen = await invoke('select_backup_directory');
       if (!chosen) return;
+      if (folder) folder.value = await invoke('preview_backup_directory', { parentPath: chosen });
       parentPath = chosen;
-      if (folder)
-        folder.value = chosen.replace(/[\\/]$/, '') + (chosen.includes('\\') ? '\\' : '/') + 'Comparetica_backups';
     } catch (error) {
       if (error !== 'Cancelado por el usuario') showToast('Error al seleccionar carpeta: ' + error, 'error');
     } finally {
@@ -103,11 +102,17 @@ export async function initWizard() {
         show(1);
         return;
       }
-      await saveCompanyConfig(company);
       if (getTauri()?.core) {
-        await invoke('setup_backup_directory', { parentPath });
+        try {
+          await invoke('setup_backup_directory', { parentPath });
+        } catch (error) {
+          show(2);
+          if (error === 'Cancelado por el usuario') return;
+          throw error;
+        }
         await loadBackupConfig();
       }
+      await saveCompanyConfig(company);
       if (logo) await persistLogo(logo);
       await crearAgentePrincipal(name, phone, email);
       await loadAgentsTable();

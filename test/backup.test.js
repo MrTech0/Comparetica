@@ -223,3 +223,31 @@ test('el cambio de directorio no invalida el plazo que se está leyendo', async 
   assert.equal(get('backup-directory-input').value, 'ruta nueva');
   assert.equal(field.value, '13');
 });
+
+test('cancelar el cambio o no poder abrir la carpeta conserva la ruta y permite reintentar', async t => {
+  const paths = [];
+  const { get } = setup(t, async (command, args) => {
+    if (command === 'select_backup_directory') return 'D:\\Copias';
+    assert.equal(command, 'setup_backup_directory');
+    paths.push(args.parentPath);
+    if (paths.length === 1) throw 'Cancelado por el usuario';
+    if (paths.length === 2) throw 'Carpeta bloqueada';
+    return 'D:\\Copias\\Comparetica_backups';
+  });
+  await initBackupView();
+  const change = get('change-backup-dir-btn');
+  const reset = get('reset-backup-dir-btn');
+  const dir = get('backup-directory-input');
+  const toasts = get('toast-container').children;
+  await change.click();
+  assert.equal(toasts.length, 0);
+  assert.equal(dir.value, 'directorio');
+  await reset.click();
+  assert.equal(toasts.at(-1)?.className, 'm3-toast error');
+  assert.equal(dir.value, 'directorio');
+  assert.equal(change.disabled, false);
+  assert.equal(reset.disabled, false);
+  await change.click();
+  assert.equal(dir.value, 'D:\\Copias\\Comparetica_backups');
+  assert.deepEqual(paths, ['D:\\Copias', null, 'D:\\Copias']);
+});

@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-type Config = Map<String, Value>;
+pub(super) type Config = Map<String, Value>;
 
 pub(super) fn read(dir: &Path) -> Result<Config, String> {
     match fs::read(dir.join("config.json")) {

@@ -92,3 +92,51 @@ test('un fallo del restablecimiento nativo no vacía primero la base ni anuncia 
   assert.ok(local.has('company_logo'));
   assert.equal(get('toast-container').children.at(-1)?.className, 'm3-toast error');
 });
+
+test('el asistente muestra la ruta nativa y cancelar vuelve al paso 2 sin guardar', async t => {
+  let writes = 0;
+  const { get, local } = await setup(t, {
+    includeWizard: true,
+    extraControls: ['wizard-step-2', 'wizard-backup-path-input', 'wizard-backup-browse-btn'],
+    saveConfig: () => {
+      writes++;
+    },
+  });
+  const bridge = globalThis.window.__TAURI__.core;
+  const invoke = bridge.invoke;
+  let chosen = 'D:\\Mis copias';
+  const legacy = 'D:\\Anterior\\Comparetica_backups';
+  const attempts = [];
+  bridge.invoke = async (command, args) => {
+    if (command === 'select_backup_directory') return chosen;
+    if (command === 'preview_backup_directory' && args?.parentPath) {
+      return args.parentPath === legacy ? legacy + '\\Comparetica_backups' : 'D:\\Mis copias\\Comparetica_backups';
+    }
+    if (command === 'setup_backup_directory') {
+      attempts.push(args.parentPath);
+      throw 'Cancelado por el usuario';
+    }
+    return invoke(command, args);
+  };
+  await initWizard();
+  const browse = get('wizard-backup-browse-btn');
+  const field = get('wizard-backup-path-input');
+  await browse.onclick();
+  assert.equal(field.value, 'D:\\Mis copias\\Comparetica_backups');
+  chosen = field.value;
+  await browse.onclick();
+  assert.equal(field.value, chosen);
+  chosen = legacy;
+  await browse.onclick();
+  assert.equal(field.value, legacy + '\\Comparetica_backups');
+  const step = get('wizard-step-2');
+  step.style.display = 'none';
+  await get('wizard-form').onsubmit({ preventDefault() {} });
+  assert.deepEqual(attempts, [chosen]);
+  assert.equal(writes, 0);
+  assert.equal(step.style.display, 'block');
+  assert.equal(get('wizard-submit-btn').disabled, false);
+  assert.equal(browse.disabled, false);
+  assert.equal(local.has('first_run_completed'), false);
+  assert.equal(get('toast-container').children.length, 0);
+});
