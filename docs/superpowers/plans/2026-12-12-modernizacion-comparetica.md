@@ -12,9 +12,9 @@
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 10.2 · Conservación de ediciones durante la carga y el guardado de Consultora |
-| Paso en curso | Ninguno |
-| Siguiente paso | Decidir si se suben a GitHub los pasos 10.1 y 10.2. Ver también las pruebas manuales del 9.2 |
-| Autorización | Pendiente para cualquier acción posterior. Sin fusión ni publicación |
+| Paso en curso | Ninguno. Auditoría final de `c66238e` completada |
+| Siguiente paso | 11.1 · Proteger de la purga los contratos vigentes y los bloqueos activos |
+| Autorización | Pendiente para 11.1. Integración desaconsejada hasta resolver el riesgo de borrado |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre del 9.2. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -602,6 +602,25 @@ Commit local `fix: protect comparison PDFs with AES-256 (step 10.1)`. Sin envío
 **Reanudación**
 
 Commit local `fix: preserve edits while company settings load (step 10.2)`. Las casillas numeradas del plan están completas. Quedan las comprobaciones manuales indicadas en 9.2. Al cerrar el paso, los commits del 10.1 y 10.2 estaban pendientes de envío a GitHub. Revisar `git status -sb` y `git log --oneline '@{upstream}..HEAD'` antes de continuar. Pedir autorización para la siguiente acción. Sin fusión ni publicación.
+
+### 2026-12-19 · Auditoría previa a la integración completada
+
+**Decisión recomendada — aplazar la fusión.** [Informe de la auditoría](../../auditoria-modernizacion-2026-12-19.md) sobre `c66238e` frente a `395a608`. GitHub confirmó los pasos 10.1 y 10.2. Las comprobaciones de la rama y las pruebas adicionales se hicieron sin cambiar el código de la aplicación ni las dependencias.
+
+- [x] Instalación limpia, Oxfmt, Oxlint, TypeScript, Vite, 487 pruebas de frontend, Rustfmt, Clippy, 73 pruebas nativas y compilación del MSI de prueba. Sin diferencias frente a la base en 15.000 cálculos sintéticos.
+- [x] Reproducción del borrado con SQLite en memoria en las dos revisiones. Confirmación en el ejecutable del MSI con perfil de prueba y base cifrada tras dos reinicios. Comprobados nueve apartados, nueve pestañas de Ajustes, edición durante lecturas, fallo simulado de parámetros y nueva selección de la carpeta de copias.
+- [x] Revisados dependencias, integración continua, ramas y automatización de versiones. Se retiraron los datos de prueba y los archivos temporales. Las verificaciones manuales de 9.2 siguen pendientes.
+
+**Propuestas pendientes de autorización**
+
+- [ ] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
+- [ ] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
+- [ ] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
+- [ ] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
+
+**Reanudación**
+
+Commit local `docs: record final modernization audit and integration risks`. Solicitar autorización para 11.1 antes de modificar la aplicación. La renovación de dependencias y las reglas de GitHub se mantienen como recomendaciones independientes. Sin envío, fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 
