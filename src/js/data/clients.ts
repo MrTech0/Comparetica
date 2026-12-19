@@ -1,5 +1,6 @@
 import { getDb } from './connection.ts';
-import { getClientInactivityParams } from './settings.ts';
+import { readInactivitySettings } from './settings.ts';
+import { contractPastMargin } from './contract_dates.ts';
 import type { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from '../domain/clients.ts';
 import type { TauriCommands } from '../tauri_commands.ts';
 
@@ -151,54 +152,53 @@ export async function updateClienteEstado(
   }
 }
 
-// Una sola lectura de actividad para toda la cartera. Las fechas conservan los
-// plazos de cortesía y los límites inclusivos de la revisión por ficha.
+// Las fechas de alta y de comparativas son instantes UTC. La división entera
+// conserva el último día completo de cada plazo. Los vencimientos son fechas locales.
+const inactiveClients = `
+  WITH contratos AS (
+    SELECT r.cliente_id, MIN(${contractPastMargin}) AS todos_vencidos
+    FROM renovaciones r GROUP BY r.cliente_id
+  ), historial AS (
+    -- Unificar el tipo del identificador JSON y el de las fichas antiguas
+    -- permite a SQLite indexar el historial agrupado sin truncar valores como '12A'.
+    SELECT CAST(COALESCE(${owner}, anterior.id) AS TEXT) AS cliente_id,
+           MAX(unixepoch(fecha)) AS ultima,
+           -- NULL indica que no hay aceptadas. Si una fecha es ilegible, IS TRUE
+           -- devuelve 0 y evita dar por vencido el plazo de esa aceptada.
+           MIN(((unixepoch('now') - unixepoch(fecha)) / 86400 > 365 + ?) IS TRUE)
+             FILTER (WHERE comp.estado = 'Aceptada') AS aceptadas_fuera_de_plazo
+    FROM comparativas comp
+    LEFT JOIN clientes anterior ON ${owner} IS NULL AND anterior.nombre_empresa = comp.cliente_nombre
+    GROUP BY cliente_id
+  )
+  SELECT c.id FROM clientes c
+  LEFT JOIN contratos ON contratos.cliente_id = c.id
+  LEFT JOIN historial h ON h.cliente_id = CAST(c.id AS TEXT)
+  WHERE ${active} AND CASE
+    WHEN contratos.cliente_id IS NOT NULL THEN
+      contratos.todos_vencidos AND (h.ultima IS NULL OR h.ultima < unixepoch('now', ?))
+    WHEN h.aceptadas_fuera_de_plazo IS NOT NULL THEN h.aceptadas_fuera_de_plazo
+    ELSE (unixepoch('now') - MAX(unixepoch(c.creado_en), COALESCE(h.ultima, 0))) / 86400 > ? * 30
+  END`;
+
 export async function syncClientesEstadoAutomatico() {
   const db = await getDb();
   try {
-    const { mesesNuevo, diasVencimiento } = await getClientInactivityParams();
-    const rows = await db.select(
-      `
-      WITH contratos AS (
-        SELECT cliente_id, MAX(fecha_vencimiento) FILTER (WHERE julianday(fecha_vencimiento) IS NOT NULL) AS ultimo
-        FROM renovaciones GROUP BY cliente_id
-      ), historial AS (
-        SELECT ${owner} AS titular,
-               CASE WHEN ${owner} IS NULL THEN cliente_nombre END AS nombre_antiguo,
-               MAX(fecha >= datetime('now', ?)) AS reciente,
-               MAX(fecha) FILTER (WHERE estado = 'Aceptada') AS aceptada
-        FROM comparativas GROUP BY titular, nombre_antiguo
-      )
-      SELECT c.id, c.creado_en, contratos.cliente_id AS tiene_contrato, contratos.ultimo,
-             propio.reciente, antiguo.reciente AS reciente_anterior,
-             propio.aceptada, antiguo.aceptada AS aceptada_anterior
-      FROM clientes c
-      LEFT JOIN contratos ON contratos.cliente_id = c.id
-      LEFT JOIN historial propio ON propio.titular = c.id
-      LEFT JOIN historial antiguo ON antiguo.nombre_antiguo = c.nombre_empresa
-      WHERE ${active}`,
-      ['-' + diasVencimiento + ' days'],
-    );
-    const now = Date.now();
-    const age = (date: Row[string]) => Math.floor((now - Date.parse(String(date))) / 86_400_000);
-    const inactiveIds = rows
-      .filter(row => {
-        if (row.tiene_contrato != null) {
-          if (row.reciente || row.reciente_anterior) return false;
-          return !(age(row.ultimo) <= diasVencimiento);
-        }
-        const acceptedDates = [row.aceptada, row.aceptada_anterior].filter(Boolean);
-        if (acceptedDates.length) return acceptedDates.every(date => age(date) > 365 + diasVencimiento);
-        return age(row.creado_en) > mesesNuevo * 30;
-      })
-      .map(r => r.id);
+    const { raw, params } = await readInactivitySettings();
+    if (!params) throw new Error('No se pudieron leer los plazos de inactividad.');
+    const { mesesNuevo, diasVencimiento } = params;
+    const margin = '-' + diasVencimiento + ' days';
+    const values = [margin, diasVencimiento, margin, mesesNuevo];
 
-    if (!inactiveIds.length) return { transitionedCount: 0 };
-    // Una sola escritura para toda la revisión, sin modificar fichas bloqueadas entretanto.
+    // Evitar persistir la base cifrada si no hay cambios. Al escribir, volver a
+    // comprobar actividad, estado y plazos dentro de la misma sentencia.
+    const [candidate] = await db.select(inactiveClients + ' LIMIT 1', values);
+    if (!candidate) return { transitionedCount: 0 };
     const result = await db.execute(
       `UPDATE clientes SET estado = 'inactivo'
-       WHERE id IN (SELECT value FROM json_each(?)) AND (estado = 'activo' OR estado IS NULL);`,
-      [JSON.stringify(inactiveIds)],
+       WHERE id IN (${inactiveClients})
+         AND (SELECT valor FROM ajustes WHERE clave = 'client_inactivity_params') IS ?`,
+      [...values, raw],
     );
     return { transitionedCount: result.rowsAffected };
   } catch (err) {

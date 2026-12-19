@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.js';
-import { purgeOldData, saveClientInactivityParams, updateClienteEstado } from '../src/js/db.ts';
+import {
+  purgeOldData,
+  saveClientInactivityParams,
+  syncClientesEstadoAutomatico,
+  updateClienteEstado,
+} from '../src/js/db.ts';
 
 function database(t) {
   const sql = connectSqlite(t);
@@ -191,5 +196,56 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
   assert.deepEqual(
     clients.map(row => row.nombre_empresa),
     ['Aceptada vigente', 'Sin historial reciente'],
+  );
+});
+
+test('dos arranques conservan la ficha activa ante cualquier contrato dudoso hasta que se corrija', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES
+      ('Vacío',datetime('now','-400 days')), ('Nulo',datetime('now','-400 days')),
+      ('Imposible',datetime('now','-400 days')), ('Invertido',datetime('now','-400 days')),
+      ('Firma imposible',datetime('now','-400 days')), ('Con propuesta',datetime('now','-400 days'));
+    INSERT INTO renovaciones VALUES
+      (1,'',''),(1,'','2020-01-01'),(2,'',NULL),(3,'','2020-02-31'),
+      (4,'2020-05-01','2020-01-01'),(5,'2020-02-31','2020-05-01');
+    INSERT INTO comparativas VALUES ('Con propuesta','Rechazada',datetime('now'),'{"clientId":6}');
+  `);
+  for (let i = 0; i < 2; i++) {
+    await purgeOldData();
+    assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM clientes WHERE estado='activo'").get().n, 6);
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 6);
+  }
+  sql.exec(
+    `UPDATE renovaciones SET fecha_vencimiento=date('now','localtime','-31 days'),fecha_firma='' WHERE cliente_id=1`,
+  );
+  assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+  assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=1').get().estado, 'inactivo');
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['Nulo', 'Imposible', 'Invertido', 'Firma imposible', 'Con propuesta']);
+});
+
+test('la revisión respeta el margen por día local, la firma vacía del CSV y las propuestas recientes con contrato', async t => {
+  const sql = database(t);
+  await saveClientInactivityParams({ mesesNuevo: 1, diasVencimiento: 45 });
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES
+      ('En plazo',datetime('now','-300 days')), ('Fuera',datetime('now','-300 days')),
+      ('Actividad',datetime('now','-300 days')), ('Antigua',datetime('now','-300 days'));
+    INSERT INTO renovaciones (cliente_id,fecha_vencimiento) VALUES
+      (1,date('now','localtime','-45 days')), (2,date('now','localtime','-46 days')),
+      (3,date('now','localtime','-60 days')), (4,date('now','localtime','-60 days'));
+    INSERT INTO comparativas VALUES
+      ('Actividad','Rechazada',datetime('now','-40 days'),'{}'),
+      ('Antigua','Pendiente de aceptación',datetime('now','-46 days'),'{}');
+  `);
+  assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 2 });
+  assert.deepEqual(
+    sql
+      .prepare("SELECT id FROM clientes WHERE estado='activo' ORDER BY id")
+      .all()
+      .map(row => row.id),
+    [1, 3],
   );
 });

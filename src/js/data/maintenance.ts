@@ -1,3 +1,4 @@
+import { contractPastMargin } from './contract_dates.ts';
 import { getDb } from './connection.ts';
 import { readInactivitySettings } from './settings.ts';
 
@@ -34,7 +35,6 @@ export async function purgeOldData() {
     },
     {
       // El borrado en cascada solo es seguro si todos los contratos han superado el margen.
-      // '+0 days' normaliza fechas imposibles. IS NOT TRUE protege también los valores NULL.
       query: `DELETE FROM clientes
       WHERE datetime(creado_en) < datetime('now', '-365 days')
         AND date(creado_en, '+0 days') = substr(creado_en, 1, 10)
@@ -52,13 +52,7 @@ export async function purgeOldData() {
         )
         AND NOT EXISTS (
           SELECT 1 FROM renovaciones r
-          WHERE r.cliente_id = clientes.id AND (
-            r.fecha_vencimiento = date(r.fecha_vencimiento, '+0 days')
-            AND r.fecha_vencimiento < date('now', 'localtime', ?)
-            AND (r.fecha_firma = '' OR (
-              r.fecha_firma = date(r.fecha_firma, '+0 days') AND r.fecha_firma <= r.fecha_vencimiento
-            ))
-          ) IS NOT TRUE
+          WHERE r.cliente_id = clientes.id AND NOT (${contractPastMargin})
         )
         AND nombre_empresa NOT IN (SELECT DISTINCT cliente_nombre FROM comparativas)
         AND id NOT IN (

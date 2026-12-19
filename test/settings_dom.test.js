@@ -89,6 +89,16 @@ describe('Integridad del DOM y Prototipos', () => {
     assert.ok(html.includes('(Por defecto: 30 días)'), 'Debe incluir texto explicativo de 30 días');
   });
 
+  test('Parámetros explica qué reinicia el plazo y cuándo una fecha dudosa protege la ficha', () => {
+    const panel = html.split('id="panel-settings-params"')[1].split('id="panel-settings-legal"')[0];
+    const text = panel.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    assert.match(text, /alta o (?:de )?la última comparativa/i);
+    assert.match(text, /rechazada/i);
+    assert.match(text, /30 días por mes/i);
+    assert.match(text, /falta (?:un|el) vencimiento/i);
+    assert.match(text, /365 días más el margen/i);
+  });
+
   test('el bloque de Retención Legal de los Datos está ubicado dentro del panel de Información Legal', () => {
     const paramsPanelMatch = html.match(/id="panel-settings-params"[^>]*>([\s\S]*?)id="panel-settings-legal"/);
     assert.ok(paramsPanelMatch, 'Debe encontrarse el panel de parámetros antes del panel legal');

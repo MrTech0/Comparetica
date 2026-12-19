@@ -147,6 +147,16 @@ Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la 
 
 [Clientes](src/js/views/clients.ts) busca también por los CUPS secundarios. Al guardar se comprueban los documentos sin espacios ni guiones y se evitan puntos repetidos en la misma ficha. La selección de historial usa el identificador de cliente. Si hay homónimos, el borrado conserva el historial antiguo que no se puede atribuir a una ficha concreta. Los plazos de conservación se mantienen.
 
+La [revisión automática de inactividad](src/js/data/clients.ts) se ejecuta al iniciar sesión, después de la limpieza del historial. Solo examina fichas activas. Puedes reactivar una ficha desde **Clientes**.
+
+| Situación de la ficha | Cuándo pasa a inactiva |
+|---|---|
+| Sin contratos ni comparativas aceptadas | Cuando se supera el plazo desde la fecha más reciente entre el alta y la última comparativa conservada, aunque esté pendiente o rechazada. Cada mes equivale a 30 días. |
+| Sin contratos y con comparativas aceptadas | Cuando se supera el plazo de 365 días más el margen configurado desde la última aceptada. |
+| Con contratos | Cuando todos han superado el margen desde su vencimiento y tampoco se ha registrado una comparativa dentro de ese margen. Si falta un vencimiento o las fechas de un contrato son incoherentes, la ficha sigue activa hasta que se corrijan. |
+
+En **Configuración → Parámetros** puedes cambiar el plazo inicial de tres meses y el margen de 30 días. El último día de cada plazo está incluido. Por ejemplo, una propuesta rechazada hace 90 días mantiene activa una ficha sin contratos ni aceptadas con el plazo inicial. Puede pasar a inactiva al cumplir 91 días. La [limpieza automática](src/js/data/maintenance.ts) conserva sus propios plazos y se aplica antes de esta revisión.
+
 [Agentes](src/js/views/agents.ts) permite cambiar la cartera y eliminar el comercial de origen en una misma operación. Solo se transfieren sus clientes a otro agente activo. La configuración inicial crea el agente principal y asigna los clientes sin comercial en una sola escritura.
 
 El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirmación para Windows-1252. Admite coma, punto y coma o tabulación, comillas escapadas y campos de varias líneas. En la [vista previa](src/js/csv/preview.ts), comprueba la asociación de columnas antes de guardar. El nombre y el CIF/DNI son obligatorios.
@@ -156,7 +166,7 @@ El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirm
 - Usa fechas `DD/MM/AAAA` o `AAAA-MM-DD`. Si solo se indica la firma, se calculan doce meses de duración. Si solo se indica el vencimiento, la firma queda sin fecha. Con las mismas fechas, cliente, CUPS y energía, repetir el archivo conserva un único contrato.
 - El [guardado nativo](src-tauri/src/db/client_import.rs) utiliza índices por cliente en puntos y renovaciones. Para verificarlo ejecuta `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib csv_`. Las pruebas de interfaz, codificación y persistencia se ejecutan con `pnpm test`.
 
-Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_access.test.js test/data_retention.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
+Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_access.test.js test/data_retention.test.js test/client_lifecycle.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
 
 ### Formato del código
 

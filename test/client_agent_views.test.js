@@ -9,7 +9,7 @@ function setup(t) {
   sql.exec(`CREATE TABLE agentes(id INTEGER PRIMARY KEY,nombre TEXT,telefono TEXT,email TEXT,activo INTEGER);
  CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,agente_id INTEGER,estado TEXT,creado_en TEXT,cups TEXT);
  CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
- CREATE TABLE renovaciones(cliente_id INTEGER,fecha_vencimiento TEXT);
+ CREATE TABLE renovaciones(cliente_id INTEGER,fecha_firma TEXT DEFAULT '',fecha_vencimiento TEXT);
  CREATE TABLE ajustes(clave TEXT PRIMARY KEY,valor TEXT);
  INSERT INTO ajustes VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
  INSERT INTO agentes VALUES (1,'Principal',NULL,NULL,1);

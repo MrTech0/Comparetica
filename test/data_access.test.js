@@ -329,7 +329,7 @@ test('la revisión de inactividad limita las lecturas aunque crezca la cartera y
   sql.exec(`INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
  WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
  INSERT INTO clientes(id,cif,nombre_empresa,creado_en) SELECT i,'DOC'||i,'Nombre'||i,datetime('now','-150 days') FROM n;
- INSERT INTO renovaciones(cliente_id,fecha_vencimiento) SELECT id,date('now','-90 days') FROM clientes WHERE id>11;
+ INSERT INTO renovaciones(cliente_id,fecha_firma,fecha_vencimiento) SELECT id,'',date('now','-90 days') FROM clientes WHERE id>11;
  INSERT INTO comparativas VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":10}'),
  ('Nombre11',datetime('now','-430 days'),'Aceptada','{}'),
  ('Nombre12',datetime('now'),'Rechazada',NULL),

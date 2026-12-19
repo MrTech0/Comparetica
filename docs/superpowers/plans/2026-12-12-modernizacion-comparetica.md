@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 11.3 · Conservar las copias al volver a elegir la carpeta activa |
+| Último paso completado | 11.4 · Contar las propuestas recientes y conservar fichas con contratos de vigencia incierta |
 | Paso en curso | Ninguno |
-| Siguiente paso | 11.4 · Acordar la regla de inactividad y alinear lógica, texto y pruebas |
-| Autorización | Pendiente para 11.4. Sin fusión ni publicación |
+| Siguiente paso | Sin pasos numerados pendientes. Acordar el envío de 11.3 y 11.4 y las comprobaciones manuales |
+| Autorización | Pendiente para continuar. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -616,7 +616,7 @@ Commit local `fix: preserve edits while company settings load (step 10.2)`. Las 
 - [x] **11.1** Evitar que la purga elimine clientes con renovaciones vigentes o bloqueos activos. Probar límites, dependencias en cascada y dos inicios de sesión.
 - [x] **11.2** Proteger los borradores y el guardado en Parámetros y en la retención de copias ante respuestas tardías o fallos de lectura.
 - [x] **11.3** Conservar la carpeta de copias si el usuario vuelve a elegir la misma ubicación.
-- [ ] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
+- [x] **11.4** Acordar cómo afecta una propuesta reciente a la inactividad sin contrato y alinear lógica, texto y pruebas.
 
 **Reanudación**
 
@@ -690,6 +690,27 @@ Commit local `fix: preserve parameter drafts and protect backup retention on rea
 - [ ] Pendiente la comprobación visual del diálogo nativo. En un perfil de prueba, crear una segunda carpeta `Comparetica_backups` con un archivo ficticio. Elegirla desde Copias, cancelar y comprobar que la ruta sigue intacta. Repetir y aceptar. Comprobar que el archivo queda en la carpeta indicada en el aviso y volver a elegir la carpeta activa para confirmar que no aparece otro aviso.
 
 Commit local `fix: preserve the active backup directory on repeated selection (step 11.3)`. El paso 11.3 queda pendiente de envío. Solicitar autorización para 11.4 antes de continuar. Sin fusión ni publicación.
+
+### 2026-12-19 · Paso 11.4 completado
+
+**Criterio acordado** — El usuario autorizó el paso sobre `f21ab58` y eligió contar la inactividad desde el alta o la última comparativa conservada, lo que sea más reciente, incluidas las rechazadas. Este criterio se aplica cuando no hay contratos ni aceptadas. Si falta un vencimiento o algún contrato tiene fechas incoherentes, la ficha activa conserva su estado hasta que se corrijan las fechas.
+
+**Cambios**
+
+- En `src/js/data/clients.ts` la consulta agrupa el historial por identificador y, para las comparativas antiguas sin identificador, por coincidencia de nombre. El plazo en meses mantiene los bloques de 30 días y el último día incluido. Una aceptada sin contrato conserva el plazo de 365 días más el margen. Si no se puede interpretar su fecha, se evita aplicar el plazo corto.
+- La revisión se detiene si no se pueden leer los plazos. Si hay candidatos, la escritura vuelve a comprobar la actividad, los estados y los ajustes para respetar cambios concurrentes. Si no hay candidatos, se evita volver a guardar la base cifrada.
+- `src/js/data/contract_dates.ts` comparte entre la revisión y `src/js/data/maintenance.ts` la comprobación de cada vencimiento por día local. El CSV sigue admitiendo la firma vacía. Se conservan las condiciones y plazos de la purga de 11.1.
+- Se actualizaron el README y `src/html/views/settings/parameters.html`. La revisión se aplica al iniciar sesión después de la limpieza del historial. Las fichas ya inactivas se pueden reactivar desde Clientes. No se desbloquean fichas ni se recuperan comparativas ya eliminadas.
+
+**Comprobaciones**
+
+- [x] En la reproducción inicial con diez fichas, siete pasaron a inactivas. Con la corrección solo cambiaron las tres que habían agotado su plazo. En la segunda revisión se mantuvieron las siete activas y las tres inactivas.
+- [x] Antes de corregir el comportamiento fallaron cinco pruebas específicas. Una comprobación posterior detectó el caso de la aceptada con fecha ilegible y se añadió una regresión. Pasaron los 64 casos de `node --test test/client_lifecycle.test.js test/data_retention.test.js test/data_access.test.js test/client_agent_views.test.js test/settings_dom.test.js`. Incluyen dos ciclos de purga y revisión, cambios concurrentes, límites, corrección de fechas y texto de Parámetros.
+- [x] En SQLite en memoria con las nueve tablas y dos índices de `src-tauri/src/db/schema.rs` se probaron 22.464 casos sintéticos con distintos plazos, contratos, estados y comparativas. Coincidieron los 1.356 cambios previstos y los resultados del selector. El segundo pase no produjo cambios. Sin errores de claves externas.
+- [x] Se verificó el plan de ejecución con 5.000 fichas y 6.666 comparativas sintéticas. Al igualar el tipo de identificador en la unión, SQLite usó un índice automático en el historial agrupado. La revisión de esa muestra pasó de 1.067 ms en la primera implementación a 28 ms en la final. Los tiempos dependen del equipo y de los datos.
+- [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 523 pruebas sin omisiones. Con Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se recompiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked`. Se verificó el HTML con pruebas automatizadas. No se abrió una sesión de escritorio con datos reales.
+
+**Reanudación** — Commit local `fix: count recent proposals and protect uncertain contracts during inactivity checks (step 11.4)`. Todas las casillas numeradas están completas. Quedan en local los pasos 11.3 y 11.4. Pendiente acordar con el usuario el siguiente envío y las comprobaciones manuales de 9.2, 11.2 y 11.3. Sin fusión en `main` ni publicación.
 
 ### Plantilla para la siguiente entrada
 

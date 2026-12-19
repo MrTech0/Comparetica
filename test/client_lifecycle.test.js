@@ -31,7 +31,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
       CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT,creado_en TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
       CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
       CREATE TABLE puntos_suministro(cliente_id INTEGER,cups TEXT);
-      CREATE TABLE renovaciones(id INTEGER PRIMARY KEY,cliente_id INTEGER,cups TEXT,fecha_vencimiento TEXT);`);
+      CREATE TABLE renovaciones(id INTEGER PRIMARY KEY,cliente_id INTEGER,cups TEXT,fecha_firma TEXT DEFAULT '',fecha_vencimiento TEXT);`);
     const original = globalThis.localStorage;
     t.after(() => {
       if (original === undefined) delete globalThis.localStorage;
@@ -127,6 +127,127 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
       const res = await syncClientesEstadoAutomatico();
       assert.strictEqual(res.transitionedCount, 1, 'Debe transicionar a inactivo');
       assert.strictEqual(firstClient().estado, 'inactivo');
+    });
+
+    const activeIds = async () => (await getClientesForSelect()).map(row => row.id).sort((a, b) => a - b);
+
+    test('una propuesta de hoy mantiene la ficha en el comparador incluso si se rechazó o cambió el nombre', async () => {
+      sql.exec(`
+        INSERT INTO clientes (nombre_empresa, estado, creado_en) VALUES
+          ('Nombre nuevo','activo',datetime('now','-150 days')),
+          ('Nombre anterior','activo',datetime('now','-150 days')),
+          ('Rechazada','activo',datetime('now','-150 days')),
+          ('Sin estado',NULL,datetime('now','-150 days')),
+          ('Baja manual','inactivo',datetime('now','-150 days')),
+          ('Bloqueada','bloqueado',datetime('now','-150 days'));
+        INSERT INTO comparativas VALUES
+          ('Nombre anterior','{"clientId":1}','Pendiente de aceptación',datetime('now')),
+          ('Rechazada','{}','Rechazada',datetime('now')),
+          ('Sin estado',NULL,NULL,datetime('now')),
+          ('Baja manual','{"clientId":5}','Pendiente de aceptación',datetime('now')),
+          ('Bloqueada','{"clientId":6}','Pendiente de aceptación',datetime('now'));
+      `);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+      assert.deepEqual(await activeIds(), [1, 3, 4]);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
+      assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=6').get().estado, 'bloqueado');
+    });
+
+    test('sin contrato se usa la última fecha entre el alta y todo el historial, incluido el último día del plazo', async () => {
+      await saveClientInactivityParams({ mesesNuevo: 2, diasVencimiento: 10 });
+      sql.exec(`
+        INSERT INTO clientes (nombre_empresa, estado, creado_en) VALUES
+          ('Al límite','activo',datetime('now','-150 days')),
+          ('Fuera','activo',datetime('now','-150 days')),
+          ('Alta reciente','activo',datetime('now','-30 days')),
+          ('Propuesta anterior al cambio de nombre','activo',datetime('now','-150 days'));
+        INSERT INTO comparativas VALUES
+          ('Al límite','{"clientId":1}','Rechazada',datetime('now','-60 days')),
+          ('Al límite','{}','Pendiente de aceptación',datetime('now','-100 days')),
+          ('Fuera','{}','Pendiente de aceptación',datetime('now','-61 days')),
+          ('Alta reciente','{}','Rechazada',datetime('now','-80 days')),
+          ('Antes','{"clientId":4}','Rechazada',datetime('now','-90 days')),
+          ('Propuesta anterior al cambio de nombre','{}','Pendiente de aceptación',datetime('now','-59 days'));
+      `);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+      assert.deepEqual(await activeIds(), [1, 3, 4]);
+      await saveClientInactivityParams({ mesesNuevo: 1, diasVencimiento: 10 });
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 2 });
+      assert.deepEqual(await activeIds(), [3]);
+    });
+
+    test('una aceptada sin contrato conserva su plazo de 365 días más el margen configurado', async () => {
+      await saveClientInactivityParams({ mesesNuevo: 1, diasVencimiento: 45 });
+      sql.exec(`
+        INSERT INTO clientes (nombre_empresa, estado, creado_en) VALUES
+          ('En plazo','activo',datetime('now','-500 days')),
+          ('Fuera','activo',datetime('now','-500 days'));
+        INSERT INTO comparativas VALUES
+          ('En plazo','{}','Aceptada',datetime('now','-410 days')),
+          ('Fuera','{"clientId":2}','Aceptada',datetime('now','-411 days'));
+      `);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+      assert.deepEqual(await activeIds(), [1]);
+    });
+
+    test('una aceptada con fecha ilegible no se trata como una ficha sin aceptadas', async () => {
+      sql.exec(`
+        INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES ('A','activo',datetime('now','-500 days'));
+        INSERT INTO comparativas VALUES ('A','{"clientId":1}','Aceptada','ilegible');
+      `);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
+      assert.deepEqual(await activeIds(), [1]);
+      sql.exec("UPDATE comparativas SET fecha=datetime('now','-400 days')");
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+    });
+
+    test('una propuesta guardada entre la lectura y la escritura evita una baja desactualizada', async () => {
+      sql.exec(`INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES
+        ('A','activo',datetime('now','-150 days')), ('B','activo',datetime('now','-150 days'))`);
+      await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
+      const core = globalThis.window.__TAURI__.core;
+      const invoke = core.invoke;
+      core.invoke = async (command, args) => {
+        if (command === 'db_execute') {
+          sql.exec(`INSERT INTO comparativas VALUES ('A','{"clientId":1}','Rechazada',datetime('now'))`);
+        }
+        return invoke(command, args);
+      };
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
+      assert.deepEqual(await activeIds(), [1]);
+    });
+
+    test('si el plazo cambia durante la revisión, el siguiente intento aplica el valor nuevo', async () => {
+      sql.exec(
+        `INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES ('A','activo',datetime('now','-150 days'))`,
+      );
+      await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
+      const core = globalThis.window.__TAURI__.core;
+      const invoke = core.invoke;
+      core.invoke = async (command, args) => {
+        if (command === 'db_execute') {
+          sql.exec(
+            `UPDATE ajustes SET valor='{"mesesNuevo":6,"diasVencimiento":30}' WHERE clave='client_inactivity_params'`,
+          );
+        }
+        return invoke(command, args);
+      };
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
+      assert.equal((await getClientInactivityParams()).mesesNuevo, 6);
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
+      assert.deepEqual(await activeIds(), [1]);
+    });
+
+    test('un plazo ilegible detiene la revisión hasta corregirlo', async t => {
+      t.mock.method(console, 'error', () => {});
+      sql.exec(`INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES ('A','activo',datetime('now','-150 days'));
+        INSERT INTO ajustes (clave,valor) VALUES ('client_inactivity_params','{')`);
+      const result = await syncClientesEstadoAutomatico();
+      assert.equal(result.transitionedCount, 0);
+      assert.match(result.error, /plazos de inactividad/);
+      assert.deepEqual(await activeIds(), [1]);
+      await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
+      assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
     });
 
     test('cliente multi-CUPS con un contrato vigente y otro vencido permanece activo', async () => {
