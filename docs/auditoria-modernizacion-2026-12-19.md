@@ -80,7 +80,7 @@ Versiones posteriores observadas con `pnpm outdated` y el [índice de crates.io]
 | pnpm | 12.29.0 | 12.30.1 |
 
 - **Protección de rama.** La API de GitHub devolvió una aprobación requerida, sin controles de estado obligatorios y sin reglas adicionales para `main`. Los controles [JavaScript y Rust](../.github/workflows/ci.yml) se ejecutan en ramas y propuestas. Conviene [exigir ambos antes de fusionar](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging). No se cambiaron permisos.
-- **Publicación.** Se revisaron [el flujo](../.github/workflows/publish.yml) y [la preparación y verificación de metadatos](../scripts/update-latest-json.js). La versión publicada sigue siendo 0.3.0. La integración de esta rama no cumple las condiciones de publicación. Queda validar el ciclo firmado cuando exista una versión de prueba posterior.
+- **Publicación.** Se revisaron [el flujo](../.github/workflows/publish.yml) y [la preparación y verificación de metadatos](../scripts/update-latest-json.ts). La versión publicada sigue siendo 0.3.0. La integración de esta rama no cumple las condiciones de publicación. Queda validar el ciclo firmado cuando exista una versión de prueba posterior.
 - **Trabajo local de Windows.** La carpeta de `main` tiene cambios previos en `README.md` y `scripts/setup-windows.ps1`, además de `.editorconfig` y dos archivos de pruebas sin seguimiento. Quedaron intactos. Solo el README coincide con los archivos del cambio revisado. La combinación simulada en memoria no produjo conflictos. Preservar ese trabajo por separado antes de actualizar la carpeta local.
 
 ## Orden recomendado antes de integrar

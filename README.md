@@ -83,13 +83,15 @@ Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el frontend TypeScri
 
 ### Comprobación de tipos
 
-Ejecuta `pnpm typecheck` desde la raíz. El proyecto fija [TypeScript 7.1.2](https://github.com/microsoft/TypeScript/releases/tag/v7.1.2) en `package.json` y `pnpm-lock.yaml`. Comprueba la versión local con `pnpm exec tsc --version`. El compilador comprueba los tipos sin emitir archivos. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
+Ejecuta `pnpm typecheck` desde la raíz. El proyecto fija [TypeScript 7.1.2](https://github.com/microsoft/TypeScript/releases/tag/v7.1.2) en `package.json` y `pnpm-lock.yaml`. Comprueba la versión local con `pnpm exec tsc --version`. El compilador comprueba los tipos sin emitir archivos. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis del frontend activo en otra terminal con `pnpm exec tsc --watch`.
 
-La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
+La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend y en las herramientas. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
 
-[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
+[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. Las pruebas de comportamiento, sus auxiliares JavaScript y la copia distribuida de jsPDF quedan fuera de la comprobación de tipos.
 
-El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.js` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
+La [configuración de herramientas](tsconfig.tools.json) comprueba `vite.config.ts` y `scripts/**/*.ts` en un segundo proyecto. Usa `NodeNext` y los tipos de Node.js sin incluir el DOM, con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`. Las dos configuraciones comparten el modo estricto. Para vigilar solo las herramientas, ejecuta `pnpm exec tsc -p tsconfig.tools.json --watch`. [Node.js ejecuta los scripts TypeScript directamente](https://nodejs.org/api/typescript.html#type-stripping). La comprobación de tipos se realiza con `pnpm typecheck`.
+
+El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.ts` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
 
 Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
 
@@ -172,7 +174,7 @@ Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_
 
 Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 
-Los dos comandos de Oxfmt se aplican a `vite.config.js` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
+Los dos comandos de Oxfmt se aplican a `vite.config.ts` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
 
 ### Restablecimiento y recuperación local
 
@@ -210,7 +212,7 @@ Para compilar solo el frontend, ejecuta `pnpm build:frontend`. Vite toma `src/in
 - Añade las hojas locales mediante `@import` en `src/styles/main.css` o `src/styles/components.css`. El orden de esas entradas y sus importaciones determina la cascada. Conserva los estilos en línea que consultan o modifican los controladores al mostrar y ocultar elementos.
 - Ejecuta `pnpm test` y `pnpm build:frontend`. En el escritorio comprueba Tab y Mayús+Tab en el acceso, y abre una restauración en Copias. Escape debe cancelar desde cualquier botón del diálogo y devolver el foco al botón de importación.
 
-Tauri ejecuta ese comando antes de compilar el escritorio y empaqueta el contenido de `dist/`. Para verificar el ejecutable sin crear un instalador, usa `pnpm exec tauri build --no-bundle -- --locked`. El comando `pnpm build` conserva el proceso local de empaquetado y copia a Descargas de `scripts/build.js`.
+Tauri ejecuta ese comando antes de compilar el escritorio y empaqueta el contenido de `dist/`. Para verificar el ejecutable sin crear un instalador, usa `pnpm exec tauri build --no-bundle -- --locked`. El comando `pnpm build` ejecuta el [empaquetado local](scripts/build.ts). Si el MSI y su firma tienen el sufijo `_en-US`, el script lo quita y copia los archivos a Descargas cuando existe la carpeta en el perfil de Windows.
 
 En GitHub Actions, una etiqueta de versión prepara un borrador. La [guía de publicación](RELEASE_CHECKLIST.md) detalla la revisión de los metadatos y la publicación tras su integración.
 
@@ -352,18 +354,19 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   └── pdf_logo.js                    # Entorno de pruebas de conversión y generación de PDF
 │
 ├── scripts/                           # Preparación y distribución
-│   ├── build.js                       # Compilación y copia del instalador MSI
-│   ├── html.js                        # Composición de la página en Vite y pruebas
-│   ├── tauri-contract.js              # Generación de tipos a partir del registro y los módulos de Rust
+│   ├── build.ts                       # Compilación y copia del instalador MSI
+│   ├── html.ts                        # Composición de la página en Vite y pruebas
+│   ├── tauri-contract.ts              # Generación de tipos a partir del registro y los módulos de Rust
 │   ├── setup-windows.ps1              # Preparación del entorno en Windows
-│   └── update-latest-json.js          # Metadatos de actualización
+│   └── update-latest-json.ts          # Metadatos de actualización
 │
 ├── docs/auditoria-2026-12-12.md      # Versiones, pruebas y límites de la revisión
 ├── docs/superpowers/                 # Diseños y planes de desarrollo
 ├── updates/                          # Metadatos de versiones publicadas
 ├── .githooks/pre-push                # Comprobaciones antes de subir cambios
-├── vite.config.js                    # Servidor local y compilación en dist/
+├── vite.config.ts                    # Servidor local y compilación en dist/
 ├── tsconfig.json                     # Comprobación estricta de tipos del frontend
+├── tsconfig.tools.json               # Comprobación de Vite y los scripts de Node.js
 ├── package.json                      # Comandos y dependencias del frontend
 └── pnpm-lock.yaml                     # Versiones fijadas de dependencias
 ```

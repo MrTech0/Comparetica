@@ -1,9 +1,21 @@
 // Solo se interpretan las firmas y estructuras de Serde que usa este proyecto.
 // Un tipo o atributo nuevo debe revisarse antes de ampliar el contrato.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { format } from 'oxfmt';
+import { format, type FormatConfig } from 'oxfmt';
 
-const read = path => readFileSync(path, 'utf8');
+interface Field {
+  key: string;
+  optional: boolean;
+  type: string;
+}
+
+interface Signature {
+  name: string;
+  args: Field[];
+  output: string;
+}
+
+const read = (path: string) => readFileSync(path, 'utf8');
 const destination = 'src/js/tauri_commands.ts';
 
 const types = new Map([
@@ -20,7 +32,7 @@ const types = new Map([
 ]);
 
 // serde_json::Value no describe las claves que construye Rust en tiempo de ejecución.
-const jsonResponses = {
+const jsonResponses: Record<string, string | undefined> = {
   db_select: 'Record<string, string | number | null>[]',
   db_execute: '{ rowsAffected: number; lastInsertId: number }',
   get_about_info:
@@ -28,10 +40,11 @@ const jsonResponses = {
   get_company_config: 'Record<string, JsonValue>',
 };
 
-function tsType(rust) {
-  if (types.has(rust)) return types.get(rust);
+function tsType(rust: string): string {
+  const known = types.get(rust);
+  if (known) return known;
   const container = /^(Vec|Option)<(.+)>$/.exec(rust);
-  if (container) {
+  if (container?.[2]) {
     const inner = tsType(container[2]);
     return container[1] === 'Option' ? `${inner} | null` : `Array<${inner}>`;
   }
@@ -39,8 +52,8 @@ function tsType(rust) {
   throw new Error('Tipo de Tauri sin traducir: ' + rust);
 }
 
-function fields(body, command) {
-  const members = [];
+function fields(body: string, command: boolean) {
+  const members: Field[] = [];
   // Tauri inyecta el estado, la ventana y el manejador. No son argumentos del frontend.
   const source = command ? body.replace(/tauri::State<[^>]+>/g, 'tauri::State') : body;
   for (const field of source
@@ -48,25 +61,26 @@ function fields(body, command) {
     .map(s => s.trim())
     .filter(Boolean)) {
     const match = /^(?:pub\s+)?(\w+)\s*:\s*(.+)$/.exec(field);
-    if (!match) throw new Error('Campo de Tauri no reconocido: ' + field);
-    const [, name, type] = match;
+    const [, name, type] = match ?? [];
+    if (!name || !type) throw new Error('Campo de Tauri no reconocido: ' + field);
     if (command && ['tauri::Window', 'tauri::State', 'tauri::AppHandle'].includes(type)) continue;
-    const key = command ? name.replace(/_([a-z])/g, (_, c) => c.toUpperCase()) : name;
+    const key = command ? name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) : name;
     members.push({ key, optional: type.startsWith('Option<'), type: tsType(type) });
   }
   return members;
 }
 
-function objectType(members) {
+function objectType(members: Field[]) {
   return '{' + members.map(({ key, optional, type }) => key + (optional ? '?: ' : ': ') + type).join('; ') + '}';
 }
 
-function moduleSignatures(source) {
-  const signatures = new Map();
+function moduleSignatures(source: string) {
+  const signatures = new Map<string, Signature>();
   for (const match of source.matchAll(
     /#\[tauri::command\]\s*pub\(crate\)\s+(?:async\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*([^{]+))?\{/g,
   )) {
     const [, name, args, response] = match;
+    if (!name || args === undefined) throw new Error('Firma de Tauri incompleta.');
     const result = response?.trim().match(/^Result<(.+),\s*String>$/)?.[1] ?? response?.trim() ?? '()';
     const returnsJson = result === 'serde_json::Value' || result === 'Vec<serde_json::Value>';
     const output = returnsJson ? jsonResponses[name] : tsType(result);
@@ -77,23 +91,27 @@ function moduleSignatures(source) {
   return signatures;
 }
 
-const readModule = name => read('src-tauri/src/commands/' + name + '.rs');
+const readModule = (name: string) => read('src-tauri/src/commands/' + name + '.rs');
 
 export function readCommands(rust = read('src-tauri/src/lib.rs'), load = readModule) {
   const registered = rust.match(/tauri::generate_handler!\s*\[([^\]]+)\]/)?.[1];
   if (!registered) throw new Error('No se encontró el registro de comandos de Tauri');
-  const modules = new Map();
-  const commands = new Map();
+  const modules = new Map<string, Map<string, Signature>>();
+  const commands = new Map<string, Signature>();
   for (const path of registered
     .split(',')
     .map(s => s.trim())
     .filter(Boolean)) {
     const match = /^commands::([a-z_]\w*)::([a-z_]\w*)$/.exec(path);
-    if (!match) throw new Error('Ruta de comando no reconocida ' + path);
-    const [, module, name] = match;
+    const [, module, name] = match ?? [];
+    if (!module || !name) throw new Error('Ruta de comando no reconocida ' + path);
     if (commands.has(name)) throw new Error('Comando duplicado ' + name);
-    if (!modules.has(module)) modules.set(module, moduleSignatures(load(module)));
-    const signature = modules.get(module).get(name);
+    let signatures = modules.get(module);
+    if (!signatures) {
+      signatures = moduleSignatures(load(module));
+      modules.set(module, signatures);
+    }
+    const signature = signatures.get(name);
     if (!signature) throw new Error('Firma de Tauri no reconocida: ' + path);
     commands.set(name, signature);
   }
@@ -104,7 +122,7 @@ export async function renderContract() {
   const db = read('src-tauri/src/db.rs');
   const commands = readCommands();
   const declarations = [
-    '// Generado con node scripts/tauri-contract.js a partir de src-tauri/src/{lib.rs,db.rs,commands/}.',
+    '// Generado con node scripts/tauri-contract.ts a partir de src-tauri/src/{lib.rs,db.rs,commands/}.',
     '// Los argumentos de las órdenes usan camelCase. Las estructuras de Serde conservan sus nombres.',
     'type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };',
     'type Command<Args, Result> = {args: Args; result: Result};',
@@ -120,7 +138,7 @@ export async function renderContract() {
     declarations.push(name + ': Command<' + input + ', ' + output + '>;');
   }
   declarations.push('}');
-  const config = JSON.parse(read('.oxfmtrc.json'));
+  const config: FormatConfig = JSON.parse(read('.oxfmtrc.json'));
   const { code, errors } = await format(destination, declarations.join('\n'), config);
   if (errors.length) throw new Error(JSON.stringify(errors));
   return code;

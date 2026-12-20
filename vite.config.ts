@@ -1,7 +1,7 @@
-import { defineConfig, normalizePath } from 'vite';
-import { assemblePage } from './scripts/html.js';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
+import { assemblePage } from './scripts/html.ts';
 
-function htmlComponents() {
+function htmlComponents(): Plugin {
   return {
     name: 'comparetica-html',
     transformIndexHtml: {
@@ -19,6 +19,7 @@ function htmlComponents() {
         environment.hot.send({ type: 'full-reload', path: '*' });
         return [];
       }
+      return undefined;
     },
   };
 }

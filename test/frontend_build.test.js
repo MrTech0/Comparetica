@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -37,10 +37,30 @@ test('Tauri espera al servidor local de Vite en un puerto fijo', async () => {
 test('la compilación previa de Tauri solo invoca Vite y entrega los archivos a frontendDist', async () => {
   assert.equal(tauri.beforeBuildCommand, 'pnpm build:frontend');
   assert.equal(scripts['build:frontend'], 'vite build');
-  assert.equal(scripts.build, 'node scripts/build.js');
+  assert.equal(scripts.build, 'node scripts/build.ts');
   const config = await resolveConfig({}, 'build');
   assert.equal(resolve(config.root, config.build.outDir), resolve('src-tauri', tauri.frontendDist));
   assert.equal(resolve('src-tauri', tauri.frontendDist), resolve('dist'));
+});
+
+test('el empaquetado local mueve el MSI y su firma sin tocar archivos ajenos ni ejecutar Tauri al importar', async t => {
+  const { collectInstallers } = await import('../scripts/build.ts');
+  const root = mkdtempSync(join(tmpdir(), 'comparetica-local-build-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bundle = join(root, 'msi');
+  const downloads = join(root, 'Downloads');
+  mkdirSync(bundle);
+  mkdirSync(downloads);
+  for (const suffix of ['.msi', '.msi.sig', '.txt']) {
+    writeFileSync(join(bundle, 'Demo_en-US' + suffix), 'ficticio' + suffix);
+  }
+  collectInstallers(bundle, downloads);
+  for (const suffix of ['.msi', '.msi.sig']) {
+    assert.equal(read(join(bundle, 'Demo' + suffix)), 'ficticio' + suffix);
+    assert.equal(read(join(downloads, 'Demo' + suffix)), 'ficticio' + suffix);
+  }
+  assert.deepEqual(readdirSync(bundle).sort(), ['Demo.msi', 'Demo.msi.sig', 'Demo_en-US.txt']);
+  assert.deepEqual(readdirSync(downloads).sort(), ['Demo.msi', 'Demo.msi.sig']);
 });
 
 test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async t => {

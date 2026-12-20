@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 12.1 · TypeScript 7.1.2 en la aplicación y las pruebas de tipos |
+| Último paso completado | 12.2 · Vite y los cuatro scripts de Node.js en TypeScript 7.1.2 |
 | Paso en curso | Ninguno |
-| Siguiente paso | 12.2 · Migrar Vite y los scripts de Node.js |
-| Autorización | Pendiente para 12.2. Sin fusión ni publicación |
+| Siguiente paso | 12.3 · Migrar los auxiliares de pruebas |
+| Autorización | Pendiente para 12.3. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -239,7 +239,7 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - La primera compilación confirmó que Vite puede empaquetar el HTML, CSS y JavaScript desde `src/` y conservar jsPDF como recurso local. Las nueve pruebas iniciales de compilación y recursos pasaron. Vite avisó de seis módulos importados de forma estática y dinámica a la vez. Se amplió la prueba para detectar advertencias y se confirmó que fallaba.
 - [Vite 8.4.3](https://github.com/vitejs/vite/releases/tag/v8.4.3) se publicó el 14 de diciembre a las 09:25 UTC en npm. Se retiró la excepción automática de `pnpm-workspace.yaml`. Una instalación limpia con `--frozen-lockfile` rechazó esa versión con `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` por no cumplir el plazo de 24 horas.
 - Se fijó Vite 8.4.2 como dependencia de desarrollo. La instalación limpia con `pnpm install --frozen-lockfile --ignore-scripts` pasó los controles de pnpm con 47 paquetes y sin cambios en `pnpm-workspace.yaml`. `pnpm audit` no encontró vulnerabilidades conocidas.
-- La [configuración de Vite](../../../vite.config.js) toma `src/` como raíz y `src/assets/lib/` como [directorio de recursos estáticos](https://vite.dev/config/shared-options.html#publicdir). El HTML carga la biblioteca local de PDF antes del módulo de entrada. La prueba de compilación comprueba que la copia de jsPDF es idéntica byte por byte.
+- La [configuración de Vite](../../../vite.config.ts) toma `src/` como raíz y `src/assets/lib/` como [directorio de recursos estáticos](https://vite.dev/config/shared-options.html#publicdir). El HTML carga la biblioteca local de PDF antes del módulo de entrada. La prueba de compilación comprueba que la copia de jsPDF es idéntica byte por byte.
 - Se sustituyeron las importaciones dinámicas de módulos ya cargados por importaciones estáticas en `app.js`, `csv_importer.js` y las vistas de historial, renovaciones, ajustes y asistente. La compilación quedó sin avisos. `pnpm format:check` y `pnpm lint` pasaron en 66 archivos y las 333 pruebas de JavaScript pasaron en la rama y desde una instalación limpia, incluidas las tres nuevas. Las pruebas de Vite necesitan poder crear su configuración temporal en `node_modules/.vite-temp`.
 - En otra copia sin `node_modules/` ni `dist/`, rustfmt, Clippy y las 53 pruebas de Rust pasaron sin conexión. Se mantiene la independencia del trabajo de Rust en CI.
 - Se arrancó Tauri en desarrollo con `--no-watch` y una configuración temporal de identificador propio y ventana oculta. WebView2 solicitó la entrada, el acceso y jsPDF a Vite en `127.0.0.1:1420`. La respuesta del servidor incluyó el cliente de Vite. El proceso de prueba se cerró sin utilizar los datos de la instalación normal.
@@ -341,7 +341,7 @@ El recuento inicial sirve como referencia. Si cambia, explicar las pruebas añad
 - La [CI de `aa0dcfa`](https://github.com/MrTech0/Comparetica/actions/runs/49337028079) terminó correctamente en JavaScript y Rust. Pasaron `pnpm typecheck` y las 49 pruebas iniciales de `ipc_and_ui` y `runtime_assets`.
 - Se encontraron 30 comandos en `generate_handler!` de `src-tauri/src/lib.rs`. El código local de Tauri 2.13.0 de `Cargo.lock` define cuatro eventos nativos de arrastre. La zona de carga también se suscribía al evento antiguo `tauri://file-drop`. Los eventos internos de `events.js` se despachan en el navegador y no pasan por este puente.
 - Antes de migrar, falló la nueva prueba de arrastre porque se registraba también `tauri://file-drop`. El puente original dejó pasar los diez ejemplos de llamadas o resultados incorrectos de la prueba de tipos. TypeScript tampoco podía deducir las respuestas del estado de la base, la importación, la información de la aplicación y las escrituras.
-- Se generaron [las declaraciones](../../../src/js/tauri_commands.ts) a partir de las 30 firmas registradas y tres estructuras de Rust mediante [el generador](../../../scripts/tauri-contract.js). Los argumentos externos usan camelCase y los campos de Serde conservan sus nombres. El estado, la ventana y el manejador de Tauri los inyecta el backend. Las cuatro respuestas construidas con `serde_json::Value` se describen por separado.
+- Se generaron [las declaraciones](../../../src/js/tauri_commands.ts) a partir de las 30 firmas registradas y tres estructuras de Rust mediante [el generador](../../../scripts/tauri-contract.ts). Los argumentos externos usan camelCase y los campos de Serde conservan sus nombres. El estado, la ventana y el manejador de Tauri los inyecta el backend. Las cuatro respuestas construidas con `serde_json::Value` se describen por separado.
 - Se migraron [el puente](../../../src/js/ipc.ts) y [la zona de carga](../../../src/js/utils/file_drop.ts), se actualizaron las importaciones y las firmas de acceso nativo en `db.js`. Se retiró `tauri://file-drop` y se ignoran rutas ausentes o mal formadas. Se conserva el arrastre del navegador.
 - Pasaron las 56 pruebas de `ipc_and_ui` y `runtime_assets`, TypeScript y Oxlint. Se corrigió una referencia a `window` en la prueba de Node. El analizador de Vite permite revisar las llamadas a `invoke` de JavaScript y TypeScript sin usar una API experimental de Node. La prueba contrasta nombres, claves obligatorias y opcionales y el archivo de tipos generado.
 - En la rama y en la copia extraída del índice con `pnpm install --offline --frozen-lockfile --ignore-scripts` pasaron Oxfmt, Oxlint, TypeScript y las 370 pruebas, siete más que en 5.3. Pasó `git diff --cached --check`. Los 17 archivos nuevos o actualizados de código, pruebas y README coincidieron con el índice. La regeneración de las declaraciones reprodujo su contenido.
@@ -717,7 +717,7 @@ Commit local `fix: preserve the active backup directory on repeated selection (s
 El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas, auxiliares y pruebas por etapas verificables. El backend de Rust, PowerShell, los recursos de terceros y los archivos compilados conservan su formato. Mantener el modo estricto sin silenciar errores. Al cerrar cada etapa comprobar los tipos, el formato, el análisis estático, todas las pruebas y la compilación. Revisar las rutas de automatización que cambien, sin publicar versiones.
 
 - [x] **12.1** Verificar la versión estable, actualizar el compilador y el archivo de bloqueo. Comprobar todos los módulos de la aplicación y las pruebas de tipos.
-- [ ] **12.2** Migrar la configuración de Vite y los cuatro scripts de Node.js. Separar los tipos de Node de los del navegador, actualizar las rutas de ejecución y verificar los flujos de compilación y publicación con datos ficticios.
+- [x] **12.2** Migrar la configuración de Vite y los cuatro scripts de Node.js. Separar los tipos de Node de los del navegador, actualizar las rutas de ejecución y verificar los flujos de compilación y publicación con datos ficticios.
 - [ ] **12.3** Migrar los cuatro auxiliares de `test-support` y comprobar los consumidores y la detección de pruebas de Node.js.
 - [ ] **12.4** Migrar las pruebas de datos, reglas de negocio, cálculos, importación y herramientas. Comprobar que Node descubre y ejecuta todos los casos.
 - [ ] **12.5** Migrar las pruebas de las vistas, los diálogos y el puente de escritorio. Tipar las simulaciones e impedir que queden archivos propios sin comprobar. Revisar las referencias y repetir la verificación completa.
@@ -734,6 +734,26 @@ El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas,
 - El ensayo adicional con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` produjo 143 diagnósticos en 30 archivos. Son controles optativos ajenos a `strict`. Quedan documentados para valorar el tratamiento de datos ausentes en una mejora independiente. Se mantienen desactivados.
 
 **Reanudación** — Commit local `build: upgrade to TypeScript 7.1.2 and verify strict frontend coverage (step 12.1)`. Solicitar autorización para 12.2. Los 53 archivos JavaScript propios son cinco herramientas, cuatro auxiliares y 44 archivos de pruebas. No convertir `src/assets/lib/jspdf.umd.min.js`, que se contrasta con la dependencia distribuida. Sin envío a GitHub, fusión ni publicación.
+
+### 2026-12-20 · Paso 12.2 completado
+
+**Alcance** — El usuario autorizó migrar Vite y los cuatro scripts de Node.js sobre `f582a68`. Se mantienen la rama de modernización, TypeScript 7.1.2 y la versión de la aplicación.
+
+**Cambios**
+
+- `pnpm typecheck` comprueba el frontend y luego `tsconfig.tools.json`. Las herramientas heredan el modo estricto y la sintaxis borrable. Usan NodeNext, los tipos de Node.js 26.6.12, `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`. El cliente conserva sus opciones. Se ajustaron Oxlint, Oxfmt y los finales de línea de Git.
+- `vite.config.ts` y `scripts/html.ts` comprueban el plugin de Vite y la composición de fragmentos HTML. `scripts/tauri-contract.ts` tipa el registro, las firmas y los campos de los comandos. Se regeneró `src/js/tauri_commands.ts` y se actualizaron las rutas de las pruebas, el montaje de la página y la documentación.
+- `scripts/build.ts` separa la ejecución de Tauri del tratamiento de los archivos. Solo se renombran y copian el MSI y su firma con el sufijo de idioma. La carpeta de Descargas depende de que exista el perfil de Windows. Las pruebas usan directorios temporales.
+- `scripts/update-latest-json.ts` comprueba la forma de los datos externos antes de usarlos. Se validan los estados de borrador y versión preliminar, los archivos, las referencias y las variables de Actions. En `.github/workflows/publish.yml` cambiaron solo las dos rutas del script. La fase de publicación sigue usando únicamente módulos nativos de Node.js.
+
+**Comprobaciones**
+
+- [x] Con la versión previa pasaron 47 pruebas específicas. Las nuevas comprobaciones detectaron cinco fallos iniciales, entre ellos que el simulador podía aceptar `"false"` como indicador de borrador. Durante la migración se corrigió además el error de contenido vacío para que siguiera identificando `main`. Pasaron los 51 casos de `node --test test/frontend_build.test.js test/release_update.test.js test/runtime_assets.test.js test/ui_structure.test.js test/history_email.test.js`.
+- [x] Se comparó `tsc --listFilesOnly` con los archivos del proyecto. Se verificaron 95 módulos y cuatro pruebas de tipos sin los globales de Node, y cinco herramientas sin DOM. El contrato de Tauri solo cambia el comentario con el nombre del generador. El HTML, el JavaScript, el CSS y la biblioteca de PDF compilados con Vite conservaron sus cuatro huellas SHA-256.
+- [x] Pasaron la instalación con archivo de bloqueo congelado, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 528 pruebas sin omisiones. Con Rust estable pasaron el formato, Clippy y las 91 pruebas. Se compiló la aplicación de Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
+- [x] Se probaron MSI y firmas ficticios, respuestas simuladas de GitHub, reintentos, borrador inválido y rechazo de los dos modos del script fuera de Actions. No se usaron claves reales ni se generó o publicó una versión.
+
+**Reanudación** — Commit local `build: migrate Vite and Node tooling to strict TypeScript (step 12.2)`. Los pasos 12.1 y 12.2 están en local. Quedan 48 archivos propios en JavaScript, cuatro auxiliares y 44 pruebas. Solicitar autorización para 12.3 antes de continuar.
 
 ### Plantilla para la siguiente entrada
 

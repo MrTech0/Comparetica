@@ -3,7 +3,7 @@ import { html } from '../test-support/page.js';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseSync, Visitor } from 'vite';
-import { readCommands, renderContract } from '../scripts/tauri-contract.js';
+import { readCommands, renderContract } from '../scripts/tauri-contract.ts';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -25,15 +25,33 @@ test('todo el código del frontend se comprueba con TypeScript estricto', () => 
   }
 });
 
-test('el compilador local incluye todos los módulos de la aplicación y las pruebas de tipos', () => {
+function compilerConfig(project) {
   const manifest = createRequire(import.meta.url).resolve('typescript/package.json');
   const { bin, version } = JSON.parse(read(manifest));
   assert.equal(version, JSON.parse(read('package.json')).devDependencies.typescript);
   const tsc = join(dirname(manifest), bin.tsc);
-  const output = execFileSync(process.execPath, [tsc, '--project', 'tsconfig.json', '--showConfig'], {
-    encoding: 'utf8',
-  });
-  const { compilerOptions, files } = JSON.parse(output);
+  return JSON.parse(execFileSync(process.execPath, [tsc, '--project', project, '--showConfig'], { encoding: 'utf8' }));
+}
+
+test('Node y Vite se comprueban en modo estricto sin añadir los globales de Node a la aplicación', () => {
+  const { compilerOptions, files } = compilerConfig('tsconfig.tools.json');
+  assert.equal(compilerOptions.strict, true);
+  assert.equal(compilerOptions.erasableSyntaxOnly, true);
+  assert.equal(compilerOptions.noEmit, true);
+  assert.equal(compilerOptions.noUncheckedIndexedAccess, true);
+  assert.equal(compilerOptions.exactOptionalPropertyTypes, true);
+  assert.deepEqual(compilerOptions.types, ['node']);
+  assert.deepEqual(compilerConfig('tsconfig.json').compilerOptions.types, []);
+  assert.ok(!compilerOptions.lib.includes('dom'));
+  const scripts = globSync(['vite.config.{js,mjs,cjs}', 'scripts/**/*.{js,mjs,cjs,jsx,tsx,mts,cts}']);
+  assert.deepEqual(scripts, []);
+  const expected = ['vite.config.ts', ...globSync('scripts/**/*.ts')];
+  assert.deepEqual(files.map(file => resolve(file)).sort(), expected.map(file => resolve(file)).sort());
+  assert.ok(JSON.parse(read('package.json')).scripts.typecheck.includes('tsconfig.tools.json'));
+});
+
+test('el compilador local incluye todos los módulos de la aplicación y las pruebas de tipos', () => {
+  const { compilerOptions, files } = compilerConfig('tsconfig.json');
   const checked = new Set(files.map(file => resolve(file)));
   for (const file of globSync(['src/js/**/*.ts', 'test-support/types/**/*.ts'])) {
     assert.ok(checked.has(resolve(file)), 'El compilador omite ' + file);
@@ -96,7 +114,7 @@ test('el contrato TypeScript coincide con las firmas y estructuras de Rust', asy
   assert.equal(
     read('src/js/tauri_commands.ts'),
     await renderContract(),
-    'Regenera los tipos con node scripts/tauri-contract.js',
+    'Regenera los tipos con node scripts/tauri-contract.ts',
   );
 });
 

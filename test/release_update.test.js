@@ -1,10 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
-import { prepareUpdate, publishUpdate } from '../scripts/update-latest-json.js';
+import { prepareUpdate, publishUpdate } from '../scripts/update-latest-json.ts';
 
 const tag = 'v0.10.0';
 const sha = 'a'.repeat(40);
@@ -244,4 +245,27 @@ test('un fallo temporal al publicar permite reintentar sin volver a generar los 
   s.publish();
   assert.equal(s.release.isDraft, false);
   assert.equal(s.writes.filter(w => w === 'create').length, 1);
+});
+
+test('un estado de borrador ilegible impide publicar aunque las huellas coincidan', t => {
+  const s = fixture(t);
+  s.prepare();
+  s.approved = s.proposed;
+  s.release.isDraft = 'false';
+  assert.throws(s.publish, /borrador/i);
+  assert.ok(!s.writes.includes('edit'));
+});
+
+test('la automatización usa el script TypeScript y rechaza su ejecución fuera del repositorio de Actions', () => {
+  const workflow = readFileSync('.github/workflows/publish.yml', 'utf8');
+  for (const mode of ['prepare', 'publish']) {
+    const script = 'scripts/update-latest-json.ts';
+    assert.ok(workflow.includes('run: node ' + script + ' ' + mode));
+    const result = spawnSync(process.execPath, [script, mode], {
+      env: { ...process.env, GITHUB_ACTIONS: 'false', GITHUB_REPOSITORY: 'prueba/local' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Se requiere una ejecución de publicación/);
+  }
 });

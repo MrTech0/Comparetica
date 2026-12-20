@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCommands } from '../scripts/tauri-contract.js';
+import { readCommands } from '../scripts/tauri-contract.ts';
 import { createHistoryView } from '../src/js/views/history.ts';
 import { generatePDFReport } from '../src/js/pdf.ts';
 import { setupLogoConverter } from '../test-support/pdf_logo.js';

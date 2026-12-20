@@ -51,7 +51,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: Prepare the draft and the metadata review branch
-        run: node scripts/update-latest-json.js prepare
+        run: node scripts/update-latest-json.ts prepare
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -74,6 +74,6 @@ jobs:
           install: false
           cache: false
       - name: Verify the reviewed metadata and publish the existing draft
-        run: node scripts/update-latest-json.js publish
+        run: node scripts/update-latest-json.ts publish
         env:
           GH_TOKEN: ${{ github.token }}

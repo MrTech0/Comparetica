@@ -10,12 +10,15 @@
   "overrides": [
     {
       "files": ["src/js/**"],
-      "env": { "browser": true },
+      "env": { "browser": true }
+    },
+    {
+      "files": ["src/js/**", "scripts/**/*.ts", "vite.config.ts"],
       "plugins": ["typescript"],
       "rules": { "typescript/no-explicit-any": "error" }
     },
     {
-      "files": ["scripts/**", "test/**", "test-support/**"],
+      "files": ["vite.config.ts", "scripts/**", "test/**", "test-support/**"],
       "env": { "node": true }
     }
   ],

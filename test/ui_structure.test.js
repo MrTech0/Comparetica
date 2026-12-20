@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import test from 'node:test';
-import { assemblePage } from '../scripts/html.js';
+import { assemblePage } from '../scripts/html.ts';
 import { html } from '../test-support/page.js';
 
 const read = file => readFileSync(file, 'utf8');
