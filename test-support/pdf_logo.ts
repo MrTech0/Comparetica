@@ -1,10 +1,29 @@
 import assert from 'node:assert/strict';
-import { jsPDF } from 'jspdf';
+import type { TestContext } from 'node:test';
+import { jsPDF, type jsPDFOptions } from 'jspdf';
+import type { Company } from '../src/js/domain/company.ts';
+import type { TauriCommands } from '../src/js/tauri_commands.ts';
+import { mockGlobals, type Invocation } from './environment.ts';
 import { loadAndConvertLogo } from '../src/js/pdf/logo.ts';
+
+interface LogoOptions {
+  PDF?: new (options: jsPDFOptions) => jsPDF;
+  password?: string | null;
+  config?: Company;
+  logo?: string | null;
+  onRead?: (key: 'company_config' | 'company_logo') => void;
+  onSave?: (args: TauriCommands['save_pdf']['args']) => void;
+  width?: number;
+  height?: number;
+  broken?: boolean;
+  pngData?: string;
+}
+
+type PdfCall = Invocation<'db_select' | 'get_company_logo' | 'save_pdf'>;
 
 // Se importa el código real. Se sustituyen el DOM, la codificación de píxeles y el transporte de Tauri.
 export function setupLogoConverter(
-  t,
+  t: TestContext,
   {
     PDF = jsPDF,
     password = '',
@@ -16,18 +35,22 @@ export function setupLogoConverter(
     height = 3840,
     broken = false,
     pngData = 'data:image/png;base64,test',
-  } = {},
+  }: LogoOptions = {},
 ) {
-  const canvases = [];
   class BrowserImage {
     naturalWidth = width;
     naturalHeight = height;
-    set src(value) {
+    source = '';
+    declare onload: () => void;
+    declare onerror: () => void;
+    set src(value: string) {
       this.source = value;
       queueMicrotask(() => (broken ? this.onerror() : this.onload()));
     }
   }
-  const passwordInput = new EventTarget();
+  type Draw = { image: BrowserImage; coordinates: [number, number, number, number] };
+  const canvases: { width: number; height: number; draws: Draw[] }[] = [];
+  const passwordInput: EventTarget & { value?: string } = new EventTarget();
   const cancel = new EventTarget();
   const submit = new EventTarget();
   const dialog = {
@@ -43,20 +66,26 @@ export function setupLogoConverter(
     },
   };
   const document = {
-    querySelector(selector) {
+    querySelector(selector: string) {
       return selector === '#pdf-password-input' ? passwordInput : null;
     },
-    getElementById(id) {
+    getElementById(id: string) {
       if (id === 'dialog-pdf-password') return dialog;
       if (id === 'btn-pdf-password-cancel') return cancel;
       if (id === 'btn-pdf-password-submit') return submit;
       return null;
     },
-    createElement(tag) {
+    createElement(tag: string) {
       assert.equal(tag, 'canvas');
-      const draws = [];
+      const draws: Draw[] = [];
       const context = {
-        drawImage(image, x, y, targetWidth = image.naturalWidth, targetHeight = image.naturalHeight) {
+        drawImage(
+          image: BrowserImage,
+          x: number,
+          y: number,
+          targetWidth = image.naturalWidth,
+          targetHeight = image.naturalHeight,
+        ) {
           draws.push({ image, coordinates: [x, y, targetWidth, targetHeight] });
         },
         ...Object.fromEntries(
@@ -67,11 +96,11 @@ export function setupLogoConverter(
         width: 300,
         height: 150,
         draws,
-        getContext(kind) {
+        getContext(kind: string) {
           assert.equal(kind, '2d');
           return context;
         },
-        toDataURL(kind) {
+        toDataURL(kind: string) {
           assert.equal(kind, 'image/png');
           return pngData;
         },
@@ -86,11 +115,11 @@ export function setupLogoConverter(
     open() {},
     __TAURI__: {
       core: {
-        async invoke(command, args) {
+        async invoke(...[command, args]: PdfCall) {
           if (command === 'db_select') {
-            const [key] = args.params;
-            onRead(key);
+            const [key] = args.params ?? [];
             assert.ok(key === 'company_config' || key === 'company_logo');
+            onRead(key);
             return [{ valor: JSON.stringify(key === 'company_config' ? config : logo) }];
           }
           if (command === 'get_company_logo') return null;
@@ -101,11 +130,7 @@ export function setupLogoConverter(
       },
     },
   };
-  for (const [key, value] of Object.entries({ Image: BrowserImage, document, window })) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => (before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]));
-    globalThis[key] = value;
-  }
+  mockGlobals(t, { Image: BrowserImage, document, window });
   t.mock.method(URL, 'createObjectURL', () => 'blob:test-preview');
   return { convert: loadAndConvertLogo, canvases };
 }

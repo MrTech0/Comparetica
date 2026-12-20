@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { connectSqlite } from '../test-support/sqlite.js';
+import { connectSqlite } from '../test-support/sqlite.ts';
 import test from 'node:test';
 import * as db from '../src/js/db.ts';
 import { getClientSupplyError } from '../src/js/domain/supplies.ts';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, previousLogo, newLogo } from '../test-support/company_settings.js';
+import { setup, previousLogo, newLogo } from '../test-support/company_settings.ts';
 
 test('a native logo save failure preserves the stored logo and reports an error', async t => {
   const { get, settings, local, submitButton, submit } = await setup(t, { failNative: true });

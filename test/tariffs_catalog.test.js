@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connectSqlite } from '../test-support/sqlite.js';
+import { connectSqlite } from '../test-support/sqlite.ts';
 import { initTariffsView } from '../src/js/views/tariffs.ts';
 import * as db from '../src/js/db.ts';
 

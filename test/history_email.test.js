@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readCommands } from '../scripts/tauri-contract.ts';
 import { createHistoryView } from '../src/js/views/history.ts';
 import { generatePDFReport } from '../src/js/pdf.ts';
-import { setupLogoConverter } from '../test-support/pdf_logo.js';
+import { setupLogoConverter } from '../test-support/pdf_logo.ts';
 
 const registeredCommands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
 const emailArguments = registeredCommands.get('open_email_with_attachment').args.map(arg => arg.key);

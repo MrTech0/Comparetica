@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 12.2 · Vite y los cuatro scripts de Node.js en TypeScript 7.1.2 |
+| Último paso completado | 12.3 · Auxiliares de pruebas en TypeScript 7.1.2 |
 | Paso en curso | Ninguno |
-| Siguiente paso | 12.3 · Migrar los auxiliares de pruebas |
-| Autorización | Pendiente para 12.3. Sin fusión ni publicación |
+| Siguiente paso | 12.4 · Migrar las pruebas de datos, negocio, cálculos, importación y herramientas |
+| Autorización | Pendiente para 12.4. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -718,7 +718,7 @@ El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas,
 
 - [x] **12.1** Verificar la versión estable, actualizar el compilador y el archivo de bloqueo. Comprobar todos los módulos de la aplicación y las pruebas de tipos.
 - [x] **12.2** Migrar la configuración de Vite y los cuatro scripts de Node.js. Separar los tipos de Node de los del navegador, actualizar las rutas de ejecución y verificar los flujos de compilación y publicación con datos ficticios.
-- [ ] **12.3** Migrar los cuatro auxiliares de `test-support` y comprobar los consumidores y la detección de pruebas de Node.js.
+- [x] **12.3** Migrar los cuatro auxiliares de `test-support` y comprobar los consumidores y la detección de pruebas de Node.js.
 - [ ] **12.4** Migrar las pruebas de datos, reglas de negocio, cálculos, importación y herramientas. Comprobar que Node descubre y ejecuta todos los casos.
 - [ ] **12.5** Migrar las pruebas de las vistas, los diálogos y el puente de escritorio. Tipar las simulaciones e impedir que queden archivos propios sin comprobar. Revisar las referencias y repetir la verificación completa.
 
@@ -754,6 +754,25 @@ El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas,
 - [x] Se probaron MSI y firmas ficticios, respuestas simuladas de GitHub, reintentos, borrador inválido y rechazo de los dos modos del script fuera de Actions. No se usaron claves reales ni se generó o publicó una versión.
 
 **Reanudación** — Commit local `build: migrate Vite and Node tooling to strict TypeScript (step 12.2)`. Los pasos 12.1 y 12.2 están en local. Quedan 48 archivos propios en JavaScript, cuatro auxiliares y 44 pruebas. Solicitar autorización para 12.3 antes de continuar.
+
+### 2026-12-20 · Paso 12.3 completado
+
+**Alcance** — Se subieron los commits `f582a68` y `8142690` a `origin/codex/modernizacion-comparetica` antes de iniciar la migración. Se verificaron la referencia remota y el [resultado de la integración continua](https://github.com/MrTech0/Comparetica/actions/runs/50568287233). El usuario autorizó el paso 12.3.
+
+**Cambios**
+
+- Se migraron a TypeScript 7.1.2 los cuatro auxiliares de `test-support/` para la consultora, el montaje de la página, el PDF y SQLite. Se actualizaron los 27 archivos que los importan. La utilidad compartida [environment.ts](../../../test-support/environment.ts) usa los tipos del contrato de Tauri y restaura las propiedades globales con sus descriptores originales.
+- Se añadió [tsconfig.tests.json](../../../tsconfig.tests.json) a `pnpm typecheck`. Combina los tipos de Node.js y el DOM en modo estricto. Oxlint rechaza `any` explícito en auxiliares y pruebas de TypeScript. Las cuatro pruebas de tipos permanecen en el proyecto del navegador.
+- La única modificación del frontend es la anotación del temporizador de sugerencias de renovación. `ReturnType<typeof setTimeout>` admite el identificador que devuelve el entorno en que se ejecuta. Se mantienen los 150 ms y la cancelación.
+
+**Comprobaciones**
+
+- [x] Antes de la migración pasaron 528 casos de 44 archivos, incluidos 364 de los 27 consumidores. Las pruebas nuevas detectaron la ausencia del proyecto de tipos y la pérdida del descriptor de `localStorage` al desmontar la simulación. Se corrigieron ambos problemas. En la primera ejecución completa, la prueba de vista previa detectó que el simulador inicializaba el campo de contraseña demasiado pronto. Se conservó la distinción entre campo sin abrir y contraseña en blanco.
+- [x] Con Node.js 26.15.0 pasaron 531 casos y 35 suites, sin omisiones ni cancelaciones. Los 27 consumidores pasaron sus 367 casos. Descontados los tres casos nuevos, coincidieron los nombres de las pruebas y suites anteriores en ambos conjuntos. En los 44 archivos se comparó también el código previo, con las únicas diferencias de las rutas y los casos añadidos. En un directorio temporal `node --test` descubrió juntos un archivo `.test.js` y otro `.test.ts` que importaban el mismo auxiliar TypeScript.
+- [x] `tsc --listFilesOnly` confirmó los 95 módulos y cuatro pruebas de tipos sin los globales de Node, las cinco herramientas sin DOM y los cinco auxiliares de pruebas con Node y DOM. Pasaron la instalación con el archivo de bloqueo congelado, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test`.
+- [x] Pasaron el formato de Rust, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se compiló la aplicación de Windows con `pnpm tauri build --debug --no-bundle -- --locked`. Coincidieron las cuatro huellas SHA-256 de `dist/` con las de 12.2.
+
+**Reanudación** — Commit local `test: migrate shared helpers to strict TypeScript and restore Node globals (step 12.3)`. Quedan 44 archivos propios en JavaScript, todos en `test/`. Solicitar autorización para 12.4 antes de migrar las pruebas de datos, reglas de negocio, cálculos, importación y herramientas. Sin fusión en `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

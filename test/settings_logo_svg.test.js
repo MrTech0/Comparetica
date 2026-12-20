@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, previousLogo, newLogo } from '../test-support/company_settings.js';
+import { setup, previousLogo, newLogo } from '../test-support/company_settings.ts';
 import { initWizard } from '../src/js/views/wizard.ts';
 
 const rejectedNames = ['logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp', 'logo.avif', 'logo.svg.webp', 'svg'];

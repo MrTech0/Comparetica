@@ -24,7 +24,7 @@ export function createSuggestions(document: Document, supplies: ReturnType<typeo
   const tariff = get('tarifa');
   const energy = get<HTMLSelectElement>('tipo');
   const fields: { input: HTMLInputElement; list: HTMLElement; hide: () => void }[] = [];
-  let timer: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   function connect<T extends Suggestion>(
     key: string,

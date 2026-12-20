@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getClientInactivityParams, getRenewalThresholds } from '../src/js/db.ts';
-import { connectSqlite } from '../test-support/sqlite.js';
+import { connectSqlite } from '../test-support/sqlite.ts';
 import { loadParameters, setupParameters } from '../src/js/views/settings/parameters.ts';
 
 const renewal = 'renewal_thresholds';

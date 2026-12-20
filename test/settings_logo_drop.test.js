@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, previousLogo, newLogo } from '../test-support/company_settings.js';
+import { setup, previousLogo, newLogo } from '../test-support/company_settings.ts';
 
 const nativeDrop = { paths: ['C:\\Temp\\logo-arrastrado.svg'], position: { x: 300, y: 300 } };
 const dropEvent = file => ({ dataTransfer: { files: [file] }, preventDefault() {}, stopPropagation() {} });

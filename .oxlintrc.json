@@ -13,7 +13,7 @@
       "env": { "browser": true }
     },
     {
-      "files": ["src/js/**", "scripts/**/*.ts", "vite.config.ts"],
+      "files": ["src/js/**", "scripts/**/*.ts", "vite.config.ts", "test-support/**/*.ts", "test/**/*.ts"],
       "plugins": ["typescript"],
       "rules": { "typescript/no-explicit-any": "error" }
     },

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 
 describe('Integridad del DOM y Prototipos', () => {
   test('HTMLSelectElement.prototype no debe ser mutado con propiedades custom', () => {

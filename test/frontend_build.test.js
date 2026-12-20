@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { build, createLogger, createServer, resolveConfig } from 'vite';
-import { html as sourcePage } from '../test-support/page.js';
+import { html as sourcePage } from '../test-support/page.ts';
 
 const read = file => readFileSync(file, 'utf8');
 const { build: tauri } = JSON.parse(read('src-tauri/tauri.conf.json'));

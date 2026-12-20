@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setupLogoConverter } from '../test-support/pdf_logo.js';
+import { setupLogoConverter } from '../test-support/pdf_logo.ts';
 import { generatePDFReport } from '../src/js/pdf.ts';
 import { createReportActions } from '../src/js/views/history/reports.ts';
 

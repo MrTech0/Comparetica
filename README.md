@@ -85,11 +85,15 @@ Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el frontend TypeScri
 
 Ejecuta `pnpm typecheck` desde la raíz. El proyecto fija [TypeScript 7.1.2](https://github.com/microsoft/TypeScript/releases/tag/v7.1.2) en `package.json` y `pnpm-lock.yaml`. Comprueba la versión local con `pnpm exec tsc --version`. El compilador comprueba los tipos sin emitir archivos. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis del frontend activo en otra terminal con `pnpm exec tsc --watch`.
 
-La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend y en las herramientas. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
+La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el código TypeScript de la aplicación, las herramientas y las pruebas. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en `src/js/`. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
 
-[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. Las pruebas de comportamiento, sus auxiliares JavaScript y la copia distribuida de jsPDF quedan fuera de la comprobación de tipos.
+[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. Los archivos `.test.js` pendientes de migración y la copia distribuida de jsPDF quedan fuera de la comprobación de tipos.
 
-La [configuración de herramientas](tsconfig.tools.json) comprueba `vite.config.ts` y `scripts/**/*.ts` en un segundo proyecto. Usa `NodeNext` y los tipos de Node.js sin incluir el DOM, con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`. Las dos configuraciones comparten el modo estricto. Para vigilar solo las herramientas, ejecuta `pnpm exec tsc -p tsconfig.tools.json --watch`. [Node.js ejecuta los scripts TypeScript directamente](https://nodejs.org/api/typescript.html#type-stripping). La comprobación de tipos se realiza con `pnpm typecheck`.
+La [configuración de herramientas](tsconfig.tools.json) comprueba `vite.config.ts` y `scripts/**/*.ts` en un segundo proyecto. Usa `NodeNext` y los tipos de Node.js sin incluir el DOM, con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`. Los tres proyectos comparten el modo estricto. Para vigilar solo las herramientas, ejecuta `pnpm exec tsc -p tsconfig.tools.json --watch`. [Node.js ejecuta los scripts TypeScript directamente](https://nodejs.org/api/typescript.html#type-stripping). La comprobación de tipos se realiza con `pnpm typecheck`.
+
+El [proyecto de pruebas](tsconfig.tests.json) combina Node.js y el DOM para comprobar los [auxiliares](test-support/) y las pruebas de comportamiento que se migren a TypeScript. Las pruebas de tipos de `test-support/types/` permanecen en el proyecto del navegador. Así se detectan las dependencias accidentales de Node.js en el frontend. Para comprobar solo el entorno de pruebas, ejecuta `pnpm exec tsc -p tsconfig.tests.json`.
+
+Guarda los casos en `test/` con el sufijo `.test.ts` y los auxiliares compartidos en `test-support/`. Node.js detecta automáticamente los casos `.test.js` y `.test.ts` con `pnpm test`. Para simular objetos globales usa [mockGlobals](test-support/environment.ts), que restaura las propiedades originales al terminar cada prueba. Los simuladores de Tauri usan `Invocation` para comprobar los argumentos de cada comando con el contrato generado.
 
 El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.ts` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
 
@@ -321,7 +325,6 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │           ├── client_import.rs       # Importación de clientes
 │           └── tests/                 # Pruebas nativas de datos por funcionalidad
 │
-├── test-support/types/                # Pruebas de tipos con pnpm typecheck
 ├── test/                              # Pruebas de comportamiento con node --test
 │   ├── auth_alert_html.test.js        # Texto seguro en avisos de autenticación
 │   ├── calculator.test.js             # Facturación y formato de precios
@@ -349,9 +352,12 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   └── wizard_steps.test.js           # Asistente inicial
 │
 ├── test-support/                      # Utilidades compartidas de las pruebas
-│   ├── company_settings.js            # Entorno de pruebas de los datos y el logo de consultora
-│   ├── page.js                        # Página completa para pruebas de la interfaz
-│   └── pdf_logo.js                    # Entorno de pruebas de conversión y generación de PDF
+│   ├── types/                         # Pruebas de tipos del frontend con pnpm typecheck
+│   ├── company_settings.ts            # Datos y logotipo de la consultora
+│   ├── environment.ts                 # Objetos globales temporales y llamadas de Tauri
+│   ├── page.ts                        # Página completa para pruebas de la interfaz
+│   ├── pdf_logo.ts                    # Conversión y generación de PDF
+│   └── sqlite.ts                      # Base SQLite en memoria para pruebas de datos
 │
 ├── scripts/                           # Preparación y distribución
 │   ├── build.ts                       # Compilación y copia del instalador MSI
@@ -367,6 +373,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 ├── vite.config.ts                    # Servidor local y compilación en dist/
 ├── tsconfig.json                     # Comprobación estricta de tipos del frontend
 ├── tsconfig.tools.json               # Comprobación de Vite y los scripts de Node.js
+├── tsconfig.tests.json               # Comprobación de los auxiliares y las pruebas de comportamiento en TypeScript
 ├── package.json                      # Comandos y dependencias del frontend
 └── pnpm-lock.yaml                     # Versiones fijadas de dependencias
 ```

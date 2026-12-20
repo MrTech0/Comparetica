@@ -3,7 +3,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import test from 'node:test';
 import { assemblePage } from '../scripts/html.ts';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 
 const read = file => readFileSync(file, 'utf8');
 const files = pattern =>

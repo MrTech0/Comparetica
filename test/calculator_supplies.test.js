@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 import { createCalculatorView } from '../src/js/views/calculator_view.ts';
 
 const customers = [

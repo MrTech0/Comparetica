@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, newLogo } from '../test-support/company_settings.js';
+import { setup, newLogo } from '../test-support/company_settings.ts';
 import { refreshCompanySettings } from '../src/js/views/settings.ts';
+
+test('el entorno de la consultora restaura las propiedades globales originales de Node', async t => {
+  const keys = ['window', 'document', 'confirm', 'localStorage', 'Image', 'FileReader', 'DataTransfer'];
+  const descriptors = () => keys.map(key => Object.getOwnPropertyDescriptor(globalThis, key));
+  const before = descriptors();
+  await t.test('instala los controles y el almacenamiento temporal', async context => {
+    const { local } = await setup(context);
+    assert.equal(globalThis.localStorage.getItem('company_logo'), local.get('company_logo'));
+  });
+  assert.deepEqual(descriptors(), before);
+});
 
 async function company(t, options = {}) {
   const f = await setup(t, {

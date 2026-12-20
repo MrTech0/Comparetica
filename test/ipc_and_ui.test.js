@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import test, { describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 import { invoke, listen } from '../src/js/ipc.ts';
 import { setupFileDropzone } from '../src/js/utils/file_drop.ts';
 import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.ts';

@@ -1,4 +1,4 @@
-import { connectSqlite } from '../test-support/sqlite.js';
+import { connectSqlite } from '../test-support/sqlite.ts';
 import test, { describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {

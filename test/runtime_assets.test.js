@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseSync, Visitor } from 'vite';
@@ -48,6 +48,25 @@ test('Node y Vite se comprueban en modo estricto sin añadir los globales de Nod
   const expected = ['vite.config.ts', ...globSync('scripts/**/*.ts')];
   assert.deepEqual(files.map(file => resolve(file)).sort(), expected.map(file => resolve(file)).sort());
   assert.ok(JSON.parse(read('package.json')).scripts.typecheck.includes('tsconfig.tools.json'));
+});
+
+test('el proyecto de pruebas incluye los auxiliares TypeScript y mantiene aislado el frontend', () => {
+  const { compilerOptions, files } = compilerConfig('tsconfig.tests.json');
+  assert.equal(compilerOptions.strict, true);
+  assert.equal(compilerOptions.erasableSyntaxOnly, true);
+  assert.equal(compilerOptions.noEmit, true);
+  assert.ok(!compilerOptions.allowJs && !compilerOptions.noCheck);
+  assert.deepEqual(compilerOptions.types, ['node']);
+  assert.ok(compilerOptions.lib.includes('dom'));
+  const checked = new Set(files.map(file => resolve(file)));
+  const frontend = new Set(compilerConfig('tsconfig.json').files.map(file => resolve(file)));
+  assert.deepEqual(globSync('test-support/**/*.{js,mjs,cjs,jsx,tsx,mts,cts}'), []);
+  for (const file of globSync(['test-support/**/*.ts', 'test/**/*.ts'], { exclude: ['test-support/types/**'] })) {
+    assert.ok(checked.has(resolve(file)), 'El compilador omite ' + file);
+    assert.ok(!frontend.has(resolve(file)), 'El frontend incluye ' + file);
+    assert.doesNotMatch(read(file), /@ts-(?:ignore|nocheck|expect-error)\b/, file);
+  }
+  assert.ok(JSON.parse(read('package.json')).scripts.typecheck.includes('tsconfig.tests.json'));
 });
 
 test('el compilador local incluye todos los módulos de la aplicación y las pruebas de tipos', () => {

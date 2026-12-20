@@ -1,6 +1,6 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { html } from '../test-support/page.js';
+import { html } from '../test-support/page.ts';
 
 describe('Asistente de Configuración Inicial (Wizard de 3 Pasos)', () => {
   test('el diálogo welcome wizard existe y contiene los 3 pasos numerados', () => {

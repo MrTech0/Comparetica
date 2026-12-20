@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup } from '../test-support/company_settings.js';
+import { setup } from '../test-support/company_settings.ts';
 import { initWizard } from '../src/js/views/wizard.ts';
 
 test('un envío duplicado del asistente solo guarda una vez y un fallo permite reintentar', async t => {
