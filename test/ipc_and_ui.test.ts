@@ -1,5 +1,6 @@
+import { mockGlobals } from '../test-support/environment.ts';
 import { globSync, readFileSync } from 'node:fs';
-import test, { describe, afterEach } from 'node:test';
+import test, { describe, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
 import { invoke, listen } from '../src/js/ipc.ts';
@@ -8,29 +9,26 @@ import { APP_EVENTS, emitAppEvent, onAppEvent } from '../src/js/events.ts';
 import { showToast, showActionToast, showConfirm } from '../src/js/ui.ts';
 
 describe('Tauri IPC Module (src/js/ipc.ts)', () => {
-  const originalWindow = globalThis.window;
-
-  afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalThis.window;
-    } else {
-      globalThis.window = originalWindow;
-    }
-  });
-
+  // Estos nombres ficticios ejercitan la delegación y los errores de transporte.
+  const invokeTestCommand = invoke as (
+    command: 'test_command' | 'another_command' | 'calculate_quote' | 'ping',
+    args?: object,
+  ) => Promise<unknown>;
   describe('contrato de Tauri 2', () => {
-    test('distingue argumentos omitidos, nulos y valores válidos como cero', async () => {
-      const calls = [];
-      globalThis.window = {
-        __TAURI__: {
-          core: {
-            invoke: async (name, args) => {
-              calls.push([name, args]);
-              return name === 'get_company_logo' ? null : 0;
+    test('distingue argumentos omitidos, nulos y valores válidos como cero', async t => {
+      const calls: [string, object][] = [];
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            core: {
+              invoke: async (name: string, args: object) => {
+                calls.push([name, args]);
+                return name === 'get_company_logo' ? null : 0;
+              },
             },
           },
         },
-      };
+      });
       assert.equal(await invoke('get_company_logo'), null);
       assert.equal(await invoke('set_backup_retention', { days: 0 }), 0);
       await invoke('setup_backup_directory', { parentPath: null });
@@ -43,47 +41,52 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
       ]);
     });
 
-    test('conserva los datos opcionales y la tupla que devuelve una importación', async () => {
+    test('conserva los datos opcionales y la tupla que devuelve una importación', async t => {
       const row = { nombre_empresa: 'Empresa', cif: 'A00000000', agente_id: null };
-      const replies = new Map([
+      const replies = new Map<string, unknown>([
         ['db_import_clientes_batch', [1, 0, 0]],
         ['db_select', [{ email: null }]],
         ['get_about_info', { app_version: '0.3.0', node_version: null, rust_version: null, tauri_version: '2' }],
       ]);
-      globalThis.window = {
-        __TAURI__: {
-          core: {
-            invoke: async (name, args) => {
-              if (name === 'db_import_clientes_batch') assert.deepEqual(args, { rows: [row], updateExisting: false });
-              return replies.get(name);
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            core: {
+              invoke: async (name: string, args: object) => {
+                if (name === 'db_import_clientes_batch') assert.deepEqual(args, { rows: [row], updateExisting: false });
+                return replies.get(name);
+              },
             },
           },
         },
-      };
+      });
       assert.deepEqual(await invoke('db_import_clientes_batch', { rows: [row], updateExisting: false }), [1, 0, 0]);
       assert.deepEqual(await invoke('db_select', { query: 'SELECT NULL AS email' }), [{ email: null }]);
       assert.equal((await invoke('get_about_info')).node_version, null);
     });
 
-    test('mantiene los errores originales de Rust, incluida la cancelación de un diálogo', async () => {
+    test('mantiene los errores originales de Rust, incluida la cancelación de un diálogo', async t => {
       const error = 'Cancelado por el usuario';
-      globalThis.window = {
-        __TAURI__: {
-          core: {
-            invoke: async () => {
-              throw error;
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            core: {
+              invoke: async () => {
+                throw error;
+              },
             },
           },
         },
-      };
+      });
       await assert.rejects(invoke('select_backup_directory'), reason => reason === error);
     });
 
-    test('distingue la ausencia del servicio de eventos del rechazo de una suscripción', async () => {
-      globalThis.window = { __TAURI__: { event: {} } };
+    test('distingue la ausencia del servicio de eventos del rechazo de una suscripción', async t => {
+      const event: { listen?: () => Promise<never> } = {};
+      mockGlobals(t, { window: { __TAURI__: { event } } });
       const stop = await listen('tauri://drag-leave', () => {});
       assert.doesNotThrow(stop);
-      globalThis.window.__TAURI__.event.listen = async () => {
+      event.listen = async () => {
         throw new Error('No autorizado');
       };
       await assert.rejects(
@@ -92,26 +95,32 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
       );
     });
 
-    test('la zona de carga solo entrega al consumidor rutas válidas del evento nativo', async () => {
-      const listeners = new Map();
-      const received = [];
-      globalThis.window = {
-        __TAURI__: {
-          event: {
-            listen: async (name, handler) => {
-              listeners.set(name, handler);
-              return () => listeners.delete(name);
+    test('la zona de carga solo entrega al consumidor rutas válidas del evento nativo', async t => {
+      type DropHandler = (event: { payload: unknown }) => void | Promise<void>;
+      const listeners = new Map<string, DropHandler>();
+      const received: string[][] = [];
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            event: {
+              listen: async (name: string, handler: DropHandler) => {
+                listeners.set(name, handler);
+                return () => listeners.delete(name);
+              },
             },
           },
         },
-      };
+      });
       const zone = {
         addEventListener() {},
         classList: { add() {}, remove() {} },
         getClientRects: () => [{}],
         getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, bottom: 100 }),
       };
-      await setupFileDropzone(zone, { onFile: assert.fail, onPaths: paths => received.push(paths) });
+      await setupFileDropzone(zone as unknown as HTMLElement, {
+        onFile: () => assert.fail('No se esperaba un archivo del navegador'),
+        onPaths: paths => received.push(paths),
+      });
       assert.deepEqual([...listeners.keys()].sort(), [
         'tauri://drag-drop',
         'tauri://drag-enter',
@@ -119,6 +128,7 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
         'tauri://drag-over',
       ]);
       const drop = listeners.get('tauri://drag-drop');
+      assert.ok(drop);
       for (const payload of [
         undefined,
         null,
@@ -139,11 +149,11 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
   });
 
   describe('invoke()', () => {
-    test('rechaza con error descriptivo cuando window.__TAURI__ está ausente', async () => {
-      delete globalThis.window;
+    test('rechaza con error descriptivo cuando window.__TAURI__ está ausente', async t => {
+      mockGlobals(t, { window: undefined });
       await assert.rejects(
         async () => {
-          await invoke('test_command', { key: 'val' });
+          await invokeTestCommand('test_command', { key: 'val' });
         },
         {
           name: 'Error',
@@ -152,11 +162,11 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
       );
     });
 
-    test('rechaza con error descriptivo cuando window existe pero __TAURI__ no está definido', async () => {
-      globalThis.window = {};
+    test('rechaza con error descriptivo cuando window existe pero __TAURI__ no está definido', async t => {
+      mockGlobals(t, { window: {} });
       await assert.rejects(
         async () => {
-          await invoke('another_command');
+          await invokeTestCommand('another_command');
         },
         {
           name: 'Error',
@@ -165,43 +175,45 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
       );
     });
 
-    test('delega a window.__TAURI__.core.invoke cuando está disponible', async () => {
+    test('delega a window.__TAURI__.core.invoke cuando está disponible', async t => {
       let calledCmd = null;
       let calledArgs = null;
 
-      globalThis.window = {
-        __TAURI__: {
-          core: {
-            invoke: async (cmd, args) => {
-              calledCmd = cmd;
-              calledArgs = args;
-              return { success: true, count: 42 };
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            core: {
+              invoke: async (cmd: string, args: object) => {
+                calledCmd = cmd;
+                calledArgs = args;
+                return { success: true, count: 42 };
+              },
             },
           },
         },
-      };
+      });
 
-      const result = await invoke('calculate_quote', { tariffId: 'T1' });
+      const result = await invokeTestCommand('calculate_quote', { tariffId: 'T1' });
       assert.strictEqual(calledCmd, 'calculate_quote');
       assert.deepStrictEqual(calledArgs, { tariffId: 'T1' });
       assert.deepStrictEqual(result, { success: true, count: 42 });
     });
 
-    test('no usa el puente retirado de Tauri 1', async () => {
-      globalThis.window = { __TAURI__: { invoke: () => 'obsoleto' } };
-      await assert.rejects(invoke('ping'), /no disponible/);
+    test('no usa el puente retirado de Tauri 1', async t => {
+      mockGlobals(t, { window: { __TAURI__: { invoke: () => 'obsoleto' } } });
+      await assert.rejects(invokeTestCommand('ping'), /no disponible/);
     });
   });
 
   describe('listen()', () => {
-    test('devuelve una función no-op desuscriptora cuando window o __TAURI__ está ausente', async () => {
-      delete globalThis.window;
+    test('devuelve una función no-op desuscriptora cuando window o __TAURI__ está ausente', async t => {
+      mockGlobals(t, { window: undefined });
       const unlisten = await listen('tauri://drag-drop', () => {});
       assert.strictEqual(typeof unlisten, 'function');
       assert.doesNotThrow(() => unlisten());
     });
 
-    test('delega a window.__TAURI__.event.listen cuando está presente', async () => {
+    test('delega a window.__TAURI__.event.listen cuando está presente', async t => {
       let registeredEvent = null;
       let registeredHandler = null;
       let unlistenCalled = false;
@@ -212,17 +224,19 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
 
       const testHandler = () => {};
 
-      globalThis.window = {
-        __TAURI__: {
-          event: {
-            listen: async (event, handler) => {
-              registeredEvent = event;
-              registeredHandler = handler;
-              return mockUnlisten;
+      mockGlobals(t, {
+        window: {
+          __TAURI__: {
+            event: {
+              listen: async (event: string, handler: typeof testHandler) => {
+                registeredEvent = event;
+                registeredHandler = handler;
+                return mockUnlisten;
+              },
             },
           },
         },
-      };
+      });
 
       const unlisten = await listen('tauri://drag-over', testHandler);
       assert.strictEqual(registeredEvent, 'tauri://drag-over');
@@ -236,16 +250,6 @@ describe('Tauri IPC Module (src/js/ipc.ts)', () => {
 });
 
 describe('Application Event Bus Module (src/js/events.ts)', () => {
-  const originalWindow = globalThis.window;
-
-  afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalThis.window;
-    } else {
-      globalThis.window = originalWindow;
-    }
-  });
-
   describe('APP_EVENTS catalog', () => {
     test('es un objeto congelado (Object.isFrozen)', () => {
       assert.strictEqual(Object.isFrozen(APP_EVENTS), true);
@@ -262,24 +266,27 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
     });
 
     test('no permite mutación de valores ni adición de nuevas propiedades', () => {
+      const mutable: Record<string, string> = APP_EVENTS;
       assert.throws(() => {
-        APP_EVENTS.COMPARISON_SAVED = 'modified';
+        mutable.COMPARISON_SAVED = 'modified';
       }, TypeError);
       assert.throws(() => {
-        APP_EVENTS.NEW_EVENT = 'new-event';
+        mutable.NEW_EVENT = 'new-event';
       }, TypeError);
     });
   });
 
   describe('emitAppEvent()', () => {
-    test('emite un CustomEvent en window con el nombre y payload provistos', () => {
-      let dispatchedEvent = null;
-      globalThis.window = {
-        dispatchEvent: event => {
-          dispatchedEvent = event;
-          return true;
+    test('emite un CustomEvent en window con el nombre y payload provistos', t => {
+      let dispatchedEvent: unknown;
+      mockGlobals(t, {
+        window: {
+          dispatchEvent: (event: Event) => {
+            dispatchedEvent = event;
+            return true;
+          },
         },
-      };
+      });
 
       const payload = { comparisonId: 'comp-123', total: 45.67 };
       emitAppEvent(APP_EVENTS.COMPARISON_SAVED, payload);
@@ -289,14 +296,16 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
       assert.deepStrictEqual(dispatchedEvent.detail, payload);
     });
 
-    test('emite un CustomEvent con detail = null cuando no se pasa payload', () => {
-      let dispatchedEvent = null;
-      globalThis.window = {
-        dispatchEvent: event => {
-          dispatchedEvent = event;
-          return true;
+    test('emite un CustomEvent con detail = null cuando no se pasa payload', t => {
+      let dispatchedEvent: unknown;
+      mockGlobals(t, {
+        window: {
+          dispatchEvent: (event: Event) => {
+            dispatchedEvent = event;
+            return true;
+          },
         },
-      };
+      });
 
       emitAppEvent(APP_EVENTS.SETTINGS_UPDATED);
 
@@ -305,15 +314,15 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
       assert.strictEqual(dispatchedEvent.detail, null);
     });
 
-    test('no lanza error si window es undefined', () => {
-      delete globalThis.window;
+    test('no lanza error si window es undefined', t => {
+      mockGlobals(t, { window: undefined });
       assert.doesNotThrow(() => {
         emitAppEvent(APP_EVENTS.CLIENTS_UPDATED, { count: 5 });
       });
     });
 
-    test('no lanza error si window existe pero dispatchEvent no es una función', () => {
-      globalThis.window = {};
+    test('no lanza error si window existe pero dispatchEvent no es una función', t => {
+      mockGlobals(t, { window: {} });
       assert.doesNotThrow(() => {
         emitAppEvent(APP_EVENTS.AGENTS_UPDATED);
       });
@@ -321,22 +330,24 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
   });
 
   describe('onAppEvent()', () => {
-    test('suscribe un handler en window y lo desuscribe al invocar la función devuelta', () => {
+    test('suscribe un handler en window y lo desuscribe al invocar la función devuelta', t => {
       let addedEvent = null;
       let addedHandler = null;
       let removedEvent = null;
       let removedHandler = null;
 
-      globalThis.window = {
-        addEventListener: (event, handler) => {
-          addedEvent = event;
-          addedHandler = handler;
+      mockGlobals(t, {
+        window: {
+          addEventListener: (event: string, handler: EventListener) => {
+            addedEvent = event;
+            addedHandler = handler;
+          },
+          removeEventListener: (event: string, handler: EventListener) => {
+            removedEvent = event;
+            removedHandler = handler;
+          },
         },
-        removeEventListener: (event, handler) => {
-          removedEvent = event;
-          removedHandler = handler;
-        },
-      };
+      });
 
       const handler = () => {};
       const unsubscribe = onAppEvent(APP_EVENTS.TARIFFS_UPDATED, handler);
@@ -351,32 +362,27 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
       assert.strictEqual(removedHandler, handler);
     });
 
-    test('retorna función no-op sin lanzar error cuando window es undefined', () => {
-      delete globalThis.window;
-      let unsubscribe;
-      assert.doesNotThrow(() => {
-        unsubscribe = onAppEvent(APP_EVENTS.CLIENTS_UPDATED, () => {});
-      });
+    test('retorna función no-op sin lanzar error cuando window es undefined', t => {
+      mockGlobals(t, { window: undefined });
+      const unsubscribe = onAppEvent(APP_EVENTS.CLIENTS_UPDATED, () => {});
       assert.strictEqual(typeof unsubscribe, 'function');
       assert.doesNotThrow(() => unsubscribe());
     });
 
-    test('retorna función no-op sin lanzar error cuando addEventListener no está disponible', () => {
-      globalThis.window = {};
-      let unsubscribe;
-      assert.doesNotThrow(() => {
-        unsubscribe = onAppEvent(APP_EVENTS.CLIENTS_UPDATED, () => {});
-      });
+    test('retorna función no-op sin lanzar error cuando addEventListener no está disponible', t => {
+      mockGlobals(t, { window: {} });
+      const unsubscribe = onAppEvent(APP_EVENTS.CLIENTS_UPDATED, () => {});
       assert.strictEqual(typeof unsubscribe, 'function');
       assert.doesNotThrow(() => unsubscribe());
     });
 
-    test('flujo completo de broadcasting y desuscripción con EventTarget real', () => {
+    test('flujo completo de broadcasting y desuscripción con EventTarget real', t => {
       const bus = new EventTarget();
-      globalThis.window = bus;
+      mockGlobals(t, { window: bus });
 
-      const received = [];
-      const handler = event => {
+      const received: unknown[] = [];
+      const handler = (event: Event) => {
+        assert.ok(event instanceof CustomEvent);
         received.push(event.detail);
       };
 
@@ -395,131 +401,112 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
 });
 
 describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
-  const originalWindow = globalThis.window;
-  const originalDocument = globalThis.document;
-  const originalConfirm = globalThis.confirm;
-
-  afterEach(() => {
-    if (originalWindow === undefined) {
-      delete globalThis.window;
-    } else {
-      globalThis.window = originalWindow;
+  type Listener = (event: { type: string; target: MockElement }) => void;
+  class MockElement {
+    private readonly classes = new Set<string>();
+    private readonly listeners: Record<string, Listener[]> = {};
+    private readonly registry?: Map<string, MockElement>;
+    readonly tagName: string;
+    constructor(tagName = 'div', registry?: Map<string, MockElement>) {
+      this.tagName = tagName.toUpperCase();
+      this.registry = registry;
     }
-    if (originalDocument === undefined) {
-      delete globalThis.document;
-    } else {
-      globalThis.document = originalDocument;
+    id = '';
+    value = '';
+    open = false;
+    innerText = '';
+    children: MockElement[] = [];
+    parentNode: MockElement | null = null;
+    declare oncancel: ((event: Pick<Event, 'preventDefault'>) => void) | null;
+    declare _replacedWith: MockElement;
+    get className() {
+      return [...this.classes].join(' ');
     }
-    if (originalConfirm === undefined) {
-      delete globalThis.confirm;
-    } else {
-      globalThis.confirm = originalConfirm;
+    set className(value: string) {
+      this.classes.clear();
+      if (value)
+        value
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach(name => this.classes.add(name));
     }
-  });
-
-  function createMockElement(tagName = 'div', idRegistry = null) {
-    const classes = new Set();
-    const listeners = {};
-    const children = [];
-    let innerTextVal = '';
-
-    const el = {
-      id: '',
-      tagName: tagName.toUpperCase(),
-      children,
-      parentNode: null,
-      get className() {
-        return Array.from(classes).join(' ');
-      },
-      set className(val) {
-        classes.clear();
-        if (val) {
-          val
-            .split(/\s+/)
-            .filter(Boolean)
-            .forEach(c => classes.add(c));
-        }
-      },
-      get innerText() {
-        return innerTextVal;
-      },
-      set innerText(val) {
-        innerTextVal = String(val);
-      },
-      classList: {
-        add: cls => classes.add(cls),
-        remove: cls => classes.delete(cls),
-        contains: cls => classes.has(cls),
-      },
-      showModal() {
-        this.open = true;
-      },
-      close() {
-        this.open = false;
-      },
-      appendChild: child => {
-        children.push(child);
-        child.parentNode = el;
-        return child;
-      },
-      remove: () => {
-        if (el.parentNode && el.parentNode.children) {
-          const idx = el.parentNode.children.indexOf(el);
-          if (idx !== -1) {
-            el.parentNode.children.splice(idx, 1);
-          }
-        }
-      },
-      addEventListener: (evt, cb) => {
-        if (!listeners[evt]) listeners[evt] = [];
-        listeners[evt].push(cb);
-      },
-      click: () => {
-        const cbs = listeners['click'] || [];
-        cbs.forEach(cb => cb({ type: 'click', target: el }));
-      },
-      triggerAnimationEnd: () => {
-        const cbs = listeners['animationend'] || [];
-        cbs.forEach(cb => cb({ type: 'animationend', target: el }));
-      },
-      cloneNode: () => {
-        const clone = createMockElement(tagName, idRegistry);
-        clone.id = el.id;
-        clone.innerText = el.innerText;
-        clone.className = el.className;
-        return clone;
-      },
-      replaceWith: newEl => {
-        el._replacedWith = newEl;
-        if (el.id && idRegistry && idRegistry.has(el.id)) {
-          idRegistry.set(el.id, newEl);
-        }
-        if (el.parentNode && el.parentNode.children) {
-          const idx = el.parentNode.children.indexOf(el);
-          if (idx !== -1) {
-            el.parentNode.children[idx] = newEl;
-            newEl.parentNode = el.parentNode;
-          }
-        }
-      },
+    classList = {
+      add: (cls: string) => this.classes.add(cls),
+      remove: (cls: string) => this.classes.delete(cls),
+      contains: (cls: string) => this.classes.has(cls),
     };
-    return el;
+    showModal() {
+      this.open = true;
+    }
+    close() {
+      this.open = false;
+    }
+    appendChild(child: MockElement) {
+      this.children.push(child);
+      child.parentNode = this;
+      return child;
+    }
+    remove() {
+      const index = this.parentNode?.children.indexOf(this) ?? -1;
+      if (index >= 0) this.parentNode?.children.splice(index, 1);
+    }
+    addEventListener(type: string, callback: Listener) {
+      (this.listeners[type] ??= []).push(callback);
+    }
+    private fire(type: string) {
+      this.listeners[type]?.forEach(callback => callback({ type, target: this }));
+    }
+    click() {
+      this.fire('click');
+    }
+    triggerAnimationEnd() {
+      this.fire('animationend');
+    }
+    cloneNode() {
+      const clone = new MockElement(this.tagName, this.registry);
+      clone.id = this.id;
+      clone.innerText = this.innerText;
+      clone.className = this.className;
+      return clone;
+    }
+    replaceWith(next: MockElement) {
+      this._replacedWith = next;
+      if (this.id && this.registry?.has(this.id)) this.registry.set(this.id, next);
+      const index = this.parentNode?.children.indexOf(this) ?? -1;
+      if (this.parentNode && index >= 0) {
+        this.parentNode.children[index] = next;
+        next.parentNode = this.parentNode;
+      }
+    }
+  }
+  function setupDocument(t: TestContext, elements = new Map<string, MockElement>()) {
+    mockGlobals(t, {
+      document: {
+        getElementById: (id: string) => elements.get(id) ?? null,
+        createElement: (tag: string) => new MockElement(tag, elements),
+      },
+    });
+  }
+  function setupToast(t: TestContext) {
+    const container = new MockElement();
+    setupDocument(t, new Map([['toast-container', container]]));
+    return container;
   }
 
-  function setupModalDOM() {
-    const elements = new Map();
-    const overlay = createMockElement('div', elements);
+  function setupModalDOM(t: TestContext) {
+    const elements = new Map<string, MockElement>();
+    const overlay = new MockElement('div', elements);
     overlay.id = 'dialog-confirm';
-    const titleEl = createMockElement('h3', elements);
+    const titleEl = new MockElement('h3', elements);
     titleEl.id = 'dialog-confirm-title';
-    const msgEl = createMockElement('p', elements);
+    const msgEl = new MockElement('p', elements);
     msgEl.id = 'dialog-confirm-message';
-    const btnCancel = createMockElement('button', elements);
+    const btnCancel = new MockElement('button', elements);
     btnCancel.id = 'dialog-confirm-cancel';
-    const btnAccept = createMockElement('button', elements);
+    const btnAccept = new MockElement('button', elements);
     btnAccept.id = 'dialog-confirm-accept';
 
-    const dialogBox = createMockElement('div', elements);
+    const dialogBox = new MockElement('div', elements);
     dialogBox.appendChild(titleEl);
     dialogBox.appendChild(msgEl);
     dialogBox.appendChild(btnCancel);
@@ -532,16 +519,13 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
     elements.set('dialog-confirm-cancel', btnCancel);
     elements.set('dialog-confirm-accept', btnAccept);
 
-    globalThis.document = {
-      getElementById: id => elements.get(id) || null,
-      createElement: tag => createMockElement(tag, elements),
-    };
+    setupDocument(t, elements);
 
     return { overlay, titleEl, msgEl, btnCancel, btnAccept, elements };
   }
 
-  function setupPasswordDOM() {
-    const elements = new Map();
+  function setupPasswordDOM(t: TestContext) {
+    const elements = new Map<string, MockElement>();
     for (const id of [
       'dialog-backup-password',
       'dialog-backup-password-title',
@@ -550,15 +534,16 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       'dialog-backup-password-cancel',
       'dialog-backup-password-accept',
     ]) {
-      const element = createMockElement('div', elements);
+      const element = new MockElement('div', elements);
       element.id = id;
       elements.set(id, element);
     }
-    globalThis.document = {
-      getElementById: id => elements.get(id) || null,
-      createElement: tag => createMockElement(tag, elements),
+    setupDocument(t, elements);
+    return (id: string) => {
+      const element = elements.get(id);
+      assert.ok(element, id);
+      return element;
     };
-    return elements;
   }
 
   describe('Exportaciones del módulo de interfaz', () => {
@@ -568,37 +553,31 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(typeof showConfirm, 'function');
     });
 
-    test('el módulo no añade funciones globales', async () => {
-      globalThis.window = {};
-      await import('../src/js/ui.ts?moduleOnly');
+    test('el módulo no añade funciones globales', async t => {
+      mockGlobals(t, { window: {} });
+      const path = '../src/js/ui.ts?moduleOnly';
+      await import(path);
       assert.deepEqual(globalThis.window, {});
     });
   });
 
   describe('showToast()', () => {
-    test('no produce excepciones en entorno headless cuando document es undefined', () => {
-      delete globalThis.document;
+    test('no produce excepciones en entorno headless cuando document es undefined', t => {
+      mockGlobals(t, { document: undefined });
       assert.doesNotThrow(() => {
         showToast('Notificación sin DOM', 'info');
       });
     });
 
-    test('no produce excepciones si document existe pero #toast-container no está presente', () => {
-      globalThis.document = {
-        getElementById: () => null,
-        createElement: tag => createMockElement(tag),
-      };
+    test('no produce excepciones si document existe pero #toast-container no está presente', t => {
+      setupDocument(t);
       assert.doesNotThrow(() => {
         showToast('Notificación sin contenedor', 'warning');
       });
     });
 
-    test('crea el elemento toast en el contenedor con el tipo por defecto (success) y texto', () => {
-      const toastContainer = createMockElement('div');
-      globalThis.document = {
-        getElementById: id => (id === 'toast-container' ? toastContainer : null),
-        createElement: tag => createMockElement(tag),
-      };
+    test('crea el elemento toast en el contenedor con el tipo por defecto (success) y texto', t => {
+      const toastContainer = setupToast(t);
 
       showToast('Operación exitosa');
       assert.strictEqual(toastContainer.children.length, 1);
@@ -607,12 +586,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(toast.innerText, 'Operación exitosa');
     });
 
-    test('soporta tipos de toast explícitos: error, warning, info', () => {
-      const toastContainer = createMockElement('div');
-      globalThis.document = {
-        getElementById: id => (id === 'toast-container' ? toastContainer : null),
-        createElement: tag => createMockElement(tag),
-      };
+    test('soporta tipos de toast explícitos: error, warning, info', t => {
+      const toastContainer = setupToast(t);
 
       showToast('Fallo grave', 'error');
       showToast('Aviso importante', 'warning');
@@ -627,11 +602,7 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
     test('programa auto-fadeout a los 4000ms y auto-elimina en animationend', t => {
       t.mock.timers.enable({ apis: ['setTimeout'] });
 
-      const toastContainer = createMockElement('div');
-      globalThis.document = {
-        getElementById: id => (id === 'toast-container' ? toastContainer : null),
-        createElement: tag => createMockElement(tag),
-      };
+      const toastContainer = setupToast(t);
 
       showToast('Auto remover', 'info');
       assert.strictEqual(toastContainer.children.length, 1);
@@ -647,29 +618,22 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
   });
 
   describe('showActionToast()', () => {
-    test('no produce excepciones en entorno headless cuando document es undefined', () => {
-      delete globalThis.document;
+    test('no produce excepciones en entorno headless cuando document es undefined', t => {
+      mockGlobals(t, { document: undefined });
       assert.doesNotThrow(() => {
         showActionToast('Mensaje de acción', [{ text: 'OK', callback: () => {} }]);
       });
     });
 
-    test('no produce excepciones si document existe pero #toast-container no está presente', () => {
-      globalThis.document = {
-        getElementById: () => null,
-        createElement: tag => createMockElement(tag),
-      };
+    test('no produce excepciones si document existe pero #toast-container no está presente', t => {
+      setupDocument(t);
       assert.doesNotThrow(() => {
         showActionToast('Mensaje de acción', []);
       });
     });
 
-    test('crea toast con texto descriptivo y botones de acción en el DOM', () => {
-      const toastContainer = createMockElement('div');
-      globalThis.document = {
-        getElementById: id => (id === 'toast-container' ? toastContainer : null),
-        createElement: tag => createMockElement(tag),
-      };
+    test('crea toast con texto descriptivo y botones de acción en el DOM', t => {
+      const toastContainer = setupToast(t);
 
       showActionToast('Elemento borrado', [
         { text: 'Deshacer', class: 'btn-undo', callback: () => {} },
@@ -693,12 +657,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(actionsDiv.children[1].className, '');
     });
 
-    test('ejecuta el callback de acción al hacer clic y aplica clase de fadeout para auto-eliminación', () => {
-      const toastContainer = createMockElement('div');
-      globalThis.document = {
-        getElementById: id => (id === 'toast-container' ? toastContainer : null),
-        createElement: tag => createMockElement(tag),
-      };
+    test('ejecuta el callback de acción al hacer clic y aplica clase de fadeout para auto-eliminación', t => {
+      const toastContainer = setupToast(t);
 
       let actionExecuted = false;
       showActionToast('Actualización disponible', [
@@ -724,21 +684,22 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
   });
 
   describe('showConfirm()', () => {
-    test('en entorno headless sin document y sin confirm() global, no acepta la acción', async () => {
-      delete globalThis.document;
-      delete globalThis.confirm;
+    test('en entorno headless sin document y sin confirm() global, no acepta la acción', async t => {
+      mockGlobals(t, { document: undefined, confirm: undefined });
 
       const result = await showConfirm('¿Continuar sin confirm ni DOM?');
       assert.strictEqual(result, false);
     });
 
-    test('en entorno headless sin document pero con confirm() global disponible, delega en confirm()', async () => {
-      delete globalThis.document;
+    test('en entorno headless sin document pero con confirm() global disponible, delega en confirm()', async t => {
+      mockGlobals(t, { document: undefined });
       let requestedMsg = null;
-      globalThis.confirm = msg => {
-        requestedMsg = msg;
-        return false;
-      };
+      mockGlobals(t, {
+        confirm: (msg: string) => {
+          requestedMsg = msg;
+          return false;
+        },
+      });
 
       const resultFalse = await showConfirm('¿Confirmar acción crítica?');
       assert.strictEqual(requestedMsg, '¿Confirmar acción crítica?');
@@ -749,28 +710,27 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(resultTrue, true);
     });
 
-    test('recurre a confirm() si los elementos del diálogo modal están incompletos en el DOM', async () => {
-      const elements = new Map();
-      elements.set('dialog-confirm', createMockElement('div'));
+    test('recurre a confirm() si los elementos del diálogo modal están incompletos en el DOM', async t => {
+      const elements = new Map<string, MockElement>();
+      elements.set('dialog-confirm', new MockElement('div'));
       // Faltan el resto de elementos requeridos (title, message, buttons)
-      globalThis.document = {
-        getElementById: id => elements.get(id) || null,
-        createElement: tag => createMockElement(tag),
-      };
+      setupDocument(t, elements);
 
       let confirmCalled = false;
-      globalThis.confirm = () => {
-        confirmCalled = true;
-        return true;
-      };
+      mockGlobals(t, {
+        confirm: () => {
+          confirmCalled = true;
+          return true;
+        },
+      });
 
       const result = await showConfirm('¿Proceder con DOM incompleto?');
       assert.strictEqual(confirmCalled, true);
       assert.strictEqual(result, true);
     });
 
-    test('en entorno modal DOM completo: inyecta título y mensaje, y activa overlay', async () => {
-      const { overlay, titleEl, msgEl, btnAccept } = setupModalDOM();
+    test('en entorno modal DOM completo: inyecta título y mensaje, y activa overlay', async t => {
+      const { overlay, titleEl, msgEl, btnAccept } = setupModalDOM(t);
 
       const promise = showConfirm('¿Desea restablecer los valores?', 'Restablecer fábrica');
 
@@ -784,11 +744,12 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(result, true);
     });
 
-    test('el cierre nativo de la confirmación equivale a cancelar y admite volver a abrir', async () => {
-      const { overlay } = setupModalDOM();
+    test('el cierre nativo de la confirmación equivale a cancelar y admite volver a abrir', async t => {
+      const { overlay } = setupModalDOM(t);
       for (let i = 0; i < 2; i++) {
         const answer = showConfirm('¿Continuar?');
         assert.equal(overlay.open, true);
+        assert.ok(overlay.oncancel);
         overlay.oncancel({ preventDefault() {} });
         assert.equal(await answer, false);
         assert.equal(overlay.open, false);
@@ -796,8 +757,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       }
     });
 
-    test('al hacer clic en aceptar, remueve la clase active y resuelve la promesa a true', async () => {
-      const { overlay, btnAccept } = setupModalDOM();
+    test('al hacer clic en aceptar, remueve la clase active y resuelve la promesa a true', async t => {
+      const { overlay, btnAccept } = setupModalDOM(t);
 
       const promise = showConfirm('¿Guardar cambios?');
       assert.strictEqual(overlay.classList.contains('active'), true);
@@ -809,8 +770,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(overlay.classList.contains('active'), false);
     });
 
-    test('al hacer clic en cancelar, remueve la clase active y resuelve la promesa a false', async () => {
-      const { overlay, btnCancel } = setupModalDOM();
+    test('al hacer clic en cancelar, remueve la clase active y resuelve la promesa a false', async t => {
+      const { overlay, btnCancel } = setupModalDOM(t);
 
       const promise = showConfirm('¿Descartar cambios?');
       assert.strictEqual(overlay.classList.contains('active'), true);
@@ -822,8 +783,8 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
       assert.strictEqual(overlay.classList.contains('active'), false);
     });
 
-    test('reemplaza los botones con clones (replaceWith) para prevenir acumulación de listeners', async () => {
-      const { btnCancel, btnAccept } = setupModalDOM();
+    test('reemplaza los botones con clones (replaceWith) para prevenir acumulación de listeners', async t => {
+      const { btnCancel, btnAccept } = setupModalDOM(t);
 
       const p1 = showConfirm('Pregunta 1');
       const firstAccept = btnAccept._replacedWith;
@@ -844,52 +805,53 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
   });
 
   describe('showBackupPasswordPrompt()', () => {
-    test('devuelve la contraseña introducida y borra el campo al aceptar', async () => {
-      const elements = setupPasswordDOM();
+    test('devuelve la contraseña introducida y borra el campo al aceptar', async t => {
+      const get = setupPasswordDOM(t);
       const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
-      const overlay = elements.get('dialog-backup-password');
-      const input = elements.get('dialog-backup-password-input');
+      const overlay = get('dialog-backup-password');
+      const input = get('dialog-backup-password-input');
       input.value = 'SourcePassword123';
-      elements.get('dialog-backup-password-accept').click();
+      get('dialog-backup-password-accept').click();
 
       assert.strictEqual(await promise, 'SourcePassword123');
       assert.strictEqual(input.value, '');
       assert.strictEqual(overlay.classList.contains('active'), false);
     });
 
-    test('al cancelar devuelve null y borra la contraseña', async () => {
-      const elements = setupPasswordDOM();
+    test('al cancelar devuelve null y borra la contraseña', async t => {
+      const get = setupPasswordDOM(t);
       const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
-      const input = elements.get('dialog-backup-password-input');
+      const input = get('dialog-backup-password-input');
       input.value = 'SourcePassword123';
-      elements.get('dialog-backup-password-cancel').click();
+      get('dialog-backup-password-cancel').click();
 
       assert.strictEqual(await promise, null);
       assert.strictEqual(input.value, '');
     });
 
-    test('Escape desde los botones también descarta y limpia la contraseña', async () => {
-      const elements = setupPasswordDOM();
+    test('Escape desde los botones también descarta y limpia la contraseña', async t => {
+      const get = setupPasswordDOM(t);
       const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
-      const overlay = elements.get('dialog-backup-password');
-      const input = elements.get('dialog-backup-password-input');
+      const overlay = get('dialog-backup-password');
+      const input = get('dialog-backup-password-input');
       const prompt = showBackupPasswordPrompt();
       input.value = 'prueba';
       assert.equal(overlay.open, true);
+      assert.ok(overlay.oncancel);
       overlay.oncancel({ preventDefault() {} });
       assert.equal(await prompt, null);
       assert.equal(input.value, '');
       assert.equal(overlay.open, false);
     });
 
-    test('permite dejar la contraseña vacía para una copia SQLite antigua', async () => {
-      const elements = setupPasswordDOM();
+    test('permite dejar la contraseña vacía para una copia SQLite antigua', async t => {
+      const get = setupPasswordDOM(t);
       const { showBackupPasswordPrompt } = await import('../src/js/ui.ts');
       const promise = showBackupPasswordPrompt();
-      elements.get('dialog-backup-password-input').value = '';
-      elements.get('dialog-backup-password-accept').click();
+      get('dialog-backup-password-input').value = '';
+      get('dialog-backup-password-accept').click();
       assert.strictEqual(await promise, '');
     });
   });
@@ -933,12 +895,12 @@ describe('UI Notifications & Confirmation Module (src/js/ui.ts)', () => {
 
       // 1. Verificar tokens en :root
       const tokens = {
-        sticky: parseInt(css.match(/--z-sticky:\s*(\d+)/)?.[1], 10),
-        dropdown: parseInt(css.match(/--z-dropdown:\s*(\d+)/)?.[1], 10),
-        modal: parseInt(css.match(/--z-modal:\s*(\d+)/)?.[1], 10),
-        modalPriority: parseInt(css.match(/--z-modal-priority:\s*(\d+)/)?.[1], 10),
-        auth: parseInt(css.match(/--z-auth:\s*(\d+)/)?.[1], 10),
-        toast: parseInt(css.match(/--z-toast:\s*(\d+)/)?.[1], 10),
+        sticky: parseInt(css.match(/--z-sticky:\s*(\d+)/)?.[1] ?? '', 10),
+        dropdown: parseInt(css.match(/--z-dropdown:\s*(\d+)/)?.[1] ?? '', 10),
+        modal: parseInt(css.match(/--z-modal:\s*(\d+)/)?.[1] ?? '', 10),
+        modalPriority: parseInt(css.match(/--z-modal-priority:\s*(\d+)/)?.[1] ?? '', 10),
+        auth: parseInt(css.match(/--z-auth:\s*(\d+)/)?.[1] ?? '', 10),
+        toast: parseInt(css.match(/--z-toast:\s*(\d+)/)?.[1] ?? '', 10),
       };
 
       assert.ok(tokens.toast > tokens.auth, 'Toast debe estar por encima de Auth');

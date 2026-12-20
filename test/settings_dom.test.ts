@@ -7,7 +7,11 @@ describe('Integridad del DOM y Prototipos', () => {
   test('HTMLSelectElement.prototype no debe ser mutado con propiedades custom', () => {
     const proto = globalThis.HTMLSelectElement?.prototype;
     if (proto) {
-      assert.strictEqual(proto._customValueHooked, undefined, 'El prototipo global no debe estar mutado');
+      assert.strictEqual(
+        Reflect.get(proto, '_customValueHooked'),
+        undefined,
+        'El prototipo global no debe estar mutado',
+      );
     } else {
       assert.ok(true, 'Entorno sin DOM nativo verificado');
     }
@@ -23,15 +27,14 @@ describe('Integridad del DOM y Prototipos', () => {
 
   test('El descriptor de propiedad por instancia actualiza valores sin mutar DummySelect.prototype', () => {
     class DummySelect {
-      constructor() {
-        this._val = '';
-      }
+      _val = '';
+      declare value: string;
     }
     Object.defineProperty(DummySelect.prototype, 'value', {
       get() {
         return this._val;
       },
-      set(v) {
+      set(v: string) {
         this._val = v;
       },
       configurable: true,
@@ -39,19 +42,21 @@ describe('Integridad del DOM y Prototipos', () => {
     });
 
     const origProtoDescriptor = Object.getOwnPropertyDescriptor(DummySelect.prototype, 'value');
+    assert.ok(origProtoDescriptor);
     let callbackTriggeredCount = 0;
 
     const selectInstance = new DummySelect();
     const otherInstance = new DummySelect();
 
     // Hook per-instance descriptor replicating app.ts pattern
-    const protoDescriptor = Object.getOwnPropertyDescriptor(DummySelect.prototype, 'value');
+    const { get, set } = origProtoDescriptor;
+    assert.ok(get && set);
     Object.defineProperty(selectInstance, 'value', {
       get() {
-        return protoDescriptor.get.call(this);
+        return get.call(this);
       },
       set(val) {
-        protoDescriptor.set.call(this, val);
+        set.call(this, val);
         callbackTriggeredCount++;
       },
       configurable: true,
@@ -69,9 +74,10 @@ describe('Integridad del DOM y Prototipos', () => {
 
     // Verify DummySelect.prototype remains completely untainted
     const currentProtoDescriptor = Object.getOwnPropertyDescriptor(DummySelect.prototype, 'value');
+    assert.ok(currentProtoDescriptor);
     assert.strictEqual(currentProtoDescriptor.get, origProtoDescriptor.get);
     assert.strictEqual(currentProtoDescriptor.set, origProtoDescriptor.set);
-    assert.strictEqual(DummySelect.prototype._customValueHooked, undefined);
+    assert.strictEqual(Reflect.get(DummySelect.prototype, '_customValueHooked'), undefined);
   });
 
   test('los campos de inactividad de clientes en index.html definen valores y placeholders por defecto', () => {

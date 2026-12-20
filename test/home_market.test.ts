@@ -1,55 +1,60 @@
+import { mockGlobals } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initHomeView } from '../src/js/views/home.ts';
 
-function element() {
-  return {
-    style: {},
-    children: [],
-    disabled: false,
-    addEventListener(type, handler) {
-      if (type === 'click') this.onClick = handler;
-    },
-    click() {
-      if (!this.disabled) return this.onClick();
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    set innerHTML(value) {
-      this._html = value;
-      this.children = [];
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-  };
+class MarketElement {
+  style: Record<string, string> = {};
+  children: MarketElement[] = [];
+  disabled = false;
+  declare hidden: boolean;
+  declare innerText: string;
+  private _html = '';
+  declare onClick: () => Promise<void>;
+  addEventListener(type: string, handler: () => Promise<void>) {
+    if (type === 'click') this.onClick = handler;
+  }
+  click(): Promise<void> | undefined {
+    if (!this.disabled) return this.onClick();
+    return undefined;
+  }
+  appendChild(child: MarketElement) {
+    this.children.push(child);
+    return child;
+  }
+  set innerHTML(value) {
+    this._html = value;
+    this.children = [];
+  }
+  get innerHTML() {
+    return this._html || '';
+  }
 }
+const element = () => new MarketElement();
 
-function marketResponse({ pvpc = 100, spot = 80, day = '2026-09-29' } = {}) {
-  const values = value => [{ value, datetime: day + 'T10:00:00' }];
+function marketResponse({
+  pvpc = 100,
+  spot = 80,
+  day = '2026-09-29',
+}: { pvpc?: number | null; spot?: number | string | null; day?: string } = {}) {
+  const values = (value: unknown) => [{ value, datetime: day + 'T10:00:00' }];
   const included = [{ id: '1001', type: 'PVPC', attributes: { values: values(pvpc) } }];
   if (spot !== null) included.push({ id: '600', type: 'spot', attributes: { values: values(spot) } });
   return Response.json({ included });
 }
 
-async function offline() {
+async function offline(): Promise<never> {
   throw new TypeError('Sin conexión');
 }
 
-function setupMarket(t, fetchPrices = async () => marketResponse()) {
-  const originalDocument = globalThis.document;
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
+function setupMarket(t: import('node:test').TestContext, fetchPrices: typeof fetch = async () => marketResponse()) {
+  const nodes = new Map<string, MarketElement>();
+  const get = (id: string) => {
+    const node = nodes.get(id) ?? element();
+    nodes.set(id, node);
+    return node;
   };
-  globalThis.document = { getElementById: get, createElement: element };
-  t.after(() => {
-    if (originalDocument === undefined) delete globalThis.document;
-    else globalThis.document = originalDocument;
-  });
+  mockGlobals(t, { document: { getElementById: get, createElement: element } });
   const request = t.mock.method(globalThis, 'fetch', fetchPrices);
   t.mock.method(console, 'warn', () => {});
   t.mock.method(console, 'error', () => {});
@@ -71,7 +76,7 @@ function setupMarket(t, fetchPrices = async () => marketResponse()) {
   return view;
 }
 
-function assertUnavailable(view) {
+function assertUnavailable(view: ReturnType<typeof setupMarket>) {
   assert.equal(view.pvpc.innerText, 'No disponible');
   assert.equal(view.spot.innerText, 'No disponible');
   assert.equal(view.date.innerText, 'Precios no disponibles');
@@ -158,7 +163,9 @@ for (const [now, yesterday, label] of [
     const view = setupMarket(t, async () => marketResponse({ day: yesterday }));
     view.request.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
     await initHomeView();
-    const dates = view.request.mock.calls.map(call => new URL(call.arguments[0]).searchParams.get('start_date'));
+    const dates = view.request.mock.calls.map(call =>
+      new URL(String(call.arguments[0])).searchParams.get('start_date'),
+    );
     assert.deepEqual(dates, [now.slice(0, 10) + 'T00:00', yesterday + 'T00:00']);
     assert.ok(view.date.innerText.endsWith(label + ' (Precios de ayer)'));
     assert.equal(view.pvpc.innerText, '0,10000 €/kWh');

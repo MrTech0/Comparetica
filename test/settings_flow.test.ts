@@ -1,3 +1,4 @@
+import { testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from '../test-support/company_settings.ts';
@@ -13,7 +14,7 @@ test('un envío duplicado del asistente solo guarda una vez y un fallo permite r
     },
   });
   await initWizard();
-  const submit = () => get('wizard-form').onsubmit({ preventDefault() {} });
+  const submit = () => get('wizard-form').submit();
   await Promise.all([submit(), submit()]);
   assert.equal(writes, 1);
   assert.equal(local.has('first_run_completed'), false);
@@ -46,18 +47,18 @@ test('la contraseña se cambia una sola vez y la clave desaparece al cerrar el d
   fields[0].value = 'anterior';
   fields[1].value = fields[2].value = 'siguiente';
   let changes = 0;
-  globalThis.window.__TAURI__.core.invoke = async (command, args) => {
+  testCore().invoke = async (command, args) => {
     assert.equal(command, 'db_change_password');
     assert.deepEqual(args, { currentPassword: 'anterior', newPassword: 'siguiente' });
     changes++;
     return 'clave de prueba';
   };
-  const submit = () => form.onsubmit({ preventDefault() {} });
+  const submit = () => form.submit();
   await Promise.all([submit(), submit()]);
   assert.equal(changes, 1);
   assert.ok(fields.every(field => !field.value));
   assert.equal(get('settings-display-new-key').value, 'clave de prueba');
-  get('btn-settings-close-new-key').onclick();
+  get('btn-settings-close-new-key').click();
   assert.equal(get('settings-display-new-key').value, '');
 });
 
@@ -77,16 +78,18 @@ test('un fallo del restablecimiento nativo no vacía primero la base ni anuncia 
   globalThis.localStorage.clear = () => {
     cleared = true;
   };
-  const calls = [];
-  globalThis.window.__TAURI__.core.invoke = async name => {
+  const calls: string[] = [];
+  testCore().invoke = async (...[name]) => {
     calls.push(name);
     if (name === 'factory_reset') throw new Error('Fallo de prueba');
   };
-  get('factory-reset-btn').onclick();
+  get('factory-reset-btn').click();
   get('reset-confirm-input').value = 'BORRAR';
-  get('reset-confirm-input').oninput({ target: get('reset-confirm-input') });
-  get('dialog-reset-next').onclick();
-  await get('dialog-reset-submit').onclick();
+  const input = get('reset-confirm-input');
+  assert.ok(input.oninput);
+  input.oninput({ target: input });
+  get('dialog-reset-next').click();
+  await get('dialog-reset-submit').click();
   assert.deepEqual(calls, ['factory_reset']);
   assert.equal(cleared, false);
   assert.ok(local.has('company_logo'));
@@ -102,36 +105,38 @@ test('el asistente muestra la ruta nativa y cancelar vuelve al paso 2 sin guarda
       writes++;
     },
   });
-  const bridge = globalThis.window.__TAURI__.core;
+  const bridge = testCore();
   const invoke = bridge.invoke;
   let chosen = 'D:\\Mis copias';
   const legacy = 'D:\\Anterior\\Comparetica_backups';
-  const attempts = [];
-  bridge.invoke = async (command, args) => {
+  const attempts: string[] = [];
+  bridge.invoke = async (...call) => {
+    const [command, args] = call;
     if (command === 'select_backup_directory') return chosen;
     if (command === 'preview_backup_directory' && args?.parentPath) {
       return args.parentPath === legacy ? legacy + '\\Comparetica_backups' : 'D:\\Mis copias\\Comparetica_backups';
     }
     if (command === 'setup_backup_directory') {
+      assert.ok(args.parentPath);
       attempts.push(args.parentPath);
       throw 'Cancelado por el usuario';
     }
-    return invoke(command, args);
+    return invoke(...call);
   };
   await initWizard();
   const browse = get('wizard-backup-browse-btn');
   const field = get('wizard-backup-path-input');
-  await browse.onclick();
+  await browse.click();
   assert.equal(field.value, 'D:\\Mis copias\\Comparetica_backups');
   chosen = field.value;
-  await browse.onclick();
+  await browse.click();
   assert.equal(field.value, chosen);
   chosen = legacy;
-  await browse.onclick();
+  await browse.click();
   assert.equal(field.value, legacy + '\\Comparetica_backups');
   const step = get('wizard-step-2');
   step.style.display = 'none';
-  await get('wizard-form').onsubmit({ preventDefault() {} });
+  await get('wizard-form').submit();
   assert.deepEqual(attempts, [chosen]);
   assert.equal(writes, 0);
   assert.equal(step.style.display, 'block');

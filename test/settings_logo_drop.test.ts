@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { setup, previousLogo, newLogo } from '../test-support/company_settings.ts';
 
 const nativeDrop = { paths: ['C:\\Temp\\logo-arrastrado.svg'], position: { x: 300, y: 300 } };
-const dropEvent = file => ({ dataTransfer: { files: [file] }, preventDefault() {}, stopPropagation() {} });
+const dropEvent = (file: File) => ({ dataTransfer: { files: [file] }, preventDefault() {}, stopPropagation() {} });
 
 test('an HTML image drop selects the file and saves it only when the form is submitted', async t => {
   const { get, settings, submit } = await setup(t);
   const zone = get('settings-company-logo-dropzone');
   assert.equal(typeof zone.ondrop, 'function', 'the logo field must accept file drops');
-  await zone.ondrop(dropEvent(new File(['logo nuevo'], 'logo-arrastrado.svg')));
+  await zone.drop(dropEvent(new File(['logo nuevo'], 'logo-arrastrado.svg')));
   assert.equal(get('settings-company-logo').files[0].name, 'logo-arrastrado.svg');
   assert.equal(settings.get('company_logo'), previousLogo);
   await submit();
@@ -31,7 +31,7 @@ test('a native image drop uses its original bytes and does not trigger the hidde
     !get('toast-container').children.some(toast => toast.className === 'm3-toast error'),
     'the hidden CSV importer must not reject the image',
   );
-  assert.match(get('toast-container').children.at(-1).innerText, /PNG/);
+  assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /PNG/);
   assert.ok(!get('settings-company-logo-dropzone').classList.contains('drag-over'));
   assert.equal(settings.get('company_logo'), previousLogo);
   await submit();
@@ -60,7 +60,7 @@ test('an unsupported HTML drop clears the field', async t => {
   const { get, settings } = await setup(t);
   const zone = get('settings-company-logo-dropzone');
   assert.equal(typeof zone.ondrop, 'function');
-  await zone.ondrop(dropEvent(new File(['invalid'], 'invalido.txt')));
+  await zone.drop(dropEvent(new File(['invalid'], 'invalido.txt')));
   assert.equal(get('settings-company-logo').files.length, 0);
   assert.equal(settings.get('company_logo'), previousLogo);
 });
@@ -78,7 +78,7 @@ test('a native logo read failure clears the field and keeps the saved logo', asy
 });
 
 test('a slow native drop cannot replace a newer picker selection', async t => {
-  let release;
+  let release: ((value: number[]) => void) | undefined;
   const { get, emitNative } = await setup(t, {
     readLogo: () =>
       new Promise(resolve => {
@@ -90,7 +90,8 @@ test('a slow native drop cannot replace a newer picker selection', async t => {
   assert.equal(typeof release, 'function', 'the native read must be in progress');
   const input = get('settings-company-logo');
   input.files = [new File(['logo nuevo'], 'logo-del-selector.svg')];
-  input.onchange({ target: input });
+  input.change({ target: input });
+  assert.ok(release);
   release(Array.from(new TextEncoder().encode('logo anterior pendiente')));
   await pendingDrop;
   assert.equal(input.files[0].name, 'logo-del-selector.svg');

@@ -4,7 +4,7 @@ import { setup, previousLogo, newLogo } from '../test-support/company_settings.t
 import { initWizard } from '../src/js/views/wizard.ts';
 
 const rejectedNames = ['logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp', 'logo.avif', 'logo.svg.webp', 'svg'];
-const dropEvent = file => ({ dataTransfer: { files: [file] }, preventDefault() {}, stopPropagation() {} });
+const dropEvent = (file: File) => ({ dataTransfer: { files: [file] }, preventDefault() {}, stopPropagation() {} });
 
 for (const route of ['picker', 'HTML drop', 'native drop']) {
   test(`${route} rejects raster logos and explains that only SVG is accepted`, async t => {
@@ -15,9 +15,9 @@ for (const route of ['picker', 'HTML drop', 'native drop']) {
       const file = new File(['raster image'], name);
       if (route === 'picker') {
         input.files = [file];
-        await input.onchange();
+        await input.change();
       } else if (route === 'HTML drop') {
-        await get('settings-company-logo-dropzone').ondrop(dropEvent(file));
+        await get('settings-company-logo-dropzone').drop(dropEvent(file));
       } else {
         await emitNative('tauri://drag-drop', { paths: [`C:\\Temp\\${name}`], position: { x: 300, y: 300 } });
       }
@@ -34,7 +34,7 @@ test('an SVG with uppercase extension can be selected and saved', async t => {
   const input = get('settings-company-logo');
   const svg = new File(['logo nuevo'], 'empresa.SVG', { type: 'image/svg+xml' });
   input.files = [svg];
-  await input.onchange();
+  await input.change();
   assert.equal(input.files[0], svg);
   await submit();
   assert.equal(settings.get('company_logo'), newLogo);
@@ -56,13 +56,13 @@ test('initial setup clears unsupported logo selections and accepts a later SVG',
   const input = get('wizard-company-logo');
   for (const name of rejectedNames) {
     input.files = [new File(['raster'], name)];
-    await input.onchange();
+    await input.change();
     assert.equal(input.files.length, 0, `${name} must be cleared during initial setup`);
     assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /solo.*\.svg/i);
   }
   const svg = new File(['svg'], 'empresa.SVG');
   input.files = [svg];
-  await input.onchange();
+  await input.change();
   assert.equal(input.files[0], svg);
 });
 
@@ -71,7 +71,7 @@ test('initial setup validates the logo before saving any configuration', async t
   await initWizard();
   const initialConfig = settings.get('company_config');
   get('wizard-company-logo').files = [new File(['raster'], 'logo.webp')];
-  await get('wizard-form').onsubmit({ preventDefault() {} });
+  await get('wizard-form').submit();
   assert.equal(get('wizard-company-logo').files.length, 0);
   assert.equal(settings.get('company_logo'), previousLogo);
   assert.equal(settings.get('company_config'), initialConfig);

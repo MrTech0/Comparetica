@@ -1,4 +1,6 @@
-import test from 'node:test';
+import type { Comparativa } from '../src/js/comparison_status.ts';
+import { elementsById, mockGlobals, testCore, type Invocation } from '../test-support/environment.ts';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 
 const luzCentral = 'ES0021000000000001AB';
@@ -10,7 +12,11 @@ const clients = [
   { id: 1, nombre_empresa: 'Veeam' },
   { id: 2, nombre_empresa: 'Otro cliente' },
 ];
-const points = {
+type Point = { cups: string; direccion_alias: string; tipo_energia: string };
+type Client = (typeof clients)[number];
+type Offer = { nombre: string; comercializadora_nombre?: string };
+type Result<T> = T | Promise<T>;
+const points: Record<number, Point[]> = {
   1: [
     { cups: luzCentral, direccion_alias: 'Oficina central', tipo_energia: 'LUZ' },
     { cups: gasCentral, direccion_alias: 'Oficina central', tipo_energia: 'GAS' },
@@ -21,104 +27,119 @@ const points = {
 };
 let caseId = 0;
 
-function element(tag = 'div') {
-  const listeners = new Map();
-  const classes = new Set();
-  return {
-    tagName: tag.toUpperCase(),
-    children: [],
-    style: {},
-    dataset: {},
-    value: '',
-    textContent: '',
-    disabled: false,
-    readOnly: false,
-    classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
-    addEventListener(type, callback) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(callback);
-    },
-    dispatchEvent(event) {
-      this[`on${event.type}`]?.(event);
-      for (const fn of listeners.get(event.type) || []) fn(event);
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    replaceChildren(...children) {
-      this.children = children;
-    },
-    get options() {
-      return this.children;
-    },
-    get innerHTML() {
-      return '';
-    },
-    set innerHTML(value) {
-      this.children = [];
-    },
-    setAttribute(name, value) {
-      this[name] = value;
-    },
-    removeAttribute(name) {
-      delete this[name];
-    },
-    querySelectorAll() {
-      return [];
-    },
-    contains(target) {
-      return target === this || this.children.includes(target);
-    },
-    reset() {},
-    focus() {},
-    select() {},
-    remove() {},
+class Control {
+  private listeners = new Map<string, EventListener[]>();
+  private classes = new Set<string>();
+  tagName: string;
+  constructor(tag: string) {
+    this.tagName = tag.toUpperCase();
+  }
+  children: Control[] = [];
+  style: { display?: string } = {};
+  dataset = {};
+  declare onclick: () => Promise<void>;
+  declare oninput: () => void | Promise<void>;
+  declare onsubmit: (event: Pick<Event, 'preventDefault'>) => Promise<void>;
+  declare onchange?: (event: Event) => void;
+  value = '';
+  textContent = '';
+  disabled = false;
+  readOnly = false;
+  classList = {
+    add: (x: string) => this.classes.add(x),
+    remove: (x: string) => this.classes.delete(x),
+    contains: (x: string) => this.classes.has(x),
   };
+  addEventListener(type: string, callback: EventListener) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(callback);
+    this.listeners.set(type, list);
+  }
+  dispatchEvent(event: Event) {
+    if (event.type === 'change') this.onchange?.(event);
+    for (const fn of this.listeners.get(event.type) ?? []) fn(event);
+  }
+  appendChild(child: Control) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(...children: Control[]) {
+    this.children = children;
+  }
+  get options() {
+    return this.children;
+  }
+  get innerHTML() {
+    return '';
+  }
+  set innerHTML(_value: string) {
+    this.children = [];
+  }
+  setAttribute(name: string, value: string) {
+    Object.assign(this, { [name]: value });
+  }
+  removeAttribute(name: string) {
+    Reflect.deleteProperty(this, name);
+  }
+  querySelectorAll() {
+    return [];
+  }
+  contains(target: Control) {
+    return target === this || this.children.includes(target);
+  }
+  reset() {}
+  focus() {}
+  select() {}
+  remove() {}
 }
-
-async function mount(t, getPoints = id => points[id] || [], getClients = () => clients, offers = {}) {
-  const original = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage };
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
-  };
-  const inserts = [];
+const element = (tag = 'div') => new Control(tag);
+async function mount(
+  t: TestContext,
+  getPoints: (id: number) => Result<Point[]> = id => points[id] ?? [],
+  getClients: () => Result<Client[]> = () => clients,
+  offers: Record<string, Result<Offer[]>> = {},
+) {
+  const get = elementsById(element);
+  const inserts: unknown[][] = [];
   get('manual-ren-tipo').value = 'Luz';
-  globalThis.document = { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} };
-  globalThis.localStorage = { getItem: () => null };
-  globalThis.window = {
-    __TAURI__: {
-      core: {
-        invoke: async (command, args = {}) => {
-          if (command === 'db_execute') {
-            if (args.query.includes('INSERT INTO renovaciones')) inserts.push(args.params);
-            return {};
-          }
-          assert.equal(command, 'db_select');
-          // La búsqueda de clientes también consulta sus puntos secundarios.
-          if (args.query.includes('FROM clientes')) return await getClients();
-          if (args.query.includes('FROM puntos_suministro')) return await getPoints(args.params[0]);
-          if (args.query.includes('FROM ajustes')) return [];
-          for (const table of ['comercializadoras', 'tarifas_luz', 'tarifas_gas']) {
-            if (args.query.includes(`FROM ${table}`)) return (await offers[table]) || [];
-          }
-          if (args.query.includes('FROM renovaciones')) return [];
-          throw new Error(`Consulta inesperada: ${args.query}`);
+  mockGlobals(t, {
+    document: { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} },
+    localStorage: { getItem: () => null },
+    window: {
+      __TAURI__: {
+        core: {
+          invoke: async (...[command, args]: Invocation<'db_execute' | 'db_select'>) => {
+            if (command === 'db_execute') {
+              if (args.query.includes('INSERT INTO renovaciones')) {
+                assert.ok(args.params);
+                inserts.push(args.params);
+              }
+              return {};
+            }
+            assert.equal(command, 'db_select');
+            // La búsqueda de clientes también consulta sus puntos secundarios.
+            if (args.query.includes('FROM clientes')) return await getClients();
+            if (args.query.includes('FROM puntos_suministro')) {
+              const id = args.params?.[0];
+              assert.ok(typeof id === 'number');
+              return await getPoints(id);
+            }
+            if (args.query.includes('FROM ajustes')) return [];
+            for (const table of ['comercializadoras', 'tarifas_luz', 'tarifas_gas']) {
+              if (args.query.includes(`FROM ${table}`)) return (await offers[table]) || [];
+            }
+            if (args.query.includes('FROM renovaciones')) return [];
+            throw new Error(`Consulta inesperada: ${args.query}`);
+          },
         },
       },
     },
-  };
-  t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
   });
-  const view = await import(`../src/js/views/renewals.ts?supplies-case=${++caseId}`);
+  const view: typeof import('../src/js/views/renewals.ts') = await import(
+    `../src/js/views/renewals.ts?supplies-case=${++caseId}`
+  );
   await view.openManualAddModal();
-  async function suggestion(client) {
+  async function suggestion(client: Client) {
     const input = get('manual-ren-client-search');
     input.value = client.nombre_empresa;
     input.oninput();
@@ -127,12 +148,12 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
       item => item.children[0]?.textContent === client.nombre_empresa,
     );
   }
-  const selectClient = async client => {
+  const selectClient = async (client: Client) => {
     const item = await suggestion(client);
     assert.ok(item);
     await item.onclick();
   };
-  const changeEnergy = energy => {
+  const changeEnergy = (energy: string) => {
     get('manual-ren-tipo').value = energy;
     get('manual-ren-tipo').dispatchEvent(new Event('change'));
   };
@@ -141,7 +162,12 @@ async function mount(t, getPoints = id => points[id] || [], getClients = () => c
       .options.filter(option => option.value)
       .map(option => option.value);
   const save = () => get('form-renewal-manual').onsubmit({ preventDefault() {} });
-  return { get, view, selectClient, suggestion, changeEnergy, cupsOptions, save, inserts };
+  // Conservar las columnas ausentes en las comparativas antiguas.
+  const openFromHistory = (
+    record: Partial<Comparativa>,
+    handlers?: Parameters<typeof view.openNewRenewalDialogFromHistory>[1],
+  ) => view.openNewRenewalDialogFromHistory(record as Comparativa, handlers);
+  return { openFromHistory, get, view, selectClient, suggestion, changeEnergy, cupsOptions, save, inserts };
 }
 
 test('manual renewal filters the customer points by energy and shows each location', async t => {
@@ -190,7 +216,7 @@ test('a customer without registered points cannot create a manual renewal', asyn
 
 test('una comparativa DUAL antigua recupera la energía del punto registrado', async t => {
   const f = await mount(t);
-  await f.view.openNewRenewalDialogFromHistory({
+  await f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: gasAlmacen,
     tipo_energia: 'DUAL',
@@ -205,7 +231,7 @@ test('history renewal fixes its customer and supply, and reopening manual creati
   const f = await mount(t);
   let saved = 0,
     cancelled = 0;
-  await f.view.openNewRenewalDialogFromHistory(
+  await f.openFromHistory(
     { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
     {
       onSaved: () => {
@@ -237,7 +263,7 @@ test('cancelling a history renewal calls its cancellation handler once without s
   const f = await mount(t);
   let saved = 0,
     cancelled = 0;
-  await f.view.openNewRenewalDialogFromHistory(
+  await f.openFromHistory(
     { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
     {
       onSaved: () => {
@@ -256,12 +282,10 @@ test('cancelling a history renewal calls its cancellation handler once without s
 });
 
 test('a slow response for a previously selected customer cannot replace the current points', async t => {
-  let resolveFirst;
-  const pendingFirst = new Promise(resolve => {
-    resolveFirst = resolve;
-  });
+  const { promise: pendingFirst, resolve: resolveFirst } = Promise.withResolvers<Point[]>();
   const f = await mount(t, id => (id === 1 ? pendingFirst : points[id]));
   const firstItem = await f.suggestion(clients[0]);
+  assert.ok(firstItem);
   const firstSelection = firstItem.onclick();
   await f.selectClient(clients[1]);
   resolveFirst(points[1]);
@@ -272,13 +296,8 @@ test('a slow response for a previously selected customer cannot replace the curr
 });
 
 test('a cancelled history preload cannot overwrite another comparison for the same customer', async t => {
-  let resolvePoints, notifyWaiting;
-  const pending = new Promise(resolve => {
-    resolvePoints = resolve;
-  });
-  const waiting = new Promise(resolve => {
-    notifyWaiting = resolve;
-  });
+  const { promise: pending, resolve: resolvePoints } = Promise.withResolvers<Point[]>();
+  const { promise: waiting, resolve: notifyWaiting } = Promise.withResolvers<void>();
   let calls = 0;
   const f = await mount(t, id => {
     if (++calls === 1) {
@@ -287,7 +306,7 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
     }
     return points[id];
   });
-  const first = f.view.openNewRenewalDialogFromHistory({
+  const first = f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: luzCentral,
     tipo_energia: 'LUZ',
@@ -296,7 +315,7 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
   });
   await waiting;
   f.view.handleRenewalModalCancel();
-  await f.view.openNewRenewalDialogFromHistory({
+  await f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: gasAlmacen,
     tipo_energia: 'GAS',
@@ -311,18 +330,13 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
 });
 
 test('history locks the customer while the client lookup is still pending', async t => {
-  let resolveClients, notifyWaiting;
-  const pending = new Promise(resolve => {
-    resolveClients = resolve;
-  });
-  const waiting = new Promise(resolve => {
-    notifyWaiting = resolve;
-  });
+  const { promise: pending, resolve: resolveClients } = Promise.withResolvers<Client[]>();
+  const { promise: waiting, resolve: notifyWaiting } = Promise.withResolvers<void>();
   const f = await mount(t, undefined, () => {
     notifyWaiting();
     return pending;
   });
-  const opening = f.view.openNewRenewalDialogFromHistory({
+  const opening = f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -337,7 +351,7 @@ test('history locks the customer while the client lookup is still pending', asyn
 for (const [energy, cups, suffix] of [
   ['LUZ', luzCentral, 'luz'],
   ['GAS', gasCentral, 'gas'],
-]) {
+] as const) {
   test(`history ${energy} renewal fixes the selected retailer and tariff and saves their original values`, async t => {
     const retailer = `Comercializadora ${energy}`;
     const tariff = `Tarifa ${energy}`;
@@ -345,7 +359,7 @@ for (const [energy, cups, suffix] of [
       comercializadoras: [{ nombre: retailer }],
       [`tarifas_${suffix}`]: [{ nombre: tariff, comercializadora_nombre: retailer }],
     });
-    await f.view.openNewRenewalDialogFromHistory({
+    await f.openFromHistory({
       cliente_nombre: 'Veeam',
       cliente_cups: cups,
       tipo_energia: energy,
@@ -383,18 +397,13 @@ for (const [energy, cups, suffix] of [
 }
 
 test('history locks the offer immediately while the client lookup is pending', async t => {
-  let resolveClients, notifyWaiting;
-  const pending = new Promise(resolve => {
-    resolveClients = resolve;
-  });
-  const waiting = new Promise(resolve => {
-    notifyWaiting = resolve;
-  });
+  const { promise: pending, resolve: resolveClients } = Promise.withResolvers<Client[]>();
+  const { promise: waiting, resolve: notifyWaiting } = Promise.withResolvers<void>();
   const f = await mount(t, undefined, () => {
     notifyWaiting();
     return pending;
   });
-  const opening = f.view.openNewRenewalDialogFromHistory({
+  const opening = f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -415,13 +424,8 @@ test('history locks the offer immediately while the client lookup is pending', a
 });
 
 test('a pending manual suggestion cannot appear or change the offer after opening a history renewal', async t => {
-  let resolveRetailers, notifyWaiting;
-  const pending = new Promise(resolve => {
-    resolveRetailers = resolve;
-  });
-  const waiting = new Promise(resolve => {
-    notifyWaiting = resolve;
-  });
+  const { promise: pending, resolve: resolveRetailers } = Promise.withResolvers<Offer[]>();
+  const { promise: waiting, resolve: notifyWaiting } = Promise.withResolvers<void>();
   const f = await mount(t, undefined, undefined, {
     get comercializadoras() {
       notifyWaiting();
@@ -432,7 +436,7 @@ test('a pending manual suggestion cannot appear or change the offer after openin
   input.value = 'Manual';
   const searching = input.oninput();
   await waiting;
-  await f.view.openNewRenewalDialogFromHistory({
+  await f.openFromHistory({
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -447,13 +451,8 @@ test('a pending manual suggestion cannot appear or change the offer after openin
 });
 
 test('saving captures the supply and offer together before asynchronous validation', async t => {
-  let resolvePoints, notifyWaiting;
-  const pending = new Promise(resolve => {
-    resolvePoints = resolve;
-  });
-  const waiting = new Promise(resolve => {
-    notifyWaiting = resolve;
-  });
+  const { promise: pending, resolve: resolvePoints } = Promise.withResolvers<Point[]>();
+  const { promise: waiting, resolve: notifyWaiting } = Promise.withResolvers<void>();
   let calls = 0;
   const f = await mount(t, id => {
     if (++calls === 2) {
@@ -478,11 +477,11 @@ test('saving captures the supply and offer together before asynchronous validati
 });
 
 const homonyms = [clients[0], { ...clients[1], nombre_empresa: 'Veeam' }];
-const origin = { cliente_nombre: 'Veeam', cliente_cups: otroGas, tipo_energia: 'GAS' };
+const origin = { cliente_nombre: 'Veeam', cliente_cups: otroGas, tipo_energia: 'GAS' } as const;
 
 test('una firma identifica al cliente por su id y conserva la oferta guardada aunque el catálogo haya cambiado', async t => {
   const f = await mount(t, undefined, () => homonyms);
-  await f.view.openNewRenewalDialogFromHistory({
+  await f.openFromHistory({
     ...origin,
     comercializadora_gas_nombre: 'Otra',
     tarifa_gas_nombre: 'Nueva',
@@ -499,10 +498,10 @@ test('una firma identifica al cliente por su id y conserva la oferta guardada au
 
 test('la firma conserva la ficha si se renombra y no reutiliza un nombre cuando el id ya no existe', async t => {
   const f = await mount(t);
-  await f.view.openNewRenewalDialogFromHistory({ ...origin, datos_cliente_json: '{"clientId":2}' });
+  await f.openFromHistory({ ...origin, datos_cliente_json: '{"clientId":2}' });
   assert.equal(f.get('manual-ren-client-search').value, 'Otro cliente');
   assert.equal(f.get('manual-ren-cups').value, otroGas);
-  await f.view.openNewRenewalDialogFromHistory({
+  await f.openFromHistory({
     ...origin,
     cliente_cups: gasCentral,
     datos_cliente_json: '{"clientId":9}',
@@ -514,7 +513,7 @@ test('la firma conserva la ficha si se renombra y no reutiliza un nombre cuando 
 
 test('una firma antigua entre homónimos se resuelve por el único CUPS y energía compatibles', async t => {
   const f = await mount(t, undefined, () => homonyms);
-  await f.view.openNewRenewalDialogFromHistory(origin);
+  await f.openFromHistory(origin);
   await f.save();
   assert.deepEqual(f.inserts[0]?.slice(0, 3), [2, 'Gas', otroGas]);
 });
@@ -525,7 +524,7 @@ test('si dos fichas antiguas coinciden también en el suministro se bloquea el g
     () => points[2],
     () => homonyms,
   );
-  await f.view.openNewRenewalDialogFromHistory(origin);
+  await f.openFromHistory(origin);
   await f.save();
   assert.equal(f.inserts.length, 0);
   assert.equal(f.get('manual-ren-client-id').value, '');
@@ -566,7 +565,7 @@ test('una fecha manual anterior a la firma no se guarda y puede corregirse en el
 });
 
 test('un cambio de energía descarta las sugerencias pendientes de la tarifa anterior', async t => {
-  const reading = Promise.withResolvers();
+  const reading = Promise.withResolvers<Offer[]>();
   const f = await mount(t, undefined, undefined, { tarifas_luz: reading.promise });
   await f.selectClient(clients[0]);
   const input = f.get('manual-ren-tarifa');
@@ -579,19 +578,20 @@ test('un cambio de energía descarta las sugerencias pendientes de la tarifa ant
 });
 
 test('la cancelación durante una escritura no deshace la firma que está guardándose', async t => {
-  const writing = Promise.withResolvers();
-  const began = Promise.withResolvers();
+  const writing = Promise.withResolvers<void>();
+  const began = Promise.withResolvers<void>();
   const f = await mount(t);
-  const invoke = globalThis.window.__TAURI__.core.invoke;
-  globalThis.window.__TAURI__.core.invoke = async (command, args) => {
-    if (args.query.includes('INSERT INTO renovaciones')) {
+  const invoke = testCore().invoke;
+  testCore().invoke = async (...call) => {
+    const [command, args] = call;
+    if (command === 'db_execute' && args.query.includes('INSERT INTO renovaciones')) {
       began.resolve();
       await writing.promise;
     }
-    return invoke(command, args);
+    return invoke(...call);
   };
-  const events = [];
-  await f.view.openNewRenewalDialogFromHistory(
+  const events: string[] = [];
+  await f.openFromHistory(
     { ...origin, cliente_nombre: 'Otro cliente' },
     {
       onSaved: () => events.push('saved'),
@@ -611,17 +611,18 @@ test('la cancelación durante una escritura no deshace la firma que está guard�
 test('un fallo de escritura mantiene el formulario y permite reintentar la misma firma una sola vez', async t => {
   t.mock.method(console, 'error', () => {});
   const f = await mount(t);
-  const invoke = globalThis.window.__TAURI__.core.invoke;
+  const invoke = testCore().invoke;
   let fail = true;
-  globalThis.window.__TAURI__.core.invoke = async (command, args) => {
-    if (fail && args.query.includes('INSERT INTO renovaciones')) {
+  testCore().invoke = async (...call) => {
+    const [command, args] = call;
+    if (fail && command === 'db_execute' && args.query.includes('INSERT INTO renovaciones')) {
       fail = false;
       throw new Error('No se pudo guardar');
     }
-    return invoke(command, args);
+    return invoke(...call);
   };
-  const events = [];
-  await f.view.openNewRenewalDialogFromHistory(
+  const events: string[] = [];
+  await f.openFromHistory(
     { ...origin, cliente_nombre: 'Otro cliente' },
     {
       onSaved: () => events.push('saved'),

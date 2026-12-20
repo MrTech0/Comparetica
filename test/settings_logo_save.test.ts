@@ -37,17 +37,17 @@ test('an unsupported logo format preserves the stored logo', async t => {
 test('the picker clears an invalid logo immediately and accepts a later valid selection', async t => {
   const { get, settings, submit } = await setup(t);
   const input = get('settings-company-logo');
-  input.files = [{ name: 'invalido.txt' }];
+  input.files = [new File([], 'invalido.txt')];
   assert.equal(typeof input.onchange, 'function', 'file selection must validate the chosen logo');
-  input.onchange({ target: input });
+  input.change({ target: input });
   assert.equal(input.files.length, 0);
   assert.equal(input.value, '');
   assert.equal(settings.get('company_logo'), previousLogo);
   assert.equal(get('settings-company-logo-preview').children[0].src, previousLogo);
-  assert.match(get('toast-container').children.at(-1).innerText, /solo.*\.svg/i);
+  assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /solo.*\.svg/i);
 
   input.files = [new File(['svg source'], 'nuevo.svg')];
-  input.onchange({ target: input });
+  input.change({ target: input });
   assert.equal(input.files.length, 1);
   await submit();
   assert.equal(settings.get('company_logo'), newLogo);
@@ -58,7 +58,7 @@ test('saving company text keeps it in SQLite and preserves the existing logo', a
   get('settings-company-logo').files = [];
   get('settings-company-name').value = 'Consultora Actualizada';
   await submit();
-  assert.equal(JSON.parse(settings.get('company_config')).consultora_nombre, 'Consultora Actualizada');
+  assert.equal(JSON.parse(settings.get('company_config') ?? '').consultora_nombre, 'Consultora Actualizada');
   assert.equal(local.has('company_config'), false);
   assert.equal(settings.get('company_logo'), previousLogo);
   assert.equal(get('settings-company-logo-preview').children[0].src, previousLogo);

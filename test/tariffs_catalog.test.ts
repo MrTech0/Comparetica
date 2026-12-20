@@ -1,10 +1,11 @@
+import { mockGlobals } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.ts';
 import { initTariffsView } from '../src/js/views/tariffs.ts';
 import * as db from '../src/js/db.ts';
 
-function catalog(t) {
+function catalog(t: Parameters<typeof connectSqlite>[0]) {
   const sql = connectSqlite(t);
   sql.exec(`
     PRAGMA foreign_keys=ON;
@@ -21,35 +22,38 @@ function catalog(t) {
   return sql;
 }
 
-async function mount(t) {
-  const nodes = new Map();
-  function get(id) {
-    if (id.includes('date-range')) return null;
-    if (!nodes.has(id))
-      nodes.set(id, {
-        value: '',
-        style: {},
-        classList: { add() {}, remove() {} },
-        addEventListener(type, cb) {
-          this[type] = cb;
-        },
-        querySelector: () => null,
-        querySelectorAll: () => [],
-        appendChild() {},
-      });
-    return nodes.get(id);
+async function mount(t: Parameters<typeof connectSqlite>[0]) {
+  type Row = { querySelector: (key: string) => { value: string } };
+  class Field {
+    value = '';
+    style = {};
+    classList = { add() {}, remove() {} };
+    declare submit: (event: { preventDefault(): void }) => Promise<void>;
+    addEventListener(type: string, fn: EventListener) {
+      Object.assign(this, { [type]: fn });
+    }
+    querySelector() {
+      return null;
+    }
+    querySelectorAll(): Row[] {
+      return [];
+    }
+    appendChild() {}
   }
-  const old = globalThis.document;
-  t.after(() => {
-    if (old === undefined) delete globalThis.document;
-    else globalThis.document = old;
-  });
-  globalThis.document = { getElementById: get, querySelector: get, createElement: () => ({}) };
+  const nodes = new Map<string, Field>();
+  const get = (id: string) => {
+    const field = nodes.get(id) ?? new Field();
+    nodes.set(id, field);
+    return field;
+  };
+  const find = (id: string) => (id.includes('date-range') ? null : get(id));
+  mockGlobals(t, { document: { getElementById: find, querySelector: find, createElement: () => ({}) } });
   await initTariffsView();
-  return (key, fields) => {
+  const submit = (key: string, fields: Record<string, string | number>) => {
     for (const [name, value] of Object.entries(fields)) get('dialog-' + key + '-' + name).value = String(value);
     return get('dialog-' + key + '-form').submit({ preventDefault() {} });
   };
+  return Object.assign(submit, { get });
 }
 
 test('el formulario de gas cambia de comercializadora sin perder el identificador ni el precio', async t => {
@@ -72,16 +76,16 @@ test('el formulario de gas cambia de comercializadora sin perder el identificado
 test('la tarifa de seis periodos conserva los precios anuales y permite reasignar la comercializadora', async t => {
   catalog(t);
   const submit = await mount(t);
-  const values = { com: 1, name: 'Luz', 'tariff-type': '3.0TD', excedente: 0.087 };
+  const values: Record<string, string | number> = { com: 1, name: 'Luz', 'tariff-type': '3.0TD', excedente: 0.087 };
   for (let i = 1; i <= 6; i++) {
     values['p' + i + '-pot'] = i / 1000;
     values['p' + i + '-ene'] = i / 100;
   }
   await submit('light', values);
   const [first] = await db.getTarifasLuz(1);
-  for (let i = 1; i <= 6; i++) {
-    assert.equal(first['potencia_p' + i], (i / 1000) * 365);
-    assert.equal(first['energia_p' + i], i / 100);
+  for (const i of [1, 2, 3, 4, 5, 6] as const) {
+    assert.equal(first[`potencia_p${i}`], (i / 1000) * 365);
+    assert.equal(first[`energia_p${i}`], i / 100);
   }
   await submit('light', { id: first.id, com: 2 });
   const [second] = await db.getTarifasLuz(2);
@@ -95,9 +99,9 @@ test('la tarifa de seis periodos conserva los precios anuales y permite reasigna
 test('un tramo de potencia conserva el límite decimal y la comisión con céntimos', async t => {
   catalog(t);
   const submit = await mount(t);
-  const fields = { '.tramo-tipo': 'desde', '.tramo-desde': '4.6', '.tramo-comision': '21.55' };
-  const row = { querySelector: key => ({ value: fields[key] }) };
-  globalThis.document.getElementById('dialog-light-tramos-potencia-container').querySelectorAll = () => [row];
+  const fields: Record<string, string> = { '.tramo-tipo': 'desde', '.tramo-desde': '4.6', '.tramo-comision': '21.55' };
+  const row = { querySelector: (key: string) => ({ value: fields[key] }) };
+  submit.get('dialog-light-tramos-potencia-container').querySelectorAll = () => [row];
   await submit('light', {
     com: 1,
     name: 'Doméstica',
@@ -110,6 +114,7 @@ test('un tramo de potencia conserva el límite decimal y la comisión con cénti
   });
   const [tariff] = await db.getTarifasLuz();
   assert.equal(tariff.potencia_p3, 0);
+  assert.ok(tariff.comision_tramos_potencia);
   assert.deepEqual(JSON.parse(tariff.comision_tramos_potencia), [
     { tipo: 'desde', desde: 4.6, unidad: 'kW', comision: 21.55 },
   ]);
@@ -120,7 +125,7 @@ test('una colisión al editar no borra ninguna tarifa ni cambia su proveedor', a
   const base = {
     comercializadora_id: 1,
     nombre: 'Estable',
-    tipo_tarifa: 'RL.1',
+    tipo_tarifa: 'RL.1' as const,
     termino_fijo: 6,
     termino_variable: 0.1,
     comision_tramos_consumo: null,

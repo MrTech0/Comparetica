@@ -46,7 +46,7 @@ export function createRowControls(
   pendingHistoryChanges: ReadonlySet<number>,
   showToast: typeof import('../../ui.ts').showToast,
 ) {
-  const timers = new Map<number, number>();
+  const timers = new Map<number, ReturnType<typeof setTimeout>>();
   const refreshers = new Map<number, () => boolean>();
 
   function clear() {

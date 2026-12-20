@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCommands } from '../scripts/tauri-contract.ts';
-import { createHistoryView } from '../src/js/views/history.ts';
+import { comparison, HistoryNode, mountHistory } from '../test-support/history.ts';
+import type { Comparativa } from '../src/js/comparison_status.ts';
+import type { Report } from '../src/js/pdf/model.ts';
+import type { TauriCommands } from '../src/js/tauri_commands.ts';
 import { generatePDFReport } from '../src/js/pdf.ts';
 import { setupLogoConverter } from '../test-support/pdf_logo.ts';
 
 const registeredCommands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
-const emailArguments = registeredCommands.get('open_email_with_attachment').args.map(arg => arg.key);
+const registeredEmail = registeredCommands.get('open_email_with_attachment');
+assert.ok(registeredEmail);
+const emailArguments = registeredEmail.args.map(arg => arg.key);
 
 test('el borrador antiguo usa el coste actual guardado y resta el ahorro al calcular la propuesta', async () => {
   const f = await mount();
@@ -42,6 +47,7 @@ test('un PDF antiguo con totales parciales omite el desglose y los precios desco
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
   const result = await generatePDFReport(f.reports[0].data, false, true);
+  assert.ok(typeof result === 'string');
   const pdf = Buffer.from(result, 'base64').toString('latin1');
   assert.match(pdf, /612,00/);
   assert.match(pdf, /512,00/);
@@ -73,36 +79,7 @@ test('una comparativa dual conserva la oferta de luz guardada al borrar la tarif
 
 const pdfBase64 = Buffer.from('%PDF-1.7\nPDF de prueba').toString('base64');
 
-function element() {
-  const queries = new Map();
-  return {
-    children: [],
-    style: {},
-    dataset: {},
-    setAttribute(name, value) {
-      this[name] = value;
-    },
-    classList: { add() {}, remove() {}, contains: () => false },
-    addEventListener(type, callback) {
-      this[`on${type}`] = callback;
-    },
-    querySelector(selector) {
-      if (!queries.has(selector)) queries.set(selector, element());
-      return queries.get(selector);
-    },
-    querySelectorAll: () => [],
-    appendChild(child) {
-      this.children.push(child);
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-    set innerHTML(value) {
-      this._html = value;
-      this.children = [];
-    },
-  };
-}
+type EmailArgs = TauriCommands['open_email_with_attachment']['args'];
 
 async function mount({
   email = 'cliente@example.invalid',
@@ -110,12 +87,18 @@ async function mount({
   failOpening = false,
   companySnapshot,
   recordData,
+}: {
+  email?: string | null;
+  cancel?: boolean;
+  failOpening?: boolean;
+  companySnapshot?: Report['companySnapshot'];
+  recordData?: Partial<Comparativa>;
 } = {}) {
-  const tbody = element();
-  const calls = [];
-  const toasts = [];
-  const reports = [];
-  const record = {
+  const tbody = new HistoryNode();
+  const calls: { command: string; args: EmailArgs }[] = [];
+  const toasts: { message: string; type?: string }[] = [];
+  const reports: { data: Report; preview?: boolean; base64?: boolean }[] = [];
+  const record = comparison({
     id: 1,
     cliente_nombre: 'Cliente de prueba',
     cliente_email: email,
@@ -127,40 +110,41 @@ async function mount({
     comision_total: 10,
     datos_cliente_json: JSON.stringify({ currentGasCost: 600, companySnapshot }),
     ...recordData,
-  };
+  });
   const services = {
     document: {
       getElementById: () => null,
-      createElement: element,
+      createElement: () => new HistoryNode(),
       querySelectorAll: () => [],
       addEventListener() {},
-      querySelector: selector => (selector === '#table-history tbody' ? tbody : null),
+      querySelector: (selector: string) => (selector === '#table-history tbody' ? tbody : null),
     },
     window: { __TAURI__: {}, addEventListener() {} },
     getComparativas: async () => [record],
-    generatePDFReport: async (data, preview, base64) => {
+    generatePDFReport: async (data: Report, preview?: boolean, base64?: boolean) => {
       reports.push({ data, preview, base64 });
       return cancel ? null : pdfBase64;
     },
-    showToast: (message, type) => toasts.push({ message, type }),
-    invoke: async (command, args) => {
-      calls.push({ command, args: JSON.parse(JSON.stringify(args)) });
+    showToast: (message: string, type?: string) => toasts.push({ message, type }),
+    invoke: async (command: 'open_email_with_attachment', args: EmailArgs) => {
+      calls.push({ command, args: structuredClone(args) });
       if (!registeredCommands.has(command)) throw new Error(`Command ${command} not found`);
-      for (const name of emailArguments) assert.equal(typeof args[name], 'string', `missing native argument: ${name}`);
+      for (const name of emailArguments)
+        assert.equal(typeof Reflect.get(args, name), 'string', `missing native argument: ${name}`);
       if (failOpening) throw new Error('No hay una aplicación asociada para abrir el correo');
       return 'Correo abierto correctamente';
     },
   };
-  const view = createHistoryView(services.document, services.window, services);
+  const view = mountHistory(services.document, services.window, services);
   await view.init();
   assert.equal(tbody.children.length, 1);
   return {
     calls,
     reports,
     toasts,
-    click: () => tbody.children[0].querySelector('.btn-email-history').onclick(),
-    preview: () => tbody.children[0].querySelector('.btn-preview-history').onclick(),
-    print: () => tbody.children[0].querySelector('.btn-print-history').onclick(),
+    click: () => tbody.children[0].required('.btn-email-history').onclick(),
+    preview: () => tbody.children[0].required('.btn-preview-history').onclick(),
+    print: () => tbody.children[0].required('.btn-print-history').onclick(),
   };
 }
 
@@ -175,6 +159,7 @@ test('el adjunto de una factura antigua conserva los totales sin inventar precio
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
   const result = await generatePDFReport(f.reports[0].data, false, true);
+  assert.ok(typeof result === 'string');
   const pdf = Buffer.from(result, 'base64').toString('latin1');
   assert.match(pdf, /^%PDF/);
   assert.match(pdf, /600,00/);
@@ -228,9 +213,9 @@ test('un borrador de luz usa los datos y precios originales del registro selecci
   assert.equal(data.currentCost, 950);
   assert.equal(data.proposedCost, 880);
   assert.equal(data.ahorro, 70);
-  assert.equal(data.inputDetails.dias, 31);
+  assert.equal(data.inputDetails?.dias, 31);
   assert.equal(data.tariffDetails.energia_p3, 0.08);
-  assert.equal(data.costDetail.annual.total, 880);
+  assert.equal(data.costDetail?.annual?.total, 880);
   assert.equal(data.hasTariffPrices, true);
 });
 
@@ -265,9 +250,9 @@ test('history email opens the registered native command with the recipient and g
   assert.equal(f.reports[0].data.energyType, 'GAS');
   assert.equal(f.reports[0].preview, false);
   assert.equal(f.reports[0].base64, true);
-  assert.equal(f.toasts.at(-1).type, 'success');
-  assert.match(f.toasts.at(-1).message, /borrador.*PDF adjunto/i);
-  assert.doesNotMatch(f.toasts.at(-1).message, /enviado/i);
+  assert.equal(f.toasts.at(-1)?.type, 'success');
+  assert.match(f.toasts.at(-1)?.message ?? '', /borrador.*PDF adjunto/i);
+  assert.doesNotMatch(f.toasts.at(-1)?.message ?? '', /enviado/i);
 });
 
 test('cancelling the PDF password prompt does not open a draft or report success', async () => {
@@ -285,15 +270,15 @@ test('a client without an email address does not generate a PDF or open a draft'
   await f.click();
   assert.equal(f.reports.length, 0);
   assert.equal(f.calls.length, 0);
-  assert.match(f.toasts.at(-1).message, /no tiene un correo/);
+  assert.match(f.toasts.at(-1)?.message ?? '', /no tiene un correo/);
 });
 
 test('failure to open the mail app displays an error without reporting success', async () => {
   const f = await mount({ failOpening: true });
   await f.click();
   assert.equal(f.calls[0].command, 'open_email_with_attachment');
-  assert.equal(f.toasts.at(-1).type, 'error');
-  assert.match(f.toasts.at(-1).message, /No hay una aplicación asociada/);
+  assert.equal(f.toasts.at(-1)?.type, 'error');
+  assert.match(f.toasts.at(-1)?.message ?? '', /No hay una aplicación asociada/);
   assert.equal(
     f.toasts.some(toast => toast.type === 'success'),
     false,

@@ -1,3 +1,4 @@
+import { mockGlobals, type Invocation } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -43,80 +44,94 @@ const comparisons = [
     tipo_energia: 'DUAL',
     comision_total: 0,
   },
-].map(c => ({ tipo_energia: 'Luz', ahorro_gas_anual: 0, comision_total: 10, ...c }));
+].map(c => ({ ahorro_gas_anual: 0, ...c }));
 let caseId = 0;
 
-function element() {
-  const classes = new Set();
-  const listeners = new Map();
-  const queries = new Map();
-  return {
-    children: [],
-    dataset: {},
-    style: {},
-    value: '',
-    textContent: '',
-    open: false,
-    classList: {
-      add: x => classes.add(x),
-      remove: x => classes.delete(x),
-      contains: x => classes.has(x),
-      toggle(x, force) {
-        const add = force ?? !classes.has(x);
-        if (add) classes.add(x);
-        else classes.delete(x);
-      },
-    },
-    addEventListener(type, callback) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(callback);
-    },
-    fire(type, event = {}) {
-      for (const callback of listeners.get(type) || [])
-        callback({ target: this, preventDefault() {}, stopPropagation() {}, ...event });
-    },
-    get listenerCount() {
-      return listeners.get('input')?.length || 0;
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-    set innerHTML(html) {
-      this._html = html;
-      this.children = [];
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    querySelector(selector) {
-      if (!queries.has(selector)) queries.set(selector, element());
-      return queries.get(selector);
-    },
-    querySelectorAll() {
-      return [];
-    },
-    setAttribute(name, value) {
-      this[name] = value;
-    },
-    getAttribute(name) {
-      return this[name];
-    },
-    contains(target) {
-      return target === this;
-    },
-    focus() {
-      this.focused = true;
+type Listener = (e: { target: SearchNode; preventDefault(): void; stopPropagation(): void; key?: string }) => void;
+class SearchNode {
+  private readonly classes = new Set<string>();
+  private readonly listeners = new Map<string, Listener[]>();
+  private readonly queries = new Map<string, SearchNode>();
+  private _html = '';
+  children: SearchNode[] = [];
+  dataset = {};
+  style = {};
+  value = '';
+  textContent = '';
+  open = false;
+  focused = false;
+  readonly classList = {
+    add: (x: string) => this.classes.add(x),
+    remove: (x: string) => this.classes.delete(x),
+    contains: (x: string) => this.classes.has(x),
+    toggle: (x: string, force?: boolean) => {
+      const add = force ?? !this.classes.has(x);
+      if (add) this.classes.add(x);
+      else this.classes.delete(x);
     },
   };
+  addEventListener(type: string, callback: Listener) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), callback]);
+  }
+  fire(type: string, event: { key?: string } = {}) {
+    for (const callback of this.listeners.get(type) || [])
+      callback({ target: this, preventDefault() {}, stopPropagation() {}, ...event });
+  }
+  get listenerCount() {
+    return this.listeners.get('input')?.length || 0;
+  }
+  get innerHTML() {
+    return this._html || '';
+  }
+  set innerHTML(html) {
+    this._html = html;
+    this.children = [];
+  }
+  appendChild(child: SearchNode) {
+    this.children.push(child);
+    return child;
+  }
+  querySelector(selector: string) {
+    const node = this.queries.get(selector) ?? new SearchNode();
+    this.queries.set(selector, node);
+    return node;
+  }
+  querySelectorAll(): SearchNode[] {
+    return [];
+  }
+  setAttribute(name: string, value: string) {
+    Object.assign(this, { [name]: value });
+  }
+  getAttribute(name: string): unknown {
+    return Reflect.get(this, name);
+  }
+  contains(target: unknown) {
+    return target === this;
+  }
+  focus() {
+    this.focused = true;
+  }
 }
-
-async function mount(t, records = comparisons) {
-  const original = { document: globalThis.document, window: globalThis.window };
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
+const element = () => new SearchNode();
+type Row = {
+  id: number;
+  fecha: string | null;
+  cliente_nombre: string | null;
+  cliente_cups: string | null;
+  tipo_energia: string;
+  comision_total: number | null;
+  ahorro_luz_anual: number | null;
+  ahorro_gas_anual: number | null;
+};
+async function mount(
+  t: import('node:test').TestContext,
+  records: Row[] | (() => Row[] | Promise<Row[]>) = comparisons,
+) {
+  const nodes = new Map<string, SearchNode>();
+  const get = (id: string) => {
+    const node = nodes.get(id) ?? element();
+    nodes.set(id, node);
+    return node;
   };
   const tbody = element();
   const container = element();
@@ -132,19 +147,19 @@ async function mount(t, records = comparisons) {
     ),
   };
   for (const [id, items] of Object.entries(filters)) get(id).querySelectorAll = () => items;
-  globalThis.document = {
+  const document = {
     getElementById: get,
     createElement: element,
     addEventListener() {},
-    querySelector: selector => (selector === '#table-history tbody' ? tbody : container),
+    querySelector: (selector: string) => (selector === '#table-history tbody' ? tbody : container),
     querySelectorAll: () => [],
   };
-  globalThis.window = {
+  const window = {
     addEventListener() {},
     removeEventListener() {},
     __TAURI__: {
       core: {
-        invoke: async (command, args) => {
+        invoke: async (...[command, args]: Invocation<'db_select'>) => {
           assert.equal(command, 'db_select');
           if (args.query.startsWith('SELECT id FROM comparativas')) return [];
           assert.match(args.query, /FROM comparativas c/);
@@ -153,21 +168,18 @@ async function mount(t, records = comparisons) {
       },
     },
   };
-  t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
-  });
-  const view = await import(`../src/js/views/history.ts?column-search-case=${++caseId}`);
+  mockGlobals(t, { document, window });
+  const view: typeof import('../src/js/views/history.ts') = await import(
+    `../src/js/views/history.ts?column-search-case=${++caseId}`
+  );
   await view.initHistoryView();
-  const ids = () => tbody.children.map(row => Number(row.innerHTML.match(/data-id="(\d+)"/)[1]));
-  const search = (column, value) => {
+  const ids = () => tbody.children.map(row => Number(row.innerHTML.match(/data-id="(\d+)"/)?.[1]));
+  const search = (column: string, value: string) => {
     const input = get(`search-history-${column}`);
     input.value = value;
     input.fire('input');
   };
-  const supply = value => {
+  const supply = (value: string) => {
     const select = get('filter-history-type');
     select.value = value;
     select.fire('change');
@@ -212,12 +224,13 @@ test('el historial admite comisiones nulas y suma los ahorros de ambos suministr
 });
 
 test('una respuesta de historial antigua no reemplaza los datos de una recarga más reciente', async t => {
-  let resolve;
-  const older = new Promise(done => {
-    resolve = done;
-  });
+  const { promise: older, resolve } = Promise.withResolvers<Row[]>();
   const reads = [comparisons, older, [comparisons[1]]];
-  const f = await mount(t, () => reads.shift());
+  const f = await mount(t, () => {
+    const read = reads.shift();
+    assert.ok(read);
+    return read;
+  });
   const first = f.view.initHistoryView();
   await f.view.initHistoryView();
   resolve([comparisons[0]]);

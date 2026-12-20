@@ -1,8 +1,12 @@
+import { elementsById } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
-import { createCalculatorView } from '../src/js/views/calculator_view.ts';
-
+import { createCalculatorView, type CalculatorServices } from '../src/js/views/calculator_view.ts';
+import type { Comparativa } from '../src/js/comparison_status.ts';
+import type { SavedComparison } from '../src/js/domain/comparisons.ts';
+import type { TarifaGas, TarifaLuz } from '../src/js/domain/tariffs.ts';
+import type { Branding } from '../src/js/pdf/model.ts';
 const customers = [
   { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo' },
   { id: 2, nombre_empresa: 'Solo Luz', cif: 'B22222222', estado: 'activo' },
@@ -18,122 +22,133 @@ const points = [
   { id: 6, cliente_id: 3, tipo_energia: 'GAS', cups: 'ES0031000000000002EF', direccion_alias: 'Oficina' },
 ];
 
-function element(tagName = 'div') {
-  const listeners = new Map(),
-    classes = new Set(),
-    queries = new Map();
-  return {
-    tagName: tagName.toUpperCase(),
-    children: [],
-    style: {},
-    dataset: {},
-    value: '',
-    checked: false,
-    disabled: false,
-    className: '',
-    title: '',
-    _text: '',
-    attributes: {},
-    classList: {
-      add: (...values) => values.forEach(v => classes.add(v)),
-      remove: (...values) => values.forEach(v => classes.delete(v)),
-      contains: value => classes.has(value),
-      toggle(value, force) {
-        if (force ?? !classes.has(value)) classes.add(value);
-        else classes.delete(value);
-      },
-    },
-    get textContent() {
-      return this._text + this.children.map(child => child.textContent).join('');
-    },
-    set textContent(value) {
-      this._text = String(value);
-      this.children = [];
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-    set innerHTML(value) {
-      this._html = value;
-      this._text = '';
-      this.children = [];
-    },
-    get options() {
-      return this.children;
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    replaceChildren(...children) {
-      this.children = children;
-    },
-    setAttribute(name, value) {
-      this.attributes[name] = String(value);
-    },
-    hasAttribute(name) {
-      return Object.hasOwn(this.attributes, name);
-    },
-    removeAttribute(name) {
-      delete this.attributes[name];
-    },
-    addEventListener(type, fn) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(fn);
-    },
-    async fire(type, extra = {}) {
-      await Promise.all((listeners.get(type) || []).map(fn => fn({ target: this, preventDefault() {}, ...extra })));
-    },
-    dispatchEvent(event) {
-      void this.fire(event.type, event);
-      return true;
-    },
-    click() {
-      return this.fire('click');
-    },
-    focus() {},
-    scrollIntoView() {},
-    contains(target) {
-      return target === this || this.children.some(child => child.contains(target));
-    },
-    querySelectorAll(selector) {
-      return selector === '.m3-autocomplete-item' ? this.children : [];
-    },
-    querySelector(selector) {
-      if (!queries.has(selector)) queries.set(selector, element());
-      return queries.get(selector);
+type Listener = (event: { target: Control; preventDefault(): void; key?: string }) => void | Promise<void>;
+class Control {
+  private listeners = new Map<string, Listener[]>();
+  private queries = elementsById(() => new Control());
+  tagName: string;
+  constructor(tagName = 'div') {
+    this.tagName = tagName.toUpperCase();
+  }
+  children: Control[] = [];
+  style: Record<string, string> = {};
+  dataset: Record<string, string> = {};
+  id = '';
+  private _html = '';
+  declare reportValidity: () => boolean;
+  value = '';
+  checked = false;
+  disabled = false;
+  className = '';
+  title = '';
+  _text = '';
+  attributes: Record<string, string> = {};
+  private classes = new Set<string>();
+  classList = {
+    add: (...values: string[]) => values.forEach(v => this.classes.add(v)),
+    remove: (...values: string[]) => values.forEach(v => this.classes.delete(v)),
+    contains: (value: string) => this.classes.has(value),
+    toggle: (value: string, force?: boolean) => {
+      if (force ?? !this.classes.has(value)) this.classes.add(value);
+      else this.classes.delete(value);
     },
   };
+  get textContent(): string {
+    return this._text + this.children.map(child => child.textContent).join('');
+  }
+  set textContent(value: string) {
+    this._text = String(value);
+    this.children = [];
+  }
+  get innerHTML() {
+    return this._html || '';
+  }
+  set innerHTML(value: string) {
+    this._html = value;
+    this._text = '';
+    this.children = [];
+  }
+  get options() {
+    return this.children;
+  }
+  appendChild(child: Control) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(...children: Control[]) {
+    this.children = children;
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = String(value);
+  }
+  hasAttribute(name: string) {
+    return Object.hasOwn(this.attributes, name);
+  }
+  removeAttribute(name: string) {
+    delete this.attributes[name];
+  }
+  addEventListener(type: string, fn: Listener) {
+    const list = this.listeners.get(type) ?? [];
+    list.push(fn);
+    this.listeners.set(type, list);
+  }
+  async fire(type: string, extra: { key?: string } | Event = {}) {
+    await Promise.all((this.listeners.get(type) || []).map(fn => fn({ ...extra, target: this, preventDefault() {} })));
+  }
+  dispatchEvent(event: Event) {
+    void this.fire(event.type, event);
+    return true;
+  }
+  click() {
+    return this.fire('click');
+  }
+  focus() {}
+  scrollIntoView() {}
+  contains(target: Control): boolean {
+    return target === this || this.children.some(child => child.contains(target));
+  }
+  querySelectorAll(selector: string) {
+    return selector === '.m3-autocomplete-item' ? this.children : [];
+  }
+  querySelector(selector: string): Control {
+    return this.queries(selector);
+  }
 }
+const element = (tag?: string) => new Control(tag);
 const settle = async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
-function mount(overrides = {}) {
-  const nodes = new Map(),
-    toasts = [],
-    saved = [];
-  const get = id => {
-    if (id.startsWith('custom-select-for-')) return null;
-    if (!nodes.has(id)) {
-      const node = element();
-      node.id = id;
-      nodes.set(id, node);
-    }
-    return nodes.get(id);
+type SaveArgs = Parameters<CalculatorServices['addComparativa']>;
+type Toast = { message: string; type: Parameters<CalculatorServices['showToast']>[1] };
+type HistoryRecord = Omit<Partial<Comparativa>, 'datos_cliente_json'> & {
+  datos_cliente_json?: string | SavedComparison;
+};
+type Services = {
+  addComparativa: (...args: SaveArgs) => Promise<unknown>;
+  generatePDFReport?: (data: Parameters<CalculatorServices['generatePDFReport']>[0]) => Promise<void>;
+  getCompanySnapshot: () => Promise<Branding>;
+  getClientes: () => Promise<typeof customers>;
+  getPuntosSuministroByCliente: (id: number) => Promise<typeof points>;
+  getComparativas: () => Promise<HistoryRecord[]>;
+  getTarifasLuz: () => Promise<Partial<TarifaLuz>[]>;
+  getTarifasGas: () => Promise<Partial<TarifaGas>[]>;
+  showToast: CalculatorServices['showToast'];
+  notifySaved: () => void;
+};
+function mount(overrides: Partial<Services> = {}) {
+  const byId = elementsById(element);
+  const toasts: Toast[] = [],
+    saved: SaveArgs[] = [];
+  const get = (id: string) => {
+    const node = byId(id);
+    node.id = id;
+    return node;
   };
   const consumptionTiers = JSON.stringify([
     { tipo: 'hasta', hasta: 3650, comision: 15 },
     { tipo: 'desde', desde: 3650, comision: 25 },
   ]);
-  const light = {
+  const light: Partial<TarifaLuz> = {
     id: 10,
     tipo_tarifa: '2.0TD',
     nombre: 'Plan Luz',
@@ -146,7 +161,7 @@ function mount(overrides = {}) {
     comision_tramos_consumo: consumptionTiers,
     comision_tramos_potencia: JSON.stringify([{ tipo: 'desde', desde: 4.6, comision: 40 }]),
   };
-  const gas = {
+  const gas: Partial<TarifaGas> = {
     id: 11,
     tipo_tarifa: 'RL.1',
     nombre: 'Plan Gas',
@@ -155,8 +170,12 @@ function mount(overrides = {}) {
     termino_variable: 0.05,
     comision_tramos_consumo: consumptionTiers,
   };
-  const document = { getElementById: get, createElement: element, addEventListener() {} };
-  const services = {
+  const document = {
+    getElementById: (id: string) => (id.startsWith('custom-select-for-') ? null : get(id)),
+    createElement: element,
+    addEventListener() {},
+  };
+  const services: Services = {
     addComparativa: async (...args) => saved.push(args),
     notifySaved() {},
     getClientes: async () => customers,
@@ -186,22 +205,22 @@ function mount(overrides = {}) {
   get('calc-light-tariff-type').value = '2.0TD';
   get('calc-energy-type').value = 'LUZ';
   get('calc-form').reportValidity = () => true;
-  const calculator = createCalculatorView(document, services);
-  const type = async value => {
+  const calculator = createCalculatorView(document as unknown as Document, services as CalculatorServices);
+  const type = async (value: string) => {
     get('calc-client-name').value = value;
     await get('calc-client-name').fire('input');
     await settle();
   };
-  const choose = async name => {
+  const choose = async (name: string) => {
     await type(name);
     await get('clients-autocomplete-list').children[0].click();
     await settle();
   };
-  const changeEnergy = async value => {
+  const changeEnergy = async (value: string) => {
     get('calc-energy-type').value = value;
     await get('calc-energy-type').fire('change');
   };
-  const options = id =>
+  const options = (id: string) =>
     get(id)
       .children.filter(option => option.value)
       .map(option => option.value);
@@ -243,7 +262,7 @@ function mount(overrides = {}) {
     toasts,
     saved,
     fillBill,
-    relaunch: calculator.relaunch,
+    relaunch: (record: HistoryRecord) => calculator.relaunch(record as Comparativa),
     submit: () => get('calc-form').fire('submit'),
   };
 }
@@ -328,7 +347,7 @@ test('changing the supply preserves required field validation for the visible bi
 for (const [name, index] of [
   ['Solo Luz', 4],
   ['Solo Gas', 5],
-]) {
+] as const) {
   test(`${name}: the only energy and CUPS are selected automatically and locked`, async () => {
     const f = mount();
     await f.choose(name);
@@ -364,7 +383,7 @@ test('editing the customer immediately clears its energy and CUPS; no points dir
 });
 
 test('late customer and supply responses cannot repopulate a cleared or different selection', async () => {
-  const request = deferred();
+  const request = Promise.withResolvers<typeof points>();
   const f = mount({
     getPuntosSuministroByCliente: id =>
       id === 1 ? request.promise : Promise.resolve(points.filter(p => p.cliente_id === id)),
@@ -378,7 +397,7 @@ test('late customer and supply responses cannot repopulate a cleared or differen
   assert.equal(f.get('calc-client-name').value, 'Solo Gas');
   assert.equal(f.get('calc-client-cups').value, points[5].cups);
 
-  const clientsRequest = deferred();
+  const clientsRequest = Promise.withResolvers<typeof customers>();
   const late = mount({ getClientes: () => clientsRequest.promise });
   const typing = late.type('Veeam');
   await settle();
@@ -426,11 +445,15 @@ test('renewal prefill selects the exact registered point and its matching histor
 test('prefill cannot inject an unregistered CUPS or automatically relaunch a missing supply', async () => {
   const f = mount();
   f.get('calc-form-container').style.display = 'none';
-  const missing = { cliente_nombre: 'Solo Gas', cliente_cups: 'ES0031000000000009ZZ', tipo_energia: 'GAS' };
+  const missing: HistoryRecord = {
+    cliente_nombre: 'Solo Gas',
+    cliente_cups: 'ES0031000000000009ZZ',
+    tipo_energia: 'GAS',
+  };
   await f.relaunch(missing);
   assert.equal(f.get('calc-client-cups').value, '');
   assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
-  assert.match(f.toasts.at(-1).message, /registrado/i);
+  assert.match(f.toasts.at(-1)?.message ?? '', /registrado/i);
   assert.equal(f.get('calc-form-container').style.display, 'block');
 });
 
@@ -449,7 +472,7 @@ test('customer suggestions retain keyboard selection and Escape closes them', as
 });
 
 test('a late renewal history response cannot overwrite a newly selected customer', async () => {
-  const history = deferred();
+  const history = Promise.withResolvers<HistoryRecord[]>();
   const f = mount({ getComparativas: () => history.promise });
   const prefill = f.prefill({
     cliente_id: 1,
@@ -470,7 +493,7 @@ test('a late renewal history response cannot overwrite a newly selected customer
 });
 
 test('changing customer during submission cannot finish a comparison for the previous point', async () => {
-  const check = deferred();
+  const check = Promise.withResolvers<typeof points>();
   let readCount = 0;
   const f = mount({
     getPuntosSuministroByCliente: async id =>
@@ -497,7 +520,7 @@ test('submission rejects a CUPS of another energy or a point removed from the cl
   f.get('calc-client-cups').value = points[0].cups;
   await f.submit();
   assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
-  assert.match(f.toasts.at(-1).message, /registrado|suministro/i);
+  assert.match(f.toasts.at(-1)?.message ?? '', /registrado|suministro/i);
   f.get('calc-client-cups').value = points[5].cups;
   removed = true;
   await f.submit();
@@ -508,7 +531,7 @@ test('submission rejects a CUPS of another energy or a point removed from the cl
 for (const [name, energy, index, current, proposed, savings, commission] of [
   ['Solo Luz', 'LUZ', 4, 1130.8816582953095, 710.0304637174612, 420.85119457784833, 40],
   ['Solo Gas', 'GAS', 5, 517.6876100000001, 370.67261, 147.01500000000004, 25],
-]) {
+] as const) {
   test(`registered ${energy} selection still calculates current costs and proposals`, async () => {
     const f = mount();
     await f.choose(name);
@@ -523,19 +546,21 @@ for (const [name, energy, index, current, proposed, savings, commission] of [
     assert.equal(type, energy);
     assert.equal(light ? lightId : gasId, light ? 10 : 11);
     assert.equal(light ? snapshot.currentLightCost : snapshot.currentGasCost, current);
-    assert.equal(snapshot.proposedCostDetail.annual.total, proposed);
+    assert.equal(snapshot.proposedCostDetail?.annual?.total, proposed);
     assert.equal(light ? lightSavings : gasSavings, savings);
     assert.equal(resolved, commission);
-    assert.equal(snapshot.proposedTariffSnapshot.resolvedComision, commission);
+    const proposal = snapshot.proposedTariffSnapshot;
+    assert.ok(proposal && 'resolvedComision' in proposal);
+    assert.equal(proposal.resolvedComision, commission);
     assert.equal(f.get('calc-results-wrapper').style.display, 'block');
   });
 }
 
 test('previewing and saving a calculated comparison keeps the branding captured when calculating', async () => {
   const captured = { config: { consultora_nombre: 'Consultora original' }, logo: 'data:image/png;base64,bG9nbyBB' };
-  let current = captured;
-  const saved = [],
-    reports = [];
+  let current: Branding = captured;
+  const saved: SavedComparison[] = [],
+    reports: Parameters<CalculatorServices['generatePDFReport']>[0][] = [];
   const f = mount({
     getCompanySnapshot: async () => JSON.parse(JSON.stringify(current)),
     addComparativa: async (...args) => {
@@ -559,12 +584,12 @@ test('previewing and saving a calculated comparison keeps the branding captured 
 });
 
 // El rechazo debe usar la factura del registro elegido aunque exista otra más reciente en ese CUPS.
-function gasRejection(changes = {}) {
+function gasRejection(changes: HistoryRecord = {}) {
   return {
     id: 21,
     cliente_nombre: 'Solo Gas',
     cliente_cups: points[5].cups,
-    tipo_energia: 'GAS',
+    tipo_energia: 'GAS' as const,
     datos_cliente_json: JSON.stringify({
       gasInput: { dias: 30, consumo: 300, alquiler: 0.6, impuestoHidrocarburos: 0.00234, iva: 21, otherConcepts: 0 },
       proposedTariffSnapshot: { tipo_tarifa: 'RL.1', termino_fijo: 9, termino_variable: 0.05 },
@@ -575,7 +600,7 @@ function gasRejection(changes = {}) {
 }
 
 test('el rechazo de gas vuelve al comparador y recupera la factura elegida con sus precios originales', async () => {
-  const saved = [];
+  const saved: SaveArgs[] = [];
   const f = mount({
     getComparativas: async () => [
       gasRejection({ datos_cliente_json: JSON.stringify({ gasInput: { consumo: 999, monthlyCons: 999 } }) }),
@@ -604,7 +629,7 @@ test('el rechazo de gas vuelve al comparador y recupera la factura elegida con s
   await f.get('results-gas-list').children[0].querySelector('.btn-save-comparison').click();
   assert.equal(saved[0][3].currentGasCost, 517.6876100000001);
   assert.equal(saved[0][7], 147.01500000000004);
-  assert.equal(saved[0][3].proposedTariffSnapshot.nombre, 'Plan Gas');
+  assert.equal(saved[0][3].proposedTariffSnapshot?.nombre, 'Plan Gas');
 });
 
 test('el rechazo de otro cliente requiere su propia confirmación antes de recalcular', async () => {
@@ -617,14 +642,14 @@ test('el rechazo de otro cliente requiere su propia confirmación antes de recal
   assert.equal(f.get('calc-client-cups').value, points[5].cups);
   assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
   assert.equal(f.get('results-light-list').children.length, 0);
-  assert.match(f.toasts.at(-1).message, /consentimiento/i);
+  assert.match(f.toasts.at(-1)?.message ?? '', /consentimiento/i);
   f.get('calc-client-consent').checked = true;
   await f.submit();
   assert.equal(f.get('results-gas-list').children.length, 1);
 });
 
 test('guardar y relanzar luz 3.0TD conserva los seis periodos, los excedentes y los importes', async () => {
-  const saved = [];
+  const saved: SaveArgs[] = [];
   const f = mount({
     getTarifasLuz: async () => [
       {
@@ -707,12 +732,12 @@ test('una factura incompleta o corrupta no permite recalcular con datos de la pa
     assert.equal(f.get('results-gas-list').children.length, 0);
     assert.equal(f.get('calc-form-container').style.display, 'block');
     assert.equal(f.get('calc-gas-var-price').value, '');
-    assert.match(f.toasts.at(-1).message, /datos|factura|revisa/i);
+    assert.match(f.toasts.at(-1)?.message ?? '', /datos|factura|revisa/i);
   }
 });
 
 test('la retirada del consentimiento mientras se cargan ofertas cancela la presentación', async () => {
-  const tariffs = deferred();
+  const tariffs = Promise.withResolvers<Partial<TarifaGas>[]>();
   const f = mount({ getTarifasGas: () => tariffs.promise });
   await f.choose('Solo Gas');
   f.fillBill();
@@ -752,7 +777,7 @@ test('al volver a luz sin excedentes los campos ocultos dejan de ser obligatorio
 test('solo son obligatorios los días, el consumo y los impuestos de gas mientras se compara gas', async () => {
   const f = mount();
   await f.choose('Veeam');
-  const required = suffix => Object.hasOwn(f.get('calc-gas-' + suffix).attributes, 'required');
+  const required = (suffix: string) => Object.hasOwn(f.get('calc-gas-' + suffix).attributes, 'required');
   const fields = ['days', 'consumption', 'tax', 'vat'];
   assert.equal(fields.some(required), false);
   await f.changeEnergy('GAS');
@@ -765,17 +790,20 @@ test('una factura antigua sin consumo en un periodo no inventa su precio unitari
   const f = mount();
   await f.choose('Solo Gas');
   f.fillBill();
-  const data = JSON.parse(gasRejection().datos_cliente_json);
+  const json = gasRejection().datos_cliente_json;
+  assert.ok(typeof json === 'string');
+  const data: SavedComparison = JSON.parse(json);
+  assert.ok(data.gasInput && data.currentGasCostDetail?.period);
   data.gasInput.consumo = 0;
   data.currentGasCostDetail.period.variable = 0;
   await f.relaunch(gasRejection({ datos_cliente_json: data }));
   assert.equal(f.get('calc-gas-var-price').value, '');
   assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
-  assert.match(f.toasts.at(-1).message, /revisa/i);
+  assert.match(f.toasts.at(-1)?.message ?? '', /revisa/i);
 });
 
 test('el rechazo de luz 2.0TD recupera precios de los importes anteriores y ordena las ofertas actuales', async () => {
-  const base = {
+  const base: Partial<TarifaLuz> = {
     comercializadora_nombre: 'Compañía',
     tipo_tarifa: '2.0TD',
     potencia_p1: 30,
@@ -792,7 +820,7 @@ test('el rechazo de luz 2.0TD recupera precios de los importes anteriores y orde
   });
   await f.choose('Solo Luz');
   f.fillBill();
-  const data = {
+  const data: SavedComparison = {
     lightInput: {
       dias: 30,
       p1Pot: 4.6,

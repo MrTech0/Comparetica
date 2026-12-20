@@ -44,6 +44,7 @@ class Control {
   files: File[] = [];
   dataset: Record<string, string> = {};
   visible = true;
+  declare textContent?: string;
   declare disabled?: boolean;
   declare innerText?: string;
   declare className?: string;
@@ -72,6 +73,22 @@ class Control {
     preventDefault(): void;
     stopPropagation(): void;
   }) => Promise<void>;
+  click() {
+    assert.ok(this.onclick);
+    return this.onclick();
+  }
+  change(event?: { target: Control }) {
+    assert.ok(this.onchange);
+    return this.onchange(event);
+  }
+  submit() {
+    assert.ok(this.onsubmit);
+    return this.onsubmit({ preventDefault() {} });
+  }
+  drop(event: Parameters<NonNullable<Control['ondrop']>>[0]) {
+    assert.ok(this.ondrop);
+    return this.ondrop(event);
+  }
 
   addEventListener(type: string, callback: EventListener) {
     Object.defineProperty(this, 'on' + type, { value: callback, writable: true, configurable: true });

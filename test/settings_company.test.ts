@@ -1,3 +1,5 @@
+import { testCore } from '../test-support/environment.ts';
+import type { Company } from '../src/js/domain/company.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, newLogo } from '../test-support/company_settings.ts';
@@ -14,41 +16,46 @@ test('el entorno de la consultora restaura las propiedades globales originales d
   assert.deepEqual(descriptors(), before);
 });
 
-async function company(t, options = {}) {
+async function company(t: Parameters<typeof setup>[0], options: Parameters<typeof setup>[1] = {}) {
   const f = await setup(t, {
     extraControls: ['tab-btn-settings-company', 'panel-settings-company'],
     ...options,
   });
-  const field = name => f.get('settings-company-' + name);
+  const field = (name: string) => f.get('settings-company-' + name);
   field('logo').files = [];
   return {
     ...f,
     field,
-    edit(name, value) {
+    edit(name: string, value: string) {
       const input = field(name);
       input.value = value;
       input.oninput?.({ target: input });
     },
-    open: () => f.get('tab-btn-settings-company').onclick(),
-    stored: () => JSON.parse(f.settings.get('company_config')),
-    store: data => f.settings.set('company_config', JSON.stringify(data)),
+    open: () => f.get('tab-btn-settings-company').click(),
+    stored: (): Company => {
+      const raw = f.settings.get('company_config');
+      assert.ok(raw);
+      return JSON.parse(raw);
+    },
+    store: (data: Company) => f.settings.set('company_config', JSON.stringify(data)),
   };
 }
 
 // Pausar una respuesta de lectura o una escritura permite invertir el orden sin temporizadores.
-function pauseRequest(expected, key) {
-  const core = globalThis.window.__TAURI__.core;
+function pauseRequest(expected: 'db_select' | 'db_execute' | 'save_company_logo', key?: string) {
+  const core = testCore();
   const invoke = core.invoke;
-  const started = Promise.withResolvers();
-  const response = Promise.withResolvers();
-  core.invoke = async (command, args) => {
-    if (command !== expected || (key && args.params[0] !== key)) return invoke(command, args);
+  const started = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<void>();
+  core.invoke = async (...call) => {
+    const [command, args] = call;
+    if (command !== expected || (key && (!('params' in args) || args.params?.[0] !== key))) return invoke(...call);
     core.invoke = invoke;
     const reading = command === 'db_select';
-    const rows = reading ? await invoke(command, args) : null;
+    const rows = reading ? await invoke(...call) : null;
     started.resolve();
     await response.promise;
-    return reading ? rows : invoke(command, args);
+    return reading ? rows : invoke(...call);
   };
   return { started: started.promise, release: response.resolve, fail: response.reject };
 }
@@ -113,7 +120,7 @@ test('el texto que se sigue editando durante el guardado queda pendiente para el
 test('borrar solo el logo conserva los campos editados sin guardarlos', async t => {
   const f = await company(t);
   f.edit('city', 'Sevilla');
-  await f.field('logo-clear-btn').onclick();
+  await f.field('logo-clear-btn').click();
   assert.equal(f.field('city').value, 'Sevilla');
   assert.equal(f.stored().consultora_ciudad, undefined);
   assert.equal(f.settings.has('company_logo'), false);

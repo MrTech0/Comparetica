@@ -7,7 +7,7 @@ import { mockGlobals, type Invocation } from './environment.ts';
 import { loadAndConvertLogo } from '../src/js/pdf/logo.ts';
 
 interface LogoOptions {
-  PDF?: new (options: jsPDFOptions) => jsPDF;
+  onCreate?: (doc: jsPDF) => void;
   password?: string | null;
   config?: Company;
   logo?: string | null;
@@ -25,7 +25,7 @@ type PdfCall = Invocation<'db_select' | 'get_company_logo' | 'save_pdf'>;
 export function setupLogoConverter(
   t: TestContext,
   {
-    PDF = jsPDF,
+    onCreate,
     password = '',
     config = {},
     logo = null,
@@ -111,7 +111,13 @@ export function setupLogoConverter(
   };
 
   const window = {
-    jspdf: { jsPDF: PDF },
+    jspdf: {
+      jsPDF: function (options: jsPDFOptions) {
+        const doc = new jsPDF(options);
+        onCreate?.(doc);
+        return doc;
+      },
+    },
     open() {},
     __TAURI__: {
       core: {
@@ -132,5 +138,5 @@ export function setupLogoConverter(
   };
   mockGlobals(t, { Image: BrowserImage, document, window });
   t.mock.method(URL, 'createObjectURL', () => 'blob:test-preview');
-  return { convert: loadAndConvertLogo, canvases };
+  return { convert: loadAndConvertLogo, canvases, passwordInput, window };
 }

@@ -2,17 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupLogoConverter } from '../test-support/pdf_logo.ts';
 import { generatePDFReport, generateLopdCertificatePdf } from '../src/js/pdf.ts';
-import { jsPDF } from 'jspdf';
 
 // Real 8x8 RGBA PNG with a translucent red pixel; only canvas encoding is doubled.
 const translucentLogo =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC';
 
 test('el encabezado del informe respeta las columnas y los márgenes con nombres largos', async t => {
-  const blocks = [];
-  class MeasurePdf {
-    constructor(options) {
-      const doc = new jsPDF(options);
+  const blocks: { content: string; left: number; right: number; lines: number }[] = [];
+  setupLogoConverter(t, {
+    onCreate(doc) {
       const text = doc.text.bind(doc);
       doc.text = (value, x, y, options) => {
         const lines = Array.isArray(value) ? value : [value];
@@ -23,10 +21,8 @@ test('el encabezado del informe respeta las columnas y los márgenes con nombres
         }
         return text(value, x, y, options);
       };
-      return doc;
-    }
-  }
-  setupLogoConverter(t, { PDF: MeasurePdf });
+    },
+  });
   const company = 'Consultoría de Eficiencia Energética y Servicios del Mediterráneo';
   const client = 'Cooperativa de Productores y Distribuidores de la Región Central';
   const name = 'Plan de ahorro para pequeñas y medianas empresas';
@@ -43,7 +39,11 @@ test('el encabezado del informe respeta las columnas y los márgenes con nombres
     false,
     true,
   );
-  const find = s => blocks.find(b => b.content.includes(s));
+  const find = (s: string) => {
+    const block = blocks.find(b => b.content.includes(s));
+    assert.ok(block, s);
+    return block;
+  };
   assert.ok(find(company).right < find('Fecha:').left);
   assert.ok(find(client).right < find(name).left);
   assert.ok(blocks.every(b => b.right <= 195.01 && b.lines <= 2));
@@ -52,27 +52,25 @@ test('el encabezado del informe respeta las columnas y los márgenes con nombres
 for (const mode of ['preview', 'download', 'email']) {
   for (const logo of [translucentLogo, null]) {
     test(`${mode} PDF keeps the captured ${logo ? 'custom' : 'default'} logo and company after settings change`, async t => {
-      const images = [];
-      let output;
+      const images: unknown[] = [];
+      let output = '';
       let settingsReads = 0;
-      class ReportPdf {
-        constructor(options) {
-          const doc = new jsPDF(options);
-          const addImage = doc.addImage;
-          doc.addImage = function (image, ...args) {
-            images.push(image);
-            return addImage.call(this, image, ...args);
-          };
-          const originalOutput = doc.output;
-          doc.output = function (...args) {
-            output = originalOutput.call(this);
-            return originalOutput.apply(this, args);
-          };
-          return doc;
-        }
-      }
       const { canvases } = setupLogoConverter(t, {
-        PDF: ReportPdf,
+        onCreate(doc) {
+          doc.addImage = new Proxy(doc.addImage, {
+            apply(target, receiver, args: unknown[]) {
+              images.push(args[0]);
+              return Reflect.apply(target, receiver, args);
+            },
+          });
+          const capture = doc.output.bind(doc);
+          doc.output = new Proxy(doc.output, {
+            apply(target, receiver, args: unknown[]) {
+              output = capture();
+              return Reflect.apply(target, receiver, args);
+            },
+          });
+        },
         width: 8,
         height: 8,
         pngData: translucentLogo,
@@ -127,7 +125,7 @@ for (const kind of ['report', 'certificate']) {
       t.mock.method(console, 'error', () => {});
       t.mock.method(console, 'warn', () => {});
 
-      let savedBase64;
+      let savedBase64: string | null | undefined | void;
       const { canvases } = setupLogoConverter(t, {
         width: 8,
         height: 8,
@@ -164,6 +162,7 @@ for (const kind of ['report', 'certificate']) {
       } else {
         await generateLopdCertificatePdf({ nombre_empresa: 'Cliente de prueba', cif: 'B12345674' });
       }
+      assert.ok(typeof savedBase64 === 'string');
       const pdf = Buffer.from(savedBase64, 'base64').toString('latin1');
       if (kind === 'certificate') {
         assert.ok(pdf.includes('Consultora de prueba'), 'El certificado usa la consultora de Ajustes');
@@ -186,7 +185,7 @@ for (const [name, width, height, expectedWidth, expectedHeight] of [
   ['tall logo', 1000, 2000, 256, 512],
   ['small logo without enlarging it', 120, 60, 120, 60],
   ['very narrow logo without a zero width', 1, 4096, 1, 512],
-]) {
+] as const) {
   test(`PDF rasterizes a ${name} at bounded dimensions`, async t => {
     const { convert, canvases } = setupLogoConverter(t, { width, height });
     await convert('data:image/webp;base64,fixture');

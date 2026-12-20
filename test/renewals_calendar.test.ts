@@ -1,143 +1,122 @@
-import test from 'node:test';
+import { elementsById, mockGlobals, type Invocation } from '../test-support/environment.ts';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-function element() {
-  return {
-    children: [],
-    style: {},
-    listeners: {},
-    classList: { add() {}, remove() {} },
-    addEventListener(type, callback) {
-      (this.listeners[type] ||= []).push(callback);
-    },
-    click() {
-      for (const callback of this.listeners.click || []) callback({ currentTarget: this });
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    querySelectorAll() {
-      return [];
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-    set innerHTML(value) {
-      this._html = value;
-      this.children = [];
-    },
-  };
-}
-
-test('calendar navigation visits every month when today is the 31st', async () => {
-  const original = {
-    Date: globalThis.Date,
-    document: globalThis.document,
-    window: globalThis.window,
-    localStorage: globalThis.localStorage,
-  };
-  const RealDate = original.Date;
-  let today = [2027, 7, 31, 12];
-  class TestDate extends RealDate {
-    constructor(...args) {
-      if (args.length === 0) super(...today);
-      else super(...args);
-    }
+class CalendarElement {
+  children: CalendarElement[] = [];
+  style = {};
+  listeners: Record<string, ((event?: { currentTarget: CalendarElement }) => void)[]> = {};
+  classList = { add() {}, remove() {} };
+  value = '';
+  textContent = '';
+  disabled = false;
+  private _html = '';
+  addEventListener(type: string, callback: (event?: { currentTarget: CalendarElement }) => void) {
+    (this.listeners[type] ||= []).push(callback);
   }
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
-  };
-  globalThis.Date = TestDate;
-  globalThis.document = {
-    readyState: 'loading',
-    getElementById: get,
-    createElement: element,
-    addEventListener() {},
-  };
-  globalThis.localStorage = { getItem: () => null };
-  globalThis.window = {
-    __TAURI__: {
-      core: {
-        invoke: async (command, { query } = {}) => {
-          if (command !== 'db_select') throw new Error(`Unexpected command: ${command}`);
-          if (query.includes('FROM ajustes')) return [{ valor: '{"critical":30,"warning":60,"radar":90}' }];
-          if (query.includes('FROM clientes c')) return [];
-          if (query.includes('FROM renovaciones r')) return [];
-          throw new Error(`Unexpected query: ${query}`);
+  click() {
+    for (const callback of this.listeners.click || []) callback({ currentTarget: this });
+  }
+  appendChild(child: CalendarElement) {
+    this.children.push(child);
+    return child;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  get innerHTML() {
+    return this._html || '';
+  }
+  set innerHTML(value: string) {
+    this._html = value;
+    this.children = [];
+  }
+}
+const element = () => new CalendarElement();
+
+test('calendar navigation visits every month when today is the 31st', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 7, 31, 12).getTime() });
+  const get = elementsById(element);
+  mockGlobals(t, {
+    document: {
+      readyState: 'loading',
+      getElementById: get,
+      createElement: element,
+      addEventListener() {},
+    },
+    localStorage: { getItem: () => null },
+    window: {
+      __TAURI__: {
+        core: {
+          invoke: async (command: string, { query }: { query: string }) => {
+            if (command !== 'db_select') throw new Error(`Unexpected command: ${command}`);
+            if (query.includes('FROM ajustes')) return [{ valor: '{"critical":30,"warning":60,"radar":90}' }];
+            if (query.includes('FROM clientes c')) return [];
+            if (query.includes('FROM renovaciones r')) return [];
+            throw new Error(`Unexpected query: ${query}`);
+          },
         },
       },
     },
-  };
+  });
+  const path = '../src/js/views/renewals.ts?calendar-navigation-test';
+  const { initRenewalsView }: typeof import('../src/js/views/renewals.ts') = await import(path);
+  await initRenewalsView();
+  get('btn-renewals-view-calendar').click();
+  get('btn-calendar-today').click();
+  const month = () => get('calendar-month-year-title').textContent;
+  assert.equal(month(), 'Agosto 2027');
 
-  try {
-    const { initRenewalsView } = await import('../src/js/views/renewals.ts?calendar-navigation-test');
-    await initRenewalsView();
-    get('btn-renewals-view-calendar').click();
-    get('btn-calendar-today').click();
-    const month = () => get('calendar-month-year-title').textContent;
-    assert.equal(month(), 'Agosto 2027');
+  get('btn-calendar-next-month').click();
+  assert.equal(month(), 'Septiembre 2027');
+  get('btn-calendar-next-month').click();
+  assert.equal(month(), 'Octubre 2027');
+  get('btn-calendar-prev-month').click();
+  assert.equal(month(), 'Septiembre 2027');
+  get('btn-calendar-prev-month').click();
+  assert.equal(month(), 'Agosto 2027');
 
-    get('btn-calendar-next-month').click();
-    assert.equal(month(), 'Septiembre 2027');
-    get('btn-calendar-next-month').click();
-    assert.equal(month(), 'Octubre 2027');
-    get('btn-calendar-prev-month').click();
-    assert.equal(month(), 'Septiembre 2027');
-    get('btn-calendar-prev-month').click();
-    assert.equal(month(), 'Agosto 2027');
+  get('btn-calendar-next-month').click();
+  get('btn-calendar-today').click();
+  assert.equal(month(), 'Agosto 2027');
 
-    get('btn-calendar-next-month').click();
-    get('btn-calendar-today').click();
-    assert.equal(month(), 'Agosto 2027');
-
-    today = [2026, 8, 15, 12];
-    get('btn-calendar-today').click();
-    assert.equal(month(), 'Septiembre 2026');
-    get('btn-calendar-next-month').click();
-    assert.equal(month(), 'Octubre 2026');
-  } finally {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
-  }
+  t.mock.timers.setTime(new Date(2026, 8, 15, 12).getTime());
+  get('btn-calendar-today').click();
+  assert.equal(month(), 'Septiembre 2026');
+  get('btn-calendar-next-month').click();
+  assert.equal(month(), 'Octubre 2026');
 });
 
 let caseId = 0;
-async function mount(t, rows, thresholds = { critical: 30, warning: 60, radar: 90 }) {
-  const original = { document: globalThis.document, window: globalThis.window };
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
-  };
-  globalThis.document = { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} };
-  globalThis.window = {
-    __TAURI__: {
-      core: {
-        invoke: async (command, { query }) => {
-          assert.equal(command, 'db_select');
-          if (query.includes('FROM ajustes')) return [{ valor: JSON.stringify(thresholds) }];
-          if (query.includes('FROM renovaciones')) return typeof rows === 'function' ? rows() : rows;
-          if (query.includes('FROM clientes')) return [];
-          throw new Error(query);
+type Rows = ReturnType<typeof renewal>[];
+async function mount(
+  t: TestContext,
+  rows: Rows | (() => Rows | Promise<Rows>),
+  thresholds = { critical: 30, warning: 60, radar: 90 },
+) {
+  const get = elementsById(element);
+  mockGlobals(t, {
+    document: { readyState: 'complete', getElementById: get, createElement: element, addEventListener() {} },
+    window: {
+      __TAURI__: {
+        core: {
+          invoke: async (...[command, { query }]: Invocation<'db_select'>) => {
+            assert.equal(command, 'db_select');
+            if (query.includes('FROM ajustes')) return [{ valor: JSON.stringify(thresholds) }];
+            if (query.includes('FROM renovaciones')) return typeof rows === 'function' ? rows() : rows;
+            if (query.includes('FROM clientes')) return [];
+            throw new Error(query);
+          },
         },
       },
     },
-  };
-  t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
   });
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 1, 0, 15).getTime() });
-  const view = await import(`../src/js/views/renewals.ts?expiry-test=${++caseId}`);
+  const view: typeof import('../src/js/views/renewals.ts') = await import(
+    `../src/js/views/renewals.ts?expiry-test=${++caseId}`
+  );
   await view.initRenewalsView();
   const list = () => get('renewals-tbody').children.map(row => row.innerHTML);
-  const filter = status => {
+  const filter = (status: string) => {
     const select = get('filter-renewals-status');
     select.value = status;
     for (const fn of select.listeners.change) fn();
@@ -146,7 +125,7 @@ async function mount(t, rows, thresholds = { critical: 30, warning: 60, radar: 9
   return { get, view, list, filter };
 }
 
-function renewal(id, fecha_vencimiento, estado_renovacion = 'Pendiente') {
+function renewal(id: number, fecha_vencimiento: string | number, estado_renovacion = 'Pendiente') {
   return {
     id,
     cliente_nombre: 'Cliente ' + id,
@@ -174,7 +153,7 @@ test('la lista y los indicadores distinguen las fechas fuera de aviso, las cance
     ['DONE', 2],
     ['PENDING', 1],
     ['CANCELLED', 3],
-  ]) {
+  ] as const) {
     const filtered = f.filter(status);
     assert.equal(filtered.length, 1);
     assert.match(filtered[0], new RegExp('Cliente ' + id));
@@ -204,9 +183,9 @@ test('la fecha local y los límites configurados coinciden en los filtros, el av
     ['WARNING', [4, 5]],
     ['RADAR', [6, 7]],
     ['PENDING', [8]],
-  ]) {
+  ] as const) {
     assert.deepEqual(
-      f.filter(key).map(row => Number(row.match(/Cliente (\d+)/)[1])),
+      f.filter(key).map(row => Number(row.match(/Cliente (\d+)/)?.[1])),
       expected,
     );
     assert.equal(f.get('renewals-kpi-' + key.toLowerCase()).textContent, String(expected.length));
@@ -256,8 +235,8 @@ test('la paginación vuelve al inicio cuando se filtra la lista', async t => {
 });
 
 test('una carga anterior no reemplaza los vencimientos leídos tras una actualización', async t => {
-  const pending = Promise.withResolvers();
-  const began = Promise.withResolvers();
+  const pending = Promise.withResolvers<Rows>();
+  const began = Promise.withResolvers<void>();
   const reads = [
     [],
     () => {
@@ -268,6 +247,7 @@ test('una carga anterior no reemplaza los vencimientos leídos tras una actualiz
   ];
   const f = await mount(t, () => {
     const result = reads.shift();
+    assert.ok(result);
     return typeof result === 'function' ? result() : result;
   });
   const first = f.view.refreshRenewals();

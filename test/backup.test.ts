@@ -1,60 +1,67 @@
+import { mockGlobals, testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initBackupView, loadBackupConfig } from '../src/js/views/backup.ts';
 
-function setup(t, store) {
-  const nodes = new Map();
-  function control() {
-    return {
-      style: {},
-      value: '',
-      disabled: false,
-      focus() {
-        this.focused = true;
-      },
-      showModal() {
-        this.open = true;
-      },
-      close() {
-        this.open = false;
-      },
-      children: [],
-      addEventListener(type, fn) {
-        this[type] = fn;
-      },
-      appendChild(c) {
-        this.children.push(c);
-      },
-      classList: { add() {}, remove() {} },
-      cloneNode() {
-        return control();
-      },
-      replaceWith(c) {
-        nodes.set(this.id, Object.assign(c, { id: this.id }));
-      },
-    };
+type BackupArgs = { days?: number; parentPath?: string | null; password?: string };
+function setup(t: import('node:test').TestContext, store: (command: string, args: BackupArgs) => Promise<unknown>) {
+  const nodes = new Map<string, Control>();
+  class Control {
+    style = {};
+    value = '';
+    disabled = false;
+    open = false;
+    focused = false;
+    declare id: string;
+    declare defaultValue: string;
+    declare className: string;
+    declare inert: boolean;
+    declare input?: () => void;
+    declare click: () => Promise<void>;
+    declare change: (event?: { target: Control }) => Promise<void>;
+    focus() {
+      this.focused = true;
+    }
+    showModal() {
+      this.open = true;
+    }
+    close() {
+      this.open = false;
+    }
+    children: Control[] = [];
+    addEventListener(type: string, fn: EventListener) {
+      Object.assign(this, { [type]: fn });
+    }
+    appendChild(c: Control) {
+      this.children.push(c);
+    }
+    classList = { add() {}, remove() {} };
+    cloneNode() {
+      return new Control();
+    }
+    replaceWith(c: Control) {
+      nodes.set(this.id, Object.assign(c, { id: this.id }));
+    }
   }
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, Object.assign(control(), { id }));
-    return nodes.get(id);
+  const control = () => new Control();
+  const get = (id: string) => {
+    const node = nodes.get(id) ?? Object.assign(control(), { id });
+    nodes.set(id, node);
+    return node;
   };
-  const writes = [];
-  const invoke = async (command, args) => {
+  const writes: string[] = [];
+  const invoke = async (command: string, args: BackupArgs) => {
     if (command === 'get_backup_directory') return 'directorio';
     if (command === 'get_backup_retention') return 21;
     writes.push(command);
     return store(command, args);
   };
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  for (const [key, value] of Object.entries({
+  mockGlobals(t, {
     document: { getElementById: get, createElement: control },
     window: { __TAURI__: { core: { invoke } } },
     localStorage: { setItem() {} },
-  })) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => (before ? Object.defineProperty(globalThis, key, before) : delete globalThis[key]));
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-  }
+  });
   return { get, writes, field: get('backup-retention-input') };
 }
 
@@ -66,7 +73,7 @@ test('la retención respeta los límites del control y recupera el último valor
   });
   await initBackupView();
   await loadBackupConfig();
-  const change = async value => {
+  const change = async (value: number | string) => {
     field.value = String(value);
     await field.change({ target: field });
   };
@@ -105,7 +112,7 @@ test('una restauración cancelada o rechazada permite reintentar sin reiniciar',
 test('una restauración correcta bloquea la edición hasta recargar y no permite otra importación', async t => {
   const { get, writes } = setup(t, async () => 'DEV_MODE');
   const reload = t.mock.fn();
-  globalThis.window.location = { reload };
+  Object.assign(globalThis.window, { location: { reload } });
   const saved = t.mock.method(localStorage, 'setItem');
   await initBackupView();
   const button = get('import-backup-btn');
@@ -125,11 +132,12 @@ test('una restauración correcta bloquea la edición hasta recargar y no permite
 });
 
 function nextRead(command = 'get_backup_retention') {
-  const core = globalThis.window.__TAURI__.core;
+  const core = testCore();
   const invoke = core.invoke;
   const gate = Promise.withResolvers();
-  core.invoke = (name, args) => {
-    if (name !== command) return invoke(name, args);
+  core.invoke = (...call) => {
+    const [name] = call;
+    if (name !== command) return invoke(...call);
     core.invoke = invoke;
     return gate.promise;
   };
@@ -225,7 +233,7 @@ test('el cambio de directorio no invalida el plazo que se está leyendo', async 
 });
 
 test('cancelar el cambio o no poder abrir la carpeta conserva la ruta y permite reintentar', async t => {
-  const paths = [];
+  const paths: (string | null | undefined)[] = [];
   const { get } = setup(t, async (command, args) => {
     if (command === 'select_backup_directory') return 'D:\\Copias';
     assert.equal(command, 'setup_backup_directory');

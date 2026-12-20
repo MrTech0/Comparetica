@@ -12,8 +12,8 @@
     "build": "node scripts/build.ts",
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json && tsc -p tsconfig.tests.json",
-    "format": "oxfmt --write vite.config.ts \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
-    "format:check": "oxfmt --check vite.config.ts \"{src/js,scripts,test,test-support}/**/*.{js,ts}\"",
+    "format": "oxfmt --write vite.config.ts \"{src/js,scripts,test,test-support}/**/*.ts\"",
+    "format:check": "oxfmt --check vite.config.ts \"{src/js,scripts,test,test-support}/**/*.ts\"",
     "test": "node --test",
     "prepare": "git config core.hooksPath .githooks"
   },

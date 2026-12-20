@@ -87,19 +87,19 @@ Ejecuta `pnpm typecheck` desde la raíz. El proyecto fija [TypeScript 7.1.2](htt
 
 La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el código TypeScript de la aplicación, las herramientas y las pruebas. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en `src/js/`. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
 
-[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. Los archivos `.test.js` pendientes de migración en el paso 12.5 y la copia distribuida de jsPDF quedan fuera de la comprobación de tipos.
+[Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. El [inventario de código](test/runtime_assets.test.ts) verifica que cada archivo fuente propio de la interfaz, las herramientas y las pruebas figure como entrada en uno solo de los tres proyectos estrictos de TypeScript. La copia de jsPDF en `src/assets/lib/` se comprueba por separado frente al paquete instalado.
 
 La [configuración de herramientas](tsconfig.tools.json) comprueba `vite.config.ts` y `scripts/**/*.ts` en un segundo proyecto. Usa `NodeNext` y los tipos de Node.js sin incluir el DOM, con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes`. Los tres proyectos comparten el modo estricto. Para vigilar solo las herramientas, ejecuta `pnpm exec tsc -p tsconfig.tools.json --watch`. [Node.js ejecuta los scripts TypeScript directamente](https://nodejs.org/api/typescript.html#type-stripping). La comprobación de tipos se realiza con `pnpm typecheck`.
 
 El [proyecto de pruebas](tsconfig.tests.json) combina Node.js y el DOM para comprobar los [auxiliares](test-support/) y las pruebas de comportamiento en TypeScript. Las pruebas de tipos de `test-support/types/` permanecen en el proyecto del navegador. Así se detectan las dependencias accidentales de Node.js en el frontend. Para comprobar solo el entorno de pruebas, ejecuta `pnpm exec tsc -p tsconfig.tests.json`.
 
-Guarda los casos en `test/` con el sufijo `.test.ts` y los auxiliares compartidos en `test-support/`. Node.js detecta automáticamente los casos `.test.js` y `.test.ts` con `pnpm test`. Para simular objetos globales usa [mockGlobals](test-support/environment.ts), que restaura las propiedades originales al terminar cada prueba. Los simuladores de Tauri usan `Invocation` para comprobar los argumentos de cada comando con el contrato generado.
+Guarda los casos en `test/` con el sufijo `.test.ts` y los auxiliares compartidos en `test-support/`. `pnpm test` ejecuta los archivos `.test.ts` directamente con Node.js. Para simular objetos globales usa [mockGlobals](test-support/environment.ts), que restaura las propiedades originales al terminar cada prueba. Los simuladores de Tauri usan `Invocation` para comprobar los argumentos de cada comando con el contrato generado.
 
 El [puente de Tauri](src/js/ipc.ts) asocia los argumentos y el resultado a cada comando. El [registro](src-tauri/src/lib.rs) utiliza rutas del tipo `commands::session::db_login`. Para añadir un comando, declara su función con `#[tauri::command]` y visibilidad `pub(crate)` en el [módulo correspondiente](src-tauri/src/commands/), y registra la ruta en `tauri::generate_handler!`. El frontend continúa usando solo el nombre de la función. Al modificar una firma de Rust o una estructura de importación, ejecuta `node scripts/tauri-contract.ts` y revisa los [tipos generados](src/js/tauri_commands.ts). Si cambia la forma de una respuesta construida como `serde_json::Value`, actualiza también `jsonResponses` en el generador. Los errores nativos se propagan sin traducir para que los diálogos puedan distinguir una cancelación.
 
 Ejecuta `pnpm typecheck` y `pnpm test`. Las pruebas comparan el contrato generado con Rust y verifican los nombres y las claves de los argumentos de las llamadas directas a `invoke` en TypeScript. Las firmas de TypeScript no validan por sí solas el contenido de una respuesta en ejecución.
 
-El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.ts test/calculator_supplies.test.js`.
+El [motor de facturación](src/js/calculator.ts) calcula el desglose del periodo y la proyección anual de luz y gas. En luz, 2.0TD y 3.0TD comparten el cálculo de excedentes, descuentos e impuestos. El motor conserva la precisión de los importes hasta su presentación. Para verificar también los ahorros y las comisiones del comparador, ejecuta `node --test test/calculator.test.ts test/calculator_supplies.test.ts`.
 
 El [comparador](src/js/views/calculator_view.ts) coordina [el formulario, la selección de suministros, las ofertas, los resultados y los diálogos](src/js/views/calculator/). Cada tarjeta conserva los datos del cálculo que se envían al PDF y al historial. Las nuevas comparativas incluyen el tipo de tarifa y los precios unitarios originales en `lightInput` o `gasInput`. El precio de potencia se guarda en €/kW/día y se convierte a €/kW/año al calcular.
 
@@ -115,21 +115,21 @@ Al guardar o adjuntar una comparativa desde el historial, deja el campo vacío s
 
 Si la contraseña excede 127 bytes UTF-8 o contiene caracteres que el formato rechazaría o transformaría, la exportación se cancela. Al abrir un archivo, algunos lectores ignoran lo que se escriba después del byte 127. La exportación también se cancela si falta el diálogo o falla el cifrado. La vista previa y los certificados LOPD no se cifran. Los archivos ya exportados se conservan tal cual. Para proteger una comparativa anterior, vuelve a exportarla con contraseña desde el historial.
 
-Para verificar el cifrado y el adjunto sin abrir el gestor de correo, ejecuta `node --test test/pdf_protection.test.js` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib commands::pdf`.
+Para verificar el cifrado y el adjunto sin abrir el gestor de correo, ejecuta `node --test test/pdf_protection.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib commands::pdf`.
 
-Para verificar el catálogo, los informes y el certificado con datos ficticios, ejecuta `node --test test/tariffs_catalog.test.js test/tariffs_delete.test.js test/history_email.test.js test/pdf_logo.test.js test/client_lifecycle.test.ts`.
+Para verificar el catálogo, los informes y el certificado con datos ficticios, ejecuta `node --test test/tariffs_catalog.test.ts test/tariffs_delete.test.ts test/history_email.test.ts test/pdf_logo.test.ts test/client_lifecycle.test.ts`.
 
 La [vista del historial](src/js/views/history.ts) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
 
 La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha mediante el identificador guardado. Para comparativas antiguas sin identificador se exige que el nombre corresponda a una única ficha. Si hay varias, el historial conserva una fila y deja el correo sin asignar. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
 
-Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.js test/history_status_lock.test.js test/history_email.test.js test/comparison_status_persistence.test.ts test/comparison_branding.test.ts`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
+Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.ts test/history_status_lock.test.ts test/history_email.test.ts test/comparison_status_persistence.test.ts test/comparison_branding.test.ts`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
 La [vista de renovaciones](src/js/views/renewals.ts) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/views/renewals/dates.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
 
 Al sumar meses, el formulario ajusta el vencimiento al último día del mes de destino si el día original no existe. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
 
-Para probar renovaciones y la selección de suministros, ejecuta `node --test test/renewals_calendar.test.js test/renewals_html.test.js test/renewals_supplies.test.js test/history_status_lock.test.js test/data_access.test.ts test/calculator_supplies.test.js`.
+Para probar renovaciones y la selección de suministros, ejecuta `node --test test/renewals_calendar.test.ts test/renewals_html.test.ts test/renewals_supplies.test.ts test/history_status_lock.test.ts test/data_access.test.ts test/calculator_supplies.test.ts`.
 
 Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS. Para usar un suministro en el comparador o en una renovación, también se verifica que el código y la energía correspondan al mismo punto registrado del cliente. Los puntos admiten luz o gas. Si una comparativa antigua indica `DUAL`, el formulario de renovación consulta el punto registrado.
 
@@ -147,7 +147,7 @@ Al abrir [Consultora](src/js/views/settings/company.ts), puedes escribir mientra
 
 **Guardar Datos de Consultora** guarda los valores que había al pulsar el botón. Si sigues escribiendo durante el guardado, pulsa de nuevo para guardar los cambios posteriores. Al cerrar la sesión se pierden los cambios sin guardar.
 
-Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/settings_company.test.js test/settings_logo_save.test.js test/settings_logo_optimization.test.js`.
+Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/settings_company.test.ts test/settings_logo_save.test.ts test/settings_logo_optimization.test.ts`.
 
 ### Clientes, agentes e importación CSV
 
@@ -180,7 +180,7 @@ Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_
 
 Desde la raíz, ejecuta `pnpm format:check` para comprobar el formato sin escribir archivos. Si hay diferencias, `pnpm format` las corrige. Revisa el resultado con `git diff` y vuelve a ejecutar `pnpm format:check`, `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 
-Los dos comandos de Oxfmt se aplican a `vite.config.ts` y a los archivos `.js` y `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
+Los dos comandos de Oxfmt se aplican a `vite.config.ts` y a los archivos `.ts` de `src/js`, `scripts`, `test` y `test-support`. Quedan fuera las bibliotecas externas, los datos de prueba, los archivos generados, el HTML y el CSS. La configuración de `.oxfmtrc.json` utiliza dos espacios, comillas simples y un ancho de referencia de 120 columnas. Git conserva los saltos de línea LF de estos archivos mediante `.gitattributes`, también en Windows.
 
 ### Restablecimiento y recuperación local
 
@@ -328,8 +328,12 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │           └── tests/                 # Pruebas nativas de datos por funcionalidad
 │
 ├── test/                              # Pruebas de comportamiento con node --test
-│   ├── auth_alert_html.test.js        # Texto seguro en avisos de autenticación
+│   ├── auth_alert_html.test.ts        # Texto seguro en avisos de autenticación
+│   ├── auth_logout.test.ts            # Cierre de sesión
+│   ├── backup.test.ts                 # Configuración, creación y restauración de copias
 │   ├── calculator.test.ts             # Facturación y formato de precios
+│   ├── calculator_supplies.test.ts    # Selección de suministros y cálculo de propuestas
+│   ├── client_agent_views.test.ts     # Vistas de clientes y agentes
 │   ├── client_lifecycle.test.ts       # Estados y ciclo de vida de clientes
 │   ├── comparison_branding.test.ts    # Conservación de los datos de consultora en el historial
 │   ├── comparison_status_persistence.test.ts # Cambios de estado, bloqueos y cobros en SQLite
@@ -342,30 +346,40 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── data_retention.test.ts         # Plazos de inactividad y purga
 │   ├── fixtures/                      # Archivos de ejemplo utilizados por las pruebas
 │   ├── frontend_build.test.ts         # Servidor de Vite, recursos y empaquetado local
-│   ├── home_market.test.js            # Precios del panel de Inicio
-│   ├── ipc_and_ui.test.js             # IPC, eventos y componentes comunes
-│   ├── pdf_logo.test.js               # Tamaño y compresión del logo en los PDF
-│   ├── pdf_protection.test.js         # Exportación, cancelación y adjunto cifrado
+│   ├── history_column_search.test.ts  # Búsqueda y filtros del historial
+│   ├── history_email.test.ts          # Preparación del correo desde el historial
+│   ├── history_status_lock.test.ts    # Estados y bloqueo de comparativas
+│   ├── home_market.test.ts            # Precios del panel de Inicio
+│   ├── ipc_and_ui.test.ts             # IPC, eventos y componentes comunes
+│   ├── navigation.test.ts             # Navegación entre vistas
+│   ├── pdf_logo.test.ts               # Tamaño y compresión del logo en los PDF
+│   ├── pdf_protection.test.ts         # Exportación, cancelación y adjunto cifrado
 │   ├── release_update.test.ts         # Preparación y publicación con GitHub simulado
-│   ├── renewals_calendar.test.js      # Navegación del calendario
-│   ├── renewals_html.test.js          # Texto seguro en renovaciones
+│   ├── renewals_calendar.test.ts      # Navegación del calendario
+│   ├── renewals_html.test.ts          # Texto seguro en renovaciones
+│   ├── renewals_supplies.test.ts      # Suministros de renovaciones manuales y del historial
 │   ├── runtime_assets.test.ts         # Configuración de TypeScript, recursos y contrato de Tauri
-│   ├── settings_dom.test.js           # Estructura y comportamiento del DOM
-│   ├── settings_company.test.js       # Ediciones durante la carga y el guardado de Consultora
-│   ├── settings_logo_html.test.js     # Vista previa segura del logo de empresa
-│   ├── settings_logo_drop.test.js     # Arrastre de logos y separación del importador CSV
-│   ├── settings_logo_optimization.test.js # Conversión única y guardado del PNG optimizado
-│   ├── settings_logo_save.test.js     # Guardado del logo y conservación ante errores
-│   ├── settings_logo_resolution.test.js # Avisos de dimensiones y compatibilidad con CSP
-│   ├── settings_logo_svg.test.js      # Restricción a SVG en selección, arrastre y asistente
+│   ├── settings_dom.test.ts           # Estructura y comportamiento del DOM
+│   ├── settings_company.test.ts       # Ediciones durante la carga y el guardado de Consultora
+│   ├── settings_flow.test.ts          # Flujo de configuración
+│   ├── settings_logo_html.test.ts     # Vista previa segura del logo de empresa
+│   ├── settings_logo_drop.test.ts     # Arrastre de logos y separación del importador CSV
+│   ├── settings_logo_optimization.test.ts # Conversión única y guardado del PNG optimizado
+│   ├── settings_logo_save.test.ts     # Guardado del logo y conservación ante errores
+│   ├── settings_logo_resolution.test.ts # Avisos de dimensiones y compatibilidad con CSP
+│   ├── settings_logo_svg.test.ts      # Restricción a SVG en selección, arrastre y asistente
+│   ├── settings_parameters.test.ts    # Parámetros de configuración
+│   ├── tariffs_catalog.test.ts        # Catálogo de tarifas
+│   ├── tariffs_delete.test.ts         # Borrado de tarifas
 │   ├── ui_structure.test.ts           # Composición, identificadores y referencias
-│   └── wizard_steps.test.js           # Asistente inicial
+│   └── wizard_steps.test.ts           # Asistente inicial
 │
 ├── test-support/                      # Utilidades compartidas de las pruebas
 │   ├── types/                         # Pruebas de tipos del frontend con pnpm typecheck
 │   ├── company_settings.ts            # Datos y logotipo de la consultora
 │   ├── csv.ts                         # Selección de archivos, arrastre y vista previa del CSV
 │   ├── environment.ts                 # Objetos globales temporales y llamadas de Tauri
+│   ├── history.ts                     # Comparativas, controles y servicios del historial
 │   ├── page.ts                        # Página completa para pruebas de la interfaz
 │   ├── pdf_logo.ts                    # Conversión y generación de PDF
 │   └── sqlite.ts                      # Base SQLite en memoria para pruebas de datos

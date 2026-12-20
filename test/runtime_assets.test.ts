@@ -25,7 +25,11 @@ test('todo el código del frontend se comprueba con TypeScript estricto', () => 
   }
 });
 
-function compilerConfig(project: string) {
+type CompilerConfig = { files: string[]; compilerOptions: Record<string, unknown> };
+const configs = new Map<string, CompilerConfig>();
+function compilerConfig(project: string): CompilerConfig {
+  const cached = configs.get(project);
+  if (cached) return cached;
   const manifest = createRequire(import.meta.url).resolve('typescript/package.json');
   const { bin, version } = JSON.parse(read(manifest));
   assert.equal(version, JSON.parse(read('package.json')).devDependencies.typescript);
@@ -36,8 +40,43 @@ function compilerConfig(project: string) {
   const files: unknown = result.files;
   assert.ok(Array.isArray(files) && files.every((file: unknown) => typeof file === 'string'));
   const compilerOptions: Record<string, unknown> = result.compilerOptions;
-  return { files, compilerOptions };
+  const config = { files, compilerOptions };
+  configs.set(project, config);
+  return config;
 }
+
+test('todo el código propio pertenece a un único proyecto TypeScript', () => {
+  const sources: string[] = [];
+  const ignored = new Set(['.git', 'node_modules', '.pnpm-store']);
+  const generated = new Set(['dist', 'dist-ssr', 'src-tauri/target', 'src-tauri/gen']);
+  function visit(folder: string) {
+    for (const entry of readdirSync(folder || '.', { withFileTypes: true })) {
+      const file = folder ? folder + '/' + entry.name : entry.name;
+      if (entry.isDirectory()) {
+        if (!generated.has(file) && !ignored.has(entry.name)) visit(file);
+      } else if (entry.isFile() && file !== 'src/assets/lib/jspdf.umd.min.js' && /\.[cm]?[jt]sx?$/i.test(file)) {
+        sources.push(file);
+      }
+    }
+  }
+  visit('');
+  assert.deepEqual(
+    sources.filter(file => !file.endsWith('.ts')),
+    [],
+  );
+  const projects = ['tsconfig.json', 'tsconfig.tools.json', 'tsconfig.tests.json'];
+  const checked = projects.flatMap(project => {
+    const { compilerOptions, files } = compilerConfig(project);
+    assert.equal(compilerOptions.strict, true, project);
+    assert.ok(!compilerOptions.allowJs && !compilerOptions.noCheck, project);
+    return files.map(file => resolve(file));
+  });
+  assert.deepEqual(checked.sort(), sources.map(file => resolve(file)).sort());
+  for (const file of sources) {
+    if (!file.startsWith('test-support/types/'))
+      assert.doesNotMatch(read(file), /@ts-(?:ignore|nocheck|expect-error)\b/, file);
+  }
+});
 
 test('Node y Vite se comprueban en modo estricto sin añadir los globales de Node a la aplicación', () => {
   const { compilerOptions, files } = compilerConfig('tsconfig.tools.json');

@@ -1,3 +1,4 @@
+import { mockGlobals } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
@@ -5,44 +6,47 @@ import { initNavigation } from '../src/js/navigation.ts';
 import { initStartupUpdateCheck } from '../src/js/views/updates.ts';
 
 test('la navegación activa una sola vista y reserva el modo privado para tarifas e historial', async t => {
-  const nodes = new Map();
-  const original = globalThis.document;
-  t.after(() => {
-    if (original === undefined) delete globalThis.document;
-    else globalThis.document = original;
-  });
-  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
-    const classes = new Set();
-    nodes.set(id, {
-      style: {},
-      classList: {
-        toggle: (key, flag) => (flag ? classes.add(key) : classes.delete(key)),
-        contains: key => classes.has(key),
-      },
-      addEventListener(type, fn) {
-        this[type] = fn;
-      },
-    });
+  class NavItem {
+    style: Record<string, string> = {};
+    declare click: () => Promise<void>;
+    declare innerText: string;
+    readonly classes = new Set<string>();
+    readonly classList = {
+      toggle: (key: string, flag: boolean) => (flag ? this.classes.add(key) : this.classes.delete(key)),
+      contains: (key: string) => this.classes.has(key),
+    };
+    addEventListener(type: string, fn: EventListener) {
+      Object.assign(this, { [type]: fn });
+    }
   }
-  globalThis.document = { getElementById: id => nodes.get(id) };
+  const nodes = new Map<string, NavItem>();
+  const get = (id: string) => {
+    const item = nodes.get(id);
+    assert.ok(item, id);
+    return item;
+  };
+  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
+    nodes.set(id, new NavItem());
+  }
+  mockGlobals(t, { document: { getElementById: (id: string) => nodes.get(id) } });
   const keys = ['home', 'clients', 'agents', 'calculator', 'tariffs', 'history', 'renewals', 'backup', 'settings'];
-  const calls = [];
+  const calls: string[] = [];
   initNavigation(Object.fromEntries(keys.map(id => [id, () => calls.push(id)])));
   for (const id of keys) {
-    await nodes.get('nav-' + id).click();
+    await get('nav-' + id).click();
     assert.deepEqual(
-      keys.filter(name => nodes.get('section-' + name).classList.contains('active')),
+      keys.filter(name => get('section-' + name).classList.contains('active')),
       [id],
     );
     assert.deepEqual(
-      keys.filter(name => nodes.get('nav-' + name).classList.contains('active')),
+      keys.filter(name => get('nav-' + name).classList.contains('active')),
       [id],
     );
     assert.equal(
-      nodes.get('private-mode-toggle-container').style.display,
+      get('private-mode-toggle-container').style.display,
       ['history', 'tariffs'].includes(id) ? 'flex' : 'none',
     );
-    assert.ok(nodes.get('view-title').innerText);
+    assert.ok(get('view-title').innerText);
   }
   assert.deepEqual(calls, keys);
 });
@@ -60,14 +64,7 @@ test('la comprobación inicial respeta la desactivación y la fecha de aplazamie
       },
     },
   };
-  for (const [key, value] of Object.entries({
-    window: host,
-    localStorage: { getItem: key => prefs.get(key) ?? null },
-  })) {
-    const old = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => (old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]));
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-  }
+  mockGlobals(t, { window: host, localStorage: { getItem: (key: string) => prefs.get(key) ?? null } });
   await initStartupUpdateCheck();
   assert.equal(checks, 0);
   prefs.set('auto_update_enabled', 'true');

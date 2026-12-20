@@ -1,3 +1,4 @@
+import { mockGlobals, testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getClientInactivityParams, getRenewalThresholds } from '../src/js/db.ts';
@@ -9,72 +10,75 @@ const inactivity = 'client_inactivity_params';
 const thresholds = { critical: 17, warning: 45, radar: 100 };
 const terms = { mesesNuevo: 8, diasVencimiento: 75 };
 
-function setup(t) {
+function setup(t: Parameters<typeof connectSqlite>[0]) {
   const sql = connectSqlite(t);
   sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT);
     CREATE TABLE clientes(id INTEGER, nombre_empresa TEXT, cif TEXT, estado TEXT);
     CREATE TABLE renovaciones(cliente_id INTEGER, fecha_vencimiento TEXT);`);
-  const store = (key, value) =>
+  const store = (key: string, value: unknown) =>
     sql.prepare('INSERT OR REPLACE INTO ajustes (clave,valor) VALUES (?,?)').run(key, JSON.stringify(value));
-  const read = key => JSON.parse(sql.prepare('SELECT valor FROM ajustes WHERE clave=?').get(key).valor);
+  const read = (key: string): unknown => {
+    const raw = sql.prepare('SELECT valor FROM ajustes WHERE clave=?').get(key)?.valor;
+    assert.ok(typeof raw === 'string');
+    return JSON.parse(raw);
+  };
   store(renewal, thresholds);
   store(inactivity, terms);
 
-  const nodes = new Map();
-  function get(id) {
-    if (!nodes.has(id))
-      nodes.set(id, {
-        value: '',
-        disabled: false,
-        style: {},
-        classList: { add() {}, remove() {} },
-        get valueAsNumber() {
-          return Number(this.value);
-        },
-        reportValidity() {
-          return Number(this.value) > 0;
-        },
-        addEventListener(event, fn) {
-          this[event] = fn;
-        },
-        appendChild(node) {
-          this.last = node;
-        },
-        edit(value) {
-          this.value = String(value);
-          this.input?.();
-        },
-      });
-    return nodes.get(id);
+  class Field {
+    value = '';
+    disabled = false;
+    style = {};
+    classList = { add() {}, remove() {} };
+    declare hidden: boolean;
+    declare last?: Field;
+    declare input?: () => void;
+    declare click: () => Promise<void>;
+    get valueAsNumber() {
+      return Number(this.value);
+    }
+    reportValidity() {
+      return Number(this.value) > 0;
+    }
+    addEventListener(event: string, fn: EventListener) {
+      Object.assign(this, { [event]: fn });
+    }
+    appendChild(node: Field) {
+      this.last = node;
+    }
+    edit(value: number | string) {
+      this.value = String(value);
+      this.input?.();
+    }
   }
-  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
-  t.after(() =>
-    storage ? Object.defineProperty(globalThis, 'localStorage', storage) : delete globalThis.localStorage,
-  );
-  const doc = globalThis.document;
-  t.after(() => {
-    if (doc) globalThis.document = doc;
-    else delete globalThis.document;
+  const nodes = new Map<string | symbol, Field>();
+  function get(id: string | symbol) {
+    const node = nodes.get(id) ?? new Field();
+    nodes.set(id, node);
+    return node;
+  }
+  mockGlobals(t, {
+    localStorage: { getItem: () => null },
+    document: { getElementById: get, createElement: () => get(Symbol()), addEventListener() {} },
   });
-  globalThis.document = { getElementById: get, createElement: () => get(Symbol()), addEventListener() {} };
   t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.method(console, 'error', () => {});
-  const core = globalThis.window.__TAURI__.core;
+  const core = testCore();
   const invoke = core.invoke;
   // Retener una sola respuesta de SQLite, sin sustituir sus lecturas ni sus escrituras.
-  function pause(key, command = 'db_select') {
-    const gate = Promise.withResolvers();
-    const started = Promise.withResolvers();
-    core.invoke = async (name, args) => {
-      if (name === command && args.params[0] === key) {
+  function pause(key: string, command: 'db_select' | 'db_execute' = 'db_select') {
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    core.invoke = async (...call) => {
+      const [name, args] = call;
+      if (name === command && args.params?.[0] === key) {
         core.invoke = invoke;
-        const result = await invoke(name, args);
+        const result = await invoke(...call);
         started.resolve();
         await gate.promise;
         return result;
       }
-      return invoke(name, args);
+      return invoke(...call);
     };
     return { started: started.promise, resume: gate.resolve, fail: gate.reject };
   }
@@ -252,7 +256,7 @@ test('la inicialización del radar y la inactividad no puede reemplazar un ajust
   for (const [key, read, values] of [
     [renewal, getRenewalThresholds, thresholds],
     [inactivity, getClientInactivityParams, terms],
-  ]) {
+  ] as const) {
     f.sql.prepare('DELETE FROM ajustes WHERE clave=?').run(key);
     const gate = f.pause(key);
     const loading = read();
@@ -261,6 +265,6 @@ test('la inicialización del radar y la inactividad no puede reemplazar un ajust
     gate.resume();
     const loaded = await loading;
     assert.deepEqual(f.read(key), values);
-    for (const [name, value] of Object.entries(values)) assert.equal(loaded[name], value);
+    for (const [name, value] of Object.entries(values)) assert.equal(Reflect.get(loaded, name), value);
   }
 });
