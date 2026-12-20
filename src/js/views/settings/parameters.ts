@@ -51,6 +51,7 @@ function parameterGroup<K extends Field>(
       if (current !== request) return;
       console.error('Error al leer los parámetros de ' + name, error);
       if (errorPanel) errorPanel.hidden = false;
+      return undefined;
     }
   }
 

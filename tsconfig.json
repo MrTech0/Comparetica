@@ -10,6 +10,11 @@
     "erasableSyntaxOnly": true,
     "types": [],
     "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noEmit": true
   },
   "include": ["src/js/**/*.ts", "test-support/types/**/*.ts"]

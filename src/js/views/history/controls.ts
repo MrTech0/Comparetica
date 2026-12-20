@@ -144,7 +144,7 @@ export function createRowControls(
       bindMenu(
         contractSelect,
         () => pendingHistoryChanges.has(c.id) || c.estado_contrato === 'Firmado y Activado',
-        value => {
+        (value): void | Promise<void> => {
           if (isContractStatus(value)) return actions.changeContract(c, value);
         },
       );

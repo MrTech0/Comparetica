@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 11.4 · Contar las propuestas recientes y conservar fichas con contratos de vigencia incierta |
+| Último paso completado | 12.1 · TypeScript 7.1.2 en la aplicación y las pruebas de tipos |
 | Paso en curso | Ninguno |
-| Siguiente paso | Sin pasos numerados pendientes. Acordar el envío de 11.3 y 11.4 y las comprobaciones manuales |
-| Autorización | Pendiente para continuar. Sin fusión ni publicación |
+| Siguiente paso | 12.2 · Migrar Vite y los scripts de Node.js |
+| Autorización | Pendiente para 12.2. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -711,6 +711,29 @@ Commit local `fix: preserve the active backup directory on repeated selection (s
 - [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 523 pruebas sin omisiones. Con Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se recompiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked`. Se verificó el HTML con pruebas automatizadas. No se abrió una sesión de escritorio con datos reales.
 
 **Reanudación** — Commit local `fix: count recent proposals and protect uncertain contracts during inactivity checks (step 11.4)`. Todas las casillas numeradas están completas. Quedan en local los pasos 11.3 y 11.4. Pendiente acordar con el usuario el siguiente envío y las comprobaciones manuales de 9.2, 11.2 y 11.3. Sin fusión en `main` ni publicación.
+
+## 12 · TypeScript 7.1.2 en todo el código propio de JavaScript y TypeScript
+
+El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas, auxiliares y pruebas por etapas verificables. El backend de Rust, PowerShell, los recursos de terceros y los archivos compilados conservan su formato. Mantener el modo estricto sin silenciar errores. Al cerrar cada etapa comprobar los tipos, el formato, el análisis estático, todas las pruebas y la compilación. Revisar las rutas de automatización que cambien, sin publicar versiones.
+
+- [x] **12.1** Verificar la versión estable, actualizar el compilador y el archivo de bloqueo. Comprobar todos los módulos de la aplicación y las pruebas de tipos.
+- [ ] **12.2** Migrar la configuración de Vite y los cuatro scripts de Node.js. Separar los tipos de Node de los del navegador, actualizar las rutas de ejecución y verificar los flujos de compilación y publicación con datos ficticios.
+- [ ] **12.3** Migrar los cuatro auxiliares de `test-support` y comprobar los consumidores y la detección de pruebas de Node.js.
+- [ ] **12.4** Migrar las pruebas de datos, reglas de negocio, cálculos, importación y herramientas. Comprobar que Node descubre y ejecuta todos los casos.
+- [ ] **12.5** Migrar las pruebas de las vistas, los diálogos y el puente de escritorio. Tipar las simulaciones e impedir que queden archivos propios sin comprobar. Revisar las referencias y repetir la verificación completa.
+
+### 2026-12-20 · Paso 12.1 completado
+
+- [x] Inicio desde `09a4b4f`. Los pasos 11.3 y 11.4 están en GitHub. El [control de la rama](https://github.com/MrTech0/Comparetica/actions/runs/50532570435) superó JavaScript y Rust.
+- [x] `npm view typescript dist-tags` y la [publicación de Microsoft](https://github.com/microsoft/TypeScript/releases/tag/v7.1.2) confirman 7.1.2 como estable. La rama partía de 7.0.2 con 95 módulos en `src/js`, cuatro pruebas de tipos y 53 archivos JavaScript propios fuera del frontend.
+- [x] Con 7.0.2 pasaron los tipos, la compilación y 523 pruebas. Se guardaron las huellas SHA-256 de los cuatro archivos compilados para compararlas. La comprobación previa con 7.1.2 mediante `pnpm dlx` pasó con la configuración del proyecto. Un ensayo adicional con `noImplicitReturns` localizó nueve retornos implícitos que revisar.
+- [x] `package.json` y `pnpm-lock.yaml` fijan 7.1.2. Se comprobó la integridad del paquete con los metadatos de npm y se revisó que los cambios del bloqueo se limitan a TypeScript y sus binarios de plataforma. `pnpm install --frozen-lockfile --ignore-scripts` y `pnpm exec tsc --version` confirmaron la instalación.
+- [x] Se mantienen `strict`, `erasableSyntaxOnly`, la resolución de Vite y ES2022. Se activaron `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride`, `noUnusedLocals` y `noUnusedParameters`. Se aclararon seis retornos síncronos o asíncronos y tres resultados opcionales en CSV, PDF, agentes, copias, historial, renovaciones y parámetros. Sin supresiones de diagnósticos.
+- [x] En `test/runtime_assets.test.js` se comprueba la versión instalada y la lista efectiva con `tsc --showConfig`. Se contrastó además `tsc --listFilesOnly` con los archivos de Git. Se cubren los 95 módulos de la aplicación y las cuatro pruebas de tipos. La compilación de control de `09a4b4f` en memoria reprodujo el JavaScript inicial. La única diferencia en el JavaScript final es un retorno explícito al terminar el manejo de errores de Parámetros. El HTML referencia el nuevo nombre de archivo. El CSS y jsPDF conservaron sus huellas.
+- [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 524 pruebas sin omisiones. Se compiló la aplicación de Windows con `pnpm tauri build --debug --no-bundle -- --locked`. Sin cambios en Rust, sin generar instalador ni publicar una versión.
+- El ensayo adicional con `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` produjo 143 diagnósticos en 30 archivos. Son controles optativos ajenos a `strict`. Quedan documentados para valorar el tratamiento de datos ausentes en una mejora independiente. Se mantienen desactivados.
+
+**Reanudación** — Commit local `build: upgrade to TypeScript 7.1.2 and verify strict frontend coverage (step 12.1)`. Solicitar autorización para 12.2. Los 53 archivos JavaScript propios son cinco herramientas, cuatro auxiliares y 44 archivos de pruebas. No convertir `src/assets/lib/jspdf.umd.min.js`, que se contrasta con la dependencia distribuida. Sin envío a GitHub, fusión ni publicación.
 
 ### Plantilla para la siguiente entrada
 

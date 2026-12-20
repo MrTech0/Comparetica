@@ -87,7 +87,7 @@ function bindRetention(field: HTMLInputElement) {
     edited = true;
     pendingChange = false;
   });
-  field.addEventListener('change', () => {
+  field.addEventListener('change', (): void | Promise<void> => {
     if (field.disabled) return;
     edited = true;
     if (state === 'loading') pendingChange = true;

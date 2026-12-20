@@ -81,4 +81,5 @@ async function saveRecoveryPdf(key: string, updated: boolean) {
     : 'Comparetica_Clave_Recuperacion_Emergencia.pdf';
   if (getTauri()?.core) return invoke('save_pdf', { filename, base64Data: doc.output('datauristring').split(',')[1] });
   doc.save(filename);
+  return undefined;
 }

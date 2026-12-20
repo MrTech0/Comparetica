@@ -41,7 +41,7 @@ export function createSuggestions(document: Document, supplies: ReturnType<typeo
       list.innerHTML = '';
     };
     fields.push({ input, list, hide });
-    input.oninput = () => {
+    input.oninput = (): void | Promise<void> => {
       if (input.readOnly) return;
       hide();
       if (client) {

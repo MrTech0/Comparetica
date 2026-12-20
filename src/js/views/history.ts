@@ -64,7 +64,7 @@ export function createHistoryView(document: Document, window: Window, services: 
     if (ready) table.render(filters.select(records));
   }
 
-  function refreshContract(id: number) {
+  function refreshContract(id: number): void | Promise<void> {
     // Si la lectura en curso comenzó antes de la escritura, su respuesta ya no es fiable.
     if (!ready) return pending.has(id) ? undefined : reload();
     table.updateTotals(records);

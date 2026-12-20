@@ -83,9 +83,9 @@ Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el frontend TypeScri
 
 ### Comprobación de tipos
 
-Ejecuta `pnpm typecheck` desde la raíz. El comando usa TypeScript sin emitir archivos y devuelve un error si encuentra tipos incompatibles. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
+Ejecuta `pnpm typecheck` desde la raíz. El proyecto fija [TypeScript 7.1.2](https://github.com/microsoft/TypeScript/releases/tag/v7.1.2) en `package.json` y `pnpm-lock.yaml`. Comprueba la versión local con `pnpm exec tsc --version`. El compilador comprueba los tipos sin emitir archivos. [Vite](https://vite.dev/guide/features.html#typescript) se encarga de compilar el frontend. Durante el desarrollo puedes mantener el análisis activo en otra terminal con `pnpm exec tsc --watch`.
 
-La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio.
+La [configuración](tsconfig.json) comprueba todos los módulos de `src/js/` con `strict` y `erasableSyntaxOnly`. También detecta rutas de retorno incompletas, saltos involuntarios entre casos de `switch`, sobrescrituras sin `override` y variables o parámetros sin usar. Se conserva ES2022 como objetivo de la aplicación. Mantén la extensión `.ts` en las importaciones locales y utiliza `import type` para los tipos. Así Vite y Node.js pueden cargar los mismos archivos. Oxlint rechaza `any` explícito en el frontend. Las pruebas detectan módulos JavaScript o directivas que omiten diagnósticos en ese directorio. También consultan `tsc --showConfig` para detectar si algún módulo o prueba de tipos queda fuera del proyecto.
 
 [Los tipos de clientes, suministros, comparativas y tarifas](src/js/domain/) se usan en las firmas de [acceso a datos](src/js/db.ts). [Las pruebas de tipos](test-support/types/) comprueban esas firmas, los estados y los datos que pasan de una vista a otra con `pnpm typecheck`. Las directivas `@ts-expect-error` en ese directorio verifican que el compilador rechace llamadas incorrectas. Las pruebas de comportamiento se ejecutan con `pnpm test`. La revisión de tipos excluye los scripts de Node.js, las pruebas de comportamiento y la copia distribuida de jsPDF.
 
@@ -363,7 +363,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 ├── updates/                          # Metadatos de versiones publicadas
 ├── .githooks/pre-push                # Comprobaciones antes de subir cambios
 ├── vite.config.js                    # Servidor local y compilación en dist/
-├── tsconfig.json                     # Comprobación gradual de tipos del frontend
+├── tsconfig.json                     # Comprobación estricta de tipos del frontend
 ├── package.json                      # Comandos y dependencias del frontend
 └── pnpm-lock.yaml                     # Versiones fijadas de dependencias
 ```

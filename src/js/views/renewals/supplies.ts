@@ -38,6 +38,7 @@ async function resolveClient(record: Comparativa, data: SavedComparison) {
   );
   const compatible = matches.filter((_, index) => checks[index]);
   if (compatible.length === 1) return compatible[0];
+  return undefined;
 }
 
 export function createSupplySelection(document: Document, energyChanged: () => void) {

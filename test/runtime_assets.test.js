@@ -4,7 +4,8 @@ import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseSync, Visitor } from 'vite';
 import { readCommands, renderContract } from '../scripts/tauri-contract.js';
-import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { format } from 'oxfmt';
 
@@ -22,6 +23,24 @@ test('todo el código del frontend se comprueba con TypeScript estricto', () => 
   for (const file of globSync('src/js/**/*.ts')) {
     assert.doesNotMatch(read(file), /@ts-(?:ignore|nocheck|expect-error)\b/, file);
   }
+});
+
+test('el compilador local incluye todos los módulos de la aplicación y las pruebas de tipos', () => {
+  const manifest = createRequire(import.meta.url).resolve('typescript/package.json');
+  const { bin, version } = JSON.parse(read(manifest));
+  assert.equal(version, JSON.parse(read('package.json')).devDependencies.typescript);
+  const tsc = join(dirname(manifest), bin.tsc);
+  const output = execFileSync(process.execPath, [tsc, '--project', 'tsconfig.json', '--showConfig'], {
+    encoding: 'utf8',
+  });
+  const { compilerOptions, files } = JSON.parse(output);
+  const checked = new Set(files.map(file => resolve(file)));
+  for (const file of globSync(['src/js/**/*.ts', 'test-support/types/**/*.ts'])) {
+    assert.ok(checked.has(resolve(file)), 'El compilador omite ' + file);
+  }
+  assert.equal(compilerOptions.noEmit, true);
+  assert.equal(compilerOptions.noImplicitReturns, true);
+  assert.equal(compilerOptions.erasableSyntaxOnly, true);
 });
 
 test('la página principal se analiza sin errores de sintaxis HTML', async () => {
@@ -81,8 +100,7 @@ test('el contrato TypeScript coincide con las firmas y estructuras de Rust', asy
   );
 });
 
-// Durante la migración los consumidores JavaScript aún no se comprueban con tsc.
-// Leer el árbol sintáctico distingue llamadas reales de comentarios o cadenas.
+// El árbol sintáctico permite exigir nombres de comando literales y detectar claves adicionales.
 function checkCalls(file, source, commands) {
   const { program, errors } = parseSync(file, source);
   assert.deepEqual(errors, [], file);

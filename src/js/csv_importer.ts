@@ -92,7 +92,7 @@ export async function initCsvImporter() {
     clear();
     showToast('Error al leer el archivo CSV. Vuelve a seleccionarlo.', 'error');
   };
-  const load = (source: File | string) => {
+  const load = (source: File | string): void | Promise<void> => {
     if (writing || current) return;
     const request = ++revision;
     const name = typeof source === 'string' ? source.split(/[/\\]/).pop() || '' : source.name;

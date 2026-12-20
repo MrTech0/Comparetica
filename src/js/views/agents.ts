@@ -109,7 +109,7 @@ export async function initAgentsView() {
       if (!form.inert) element('dialog-agent').classList.remove('active');
     });
     input('search-agents-input').addEventListener('input', render);
-    element('table-agents-body').addEventListener('click', e => {
+    element('table-agents-body').addEventListener('click', (e): void | Promise<void> => {
       if (e.target instanceof Element) {
         const button = e.target.closest<HTMLButtonElement>('button[data-id]');
         if (button) return act(button);
