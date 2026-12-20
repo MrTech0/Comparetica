@@ -135,6 +135,12 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 [CI](.github/workflows/ci.yml) ejecuta `pnpm typecheck` en el trabajo JavaScript después de Oxlint y antes de las pruebas.
 
+### Validación en tiempo de ejecución
+
+Para los esquemas nuevos del frontend, importa `z` desde [validation.ts](src/js/validation.ts). Este módulo configura [Zod](https://github.com/colinhacks/zod) con `jitless: true` antes de construir el primer esquema. Oxlint detecta las importaciones estáticas directas de Zod en los demás módulos de la interfaz. Usa `safeParse` para manejar entradas rechazadas y `z.infer` cuando el tipo se derive del esquema. Evita `z.compile()` en la interfaz porque genera código dinámico y Tauri aplica `script-src 'self'`.
+
+La [prueba de compatibilidad](test/validation.test.ts) comprueba que la validación admita un número, rechace su representación como texto e identifique el campo incorrecto sin intentar crear funciones dinámicas. Ejecútala con `node --test test/validation.test.ts`. Esta primera etapa prepara la integración. Los datos de negocio conservan sus validaciones actuales.
+
 ### Acceso a datos y recuperación de escrituras
 
 Las vistas llaman a [las operaciones públicas](src/js/db.ts). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
@@ -267,6 +273,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── data/                      # Consultas por entidad y transacciones nativas
 │       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
 │       ├── tauri_commands.ts          # Tipos generados desde Rust
+│       ├── validation.ts              # Zod compatible con la política de seguridad de Tauri
 │       ├── events.ts                  # Eventos internos de la interfaz
 │       ├── ui.ts                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
@@ -372,6 +379,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── tariffs_catalog.test.ts        # Catálogo de tarifas
 │   ├── tariffs_delete.test.ts         # Borrado de tarifas
 │   ├── ui_structure.test.ts           # Composición, identificadores y referencias
+│   ├── validation.test.ts             # Validación con la generación dinámica desactivada
 │   └── wizard_steps.test.ts           # Asistente inicial
 │
 ├── test-support/                      # Utilidades compartidas de las pruebas

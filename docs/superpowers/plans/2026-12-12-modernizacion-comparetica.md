@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 12.5 · Vistas, diálogos y puente de escritorio en TypeScript |
-| Paso en curso | Ninguno. Migración a TypeScript 7.1.2 completada |
-| Siguiente paso | Con autorización, subir los commits locales de 12.4 y 12.5 y comprobar la integración continua |
-| Autorización | 12.5 completado. Pendiente de permiso para subir los cambios. Sin fusión ni publicación |
+| Último paso completado | 13.1 · Integración y verificación de Zod 4.6.7 |
+| Paso en curso | Ninguno |
+| Siguiente paso | 13.2 · Validación de comparativas actuales y antiguas |
+| Autorización | 13.1 completado. Pendiente de permiso para 13.2. Sin envío, fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -110,7 +110,7 @@ pnpm build:frontend
 pnpm format:check
 pnpm lint
 pnpm typecheck
-node --test test/calculator_supplies.test.js test/history_email.test.js test/history_status_lock.test.js test/history_column_search.test.js
+node --test test/calculator_supplies.test.ts test/history_email.test.ts test/history_status_lock.test.ts test/history_column_search.test.ts
 pnpm test
 cargo +stable fmt --manifest-path src-tauri/Cargo.toml --all --check
 cargo +stable clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
@@ -812,6 +812,47 @@ El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas,
 - [x] Se verificaron los enlaces locales del README y de este plan y se actualizaron diez rutas que aún apuntaban a archivos JavaScript migrados. Las menciones a extensiones antiguas en las entradas históricas describen el estado de cada etapa.
 
 **Reanudación** — La migración a TypeScript 7.1.2 queda completada. El commit local `test: finish strict TypeScript migration for views and desktop integrations (step 12.5)` sigue a `9919b09` de 12.4. Solicitar autorización para subir ambos a la rama de trabajo y comprobar la integración continua en GitHub. Se conservan las comprobaciones manuales de escritorio indicadas al inicio del plan. Sin fusión en `main`, instalación ni publicación de versión.
+
+## 13 · Validación de datos en tiempo de ejecución
+
+Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rust y las reglas de negocio. Distinguir datos ausentes, antiguos e ilegibles. Evitar conversiones implícitas y conservar los campos desconocidos cuando haya que volver a guardar un registro. Usar datos ficticios en las pruebas y omitir los valores personales de los diagnósticos.
+
+- [x] **13.1** Integrar Zod y comprobar su compatibilidad con TypeScript, Vite, Node y la política de seguridad de Tauri. Medir el tamaño de compilación y el coste de validación.
+- [ ] **13.2** Validar las comparativas actuales y antiguas al leerlas. Cubrir las renovaciones, la calculadora y los informes. Reproducir el caso de `tipo_tarifa` numérico en la precarga y comprobar que una fila dañada no impida usar el resto.
+- [ ] **13.3** Revisar la configuración de la consultora, los umbrales de renovación y los plazos de inactividad. Conservar las claves anteriores y bloquear la purga si los parámetros son ilegibles.
+- [ ] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
+- [ ] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
+- [ ] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
+- [ ] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
+
+### 2026-12-20 · Paso 13.1 completado
+
+- [x] Los commits de 12.4 y 12.5 están en GitHub. [CI de `bae1609`](https://github.com/MrTech0/Comparetica/actions/runs/50662120068) superó las 532 pruebas de Node.js y las 91 de Rust.
+- [x] El usuario autorizó añadir la fase 13 y ejecutar solo 13.1. En la rama limpia, pasaron las 532 pruebas iniciales. Vite generó 224 556 bytes de JavaScript de aplicación, 69 169 con `gzipSync` de Node.js 26.15.0, sin contar jsPDF.
+- [x] Se instaló Zod 4.6.7 con versión exacta y sin scripts de instalación. El registro de npm y [GitHub](https://github.com/colinhacks/zod/releases/tag/v4.6.7) coincidieron. Se añadió únicamente Zod al bloqueo.
+- [x] El ensayo de `test/validation.test.ts` detectó un intento de usar `Function` con la importación directa. Al usar `src/js/validation.ts` con `jitless` pasó sin intentos. Pasaron TypeScript, Oxlint y Oxfmt.
+- [x] Con Edge 159.0.4402.72 sin interfaz, dos páginas temporales ejecutaron el mismo esquema empaquetado con Vite y la CSP de `src-tauri/tauri.conf.json`. Ambas aceptaron un número y rechazaron el texto equivalente. La página de control con Zod directo registró un evento de infracción de `script-src` por `eval`. Con [la configuración de la aplicación](../../../src/js/validation.ts) hubo cero. Oxlint rechazó las importaciones estáticas de `zod` y `zod/v4` y aceptó la entrada común. La comprobación de Edge es independiente del WebView2 de una instalación real.
+
+**Mediciones del paso 13.1**
+
+Vite 8.4.2 compiló en memoria la misma aplicación con y sin un esquema ficticio añadido a la entrada. Para mantenerlo en el paquete se expuso solo en la variante experimental. El esquema declaraba los tipos de `{"label":"Demo","amount":0,"enabled":true,"details":{"unit":"kWh","values":[1,2,3]}}`. La entrada incorrecta usó `"0"` en `amount`. Se midió el JavaScript de la aplicación con `Buffer.byteLength` y `gzipSync`, sin la copia externa de jsPDF.
+
+| Variante | Bytes | Bytes gzip | Aumento gzip |
+|---|---:|---:|---:|
+| Aplicación de referencia | 224 556 | 69 169 | 0 |
+| Con el esquema en Zod | 308 941 | 92 786 | 23 617 |
+| Con el mismo esquema en Zod Mini | 239 300 | 73 878 | 4 709 |
+
+Se mantiene Zod convencional por la legibilidad de su API. La carga es local. Revisar la diferencia en 13.7 con los esquemas de negocio. La aplicación de 13.1 todavía no importa el módulo desde una vista. Las variantes de medición no se distribuyen.
+
+En Node.js 26.15.0, tras tres series de calentamiento, la mediana de once series fue de 0,59 µs por lectura con `JSON.parse`, 1,63 µs al añadir `safeParse` y 3,88 µs con un valor incorrecto. Se procesaron 10 000 entradas válidas o 1 000 inválidas por serie, reutilizando el esquema. Son tiempos orientativos en este equipo para datos ficticios. Excluyen el arranque, la base de datos y el renderizado.
+
+**Verificación final**
+
+- [x] Pasaron la instalación con el bloqueo congelado y sin scripts, Oxfmt, Oxlint, TypeScript 7.1.2 y las 533 pruebas de Node.js, incluida [la nueva prueba](../../../test/validation.test.ts). También pasó al ejecutarla con `--disallow-code-generation-from-strings`. `pnpm audit --prod` no informó de vulnerabilidades conocidas.
+- [x] Pasaron el formato de Rust, Clippy con las advertencias como errores y las 91 pruebas con dependencias bloqueadas. Se completaron `pnpm build:frontend` y `pnpm tauri build --debug --no-bundle -- --locked`. Las cuatro huellas SHA-256 de `dist/` coinciden con las de `bae1609`. Sin cambios en la CSP, instalación ni publicación de versión.
+
+**Reanudación** — Commit local `build: configure Zod for the Tauri content security policy (step 13.1)`. Solicitar autorización para 13.2. El caso de la tarifa numérica sigue pendiente de ese paso. La prueba con el WebView2 de la aplicación instalada queda para la validación de escritorio con esquemas de negocio.
 
 ### Plantilla para la siguiente entrada
 
