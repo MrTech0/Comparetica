@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { parseSync, Visitor } from 'vite';
+import { parseSync, Visitor, type ESTree } from 'vite';
 import { readCommands, renderContract } from '../scripts/tauri-contract.ts';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { format } from 'oxfmt';
 
-const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+const read = (file: string) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
 test('todo el código del frontend se comprueba con TypeScript estricto', () => {
   const { compilerOptions, include } = JSON.parse(read('tsconfig.json'));
@@ -25,12 +25,18 @@ test('todo el código del frontend se comprueba con TypeScript estricto', () => 
   }
 });
 
-function compilerConfig(project) {
+function compilerConfig(project: string) {
   const manifest = createRequire(import.meta.url).resolve('typescript/package.json');
   const { bin, version } = JSON.parse(read(manifest));
   assert.equal(version, JSON.parse(read('package.json')).devDependencies.typescript);
   const tsc = join(dirname(manifest), bin.tsc);
-  return JSON.parse(execFileSync(process.execPath, [tsc, '--project', project, '--showConfig'], { encoding: 'utf8' }));
+  const result = JSON.parse(
+    execFileSync(process.execPath, [tsc, '--project', project, '--showConfig'], { encoding: 'utf8' }),
+  );
+  const files: unknown = result.files;
+  assert.ok(Array.isArray(files) && files.every((file: unknown) => typeof file === 'string'));
+  const compilerOptions: Record<string, unknown> = result.compilerOptions;
+  return { files, compilerOptions };
 }
 
 test('Node y Vite se comprueban en modo estricto sin añadir los globales de Node a la aplicación', () => {
@@ -42,7 +48,7 @@ test('Node y Vite se comprueban en modo estricto sin añadir los globales de Nod
   assert.equal(compilerOptions.exactOptionalPropertyTypes, true);
   assert.deepEqual(compilerOptions.types, ['node']);
   assert.deepEqual(compilerConfig('tsconfig.json').compilerOptions.types, []);
-  assert.ok(!compilerOptions.lib.includes('dom'));
+  assert.ok(Array.isArray(compilerOptions.lib) && !compilerOptions.lib.includes('dom'));
   const scripts = globSync(['vite.config.{js,mjs,cjs}', 'scripts/**/*.{js,mjs,cjs,jsx,tsx,mts,cts}']);
   assert.deepEqual(scripts, []);
   const expected = ['vite.config.ts', ...globSync('scripts/**/*.ts')];
@@ -57,7 +63,7 @@ test('el proyecto de pruebas incluye los auxiliares TypeScript y mantiene aislad
   assert.equal(compilerOptions.noEmit, true);
   assert.ok(!compilerOptions.allowJs && !compilerOptions.noCheck);
   assert.deepEqual(compilerOptions.types, ['node']);
-  assert.ok(compilerOptions.lib.includes('dom'));
+  assert.ok(Array.isArray(compilerOptions.lib) && compilerOptions.lib.includes('dom'));
   const checked = new Set(files.map(file => resolve(file)));
   const frontend = new Set(compilerConfig('tsconfig.json').files.map(file => resolve(file)));
   assert.deepEqual(globSync('test-support/**/*.{js,mjs,cjs,jsx,tsx,mts,cts}'), []);
@@ -105,16 +111,16 @@ test('el PDF sin conexión se genera con la misma biblioteca que se prueba en No
 test('las versiones de la aplicación coinciden en los tres manifiestos', () => {
   const { version } = JSON.parse(read('package.json'));
   assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).version, version);
-  assert.equal(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)[1], version);
+  assert.equal(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)?.[1], version);
 });
 
 test('el contrato resuelve el módulo registrado y conserva los nombres de los comandos', () => {
-  const sources = {
+  const sources: Record<string, string> = {
     session: '#[tauri::command]\npub(crate) async fn db_login(password: String) -> Result<(), String> {',
     files: '#[tauri::command]\npub(crate) fn save_pdf(base64_data: String) -> Result<String, String> {',
   };
-  const registry = names => 'tauri::generate_handler![' + names + ']';
-  const load = name => sources[name];
+  const registry = (names: string) => 'tauri::generate_handler![' + names + ']';
+  const load = (name: string) => sources[name];
   const commands = readCommands(registry('commands::files::save_pdf, commands::session::db_login,'), load);
   assert.deepEqual(
     commands.map(({ name }) => name),
@@ -138,10 +144,11 @@ test('el contrato TypeScript coincide con las firmas y estructuras de Rust', asy
 });
 
 // El árbol sintáctico permite exigir nombres de comando literales y detectar claves adicionales.
-function checkCalls(file, source, commands) {
+type Commands = ReadonlyMap<string, ReturnType<typeof readCommands>[number]>;
+function checkCalls(file: string, source: string, commands: Commands) {
   const { program, errors } = parseSync(file, source);
   assert.deepEqual(errors, [], file);
-  const names = [];
+  const names: string[] = [];
   new Visitor({
     CallExpression(call) {
       if (call.callee.type !== 'Identifier' || call.callee.name !== 'invoke') return;
@@ -152,16 +159,21 @@ function checkCalls(file, source, commands) {
   return names;
 }
 
-function checkCall(call, commands, location) {
+function checkCall(call: ESTree.CallExpression, commands: Commands, location: string) {
   const [command, args] = call.arguments;
-  const name = command?.value;
+  assert.ok(
+    command?.type === 'Literal' && typeof command.value === 'string',
+    'Comando no registrado o dinámico en ' + location,
+  );
+  const name = command.value;
   const signature = commands.get(name);
   assert.ok(signature, 'Comando no registrado o dinámico en ' + location);
   assert.ok(call.arguments.length <= 2 && (!args || args.type === 'ObjectExpression'), location);
-  const keys = new Set();
+  const keys = new Set<string>();
   for (const prop of args?.properties ?? []) {
     assert.ok(prop.type === 'Property' && !prop.computed, 'Argumentos dinámicos en ' + location);
-    const key = prop.key.name ?? prop.key.value;
+    const key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.type === 'Literal' ? prop.key.value : null;
+    assert.ok(typeof key === 'string', 'Argumento dinámico en ' + location);
     assert.ok(
       signature.args.some(field => field.key === key),
       'Argumento desconocido ' + key + ' en ' + location,
@@ -176,8 +188,8 @@ function checkCall(call, commands, location) {
 
 test('los comandos invocados y sus argumentos coinciden con el registro de Tauri', () => {
   const commands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
-  const invoked = new Set();
-  for (const file of readdirSync('src/js', { recursive: true })) {
+  const invoked = new Set<string>();
+  for (const file of readdirSync('src/js', { recursive: true, encoding: 'utf8' })) {
     if (!/\.[jt]s$/.test(file)) continue;
     for (const name of checkCalls(file, read(join('src/js', file)), commands)) invoked.add(name);
   }
@@ -186,8 +198,11 @@ test('los comandos invocados y sus argumentos coinciden con el registro de Tauri
 
 test('la comprobación detecta argumentos incorrectos incluso si el comando ya se utiliza bien', () => {
   const commands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
-  const check = source => checkCalls('ejemplo.js', source, commands);
+  const check = (source: string) => checkCalls('ejemplo.js', source, commands);
   assert.doesNotThrow(() => check("invoke('db_select', { query }); invoke('import_backup');"));
+  assert.doesNotThrow(() => check("invoke('db_select', { 'query': sql });"));
+  assert.throws(() => check('invoke(command, { query });'), /dinámico/);
+  assert.throws(() => check("invoke('db_select', { [key]: sql });"), /dinámicos/);
   assert.throws(() => check("invoke('db_login', { password }); invoke('db_login');"), /Falta password/);
   assert.throws(() => check("invoke('save_pdf', { filename, base64_data });"), /Argumento desconocido base64_data/);
   assert.throws(() => check("invoke('db_select', { query, state });"), /Argumento desconocido state/);

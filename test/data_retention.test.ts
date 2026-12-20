@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.ts';
 import {
@@ -8,7 +8,7 @@ import {
   updateClienteEstado,
 } from '../src/js/db.ts';
 
-function database(t) {
+function database(t: TestContext) {
   const sql = connectSqlite(t);
   sql.exec(`
     PRAGMA foreign_keys = ON;
@@ -23,7 +23,7 @@ function database(t) {
   return sql;
 }
 
-function clients(sql) {
+function clients(sql: ReturnType<typeof connectSqlite>) {
   return sql
     .prepare('SELECT nombre_empresa FROM clientes ORDER BY id')
     .all()
@@ -45,9 +45,9 @@ test('dos purgas conservan el suministro y todos los contratos si alguno sigue v
   await purgeOldData();
 
   assert.deepEqual(clients(sql), ['Con contrato']);
-  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get().cups, 'ES01');
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 2);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 0);
+  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get()?.cups, 'ES01');
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get()?.n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
 });
 
 test('la purga respeta el último día del margen configurado para cada contrato', async t => {
@@ -66,8 +66,8 @@ test('la purga respeta el último día del margen configurado para cada contrato
   await purgeOldData();
 
   assert.deepEqual(clients(sql), ['Último día', 'Vence hoy', 'Sin contrato']);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM puntos_suministro').get().n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 3);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM puntos_suministro').get()?.n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get()?.n, 3);
 });
 
 test('el margen inicial y el formato anterior de ajustes se aplican sin reescribirlos', async t => {
@@ -80,7 +80,7 @@ test('el margen inicial y el formato anterior de ajustes se aplican sin reescrib
   `);
   await purgeOldData();
   assert.deepEqual(clients(sql), ['En plazo']);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM ajustes').get().n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM ajustes').get()?.n, 0);
 
   sql.exec(`INSERT INTO ajustes (clave, valor) VALUES
     ('client_inactivity_params','{"cliente_inactivo_meses_nuevo":3,"cliente_inactivo_dias_vencimiento":15}')`);
@@ -160,7 +160,7 @@ test('un bloqueo protege hasta su último día y se conserva si faltan datos o s
   await purgeOldData();
   await purgeOldData();
   assert.deepEqual(clients(sql), ['Normal', 'Hoy', 'Sin fecha', 'Imposible', 'Futura', 'Solo inicio']);
-  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get().cups, 'ES01');
+  assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get()?.cups, 'ES01');
 });
 
 test('la purga respeta los plazos por estado y conserva clientes con comparativas vigentes', async t => {
@@ -214,14 +214,14 @@ test('dos arranques conservan la ficha activa ante cualquier contrato dudoso has
   for (let i = 0; i < 2; i++) {
     await purgeOldData();
     assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
-    assert.equal(sql.prepare("SELECT count(*) AS n FROM clientes WHERE estado='activo'").get().n, 6);
-    assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get().n, 6);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM clientes WHERE estado='activo'").get()?.n, 6);
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM renovaciones').get()?.n, 6);
   }
   sql.exec(
     `UPDATE renovaciones SET fecha_vencimiento=date('now','localtime','-31 days'),fecha_firma='' WHERE cliente_id=1`,
   );
   assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
-  assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=1').get().estado, 'inactivo');
+  assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=1').get()?.estado, 'inactivo');
   await purgeOldData();
   assert.deepEqual(clients(sql), ['Nulo', 'Imposible', 'Invertido', 'Firma imposible', 'Con propuesta']);
 });

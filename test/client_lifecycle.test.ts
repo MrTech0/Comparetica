@@ -1,4 +1,7 @@
 import { connectSqlite } from '../test-support/sqlite.ts';
+import { getTauri } from '../src/js/ipc.ts';
+import { mockGlobals, type Invocation } from '../test-support/environment.ts';
+import type { EstadoCliente } from '../src/js/domain/clients.ts';
 import test, { describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -12,36 +15,53 @@ import {
 import { generateLopdCertificatePdf } from '../src/js/pdf.ts';
 
 describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
-  let sql;
-  const addClient = ({ id, nombre_empresa, estado, creado_en = null, bloqueado_en = null, bloqueado_hasta = null }) => {
+  let sql: ReturnType<typeof connectSqlite>;
+  interface ClientRow {
+    id: number;
+    nombre_empresa: string;
+    estado: EstadoCliente;
+    creado_en?: string | null;
+    bloqueado_en?: string | null;
+    bloqueado_hasta?: string | null;
+  }
+  const addClient = ({
+    id,
+    nombre_empresa,
+    estado,
+    creado_en = null,
+    bloqueado_en = null,
+    bloqueado_hasta = null,
+  }: ClientRow) => {
     sql
       .prepare(
         'INSERT INTO clientes (id,nombre_empresa,estado,creado_en,bloqueado_en,bloqueado_hasta) VALUES (?,?,?,?,?,?)',
       )
       .run(id, nombre_empresa, estado, creado_en, bloqueado_en, bloqueado_hasta);
   };
-  const addContracts = (...rows) => {
+  const addContracts = (...rows: { id: number; cliente_id: number; cups: string; fecha_vencimiento: string }[]) => {
     const insert = sql.prepare('INSERT INTO renovaciones(id,cliente_id,cups,fecha_vencimiento) VALUES (?,?,?,?)');
     for (const row of rows) insert.run(row.id, row.cliente_id, row.cups, row.fecha_vencimiento);
   };
-  const firstClient = () => sql.prepare('SELECT * FROM clientes ORDER BY id LIMIT 1').get();
+  const firstClient = () => {
+    const row = sql.prepare('SELECT * FROM clientes ORDER BY id LIMIT 1').get();
+    assert.ok(row);
+    return row;
+  };
   beforeEach(t => {
+    assert.ok('after' in t);
     sql = connectSqlite(t);
     sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY,valor TEXT,actualizado_en TEXT);
       CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT,creado_en TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
       CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
       CREATE TABLE puntos_suministro(cliente_id INTEGER,cups TEXT);
       CREATE TABLE renovaciones(id INTEGER PRIMARY KEY,cliente_id INTEGER,cups TEXT,fecha_firma TEXT DEFAULT '',fecha_vencimiento TEXT);`);
-    const original = globalThis.localStorage;
-    t.after(() => {
-      if (original === undefined) delete globalThis.localStorage;
-      else globalThis.localStorage = original;
+    const values = new Map<string, string>();
+    mockGlobals(t, {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, String(value)),
+      },
     });
-    const values = new Map();
-    globalThis.localStorage = {
-      getItem: key => values.get(key) ?? null,
-      setItem: (key, value) => values.set(key, String(value)),
-    };
   });
 
   describe('Parámetros de Inactividad (Ajustes)', () => {
@@ -62,7 +82,12 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
   describe('Actualización de Estado de Cliente', () => {
     test('rechaza estados no válidos', async () => {
       await assert.rejects(async () => {
-        await updateClienteEstado(1, 'estado_invalido');
+        // Reproducir un estado externo al conjunto admitido por el editor.
+        const updateFromJs = updateClienteEstado as (
+          id: number,
+          status: string,
+        ) => ReturnType<typeof updateClienteEstado>;
+        await updateFromJs(1, 'estado_invalido');
       }, /Estado inválido/);
     });
 
@@ -150,7 +175,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
       assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
       assert.deepEqual(await activeIds(), [1, 3, 4]);
       assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 0 });
-      assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=6').get().estado, 'bloqueado');
+      assert.equal(sql.prepare('SELECT estado FROM clientes WHERE id=6').get()?.estado, 'bloqueado');
     });
 
     test('sin contrato se usa la última fecha entre el alta y todo el historial, incluido el último día del plazo', async () => {
@@ -205,7 +230,8 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
       sql.exec(`INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES
         ('A','activo',datetime('now','-150 days')), ('B','activo',datetime('now','-150 days'))`);
       await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
-      const core = globalThis.window.__TAURI__.core;
+      const core = getTauri()?.core;
+      assert.ok(core);
       const invoke = core.invoke;
       core.invoke = async (command, args) => {
         if (command === 'db_execute') {
@@ -222,7 +248,8 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
         `INSERT INTO clientes (nombre_empresa,estado,creado_en) VALUES ('A','activo',datetime('now','-150 days'))`,
       );
       await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
-      const core = globalThis.window.__TAURI__.core;
+      const core = getTauri()?.core;
+      assert.ok(core);
       const invoke = core.invoke;
       core.invoke = async (command, args) => {
         if (command === 'db_execute') {
@@ -244,7 +271,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
         INSERT INTO ajustes (clave,valor) VALUES ('client_inactivity_params','{')`);
       const result = await syncClientesEstadoAutomatico();
       assert.equal(result.transitionedCount, 0);
-      assert.match(result.error, /plazos de inactividad/);
+      assert.match(result.error ?? '', /plazos de inactividad/);
       assert.deepEqual(await activeIds(), [1]);
       await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
       assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
@@ -312,11 +339,13 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
 
   describe('Filtros para Selección y Búsqueda (Comparador)', () => {
     test('getClientesForSelect y searchClientes excluyen inactivos y bloqueados por defecto', async () => {
-      [
-        { id: 1, nombre_empresa: 'Empresa Activa', estado: 'activo' },
-        { id: 2, nombre_empresa: 'Empresa Inactiva', estado: 'inactivo' },
-        { id: 3, nombre_empresa: 'Empresa Bloqueada', estado: 'bloqueado' },
-      ].forEach(addClient);
+      (
+        [
+          { id: 1, nombre_empresa: 'Empresa Activa', estado: 'activo' },
+          { id: 2, nombre_empresa: 'Empresa Inactiva', estado: 'inactivo' },
+          { id: 3, nombre_empresa: 'Empresa Bloqueada', estado: 'bloqueado' },
+        ] satisfies ClientRow[]
+      ).forEach(addClient);
 
       const selectList = await getClientesForSelect();
       assert.strictEqual(selectList.length, 1);
@@ -330,8 +359,8 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
 
   describe('Certificado Oficial LOPD (src/js/pdf.ts)', () => {
     test('generateLopdCertificatePdf genera el documento en memoria e invoca save_pdf', async () => {
-      let savedFilename = null;
-      let savedBase64 = null;
+      let savedFilename: string | null = null;
+      let savedBase64: string | null = null;
 
       // Mock jsPDF
       const mockDoc = {
@@ -345,17 +374,16 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
         roundedRect: () => {},
         line: () => {},
         text: () => {},
-        splitTextToSize: txt => [txt],
+        splitTextToSize: (txt: string) => [txt],
         addImage: () => {},
         output: () => 'data:application/pdf;base64,JVBERi0xLjQK...',
         save: () => assert.fail('En Tauri el certificado debe guardarse mediante save_pdf'),
       };
 
-      globalThis.window = {
-        ...globalThis.window,
+      const pdfWindow = {
         __TAURI__: {
           core: {
-            invoke: async (cmd, args) => {
+            invoke: async (...[cmd, args]: Invocation<'db_select' | 'save_pdf' | 'get_company_logo'>) => {
               if (cmd === 'db_select') return [];
               if (cmd === 'save_pdf') {
                 savedFilename = args.filename;
@@ -372,7 +400,8 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
           },
         },
       };
-
+      // connectSqlite instala una ventana temporal para esta prueba.
+      Object.assign(globalThis.window, pdfWindow);
       const cliente = {
         id: 99,
         nombre_empresa: 'Cliente Bloqueado S.L.',

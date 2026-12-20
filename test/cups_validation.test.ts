@@ -2,6 +2,8 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
 import {
+  type EntradaSuministro,
+  type RegistroSuministro,
   getClientSupplyError,
   hasRegisteredSupply,
   normalizeSupplyPoints,
@@ -144,44 +146,51 @@ describe('Validación y Normalización de CUPS (src/js/utils/validators.ts)', ()
   });
 
   describe('Reglas de Negocio: Suministros y Comparador', () => {
-    const luz = { cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' };
-    const gas = { cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' };
+    const luz: EntradaSuministro = { direccionAlias: '', cups: 'ES0021000000000000AB', tipoEnergia: 'LUZ' };
+    const gas: EntradaSuministro = { direccionAlias: '', cups: 'ES0031000000000000CD0F', tipoEnergia: 'GAS' };
 
     test('el alta requiere al menos un punto y valida todos los CUPS', () => {
-      assert.match(getClientSupplyError([]), /al menos un código CUPS/);
-      assert.match(getClientSupplyError([luz, { ...gas, cups: 'ES123' }]), /ES123/);
+      assert.match(getClientSupplyError([]) ?? '', /al menos un código CUPS/);
+      assert.match(getClientSupplyError([luz, { ...gas, cups: 'ES123' }]) ?? '', /ES123/);
       assert.equal(getClientSupplyError([luz]), null);
       assert.equal(getClientSupplyError([luz, gas]), null);
     });
 
     test('cada punto nuevo debe indicar LUZ o GAS', () => {
       for (const tipoEnergia of ['DUAL', '', null, undefined, 'OTRO']) {
-        assert.match(getClientSupplyError([{ ...luz, tipoEnergia }]), /luz o gas/i);
+        // Comprobar la validación en tiempo de ejecución antes de disponer de una energía válida.
+        const validate = getClientSupplyError as (
+          inputs: readonly (Omit<EntradaSuministro, 'tipoEnergia'> & { tipoEnergia: unknown })[],
+        ) => string | null;
+        assert.match(validate([{ ...luz, tipoEnergia }]) ?? '', /luz o gas/i);
       }
     });
-
+    function supply(
+      cups: string,
+      tipo_energia: string | null,
+      direccion_alias: string | null = null,
+    ): RegistroSuministro {
+      return { id: 1, cliente_id: 1, cups, tipo_energia, direccion_alias, notas: null, creado_en: null };
+    }
     test('los puntos registrados se normalizan sin modificar las filas originales', () => {
-      const row = Object.freeze({ cups: ' es0021 000000000000ab ', tipo_energia: ' Luz ', direccion_alias: 'Local' });
+      const row = Object.freeze(supply(' es0021 000000000000ab ', ' Luz ', 'Local'));
       const points = normalizeSupplyPoints([
         row,
-        { cups: gas.cups, tipo_energia: 'gas' },
-        { cups: '   ', tipo_energia: 'LUZ' },
-        { cups: luz.cups, tipo_energia: 'DUAL' },
-        { cups: gas.cups, tipo_energia: null },
+        supply(gas.cups, 'gas'),
+        supply('   ', 'LUZ'),
+        supply(luz.cups, 'DUAL'),
+        supply(gas.cups, null),
       ]);
-      assert.deepEqual(points, [
-        { ...row, cups: luz.cups, tipo_energia: 'LUZ' },
-        { cups: gas.cups, tipo_energia: 'GAS' },
-      ]);
+      assert.deepEqual(points, [{ ...row, cups: luz.cups, tipo_energia: 'LUZ' }, supply(gas.cups, 'GAS')]);
     });
 
     test('la comprobación del registro exige la misma energía y el mismo CUPS', () => {
-      const points = [{ cups: gas.cups.toLowerCase(), tipo_energia: ' Gas ' }];
+      const points = [supply(gas.cups.toLowerCase(), ' Gas ')];
       assert.equal(hasRegisteredSupply(points, gas.cups, 'GAS'), true);
       assert.equal(hasRegisteredSupply(points, gas.cups, 'Luz'), false);
       assert.equal(hasRegisteredSupply(points, luz.cups, 'Gas'), false);
-      assert.equal(hasRegisteredSupply([{ cups: gas.cups, tipo_energia: 'DUAL' }], gas.cups, 'DUAL'), false);
-      assert.equal(hasRegisteredSupply([{ cups: '', tipo_energia: 'LUZ' }], '', 'LUZ'), false);
+      assert.equal(hasRegisteredSupply([supply(gas.cups, 'DUAL')], gas.cups, 'DUAL'), false);
+      assert.equal(hasRegisteredSupply([supply('', 'LUZ')], '', 'LUZ'), false);
     });
 
     test('el selector del comparador en index.html solo contiene LUZ y GAS, excluyendo DUAL', () => {

@@ -6,36 +6,37 @@ import { mockGlobals, type Invocation } from './environment.ts';
 
 type DatabaseCall = Invocation<'db_select' | 'db_execute' | 'db_execute_batch'>;
 
+// Rust enlaza los parámetros por posición, en el orden de aparición en SQLite.
+export function prepareSql(sql: DatabaseSync, { query, params }: TauriCommands['db_execute']['args']) {
+  const statement = sql.prepare(query);
+  const values = (params ?? []).map(value => {
+    assert.ok(value === null || typeof value === 'string' || typeof value === 'number', 'Parámetro SQLite no válido');
+    return value;
+  });
+  const names = [...new Set(query.match(/\$\d+/g))];
+  if (!names.length) {
+    return { all: () => statement.all(...values), run: () => statement.run(...values) };
+  }
+  assert.equal(names.length, values.length);
+  const named = Object.fromEntries(names.map((name, i) => [name, values[i]]));
+  return { all: () => statement.all(named), run: () => statement.run(named) };
+}
+
 // Solo se sustituye el transporte a Tauri. SQLite ejecuta las consultas y las restricciones reales.
 export function connectSqlite(t: TestContext) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
 
-  function prepare({ query, params }: TauriCommands['db_execute']['args']) {
-    const statement = sql.prepare(query);
-    const values = (params ?? []).map(value => {
-      assert.ok(value === null || typeof value === 'string' || typeof value === 'number', 'Parámetro SQLite no válido');
-      return value;
-    });
-    const names = [...new Set(query.match(/\$\d+/g))];
-    if (!names.length) {
-      return { all: () => statement.all(...values), run: () => statement.run(...values) };
-    }
-    assert.equal(names.length, values.length);
-    const named = Object.fromEntries(names.map((name, i) => [name, values[i]]));
-    return { all: () => statement.all(named), run: () => statement.run(named) };
-  }
-
   async function invoke(...[command, args]: DatabaseCall) {
-    if (command === 'db_select') return prepare(args).all();
+    if (command === 'db_select') return prepareSql(sql, args).all();
     if (command === 'db_execute') {
-      const result = prepare(args).run();
+      const result = prepareSql(sql, args).run();
       return { rowsAffected: result.changes, lastInsertId: result.lastInsertRowid };
     }
     assert.equal(command, 'db_execute_batch');
     sql.exec('BEGIN');
     try {
-      for (const statement of args.statements) prepare(statement).run();
+      for (const statement of args.statements) prepareSql(sql, statement).run();
       sql.exec('COMMIT');
       return null;
     } catch (error) {

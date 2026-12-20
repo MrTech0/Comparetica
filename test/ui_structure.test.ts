@@ -5,14 +5,14 @@ import test from 'node:test';
 import { assemblePage } from '../scripts/html.ts';
 import { html } from '../test-support/page.ts';
 
-const read = file => readFileSync(file, 'utf8');
-const files = pattern =>
+const read = (file: string) => readFileSync(file, 'utf8');
+const files = (pattern: string) =>
   globSync(pattern)
     .map(file => file.split(sep).join('/'))
     .sort();
 
 test('la página incluye todos los fragmentos una sola vez, también en vistas con paneles', () => {
-  const included = [];
+  const included: string[] = [];
   const page = assemblePage(read('src/index.html'), name => {
     included.push('src/html/' + name);
     return read('src/html/' + name);
@@ -25,7 +25,10 @@ test('la página incluye todos los fragmentos una sola vez, también en vistas c
 });
 
 test('la composición conserva el orden, la sangría y el texto literal con ambos saltos de línea', () => {
-  const parts = { 'menu.html': '<nav>\r\n  <!-- include item.html -->\r\n</nav>\r\n', 'item.html': '<a>$&</a>\n' };
+  const parts: Record<string, string> = {
+    'menu.html': '<nav>\r\n  <!-- include item.html -->\r\n</nav>\r\n',
+    'item.html': '<a>$&</a>\n',
+  };
   const page = assemblePage('  <!-- include menu.html -->\r\n<main></main>', name => parts[name]);
   assert.equal(page, '  <nav>\n    <a>$&</a>\n  </nav>\n<main></main>');
 });
@@ -41,7 +44,7 @@ test('fallan las inclusiones no válidas, ausentes, repetidas o circulares', () 
 });
 
 test('las vistas y diálogos comparten identificadores únicos y referencias de etiquetas y accesibilidad válidas', () => {
-  const ids = new Set();
+  const ids = new Set<string>();
   for (const [, id] of html.matchAll(/\sid=["']([^"']+)["']/g)) {
     assert.ok(!ids.has(id), 'Identificador duplicado ' + id);
     ids.add(id);

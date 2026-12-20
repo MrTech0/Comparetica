@@ -1,10 +1,19 @@
-import test from 'node:test';
+import { prepareSql } from '../test-support/sqlite.ts';
+import { mockGlobals, type Invocation } from '../test-support/environment.ts';
 import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { canManageCommissionCollection, getComparisonStatusLock } from '../src/js/comparison_status.ts';
+import {
+  isComparisonStatus,
+  isContractStatus,
+  type EstadoComparativa,
+  type EstadoContrato,
+  canManageCommissionCollection,
+  getComparisonStatusLock,
+} from '../src/js/comparison_status.ts';
 import {
   cancelarFirmaPorRenovacion,
   deleteComparativa,
@@ -13,6 +22,18 @@ import {
   updateComparativaCobro,
 } from '../src/js/db.ts';
 
+// Reproducir acciones de antiguos editores que permiten solicitar transiciones hoy inválidas.
+const changePayment = updateComparativaCobro as (
+  id: number,
+  status: string,
+  date: string | null,
+) => ReturnType<typeof updateComparativaCobro>;
+// Una fila antigua puede contener un estado de cobro que el editor no reconoce.
+const canCollect = canManageCommissionCollection as (row: {
+  estado: EstadoComparativa;
+  estado_contrato: EstadoContrato;
+  estado_cobro: string;
+}) => boolean;
 const start = Date.parse('2026-10-03T12:00:00.000Z');
 
 test('una comparativa aceptada mientras se confirmaba su borrado se conserva en SQLite', async t => {
@@ -25,17 +46,21 @@ test('una comparativa aceptada mientras se confirmaba su borrado se conserva en 
 test('una comparativa rechazada sí se puede eliminar del historial', async t => {
   const f = setup(t, 'Rechazada');
   await deleteComparativa(1);
-  assert.equal(f.record(), undefined);
+  assert.equal(f.find(), undefined);
 });
 
 function setup(
-  t,
-  state = 'Pendiente de aceptación',
-  changedAt = null,
-  { contract = 'Pendiente', persistent = false, payment = 'Pendiente', collectedOn = null } = {},
+  t: TestContext,
+  state: EstadoComparativa = 'Pendiente de aceptación',
+  changedAt: string | null = null,
+  {
+    contract = 'Pendiente',
+    persistent = false,
+    payment = 'Pendiente',
+    collectedOn = null,
+  }: { contract?: EstadoContrato; persistent?: boolean; payment?: string; collectedOn?: string | null } = {},
 ) {
   t.mock.timers.enable({ apis: ['Date'], now: start });
-  const originalWindow = globalThis.window;
   const folder = persistent ? mkdtempSync(join(tmpdir(), 'comparetica-status-')) : null;
   const filename = folder ? join(folder, 'history.sqlite') : ':memory:';
   let sql = new DatabaseSync(filename);
@@ -47,15 +72,12 @@ function setup(
        VALUES (1, ?, ?, ?, '', ?, ?)`,
     )
     .run(state, changedAt, contract, payment, collectedOn);
-  globalThis.window = {
+  const window = {
     __TAURI__: {
       core: {
-        invoke: async (command, { query, params }) => {
+        invoke: async (...[command, { query, params }]: Invocation<'db_execute'>) => {
           assert.equal(command, 'db_execute');
-          // Rust enlaza por posición, en el orden de aparición de los parámetros de SQLite.
-          const parameterNames = [...new Set(query.match(/\$\d+/g))];
-          const bindings = Object.fromEntries(parameterNames.map((name, index) => [name, params[index]]));
-          const result = sql.prepare(query).run(bindings);
+          const result = prepareSql(sql, { query, params }).run();
           return { rowsAffected: result.changes, lastInsertId: result.lastInsertRowid };
         },
       },
@@ -64,11 +86,20 @@ function setup(
   t.after(() => {
     sql.close();
     if (folder) rmSync(folder, { recursive: true, force: true });
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
   });
+  mockGlobals(t, { window });
+  const find = () => sql.prepare('SELECT * FROM comparativas WHERE id = 1').get();
   return {
-    record: () => sql.prepare('SELECT * FROM comparativas WHERE id = 1').get(),
+    find,
+    record() {
+      const row = find();
+      assert.ok(row);
+      const { estado, estado_contrato, estado_cambiado_en, estado_cobro } = row;
+      assert.ok(isComparisonStatus(estado) && isContractStatus(estado_contrato));
+      assert.ok(estado_cambiado_en === null || typeof estado_cambiado_en === 'string');
+      assert.ok(typeof estado_cobro === 'string');
+      return { ...row, estado, estado_contrato, estado_cambiado_en, estado_cobro, fecha_cobro: row.fecha_cobro };
+    },
     reopen() {
       assert.ok(folder);
       sql.close();
@@ -77,7 +108,7 @@ function setup(
   };
 }
 
-for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring']) {
+for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring'] as const) {
   test(`commission collection cannot be saved before signing a ${contract} contract`, async t => {
     const f = setup(t, 'Aceptada');
     await updateComparativaContrato(1, contract);
@@ -87,7 +118,7 @@ for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring']) {
   });
 }
 
-for (const state of ['Pendiente de aceptación', 'Rechazada']) {
+for (const state of ['Pendiente de aceptación', 'Rechazada'] as const) {
   test(`commission collection cannot be saved for a ${state} comparison even if its contract says signed`, async t => {
     // Una fila antigua puede contener una combinación que el editor ya no permite guardar.
     const f = setup(t, state, null, { contract: 'Firmado y Activado' });
@@ -103,7 +134,7 @@ test('a signed accepted comparison can record a collection once, keeping its dat
   assert.equal(f.record().estado_cobro, 'Cobrado');
   assert.equal(f.record().fecha_cobro, '2026-10-03');
   const before = f.record();
-  await assert.rejects(() => updateComparativaCobro(1, 'Pendiente', null));
+  await assert.rejects(() => changePayment(1, 'Pendiente', null));
   assert.deepEqual(f.record(), before);
   await assert.rejects(() => updateComparativaCobro(1, 'Cobrado', '2026-10-04'));
   assert.deepEqual(f.record(), before);
@@ -113,11 +144,11 @@ test('a stale collection dialog cannot edit an existing collection after the con
   // Reproducir el registro antiguo sin volver a habilitar esa transición en el guardado.
   const f = setup(t, 'Aceptada', null, { contract: 'En trámite', payment: 'Cobrado', collectedOn: '2026-10-03' });
   const before = f.record();
-  await assert.rejects(() => updateComparativaCobro(1, 'Pendiente', null));
+  await assert.rejects(() => changePayment(1, 'Pendiente', null));
   assert.deepEqual(f.record(), before);
 });
 
-for (const state of ['Aceptada', 'Rechazada']) {
+for (const state of ['Aceptada', 'Rechazada'] as const) {
   test(`persistence allows editing ${state} at 4999 ms and resets the grace period`, async t => {
     const f = setup(t);
     await updateComparativaEstado(1, state);
@@ -135,7 +166,7 @@ for (const state of ['Aceptada', 'Rechazada']) {
     await assert.rejects(() => updateComparativaEstado(1, 'Pendiente de aceptación'));
     assert.deepEqual(f.record(), original);
   });
-  for (const contract of ['En trámite', 'Firmado y Activado', 'Rechazado por Scoring']) {
+  for (const contract of ['En trámite', 'Firmado y Activado', 'Rechazado por Scoring'] as const) {
     test(`persistence immediately retains ${state} when the contract becomes ${contract}`, async t => {
       const f = setup(t, state, new Date(start).toISOString(), {
         contract: state === 'Aceptada' ? 'Pendiente' : contract,
@@ -159,7 +190,7 @@ test('returning to pending acceptance within the grace period clears the timesta
   assert.equal(f.record().estado, 'Aceptada');
 });
 
-for (const timestamp of [null, 'fecha inválida']) {
+for (const timestamp of [null, 'fecha inválida'] as const) {
   test(`an accepted legacy record with timestamp ${timestamp} stays locked`, async t => {
     const f = setup(t, 'Aceptada', timestamp);
     await assert.rejects(() => updateComparativaEstado(1, 'Rechazada'));
@@ -170,12 +201,20 @@ for (const timestamp of [null, 'fecha inválida']) {
 test('unrecognized status values cannot enter the history through JavaScript', async t => {
   const f = setup(t, 'Aceptada', new Date(start).toISOString());
   const before = f.record();
-  await assert.rejects(() => updateComparativaEstado(1, 'Pendiente'), /INVALID_COMPARISON_STATUS/);
-  await assert.rejects(() => updateComparativaContrato(1, 'Aceptada'), /INVALID_CONTRACT_STATUS/);
+  const changeState = updateComparativaEstado as (
+    id: number,
+    state: string,
+  ) => ReturnType<typeof updateComparativaEstado>;
+  const changeContract = updateComparativaContrato as (
+    id: number,
+    state: string,
+  ) => ReturnType<typeof updateComparativaContrato>;
+  await assert.rejects(() => changeState(1, 'Pendiente'), /INVALID_COMPARISON_STATUS/);
+  await assert.rejects(() => changeContract(1, 'Aceptada'), /INVALID_CONTRACT_STATUS/);
   assert.deepEqual(f.record(), before);
 });
 
-for (const state of ['Pendiente de aceptación', 'Rechazada']) {
+for (const state of ['Pendiente de aceptación', 'Rechazada'] as const) {
   test(`a stale contract editor cannot sign a ${state} comparison`, async t => {
     const f = setup(t, state);
     const before = f.record();
@@ -188,7 +227,7 @@ test('a stale editor cannot replace a signature or add a scoring rejection', asy
   const f = setup(t, 'Aceptada');
   await updateComparativaContrato(1, 'Firmado y Activado');
   const before = f.record();
-  for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring']) {
+  for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring'] as const) {
     await assert.rejects(() => updateComparativaContrato(1, contract, 'Motivo'), /CONTRACT_STATUS_LOCKED/);
     assert.deepEqual(f.record(), before);
   }
@@ -202,7 +241,7 @@ test('missing rows do not report a successful contract change', async t => {
 test('an unrecognized collection status cannot be overwritten by a pending payment', async t => {
   const f = setup(t, 'Aceptada', null, { contract: 'Firmado y Activado', payment: 'Desconocido' });
   const before = f.record();
-  assert.equal(canManageCommissionCollection(before), false);
+  assert.equal(canCollect(before), false);
   await assert.rejects(() => updateComparativaCobro(1, 'Cobrado', '2026-10-03'), /COMMISSION_COLLECTION_LOCKED/);
   assert.deepEqual(f.record(), before);
 });
@@ -229,11 +268,11 @@ test('reopening SQLite preserves the deadline, signed contract and final payment
   await assert.rejects(() => updateComparativaEstado(1, 'Rechazada'), /COMPARISON_STATUS_LOCKED/);
   await updateComparativaContrato(1, 'Firmado y Activado');
   f.reopen();
-  assert.equal(canManageCommissionCollection(f.record()), true);
+  assert.equal(canCollect(f.record()), true);
   await updateComparativaCobro(1, 'Cobrado', '2026-10-03');
   const paid = f.record();
   f.reopen();
-  assert.equal(canManageCommissionCollection(f.record()), false);
+  assert.equal(canCollect(f.record()), false);
   await assert.rejects(() => cancelarFirmaPorRenovacion(1), /CONTRACT_STATUS_LOCKED/);
   await assert.rejects(() => updateComparativaCobro(1, 'Cobrado', '2026-10-04'), /COMMISSION_COLLECTION_LOCKED/);
   assert.deepEqual(f.record(), paid);

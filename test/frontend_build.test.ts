@@ -6,12 +6,12 @@ import test from 'node:test';
 import { build, createLogger, createServer, resolveConfig } from 'vite';
 import { html as sourcePage } from '../test-support/page.ts';
 
-const read = file => readFileSync(file, 'utf8');
+const read = (file: string) => readFileSync(file, 'utf8');
 const { build: tauri } = JSON.parse(read('src-tauri/tauri.conf.json'));
 const { scripts } = JSON.parse(read('package.json'));
 
-function checkPage(page) {
-  const ids = text => Array.from(text.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+function checkPage(page: string) {
+  const ids = (text: string) => Array.from(text.matchAll(/\sid="([^"]+)"/g), match => match[1]);
   assert.doesNotMatch(page, /<!--\s*include\b/);
   assert.deepEqual(ids(page), ids(sourcePage));
 }
@@ -72,7 +72,7 @@ test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async
   const html = read(join(outDir, 'index.html'));
   checkPage(html);
 
-  function readAsset(src) {
+  function readAsset(src: string) {
     assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i, `El recurso debe estar disponible sin red: ${src}`);
     const url = new URL(src, 'http://tauri.localhost/');
     const bytes = readFileSync(join(outDir, url.pathname));
@@ -87,7 +87,7 @@ test('Vite empaqueta los recursos necesarios para trabajar sin conexión', async
     const files = new Map(scripts.map(src => [src, readAsset(src)]));
     const pdf = scripts.find(src => src.endsWith('/jspdf.umd.min.js'));
     assert.ok(pdf);
-    assert.ok(files.get(pdf).equals(readFileSync('src/assets/lib/jspdf.umd.min.js')));
+    assert.ok(files.get(pdf)?.equals(readFileSync('src/assets/lib/jspdf.umd.min.js')));
   });
 
   await t.test('se incluyen los estilos del tema y de los diálogos', () => {

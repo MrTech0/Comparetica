@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.ts';
-import test from 'node:test';
+import { getTauri } from '../src/js/ipc.ts';
+import test, { type TestContext } from 'node:test';
 import * as db from '../src/js/db.ts';
-import { getClientSupplyError } from '../src/js/domain/supplies.ts';
+import { getClientSupplyError, type EntradaSuministro } from '../src/js/domain/supplies.ts';
 
 test('un CUPS no se repite en una ficha aunque cambien las mayúsculas o la energía', () => {
-  const first = { cups: 'ES0031000000000002AB', tipoEnergia: 'GAS', direccionAlias: 'Principal' };
+  const first: EntradaSuministro = { cups: 'ES0031000000000002AB', tipoEnergia: 'GAS', direccionAlias: 'Principal' };
   assert.match(
-    getClientSupplyError([first, { ...first, cups: first.cups.toLowerCase(), tipoEnergia: 'LUZ' }]),
+    getClientSupplyError([first, { ...first, cups: first.cups.toLowerCase(), tipoEnergia: 'LUZ' }]) ?? '',
     /repetid|duplicad/i,
   );
 });
 
-function database(t) {
+function database(t: TestContext) {
   const sql = connectSqlite(t);
   sql.exec(`
     CREATE TABLE ajustes(clave TEXT PRIMARY KEY, valor TEXT, actualizado_en TEXT);
@@ -51,7 +52,7 @@ test('una renovación fallida se puede reintentar y completar sin alterar otros 
   const sql = database(t);
   const input = {
     cliente_id: 1,
-    tipo_energia: 'Gas',
+    tipo_energia: 'Gas' as const,
     cups: 'ES01',
     comercializadora_actual: "D'Ávila",
     tarifa_actual: 'RL.2',
@@ -81,7 +82,7 @@ test('una renovación fallida se puede reintentar y completar sin alterar otros 
   await assert.rejects(db.marcarRenovacionCompletada(99));
 });
 
-const points = [
+const points: EntradaSuministro[] = [
   { cups: ' es01 ', direccionAlias: 'Tienda', tipoEnergia: 'LUZ' },
   { cups: 'ES01', direccionAlias: 'Otro', tipoEnergia: 'GAS' },
 ];
@@ -99,16 +100,18 @@ test('la ficha y sus suministros se guardan juntos al crear y editar un cliente'
   const sql = database(t);
   const input = { nombre: 'Nueva', cif: 'NUEVO', representante: 'Ana', email: null, agenteId: 4, puntos: points };
   await assert.rejects(db.saveClienteConPuntos(input), /UNIQUE/);
-  assert.equal(sql.prepare("SELECT count(*) AS n FROM clientes WHERE cif='NUEVO'").get().n, 0);
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM clientes WHERE cif='NUEVO'").get()?.n, 0);
   await db.saveClienteConPuntos({ ...input, puntos: points.slice(0, 1) });
   const created = sql.prepare("SELECT * FROM clientes WHERE cif='NUEVO'").get();
+  assert.ok(created && typeof created.id === 'number');
   assert.equal(created.cups, 'ES01');
   assert.equal((await db.getPuntosSuministroByCliente(created.id))[0].direccion_alias, 'Tienda');
   await assert.rejects(db.saveClienteConPuntos({ ...input, id: 1, cif: 'AAA', estado: 'inactivo' }), /UNIQUE/);
-  assert.equal(sql.prepare('SELECT nombre_empresa FROM clientes WHERE id=1').get().nombre_empresa, 'Empresa Á');
+  assert.equal(sql.prepare('SELECT nombre_empresa FROM clientes WHERE id=1').get()?.nombre_empresa, 'Empresa Á');
   assert.equal((await db.getPuntosSuministroByCliente(1))[0].cups, 'ORIGINAL');
   await db.saveClienteConPuntos({ ...input, id: 1, cif: 'AAA', estado: 'inactivo', puntos: points.slice(1) });
   const saved = sql.prepare('SELECT * FROM clientes WHERE id=1').get();
+  assert.ok(saved);
   assert.deepEqual([saved.nombre_empresa, saved.cups, saved.estado, saved.agente_id], ['Nueva', 'ES01', 'inactivo', 4]);
   assert.equal((await db.getPuntosSuministroByCliente(1))[0].tipo_energia, 'GAS');
 });
@@ -118,16 +121,16 @@ test('si no se puede borrar un cliente, se conserva su historial y se mantiene e
   sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Pendiente de aceptación');
     INSERT INTO renovaciones(cliente_id) VALUES (1)`);
   await assert.rejects(db.deleteCliente(1), /FOREIGN KEY/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 1);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   sql.exec(
     "DELETE FROM renovaciones; INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Aceptada')",
   );
   await assert.rejects(db.deleteCliente(1), /OBLIGACION_LEGAL_RETENCION/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
   sql.exec("DELETE FROM comparativas WHERE estado='Aceptada'");
   await db.deleteCliente(1);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=1').get().n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=1').get()?.n, 0);
 });
 
 test('si falla la última fase de la purga, se puede reintentar sin perder el historial', async t => {
@@ -136,11 +139,11 @@ test('si falla la última fase de la purga, se puede reintentar sin perder el hi
     UPDATE clientes SET creado_en=datetime('now','-2 years') WHERE id=1;
     CREATE TRIGGER espera BEFORE DELETE ON clientes BEGIN SELECT RAISE(ABORT,'fallo al borrar'); END`);
   await assert.rejects(db.purgeOldData(), /fallo al borrar/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 1);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   sql.exec('DROP TRIGGER espera');
   await db.purgeOldData();
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=1').get().n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=1').get()?.n, 0);
 });
 
 test('vaciar las tablas conserva todos los datos si una tabla no admite el borrado', async t => {
@@ -152,12 +155,12 @@ test('vaciar las tablas conserva todos los datos si una tabla no admite el borra
     INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Aceptada');
     CREATE TRIGGER espera BEFORE DELETE ON comercializadoras BEGIN SELECT RAISE(ABORT,'fallo al vaciar'); END`);
   await assert.rejects(db.clearAllTables(), /fallo al vaciar/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get().n, 4);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 1);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 4);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   sql.exec('DROP TRIGGER espera');
   await db.clearAllTables();
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get().n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get().n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
 });
 
 test('la transición automática a inactivo se puede reintentar sin dejar clientes a medias', async t => {
@@ -174,7 +177,7 @@ test('la transición automática a inactivo se puede reintentar sin dejar client
   const log = t.mock.method(console, 'error', () => {});
   const failed = await db.syncClientesEstadoAutomatico();
   log.mock.restore();
-  assert.match(failed.error, /temporalmente bloqueado/);
+  assert.match(failed.error ?? '', /temporalmente bloqueado/);
   assert.deepEqual(estados(), original);
   sql.exec('DROP TRIGGER espera');
   assert.deepEqual(await db.syncClientesEstadoAutomatico(), { transitionedCount: 2 });
@@ -186,12 +189,12 @@ test('una renovación ya cerrada o cancelada no se puede volver a marcar desde u
   sql.exec("INSERT INTO renovaciones(id,cliente_id,estado_renovacion) VALUES (1,1,'Cancelado'),(2,1,'Renovado')");
   for (const id of [1, 2]) await assert.rejects(db.marcarRenovacionCompletada(id));
   assert.equal(
-    sql.prepare('SELECT estado_renovacion FROM renovaciones WHERE id=1').get().estado_renovacion,
+    sql.prepare('SELECT estado_renovacion FROM renovaciones WHERE id=1').get()?.estado_renovacion,
     'Cancelado',
   );
 });
 
-function cartera(t) {
+function cartera(t: TestContext) {
   const sql = database(t);
   sql.exec(`
  CREATE TABLE agentes (id INTEGER PRIMARY KEY,nombre TEXT,telefono TEXT,email TEXT,activo INTEGER);
@@ -217,18 +220,18 @@ test('la transferencia y el borrado se deshacen juntos si falla el último paso 
   const transfer = () => db.transferirYEliminarAgente(10, 11);
   sql.exec("CREATE TRIGGER espera BEFORE DELETE ON agentes BEGIN SELECT RAISE(ABORT,'fallo al borrar'); END");
   await assert.rejects(transfer, /fallo al borrar/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=10').get().n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=10').get()?.n, 2);
   sql.exec('DROP TRIGGER espera');
   await transfer();
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes WHERE id=10').get().n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=11').get().n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes WHERE id=10').get()?.n, 0);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=11').get()?.n, 2);
 });
 
 test('la transferencia rechaza un destino inexistente, inactivo o idéntico', async t => {
   const sql = cartera(t);
   for (const id of [10, 12, 99])
     await assert.rejects(async () => db.transferirYEliminarAgente(10, id), /destino|activo/i);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=10').get().n, 2);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE agente_id=10').get()?.n, 2);
 });
 
 test('la asignación del comercial principal se revierte si falla la escritura de un cliente', async t => {
@@ -237,13 +240,13 @@ test('la asignación del comercial principal se revierte si falla la escritura d
     "CREATE TRIGGER espera BEFORE UPDATE OF agente_id ON clientes BEGIN SELECT RAISE(ABORT,'fallo de asignación'); END",
   );
   await assert.rejects(async () => db.crearAgentePrincipal('Tercero'), /fallo de asignación/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes').get().n, 3);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes').get()?.n, 3);
   sql.exec('DROP TRIGGER espera');
   await db.crearAgentePrincipal('Tercero');
   assert.equal(
     sql
       .prepare("SELECT count(*) AS n FROM clientes c JOIN agentes a ON a.id=c.agente_id WHERE a.nombre='Tercero'")
-      .get().n,
+      .get()?.n,
     2,
   );
 });
@@ -252,7 +255,7 @@ test('una ficha de agente repetida no se crea dos veces y un cambio perdido no i
   const sql = cartera(t);
   await assert.rejects(db.addAgente(' MARÍA '), /existe|duplicado/i);
   await assert.rejects(db.updateAgente(77, 'Desaparecido'), /agente/i);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes').get().n, 3);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM agentes').get()?.n, 3);
 });
 
 test('una lectura fallida de agentes no dispara un alta inicial ni devuelve una tabla vacía', async t => {
@@ -275,7 +278,7 @@ test('no se duplica un documento antiguo con minúsculas, guiones o espacios', a
   };
   await assert.rejects(db.saveClienteConPuntos(input), /CIF|UNIQUE/);
   await assert.rejects(db.saveClienteConPuntos({ ...input, id: 2 }), /CIF|UNIQUE/);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get().n, 4);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 4);
 });
 
 test('el borrado de un homónimo conserva las comparativas ajenas y las antiguas ambiguas', async t => {
@@ -321,7 +324,7 @@ test('la purga mantiene una ficha renombrada con una comparativa vigente identif
   sql.exec(`UPDATE clientes SET creado_en=datetime('now','-2 years') WHERE id=2;
  INSERT INTO comparativas VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":2}')`);
   await db.purgeOldData();
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=2').get().n, 1);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=2').get()?.n, 1);
 });
 
 test('la revisión de inactividad limita las lecturas aunque crezca la cartera y respeta las comparativas recientes', async t => {
@@ -334,7 +337,8 @@ test('la revisión de inactividad limita las lecturas aunque crezca la cartera y
  ('Nombre11',datetime('now','-430 days'),'Aceptada','{}'),
  ('Nombre12',datetime('now'),'Rechazada',NULL),
  ('Nombre13',datetime('now','-45 days'),'Rechazada',NULL);`);
-  const core = globalThis.window.__TAURI__.core;
+  const core = getTauri()?.core;
+  assert.ok(core);
   const invoke = core.invoke;
   let reads = 0;
   core.invoke = async (command, args) => {

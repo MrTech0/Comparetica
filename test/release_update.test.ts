@@ -4,16 +4,37 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { prepareUpdate, publishUpdate } from '../scripts/update-latest-json.ts';
 
 const tag = 'v0.10.0';
 const sha = 'a'.repeat(40);
 const installer = 'Comparetica_0.10.0_x64.msi';
 const signature = Buffer.from('firma de prueba').toString('base64');
-const digest = data => 'sha256:' + createHash('sha256').update(data).digest('hex');
+const digest = (data: string | Buffer) => 'sha256:' + createHash('sha256').update(data).digest('hex');
 
-function fixture(t) {
+type GitHub = Parameters<typeof prepareUpdate>[3];
+interface Fixture {
+  root: string;
+  feed: string;
+  bundle: string;
+  head: string;
+  tagged: string;
+  latest: string;
+  proposed: string;
+  approved: string;
+  writes: string[];
+  release: {
+    tagName: string;
+    isDraft: boolean | string;
+    isPrerelease: boolean;
+    assets: { name: string; state: string; digest: string; size: number }[];
+  };
+  gh: GitHub;
+  prepare(): string;
+  publish(): void;
+}
+function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'comparetica-update-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bundle = join(root, 'src-tauri/target/release/bundle/msi');
@@ -27,7 +48,7 @@ function fixture(t) {
   writeFileSync(join(bundle, installer + '.sig'), signature + '\n');
 
   // Todas las operaciones de GitHub se resuelven aquí, incluso al ejecutar las pruebas en Actions.
-  const state = {
+  const state: Fixture = {
     root,
     feed,
     bundle,
@@ -35,61 +56,73 @@ function fixture(t) {
     tagged: sha,
     latest: 'v0.9.9',
     writes: [],
+    proposed: '',
+    approved: '',
     release: { tagName: tag, isDraft: true, isPrerelease: false, assets: [] },
+    prepare: () => prepareUpdate(root, tag, sha, state.gh),
+    publish: () => publishUpdate(root, 'updates/' + tag, state.gh),
+    gh: (args, body) => {
+      const [command, operation] = args;
+      if (command === 'api') {
+        const route = operation.replace('repos/MrTech0/Comparetica/', '');
+        if (route === 'commits/refs/heads/main')
+          return JSON.stringify({ sha: state.head, commit: { tree: { sha: 'base' } } });
+        if (route === 'commits/refs/tags/' + tag) return JSON.stringify({ sha: state.tagged });
+        if (route === 'releases/latest') return JSON.stringify({ tag_name: state.latest });
+        if (route === 'contents/updates/latest.json?ref=main') {
+          return JSON.stringify({ content: Buffer.from(state.approved || '').toString('base64') });
+        }
+        assert.ok(body);
+        assert.ok(args.includes('--input'));
+        state.writes.push(route);
+        if (route === 'git/trees') {
+          assert.equal(body.base_tree, 'base');
+          assert.ok(Array.isArray(body.tree));
+          assert.equal(body.tree.length, 1);
+          const entry: unknown = body.tree[0];
+          assert.ok(
+            entry &&
+              typeof entry === 'object' &&
+              'path' in entry &&
+              'content' in entry &&
+              typeof entry.content === 'string',
+          );
+          assert.equal(entry.path, 'updates/latest.json');
+          state.proposed = entry.content;
+          return '{"sha":"tree"}';
+        }
+        if (route === 'git/commits') {
+          assert.deepEqual(body.parents, [sha]);
+          assert.equal(body.tree, 'tree');
+          return '{"sha":"proposal"}';
+        }
+        if (route === 'git/refs') {
+          assert.deepEqual(body, { ref: 'refs/heads/updates/' + tag, sha: 'proposal' });
+          return '{}';
+        }
+      }
+      assert.equal(command, 'release');
+      assert.equal(args[2], tag);
+      if (operation === 'view') return JSON.stringify(state.release);
+      assert.ok(args.includes('--verify-tag'));
+      state.writes.push(operation);
+      if (operation === 'create') {
+        assert.ok(args.includes('--draft'));
+        state.release.assets = args.slice(3, 6).map(file => {
+          const bytes = readFileSync(file);
+          return { name: basename(file), state: 'uploaded', digest: digest(bytes), size: bytes.length };
+        });
+      } else {
+        assert.equal(operation, 'edit');
+        assert.ok(args.includes('--tag'));
+        assert.equal(args[args.indexOf('--tag') + 1], tag);
+        assert.ok(args.includes('--draft=false') && args.includes('--latest'));
+        state.release.isDraft = false;
+        state.latest = tag;
+      }
+      return '';
+    },
   };
-  state.gh = (args, body) => {
-    const [command, operation] = args;
-    if (command === 'api') {
-      const route = operation.replace('repos/MrTech0/Comparetica/', '');
-      if (route === 'commits/refs/heads/main')
-        return JSON.stringify({ sha: state.head, commit: { tree: { sha: 'base' } } });
-      if (route === 'commits/refs/tags/' + tag) return JSON.stringify({ sha: state.tagged });
-      if (route === 'releases/latest') return JSON.stringify({ tag_name: state.latest });
-      if (route === 'contents/updates/latest.json?ref=main') {
-        return JSON.stringify({ content: Buffer.from(state.approved || '').toString('base64') });
-      }
-      assert.ok(args.includes('--input'));
-      state.writes.push(route);
-      if (route === 'git/trees') {
-        assert.equal(body.base_tree, 'base');
-        assert.equal(body.tree.length, 1);
-        assert.equal(body.tree[0].path, 'updates/latest.json');
-        state.proposed = body.tree[0].content;
-        return '{"sha":"tree"}';
-      }
-      if (route === 'git/commits') {
-        assert.deepEqual(body.parents, [sha]);
-        assert.equal(body.tree, 'tree');
-        return '{"sha":"proposal"}';
-      }
-      if (route === 'git/refs') {
-        assert.deepEqual(body, { ref: 'refs/heads/updates/' + tag, sha: 'proposal' });
-        return '{}';
-      }
-    }
-    assert.equal(command, 'release');
-    assert.equal(args[2], tag);
-    if (operation === 'view') return JSON.stringify(state.release);
-    assert.ok(args.includes('--verify-tag'));
-    state.writes.push(operation);
-    if (operation === 'create') {
-      assert.ok(args.includes('--draft'));
-      state.release.assets = args.slice(3, 6).map(file => {
-        const bytes = readFileSync(file);
-        return { name: basename(file), state: 'uploaded', digest: digest(bytes), size: bytes.length };
-      });
-    } else {
-      assert.equal(operation, 'edit');
-      assert.ok(args.includes('--tag'));
-      assert.equal(args[args.indexOf('--tag') + 1], tag);
-      assert.ok(args.includes('--draft=false') && args.includes('--latest'));
-      state.release.isDraft = false;
-      state.latest = tag;
-    }
-    return '';
-  };
-  state.prepare = () => prepareUpdate(root, tag, sha, state.gh);
-  state.publish = () => publishUpdate(root, 'updates/' + tag, state.gh);
   return state;
 }
 
@@ -109,7 +142,8 @@ test('la etiqueta solo prepara un borrador y una rama de revisión para el actua
   assert.equal(json.msi_sha256, digest('MSI ficticio').slice(7));
   assert.ok(Number.isFinite(Date.parse(json.pub_date)));
   assert.deepEqual(Object.keys(json.platforms).sort(), ['win64', 'windows-x86_64', 'windows-x86_64-msvc']);
-  for (const target of Object.values(json.platforms)) {
+  for (const target of Object.values<unknown>(json.platforms)) {
+    assert.ok(target && typeof target === 'object' && 'signature' in target && 'url' in target);
     assert.equal(target.signature, signature);
     assert.equal(target.url, 'https://github.com/MrTech0/Comparetica/releases/download/' + tag + '/' + installer);
   }
@@ -202,7 +236,7 @@ test('usa el mismo nombre de MSI y firma cuando Tauri añade el sufijo de idioma
 
 test('una subida parcial del borrador no genera una propuesta que se pueda integrar', t => {
   const s = fixture(t);
-  const gh = (args, body) => {
+  const gh: GitHub = (args, body) => {
     if (args[1] === 'view') s.release.assets[0].state = 'open';
     return s.gh(args, body);
   };
@@ -213,7 +247,7 @@ test('una subida parcial del borrador no genera una propuesta que se pueda integ
 
 test('un fallo de GitHub al crear la rama deja el borrador sin publicar', t => {
   const s = fixture(t);
-  const gh = (args, body) => {
+  const gh: GitHub = (args, body) => {
     if (args[1].endsWith('git/refs')) throw new Error('rama ya existente');
     return s.gh(args, body);
   };
@@ -227,7 +261,8 @@ test('aunque el contenido coincida, solo la rama de revisión de esa versión pu
   s.prepare();
   s.approved = s.proposed;
   for (const branch of ['main', 'updates/v0.9.9', 'otra-rama', undefined]) {
-    assert.throws(() => publishUpdate(s.root, branch, s.gh), /rama integrada/);
+    const publishFromActions = publishUpdate as (root: string, branch: string | undefined, gh: GitHub) => void;
+    assert.throws(() => publishFromActions(s.root, branch, s.gh), /rama integrada/);
   }
   assert.equal(s.release.isDraft, true);
 });
@@ -236,7 +271,7 @@ test('un fallo temporal al publicar permite reintentar sin volver a generar los 
   const s = fixture(t);
   s.prepare();
   s.approved = s.proposed;
-  const gh = (args, body) => {
+  const gh: GitHub = (args, body) => {
     if (args[1] === 'edit') throw new Error('red no disponible');
     return s.gh(args, body);
   };

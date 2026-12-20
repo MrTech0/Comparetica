@@ -1,104 +1,23 @@
-import test from 'node:test';
+import { setupCsv, type ImportBatch } from '../test-support/csv.ts';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { initCsvImporter } from '../src/js/csv_importer.ts';
 
-function element() {
-  const classes = new Set();
-  return {
-    children: [],
-    dataset: {},
-    style: {},
-    files: [],
-    get value() {
-      return this._value || '';
-    },
-    set value(value) {
-      this._value = value;
-      if (value === '') this.files = [];
-    },
-    get innerHTML() {
-      return this._html || '';
-    },
-    set innerHTML(value) {
-      this._html = value;
-      this.children = [];
-    },
-    classList: {
-      add: name => classes.add(name),
-      remove: name => classes.delete(name),
-      contains: name => classes.has(name),
-    },
-    getClientRects() {
-      return [{ left: 0, top: 0, right: 500, bottom: 500 }];
-    },
-    getBoundingClientRect() {
-      return this.getClientRects()[0];
-    },
-    addEventListener(type, callback) {
-      this[`on${type}`] = callback;
-    },
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    remove() {},
-    querySelectorAll() {
-      return [];
-    },
-  };
-}
-
-async function importerFixture(t, importBatch, csv = 'Nombre;CIF\nEmpresa de prueba;B12345674') {
-  const nodes = new Map();
-  const get = id => {
-    if (!nodes.has(id)) nodes.set(id, element());
-    return nodes.get(id);
-  };
-  const nativeEvents = new Map();
+async function importerFixture(
+  t: TestContext,
+  importBatch: ImportBatch,
+  csv = 'Nombre;CIF\nEmpresa de prueba;B12345674',
+) {
   const bytes = new TextEncoder().encode(csv);
-  let fileRead;
-  const original = Object.fromEntries(['document', 'window', 'FileReader'].map(key => [key, globalThis[key]]));
-  t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
-  });
-  globalThis.document = { getElementById: get, createElement: element, addEventListener() {} };
-  globalThis.window = {
-    __TAURI__: {
-      core: {
-        invoke: async (command, args) => {
-          if (command === 'read_text_file') return Array.from(bytes);
-          if (command === 'db_select')
-            return args.query.includes('FROM ajustes') ? [{ valor: '{"critical":30,"warning":60,"radar":90}' }] : [];
-          assert.equal(command, 'db_import_clientes_batch');
-          return importBatch(args);
-        },
-      },
-      event: { listen: async (name, callback) => nativeEvents.set(name, callback) },
-    },
-  };
-  globalThis.FileReader = class {
-    readAsArrayBuffer(file) {
-      fileRead = this.onload({ target: { result: file.bytes } });
-    }
-  };
+  const { get, drop, select } = setupCsv(t, () => bytes, importBatch);
   for (const id of ['csv-step-2', 'csv-step-3', 'csv-progress-container']) get(id).classList.add('hidden');
   get('btn-csv-process-import').innerHTML = '<span>Iniciar Importación Masiva</span>';
   await initCsvImporter();
   return {
     get,
-    async load(source = 'selection') {
-      if (source === 'drop') {
-        await nativeEvents.get('tauri://drag-drop')({ payload: { paths: ['C:\\Temp\\clientes.csv'] } });
-      } else {
-        const input = get('csv-file-input');
-        input.value = 'C:\\fakepath\\clientes.csv';
-        input.files = [{ name: 'clientes.csv', bytes }];
-        input.onchange({ target: input });
-        await fileRead;
-      }
+    async load(source: 'selection' | 'drop' = 'selection') {
+      if (source === 'drop') await drop();
+      else await select(bytes);
       assert.match(get('csv-file-info').textContent, /clientes.csv/);
       assert.equal(get('csv-preview-tbody').children.length, 1);
     },
@@ -106,7 +25,7 @@ async function importerFixture(t, importBatch, csv = 'Nombre;CIF\nEmpresa de pru
   };
 }
 
-function assertReadyForNewFile(get) {
+function assertReadyForNewFile(get: ReturnType<typeof setupCsv>['get']) {
   assert.equal(get('csv-file-input').value, '');
   assert.equal(get('csv-file-input').files.length, 0);
   assert.equal(get('csv-file-info').textContent, '');
@@ -121,10 +40,13 @@ function assertReadyForNewFile(get) {
   assert.equal(get('csv-progress-bar').style.width, '0%');
   assert.equal(get('btn-csv-process-import').disabled, false);
   assert.equal(get('btn-csv-process-import').innerHTML, '<span>Iniciar Importación Masiva</span>');
-  assert.match(get('toast-container').children.at(-1).innerText, /Importación completada: 1 creados, 0 actualizados/);
+  assert.match(
+    get('toast-container').children.at(-1)?.innerText ?? '',
+    /Importación completada: 1 creados, 0 actualizados/,
+  );
 }
 
-for (const source of ['selection', 'drop']) {
+for (const source of ['selection', 'drop'] as const) {
   test(`successful CSV import clears the ${source} and allows importing the same file again`, async t => {
     let batches = 0;
     const { get, load, process } = await importerFixture(t, args => {
@@ -164,14 +86,14 @@ test('failed CSV import keeps the selected file and mappings so it can be retrie
   assert.equal(get('csv-preview-tbody').children[0], preview);
   assert.equal(get('csv-step-2').classList.contains('hidden'), false);
   assert.equal(get('btn-csv-process-import').disabled, false);
-  assert.match(get('toast-container').children.at(-1).innerText, /Error durante la importación/);
+  assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /Error durante la importación/);
   await process();
   assertReadyForNewFile(get);
   assert.equal(attempts, 2);
 });
 
 test('un CSV con firma y agente envía una única operación con fechas y documento normalizados', async t => {
-  let sent;
+  let sent: Parameters<ImportBatch>[0] | undefined;
   const { load, process } = await importerFixture(
     t,
     args => {
@@ -182,6 +104,7 @@ test('un CSV con firma y agente envía una única operación con fechas y docume
   );
   await load();
   await process();
+  assert.ok(sent);
   assert.deepEqual(sent.rows, [
     {
       nombre_empresa: 'Casa',
@@ -206,12 +129,12 @@ test('una fecha inexistente no llega a la base y deja corregir el mapeo', async 
   await load();
   await process();
   assert.equal(calls, 0);
-  assert.match(get('toast-container').children.at(-1).innerText, /fecha|firma/i);
+  assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /fecha|firma/i);
   assert.equal(get('csv-step-2').classList.contains('hidden'), false);
 });
 test('durante la importación un segundo clic y el reinicio no descartan la vista previa', async t => {
   let calls = 0;
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<Awaited<ReturnType<ImportBatch>>>();
   const { get, load, process } = await importerFixture(t, () => {
     calls++;
     return pending.promise;

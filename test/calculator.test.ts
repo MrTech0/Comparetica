@@ -9,7 +9,7 @@ import {
 
 describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
   const defaultTariff20TD = {
-    tipo_tarifa: '2.0TD',
+    tipo_tarifa: '2.0TD' as const,
     potencia_p1: 30.5, // €/kW/año
     potencia_p2: 12.2, // €/kW/año
     energia_p1: 0.18, // €/kWh
@@ -140,7 +140,7 @@ describe('Motor Matemático: Facturación Eléctrica 2.0TD', () => {
 
 describe('Motor Matemático: Facturación Eléctrica 3.0TD', () => {
   const defaultTariff30TD = {
-    tipo_tarifa: '3.0TD',
+    tipo_tarifa: '3.0TD' as const,
     potencia_p1: 40.0,
     potencia_p2: 30.0,
     potencia_p3: 20.0,
@@ -193,7 +193,7 @@ describe('Motor Matemático: Facturación Eléctrica 3.0TD', () => {
 
 describe('Motor Matemático: Facturación de Gas', () => {
   const defaultTariffGas = {
-    tipo_tarifa: 'RL.2',
+    tipo_tarifa: 'RL.2' as const,
     termino_fijo: 6.5, // €/mes
     termino_variable: 0.055, // €/kWh
   };
@@ -407,7 +407,9 @@ describe('Motor Matemático: Precisión Extendida (Hasta 10 Decimales)', () => {
     assert.strictEqual(formatPriceDecimals(0.123456, 4), '0.1235');
     assert.strictEqual(formatPriceDecimals(0.123456, 1), '0.12');
     assert.strictEqual(formatPriceDecimals(0.12345678912, NaN), '0.1234567891');
-    assert.strictEqual(formatPriceDecimals(0.12345678912, null), '0.1234567891');
+    // Una llamada desde JavaScript puede omitir el límite enviando null.
+    const formatFromJs = formatPriceDecimals as (price: number, limit: number | null) => string;
+    assert.strictEqual(formatFromJs(0.12345678912, null), '0.1234567891');
   });
 
   test('Cálculo de luz 2.0TD con precios de potencia y energía de 8 y 10 decimales', () => {
@@ -468,7 +470,7 @@ describe('Motor Matemático: Precisión Extendida (Hasta 10 Decimales)', () => {
       reactivePenalties: 5.25,
     };
     const precisionTariff30 = {
-      tipo_tarifa: '3.0TD',
+      tipo_tarifa: '3.0TD' as const,
       potencia_p1: 28.1234567891,
       potencia_p2: 24.1234567891,
       potencia_p3: 18.1234567891,

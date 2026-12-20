@@ -1,4 +1,7 @@
-import test from 'node:test';
+import { prepareSql } from '../test-support/sqlite.ts';
+import { mockGlobals, type Invocation } from '../test-support/environment.ts';
+import { readComparison, type SavedComparison } from '../src/js/domain/comparisons.ts';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -13,8 +16,10 @@ const logoA = 'data:image/png;base64,bG9nbyBB';
 const logoB = 'data:image/png;base64,bG9nbyBC';
 const originalConfig = { consultora_nombre: 'Consultora original', consultora_email: 'original@example.invalid' };
 
-function setup(t, logo = logoA) {
-  const original = { window: globalThis.window, localStorage: globalThis.localStorage };
+function setup(t: TestContext, logo: string | null = logoA) {
+  type BrandingCall = Invocation<
+    'db_select' | 'db_execute' | 'get_company_logo' | 'delete_company_logo' | 'save_company_logo'
+  >;
   const sql = new DatabaseSync(':memory:');
   sql.exec(`
     CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT, actualizado_en TEXT);
@@ -26,57 +31,53 @@ function setup(t, logo = logoA) {
     CREATE TABLE comercializadoras (id INTEGER, nombre TEXT);
     CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, email TEXT);
   `);
-  const local = new Map();
+  const local = new Map<string, string>();
   let failPreserving = false;
   let nativeLogo = logo;
   sql.prepare('INSERT INTO ajustes VALUES (?, ?, NULL)').run('company_config', JSON.stringify(originalConfig));
   if (logo) sql.prepare('INSERT INTO ajustes VALUES (?, ?, NULL)').run('company_logo', logo);
-  globalThis.localStorage = {
-    getItem: key => local.get(key) ?? null,
-    setItem: (key, value) => local.set(key, value),
-    removeItem: key => local.delete(key),
+  const localStorage = {
+    getItem: (key: string) => local.get(key) ?? null,
+    setItem: (key: string, value: string) => local.set(key, value),
+    removeItem: (key: string) => local.delete(key),
   };
-  globalThis.window = {
-    __TAURI__: {
-      core: {
-        invoke: async (command, { query, params = [], base64Data } = {}) => {
-          if (command === 'get_company_logo') return nativeLogo;
-          if (command === 'delete_company_logo') {
-            nativeLogo = null;
-            return;
-          }
-          if (command === 'save_company_logo') {
-            nativeLogo = base64Data;
-            return;
-          }
-          assert.ok(['db_select', 'db_execute'].includes(command), `unexpected command: ${command}`);
-          if (failPreserving && /UPDATE comparativas/.test(query))
-            throw new Error('No se puede conservar el historial');
-          const statement = sql.prepare(query);
-          const bindings = Object.fromEntries(params.map((value, index) => [`$${index + 1}`, value]));
-          return command === 'db_select' ? statement.all(bindings) : statement.run(bindings);
-        },
-      },
+  const core = {
+    invoke: async (...[command, args]: BrandingCall) => {
+      if (command === 'get_company_logo') return nativeLogo;
+      if (command === 'delete_company_logo') {
+        nativeLogo = null;
+        return null;
+      }
+      if (command === 'save_company_logo') {
+        nativeLogo = args.base64Data;
+        return 'logo.png';
+      }
+      const { query, params } = args;
+      assert.ok(['db_select', 'db_execute'].includes(command), `unexpected command: ${command}`);
+      if (failPreserving && /UPDATE comparativas/.test(query)) throw new Error('No se puede conservar el historial');
+      const statement = prepareSql(sql, { query, params });
+      if (command === 'db_select') return statement.all();
+      const result = statement.run();
+      return { rowsAffected: result.changes, lastInsertId: result.lastInsertRowid };
     },
   };
-  t.after(() => {
-    sql.close();
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete globalThis[key];
-      else globalThis[key] = value;
-    }
-  });
-  const data = id =>
-    JSON.parse(sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = ?').get(id).datos_cliente_json);
-  const legacy = (id, input = { currentGasCost: 600, proposedTariffSnapshot: { nombre: 'Tarifa original' } }) => {
+  mockGlobals(t, { localStorage, window: { __TAURI__: { core } } });
+  t.after(() => sql.close());
+  const data = (id: number) =>
+    readComparison(sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = ?').get(id)?.datos_cliente_json);
+  const legacy = (
+    id: number,
+    input: SavedComparison = { currentGasCost: 600, proposedTariffSnapshot: { nombre: 'Tarifa original' } },
+  ) => {
     sql
       .prepare('INSERT INTO comparativas (id, cliente_nombre, tipo_energia, datos_cliente_json) VALUES (?, ?, ?, ?)')
       .run(id, 'Cliente de prueba', 'GAS', JSON.stringify(input));
   };
-  const add = (input = {}) =>
+  const add = (input: SavedComparison = {}) =>
     addComparativa('Cliente de prueba', 'ES0031000000000001AB', 'GAS', input, null, 0, 10, 100, 20);
   return {
     sql,
+    core,
     data,
     legacy,
     add,
@@ -87,14 +88,13 @@ function setup(t, logo = logoA) {
 }
 
 test('si falla el borrado nativo del logo, se conserva la configuración y se permite reintentar', async t => {
-  const { sql } = setup(t);
+  const { sql, core } = setup(t);
   const local = globalThis.localStorage;
   local.setItem('company_logo', logoA);
-  const core = globalThis.window.__TAURI__.core;
   const invoke = core.invoke;
-  core.invoke = async (command, args) => {
-    if (command === 'delete_company_logo') throw new Error('Logo bloqueado');
-    return invoke(command, args);
+  core.invoke = async (...call) => {
+    if (call[0] === 'delete_company_logo') throw new Error('Logo bloqueado');
+    return invoke(...call);
   };
   await assert.rejects(deleteCompanyLogo(), /Logo bloqueado/);
   const logo = () => sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_logo'").get()?.valor;
@@ -157,7 +157,7 @@ test('loading legacy history freezes its available branding once and preserves t
   const f = setup(t);
   f.legacy(1);
   const rows = await getComparativas();
-  assert.deepEqual(JSON.parse(rows[0].datos_cliente_json).companySnapshot, { config: originalConfig, logo: logoA });
+  assert.deepEqual(readComparison(rows[0].datos_cliente_json).companySnapshot, { config: originalConfig, logo: logoA });
   await saveCompanyLogo(logoB);
   await saveCompanyConfig({ consultora_nombre: 'Consultora nueva' });
   await getComparativas();
@@ -172,7 +172,7 @@ for (const [name, update] of [
   ['removing the logo', () => deleteCompanyLogo()],
   ['replacing the logo', () => saveCompanyLogo(logoB)],
   ['editing the company', () => saveCompanyConfig({ consultora_nombre: 'Consultora nueva' })],
-]) {
+] as const) {
   test(`${name} preserves legacy comparisons before modifying settings`, async t => {
     const f = setup(t);
     f.legacy(1);
@@ -184,12 +184,10 @@ for (const [name, update] of [
     f.legacy(1);
     f.failPreserving();
     await assert.rejects(update, /conservar el historial/);
-    assert.equal(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_logo'").get().valor, logoA);
-    assert.equal(
-      JSON.parse(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_config'").get().valor)
-        .consultora_nombre,
-      'Consultora original',
-    );
+    assert.equal(f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_logo'").get()?.valor, logoA);
+    const raw = f.sql.prepare("SELECT valor FROM ajustes WHERE clave = 'company_config'").get()?.valor;
+    assert.ok(typeof raw === 'string');
+    assert.deepEqual(JSON.parse(raw), originalConfig);
   });
 }
 
@@ -211,9 +209,9 @@ test('legacy preservation skips damaged JSON and leaves existing snapshots intac
   f.legacy(3);
   await deleteCompanyLogo();
   assert.equal(
-    f.sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = 1').get().datos_cliente_json,
+    f.sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = 1').get()?.datos_cliente_json,
     '{invalid',
   );
   assert.deepEqual(f.data(2), frozen);
-  assert.equal(f.data(3).companySnapshot.logo, logoA);
+  assert.equal(f.data(3).companySnapshot?.logo, logoA);
 });
