@@ -7,6 +7,29 @@ pub(crate) const LOGO_FORMATS: &[(&str, &str)] = &[
     ("logo.avif", "image/avif"),
 ];
 
+pub(crate) fn read_company_logo_file(
+    app_data_dir: &std::path::Path,
+) -> Result<Option<String>, String> {
+    use base64::{engine::general_purpose, Engine as _};
+    use std::fs;
+
+    for &(name, mime) in LOGO_FORMATS {
+        // exists() puede ocultar un error de acceso. Solo continuar si el archivo falta.
+        let content = match fs::read(app_data_dir.join(name)) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return Err(format!("No se pudo leer {name}.")),
+        };
+        if content.is_empty() {
+            return Err(format!("El archivo {name} está vacío."));
+        }
+        let encoded = general_purpose::STANDARD.encode(content);
+        return Ok(Some(format!("data:{mime};base64,{encoded}")));
+    }
+
+    Ok(None)
+}
+
 pub(crate) fn remove_logos(dir: &std::path::Path, keep: Option<&str>) -> Result<(), String> {
     for &(name, _) in LOGO_FORMATS {
         if Some(name) == keep {
@@ -81,7 +104,7 @@ pub(crate) fn save_company_logo_file(
 
 #[cfg(test)]
 mod company_logo_tests {
-    use super::{remove_logos, save_company_logo_file};
+    use super::{read_company_logo_file, remove_logos, save_company_logo_file};
     use base64::{engine::general_purpose, Engine as _};
     use std::{fs, path::PathBuf};
 
@@ -102,6 +125,25 @@ mod company_logo_tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn read_distinguishes_absence_from_an_unreadable_or_empty_logo_and_retries() {
+        let dir = TestDirectory::new();
+        assert_eq!(read_company_logo_file(&dir.0).unwrap(), None);
+
+        let path = dir.0.join("logo.png");
+        fs::create_dir(&path).unwrap();
+        assert!(read_company_logo_file(&dir.0).is_err());
+        fs::remove_dir(&path).unwrap();
+        fs::write(&path, []).unwrap();
+        assert!(read_company_logo_file(&dir.0).is_err());
+
+        fs::write(&path, general_purpose::STANDARD.decode(PNG_DATA).unwrap()).unwrap();
+        assert_eq!(
+            read_company_logo_file(&dir.0).unwrap(),
+            Some(format!("data:image/png;base64,{PNG_DATA}"))
+        );
     }
 
     #[test]

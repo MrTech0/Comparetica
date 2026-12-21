@@ -30,9 +30,12 @@ export async function getAjuste(clave: string, defaultValue: unknown = null): Pr
   return row ? decode(row.valor) : defaultValue;
 }
 
+function serializeSetting(value: unknown) {
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 export async function setAjuste(clave: string, valor: unknown) {
   const db = await getDb();
-  const serialized = typeof valor === 'string' ? valor : JSON.stringify(valor);
   await db.execute(
     `
     INSERT INTO ajustes (clave, valor, actualizado_en)
@@ -41,7 +44,7 @@ export async function setAjuste(clave: string, valor: unknown) {
       valor = excluded.valor,
       actualizado_en = CURRENT_TIMESTAMP;
   `,
-    [clave, serialized],
+    [clave, serializeSetting(valor)],
   );
 }
 
@@ -56,7 +59,7 @@ export async function insertSettingIfMissing(key: string, value: unknown) {
   const db = await getDb();
   const result = await db.execute(
     'INSERT INTO ajustes (clave, valor, actualizado_en) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(clave) DO NOTHING',
-    [key, JSON.stringify(value)],
+    [key, serializeSetting(value)],
   );
   return result.rowsAffected === 1;
 }

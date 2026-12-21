@@ -16,8 +16,6 @@ pub(crate) fn save_company_logo(
 
 #[tauri::command]
 pub(crate) fn get_company_logo(app_handle: tauri::AppHandle) -> Result<Option<String>, String> {
-    use base64::{engine::general_purpose, Engine as _};
-    use std::fs;
     use tauri::Manager;
 
     let app_data_dir = app_handle
@@ -25,16 +23,7 @@ pub(crate) fn get_company_logo(app_handle: tauri::AppHandle) -> Result<Option<St
         .app_data_dir()
         .map_err(|e| e.to_string())?;
 
-    for &(name, mime) in logos::LOGO_FORMATS {
-        let path = app_data_dir.join(name);
-        if path.exists() {
-            let content = fs::read(&path).map_err(|e| e.to_string())?;
-            let base64_str = general_purpose::STANDARD.encode(&content);
-            return Ok(Some(format!("data:{};base64,{}", mime, base64_str)));
-        }
-    }
-
-    Ok(None)
+    logos::read_company_logo_file(&app_data_dir)
 }
 
 #[tauri::command]

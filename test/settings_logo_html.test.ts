@@ -32,7 +32,7 @@ function element(tagName = 'div'): LogoElement {
   };
 }
 
-test('company logo preview treats a stored URI as an image source without parsing HTML', async t => {
+test('la vista previa descarta HTML y solo asigna una imagen válida como origen', async t => {
   const preview = element();
   const payload = 'x" onerror="alert(1)"><img src=x onerror=alert(2)>';
   const validLogo = 'data:image/png;base64,iVBORw0KGgo=';
@@ -67,15 +67,14 @@ test('company logo preview treats a stored URI as an image source without parsin
   mockGlobals(t, { document, window, localStorage });
   await loadSettings();
   assert.ok(!preview.innerHTML.includes(payload), 'stored logo must not be interpolated into HTML');
-  assert.equal(preview.children.length, 1);
-  assert.equal(preview.children[0].tagName, 'img');
-  assert.equal(preview.children[0].src, payload);
-  assert.equal(preview.children[0].onerror, undefined);
+  assert.equal(preview.children.length, 0, 'un valor inválido nunca debe cargar una imagen');
 
   storedLogo = validLogo;
   await loadSettings();
   assert.equal(preview.children.length, 1, 'reloading settings must replace the previous logo');
+  assert.equal(preview.children[0].tagName, 'img');
   assert.equal(preview.children[0].src, validLogo);
+  assert.equal(preview.children[0].onerror, undefined);
 
   storedLogo = null;
   await loadSettings();

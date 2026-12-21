@@ -223,3 +223,20 @@ test('una lectura anterior al guardado no restaura el valor antiguo mientras se 
   assert.equal(f.field('city').value, 'Toledo');
   assert.equal(f.settings.get('company_logo'), newLogo);
 });
+
+test('Consultora mantiene la vista previa y el borrador si falla la lectura del logo y permite reintentar', async t => {
+  const f = await company(t);
+  const previous = f.field('logo-preview').children[0].src;
+  f.edit('city', 'Bilbao');
+  const read = pauseRequest('db_select', 'company_logo');
+  const first = f.open();
+  await read.started;
+  read.fail(new Error('Lectura temporalmente bloqueada'));
+  await first;
+  assert.equal(f.field('logo-preview').children[0].src, previous);
+  assert.match(f.get('toast-container').children.at(-1)?.innerText ?? '', /logotipo.*[Cc]onsultora/i);
+  f.settings.set('company_logo', newLogo);
+  await f.open();
+  assert.equal(f.field('logo-preview').children[0].src, newLogo);
+  assert.equal(f.field('city').value, 'Bilbao');
+});

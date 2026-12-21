@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.3 · Proteger el borrado manual de clientes dentro de la transacción |
+| Último paso completado | 14.4 · Reintentar la copia del logotipo en comparativas antiguas |
 | Paso en curso | Ninguno |
-| Siguiente paso | 14.4 · Permitir reintentar la copia del logotipo cuando falle la lectura |
-| Autorización | 14.2 subido. 14.3 local. Pedir permiso para subirlo y comenzar 14.4 |
+| Siguiente paso | 14.5 · Evitar el cálculo de aceptadas en los selectores y medir las consultas |
+| Autorización | 14.3 subido. 14.4 local. Pedir permiso para subirlo y comenzar 14.5 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1012,7 +1012,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.1** Conservar las comparativas con fechas dudosas y las fichas vinculadas durante la purga, la revisión de inactividad y el borrado manual.
 - [x] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
 - [x] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
-- [ ] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
+- [x] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
 - [ ] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
 - [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
 
@@ -1062,6 +1062,21 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 **Transacción** — El [lote de Rust](../../../src-tauri/src/db/queries.rs) admite un recuento esperado opcional por sentencia. Exige una ficha y las comparativas confirmadas. Los suministros y contratos se eliminan por las claves foráneas existentes. Las [pruebas de SQLite](../../../test/client_deletion.test.ts) cubren la reversión de un borrado parcial y las [pruebas nativas](../../../src-tauri/src/db/tests/transactions.rs) comprueban que un recuento incorrecto mantiene la sesión y el archivo cifrado. El reintento correcto se conserva tras reabrir la base.
 
 **Reanudación** — Commit local `fix: guard manual client deletion within the transaction (step 14.3)`. Solicitar autorización para subirlo e iniciar 14.4. Las [pruebas de la vista](../../../test/client_agent_views.test.ts) simulan la confirmación. En 14.6 comprobar también el diálogo de escritorio con datos ficticios, tanto al cancelar como al confirmar. Sin cambios en `main` ni publicación de versión.
+
+### 2026-12-21 · Paso 14.4 completado
+
+- [x] Se subió `8d1df28` a la rama de modernización. Pasó la [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/50891895966). Se comprobaron la referencia remota y `main` en `395a608`.
+- [x] Se reprodujo el guardado de `logo: null` tras un error temporal, la interrupción del historial ante una respuesta inválida y la sustitución de un logotipo guardado durante la migración. También se comprobó el caso de un ajuste nulo que impedía guardar el archivo recuperado.
+- [x] Las [pruebas de historial](../../../test/comparison_branding.test.ts) cubren la recuperación del archivo, de SQLite y del almacenamiento del navegador. Se comprobaron los errores de formato, contenido y decodificación, la conservación de las copias anteriores y la protección de los cambios de consultora. Pasaron 74 pruebas específicas de historial, datos nativos, PDF y ajustes.
+- [x] La [prueba de Rust](../../../src-tauri/src/logos.rs) detectó el archivo vacío. Se comprobó la diferencia entre ausencia, error de lectura y recuperación con un PNG válido en un directorio temporal. Pasaron las nueve pruebas de archivos de logotipo.
+- [x] Se generaron en memoria tres PDF con jsPDF y datos ficticios desde las acciones del historial. El primero usó una imagen provisional sin fijarla. El segundo incorporó el PNG recuperado y el tercero mantuvo la misma imagen y el contacto original tras cambiar la configuración. Se comprobaron las dimensiones incrustadas y el texto. Se simularon el lienzo y el transporte de Tauri. Sin envío de correo.
+- [x] Pasaron Oxfmt, las tres configuraciones de TypeScript, Oxlint, Vite, `pnpm test` (644 pruebas), Rustfmt, Clippy con advertencias como errores y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml` (94 pruebas). La compilación `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable Windows 0.3.0. Coincidieron por SHA-256 los cuatro archivos de la interfaz con la compilación independiente.
+
+**Recuperación** — La [lectura del logotipo](../../../src/js/data/company.ts) valida el [formato y el contenido Base64](../../../src/js/domain/company.ts) y en WebView2 comprueba la decodificación antes de migrar o fijar la imagen. Si falta el ajuste, la [inserción condicional](../../../src/js/data/settings.ts) conserva cualquier cambio simultáneo. Un fallo deja pendiente la copia hasta la siguiente lectura del historial. [Consultora](../../../src/js/views/settings/company.ts) avisa de cómo reintentar sin perder el borrador. El [README](../../../README.md) explica el procedimiento.
+
+**Límite** — Si una versión anterior ya guardó `logo: null`, no es posible distinguir un fallo antiguo de una elección expresa de la bombilla. Se mantienen esas copias y las demás identidades históricas sin reescribirlas.
+
+**Reanudación** — Commit local `fix: retry historical branding after logo read failures (step 14.4)`. Solicitar autorización para subirlo e iniciar 14.5. En 14.6 comprobar la vista previa y el reintento con archivos de ejemplo en WebView2. Sin cambios en `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

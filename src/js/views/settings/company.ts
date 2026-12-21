@@ -54,7 +54,7 @@ function createCompanyEditor() {
         showToast('No se pudieron cargar los datos. Vuelve a abrir Consultora antes de guardar.', 'error');
       }
       if (logo.status === 'fulfilled') displayLogo(logo.value);
-      else console.error('Error al cargar company_logo:', logo.reason);
+      else showToast('No se pudo cargar el logotipo. Vuelve a abrir Consultora para reintentar.', 'warning');
       updateSubmit();
     }
 

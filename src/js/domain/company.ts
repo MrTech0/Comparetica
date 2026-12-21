@@ -35,6 +35,21 @@ const storedCompany = z.extend(companySchema, {
 
 export class CompanySettingsError extends Error {}
 
+const logoHeader = /^data:image\/(?:svg\+xml|png|jpe?g|webp|avif);base64,/i;
+const logoContent = z.base64().check(z.minLength(1));
+
+// Las versiones anteriores también admitían imágenes distintas del PNG optimizado.
+export function readCompanyLogo(value: unknown): string {
+  if (
+    typeof value === 'string' &&
+    logoHeader.test(value) &&
+    z.validate(logoContent, value.slice(value.indexOf(',') + 1))
+  ) {
+    return value;
+  }
+  throw new CompanySettingsError('Formato de logotipo anterior inválido.');
+}
+
 export function readCompanySettings(value: unknown) {
   const result = storedCompany.safeParse(value);
   if (!result.success || !value || typeof value !== 'object') {

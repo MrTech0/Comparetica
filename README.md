@@ -191,11 +191,15 @@ Al abrir [Consultora](src/js/views/settings/company.ts), puedes escribir mientra
 
 La [configuración de la consultora](src/js/domain/company.ts) conserva las claves de otras versiones. La migración solo se ejecuta si falta el ajuste en SQLite. El formulario reconoce los campos anteriores `name`, `email` y `phone`. Si ya existen, los actualiza al guardar, incluso al borrar el contacto. Las nuevas comparativas solo incluyen los campos conocidos.
 
-Al [recuperar un logotipo anterior](src/js/data/company.ts), Tauri puede devolver el texto de la imagen o `null` si falta el archivo. Otros tipos de respuesta se rechazan antes de escribir en SQLite.
+Para [recuperar el logotipo](src/js/data/company.ts), la aplicación consulta primero SQLite y después el almacenamiento del navegador y los [archivos de versiones anteriores](src-tauri/src/logos.rs). Si un archivo falta, se busca el siguiente formato. Si la lectura falla o la imagen es inválida, se aplaza la copia. Una lectura tardía respeta el logotipo que se haya guardado mientras tanto.
 
-Si la configuración es ilegible, se bloquea el guardado y se mantiene disponible el historial. Las comparativas antiguas que aún no tengan una copia de la identidad de la consultora esperan a que se recupere el ajuste. Los cambios de identidad y logotipo que requieran fijar esa copia también quedan pendientes.
+**Si falla la lectura**, puedes seguir consultando el historial. En una comparativa antigua sin copia de la consultora, el PDF puede mostrar temporalmente la bombilla. Vuelve a abrir el historial cuando el logotipo esté disponible y regenera el PDF. En Configuración, vuelve a pulsar **Consultora** para reintentar sin perder lo que estabas escribiendo.
 
-Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/comparison_branding.test.ts test/settings_company.test.ts test/settings_logo_save.test.ts test/settings_logo_optimization.test.ts`.
+Los cambios de identidad y logotipo que requieran conservar una copia anterior esperan a que la lectura se complete. También tendrás que reintentar una comparativa nueva si falta esa información. Las copias ya guardadas se respetan, incluidas las que indican que se eligió la imagen predeterminada.
+
+Si la configuración de la consultora es ilegible, se bloquea el guardado y se mantiene disponible el historial. Las comparativas antiguas sin copia de la consultora esperan a que se recupere el ajuste.
+
+Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/comparison_branding.test.ts test/settings_company.test.ts test/settings_logo_save.test.ts test/settings_logo_optimization.test.ts test/pdf_logo.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml company_logo_tests`.
 
 ### Parámetros de renovación e inactividad
 

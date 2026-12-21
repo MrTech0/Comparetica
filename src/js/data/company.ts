@@ -1,7 +1,13 @@
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
 import { getAjuste, insertSettingIfMissing, setAjuste } from './settings.ts';
-import { companySchema, CompanySettingsError, readCompanySettings, type Company } from '../domain/company.ts';
+import {
+  companySchema,
+  CompanySettingsError,
+  readCompanyLogo,
+  readCompanySettings,
+  type Company,
+} from '../domain/company.ts';
 
 const missing = Symbol('company_config');
 
@@ -38,20 +44,39 @@ export async function saveCompanyConfig(configData: Company) {
   await setAjuste('company_config', { ...settings, ...result.data });
 }
 
-export async function getCompanyLogo(): Promise<string | null> {
-  const saved = await getAjuste('company_logo');
-  if (typeof saved === 'string' && saved) return saved;
-  let logo = globalThis.localStorage?.getItem('company_logo') ?? null;
-  if (!logo) {
-    try {
-      logo = await invoke('get_company_logo');
-    } catch (error) {
-      console.warn('Error al obtener el logotipo.', error);
-    }
-    if (logo !== null && typeof logo !== 'string') throw new Error('Formato de logotipo anterior inválido.');
+// Un texto Base64 correcto aún puede contener una imagen truncada. En WebView2
+// comprobar que se puede mostrar antes de migrarla o fijarla en una comparativa.
+async function usableLogo(value: unknown) {
+  const logo = readCompanyLogo(value);
+  if (typeof Image !== 'undefined' && typeof Image.prototype.decode === 'function') {
+    const image = new Image();
+    image.src = logo;
+    await image.decode();
   }
-  if (logo) await setAjuste('company_logo', logo);
-  return logo || null;
+  return logo;
+}
+
+export async function getCompanyLogo(): Promise<string | null> {
+  try {
+    const saved = await getAjuste('company_logo');
+    if (saved !== null) return await usableLogo(saved);
+
+    // Solo la ausencia confirmada permite fijar la imagen predeterminada en el historial.
+    const previous = globalThis.localStorage?.getItem('company_logo') ?? (await invoke('get_company_logo'));
+    if (previous !== null) {
+      const logo = await usableLogo(previous);
+      if (await insertSettingIfMissing('company_logo', logo)) return logo;
+    }
+    // El usuario puede haber guardado otro logotipo durante la lectura del archivo.
+    const current = await getAjuste('company_logo');
+    if (current !== null) return await usableLogo(current);
+    if (previous !== null) throw new CompanySettingsError('No se pudo confirmar el logotipo recuperado.');
+    return null;
+  } catch (error) {
+    if (error instanceof CompanySettingsError) throw error;
+    // Evitar que los mensajes nativos incluyan rutas o datos de la imagen.
+    throw new CompanySettingsError('No se pudo leer el logotipo de la consultora. Vuelve a intentarlo.');
+  }
 }
 
 /**
