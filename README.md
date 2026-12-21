@@ -139,7 +139,15 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 Para los esquemas nuevos del frontend, importa `z` desde [validation.ts](src/js/validation.ts). Este módulo configura [Zod](https://github.com/colinhacks/zod) con `jitless: true` antes de construir el primer esquema. Oxlint detecta las importaciones estáticas directas de Zod en los demás módulos de la interfaz. Usa `safeParse` para manejar entradas rechazadas y `z.infer` cuando el tipo se derive del esquema. Evita `z.compile()` en la interfaz porque genera código dinámico y Tauri aplica `script-src 'self'`.
 
-La [prueba de compatibilidad](test/validation.test.ts) comprueba que la validación admita un número, rechace su representación como texto e identifique el campo incorrecto sin intentar crear funciones dinámicas. Ejecútala con `node --test test/validation.test.ts`. Esta primera etapa prepara la integración. Los datos de negocio conservan sus validaciones actuales.
+La [prueba de compatibilidad](test/validation.test.ts) comprueba que la validación admita un número, rechace su representación como texto e identifique el campo incorrecto sin intentar crear funciones dinámicas. Ejecútala con `node --test test/validation.test.ts`.
+
+El [lector de comparativas](src/js/domain/comparisons.ts) valida el contenido de `datos_cliente_json` antes de usarlo. Los esquemas admiten facturas parciales anteriores y distinguen los campos ausentes de los que tienen tipos incorrectos. `validate` comprueba el objeto sin transformarlo, por lo que las claves adicionales de otras versiones se conservan. No se modifican las filas al validarlas.
+
+- Usa `tryReadComparison` si la operación puede omitir una fila inválida o avisar al usuario. Devuelve `null` en caso de error. Al buscar consumos, el comparador puede continuar con otra factura compatible. Al relanzar una comparativa concreta debe utilizar únicamente la seleccionada.
+- Usa `readComparison` cuando la operación requiera los datos guardados, como la generación del PDF. Devuelve una comparativa validada o lanza un error sin incluir los valores del cliente.
+- Un identificador inválido impide recuperar una ficha por nombre. Los registros antiguos sin identificador conservan sus comprobaciones de identidad y suministro. La firma comprueba los datos antes de cambiar el estado del contrato y habilitar el cobro.
+
+Para comprobar estos casos, ejecuta `node --test test/saved_comparisons.test.ts test/calculator_supplies.test.ts test/history_email.test.ts test/history_status_lock.test.ts test/renewals_supplies.test.ts`.
 
 ### Acceso a datos y recuperación de escrituras
 
@@ -282,7 +290,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── pdf/                       # Informes, certificados, clave de recuperación y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
-│       ├── domain/                   # Consultora, clientes, suministros y tarifas de luz y gas
+│       ├── domain/                   # Consultora, clientes, suministros, comparativas y tarifas
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo
@@ -366,6 +374,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── renewals_html.test.ts          # Texto seguro en renovaciones
 │   ├── renewals_supplies.test.ts      # Suministros de renovaciones manuales y del historial
 │   ├── runtime_assets.test.ts         # Configuración de TypeScript, recursos y contrato de Tauri
+│   ├── saved_comparisons.test.ts      # Comparativas históricas, datos parciales y errores de lectura
 │   ├── settings_dom.test.ts           # Estructura y comportamiento del DOM
 │   ├── settings_company.test.ts       # Ediciones durante la carga y el guardado de Consultora
 │   ├── settings_flow.test.ts          # Flujo de configuración

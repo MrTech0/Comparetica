@@ -479,6 +479,43 @@ test('saving captures the supply and offer together before asynchronous validati
 const homonyms = [clients[0], { ...clients[1], nombre_empresa: 'Veeam' }];
 const origin = { cliente_nombre: 'Veeam', cliente_cups: otroGas, tipo_energia: 'GAS' } as const;
 
+test('una tarifa numérica impide guardar la renovación y permite abrir después una comparativa válida', async t => {
+  const f = await mount(t);
+  await f.openFromHistory({
+    ...origin,
+    datos_cliente_json: JSON.stringify({
+      clientId: 2,
+      proposedTariffSnapshot: { tipo_tarifa: 42, nombre: 'Incompleta' },
+    }),
+  });
+  await f.save();
+  assert.equal(f.inserts.length, 0);
+  assert.equal(f.get('manual-ren-client-id').value, '');
+  assert.match(f.get('manual-ren-supply-help').textContent, /comparativa/i);
+  f.view.handleRenewalModalCancel();
+  await f.openFromHistory({
+    ...origin,
+    datos_cliente_json: JSON.stringify({
+      clientId: 2,
+      proposedTariffSnapshot: { tipo_tarifa: 'RL.1', nombre: 'Válida' },
+    }),
+  });
+  await f.save();
+  assert.deepEqual(f.inserts[0]?.slice(0, 5), [2, 'Gas', otroGas, '', 'Válida']);
+});
+
+test('la firma con un identificador dañado no busca al cliente por nombre', async t => {
+  let reads = 0;
+  const f = await mount(t, undefined, () => {
+    reads++;
+    return clients;
+  });
+  await f.openFromHistory({ ...origin, cliente_nombre: 'Otro cliente', datos_cliente_json: '{"clientId":"2"}' });
+  assert.equal(reads, 0);
+  assert.equal(f.get('manual-ren-client-id').value, '');
+  assert.match(f.get('manual-ren-supply-help').textContent, /comparativa/i);
+});
+
 test('una firma identifica al cliente por su id y conserva la oferta guardada aunque el catálogo haya cambiado', async t => {
   const f = await mount(t, undefined, () => homonyms);
   await f.openFromHistory({

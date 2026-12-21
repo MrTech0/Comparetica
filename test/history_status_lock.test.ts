@@ -166,6 +166,28 @@ for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring'] as 
   }
 }
 
+test('una comparativa dañada no llega a firmarse ni habilita el cobro antes de abrir la renovación', async t => {
+  const writes: EstadoContrato[] = [];
+  const f = await mount(
+    t,
+    {
+      estado: 'Aceptada',
+      estado_contrato: 'En trámite',
+      datos_cliente_json: '{"proposedTariffSnapshot":{"tipo_tarifa":42}}',
+    },
+    async (_id, value) => {
+      writes.push(value);
+    },
+  );
+  await f.choose('contract', 'Firmado y Activado');
+  assert.deepEqual(writes, []);
+  assert.equal(f.record.estado_contrato, 'En trámite');
+  assert.equal(f.renewals.length, 0);
+  assert.equal(f.row().required('.btn-manage-cobro').disabled, true);
+  assert.equal(f.toasts.at(-1)?.type, 'error');
+  assert.match(f.toasts.at(-1)?.message ?? '', /comparativa/i);
+});
+
 test('signing enables commission collection in place and cancelling the renewal disables it again', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_cambiado_en: new Date(start).toISOString() });
   const row = f.row(),

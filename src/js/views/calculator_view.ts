@@ -1,5 +1,5 @@
 import type { Comparativa } from '../comparison_status.ts';
-import { readComparison } from '../domain/comparisons.ts';
+import { tryReadComparison } from '../domain/comparisons.ts';
 import { isSupplyEnergy } from '../domain/supplies.ts';
 import { element } from '../utils/forms.ts';
 import {
@@ -54,15 +54,6 @@ export function relaunchComparisonForScoring(record: Comparativa) {
   return currentView().relaunch(record);
 }
 
-function savedData(record?: Comparativa) {
-  if (!record) return null;
-  try {
-    return readComparison(record.datos_cliente_json);
-  } catch {
-    return null;
-  }
-}
-
 export function createCalculatorView(document: Document, services: CalculatorServices) {
   const get = (id: string) => document.getElementById(id);
   const { showToast, getTarifasLuz, getTarifasGas, getCompanySnapshot, getComparativas } = services;
@@ -107,7 +98,8 @@ export function createCalculatorView(document: Document, services: CalculatorSer
         ? ({ energyType, input: bill.readLight(), tariffs: await getTarifasLuz() } as const)
         : ({ energyType, input: bill.readGas(), tariffs: await getTarifasGas() } as const);
       if (!current()) return false;
-      if (!proposal.tariffs.length) {
+      const { tariffs, ...original } = proposal;
+      if (!tariffs.length) {
         const label = light ? 'Luz' : 'Gas';
         const choice = await showNoTariffsAlert(
           document,
@@ -132,9 +124,8 @@ export function createCalculatorView(document: Document, services: CalculatorSer
           clientId: client.id,
           clientName,
           clientCups,
-          energyType,
+          ...original,
           companySnapshot,
-          input: proposal.input,
           current: cost,
         },
         offers,
@@ -154,28 +145,44 @@ export function createCalculatorView(document: Document, services: CalculatorSer
     results.clear();
     bill.clearBills();
     try {
-      const source = await supplies.selectOrigin(origin);
+      let data = record ? tryReadComparison(record.datos_cliente_json ?? {}) : null;
+      if (record && !data) {
+        supplies.reset();
+        element<HTMLInputElement>('calc-client-name', document).value = '';
+        showToast('Los datos de la comparativa no son válidos. Revisa la factura original.', 'warning');
+        return false;
+      }
+      const source = await supplies.selectOrigin(data ? { ...origin, cliente_id: data.clientId } : origin);
       if (!source || request !== revision) return false;
       const selected = supplies.current();
       if (!selected.client || !isSupplyEnergy(selected.energyType) || !selected.clientCups) {
         showToast('Selecciona el punto de suministro que quieres comparar.', 'warning');
         return false;
       }
-      let data = record;
-      if (!data) {
+      if (!record) {
         // Una renovación busca consumos previos. Un rechazo siempre trae su propio registro.
         const history = await getComparativas();
         if (!selected.isCurrent() || request !== revision) return false;
-        data = history.find(c => {
-          if (normalizeCups(c.cliente_cups) !== selected.clientCups) return false;
-          if (c.tipo_energia && c.tipo_energia !== selected.energyType && c.tipo_energia !== 'DUAL') return false;
-          const saved = savedData(c);
-          if (!saved) return false;
-          if (Object.hasOwn(saved, 'clientId')) return saved.clientId === selected.client?.id;
-          return source.uniqueName && c.cliente_nombre === selected.clientName;
-        });
+        for (const candidate of history) {
+          if (normalizeCups(candidate.cliente_cups) !== selected.clientCups) continue;
+          if (
+            candidate.tipo_energia &&
+            candidate.tipo_energia !== selected.energyType &&
+            candidate.tipo_energia !== 'DUAL'
+          )
+            continue;
+          const saved = tryReadComparison(candidate.datos_cliente_json);
+          if (!saved) continue;
+          const belongs =
+            saved.clientId !== undefined
+              ? saved.clientId === selected.client.id
+              : source.uniqueName && candidate.cliente_nombre === selected.clientName;
+          if (!belongs) continue;
+          data = saved;
+          break;
+        }
       }
-      const complete = bill.restore(selected.energyType, savedData(data));
+      const complete = bill.restore(selected.energyType, data);
       if (record && (!complete || !origin.cups)) {
         showToast(
           'Faltan datos de la factura original. Revisa el suministro, el consumo y los precios antes de calcular.',
@@ -204,7 +211,6 @@ export function createCalculatorView(document: Document, services: CalculatorSer
     if (!record) return false;
     get('nav-calculator')?.click();
     const origin = {
-      cliente_id: savedData(record)?.clientId,
       cliente_nombre: record.cliente_nombre,
       cups: record.cliente_cups,
       tipo_energia: record.tipo_energia,

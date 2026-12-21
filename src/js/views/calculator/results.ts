@@ -1,20 +1,20 @@
 import type { CalculatorServices } from '../calculator_view.ts';
 import type { compareLight, compareGas } from './offers.ts';
-import type { TipoEnergia } from '../../domain/supplies.ts';
 import { element, escapeHtml } from '../../utils/forms.ts';
 import { formatPriceDecimals } from '../../calculator.ts';
 
 type Compare = typeof compareLight | typeof compareGas;
 type Offer = ReturnType<Compare>['results'][number];
-interface Comparison {
+type Comparison = {
   clientName: string;
   clientId: number;
   clientCups: string;
-  energyType: TipoEnergia;
   companySnapshot: Awaited<ReturnType<CalculatorServices['getCompanySnapshot']>>;
-  input: Parameters<Compare>[0];
   current: ReturnType<Compare>['current'];
-}
+} & (
+  | { energyType: 'LUZ'; input: Parameters<typeof compareLight>[0] }
+  | { energyType: 'GAS'; input: Parameters<typeof compareGas>[0] }
+);
 
 export function createResults(
   document: Document,

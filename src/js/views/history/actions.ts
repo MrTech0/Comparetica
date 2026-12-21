@@ -1,3 +1,4 @@
+import { tryReadComparison } from '../../domain/comparisons.ts';
 import type { Comparativa, EstadoComparativa, EstadoContrato } from '../../comparison_status.ts';
 import type { HistoryServices } from '../history.ts';
 import { message } from '../../utils/forms.ts';
@@ -116,6 +117,11 @@ export function createHistoryActions(
 
   async function changeContract(c: Comparativa, value: EstadoContrato) {
     if (value === 'Rechazado por Scoring') return dialogs.openScoring(c);
+    // La firma habilita el cobro antes de abrir la renovación.
+    if (value === 'Firmado y Activado' && !tryReadComparison(c.datos_cliente_json)) {
+      showToast('No se puede firmar el contrato. Revisa los datos de la comparativa.', 'error');
+      return;
+    }
     if (!(await saveContract(c, value))) return;
     if (value === 'Firmado y Activado') {
       services.openNewRenewalDialogFromHistory(c, {

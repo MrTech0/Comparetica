@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.1 · Integración y verificación de Zod 4.6.7 |
+| Último paso completado | 13.2 · Validación de comparativas actuales y antiguas |
 | Paso en curso | Ninguno |
-| Siguiente paso | 13.2 · Validación de comparativas actuales y antiguas |
-| Autorización | 13.1 completado. Pendiente de permiso para 13.2. Sin envío, fusión ni publicación |
+| Siguiente paso | 13.3 · Configuración de la consultora, renovaciones e inactividad |
+| Autorización | 13.2 completado. Pendiente de permiso para 13.3. Sin envío, fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -818,7 +818,7 @@ El usuario confirmó el 20 de diciembre de 2026 que quiere incluir herramientas,
 Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rust y las reglas de negocio. Distinguir datos ausentes, antiguos e ilegibles. Evitar conversiones implícitas y conservar los campos desconocidos cuando haya que volver a guardar un registro. Usar datos ficticios en las pruebas y omitir los valores personales de los diagnósticos.
 
 - [x] **13.1** Integrar Zod y comprobar su compatibilidad con TypeScript, Vite, Node y la política de seguridad de Tauri. Medir el tamaño de compilación y el coste de validación.
-- [ ] **13.2** Validar las comparativas actuales y antiguas al leerlas. Cubrir las renovaciones, la calculadora y los informes. Reproducir el caso de `tipo_tarifa` numérico en la precarga y comprobar que una fila dañada no impida usar el resto.
+- [x] **13.2** Validar las comparativas actuales y antiguas al leerlas. Cubrir las renovaciones, la calculadora y los informes. Reproducir el caso de `tipo_tarifa` numérico en la precarga y comprobar que una fila dañada no impida usar el resto.
 - [ ] **13.3** Revisar la configuración de la consultora, los umbrales de renovación y los plazos de inactividad. Conservar las claves anteriores y bloquear la purga si los parámetros son ilegibles.
 - [ ] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
 - [ ] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
@@ -853,6 +853,27 @@ En Node.js 26.15.0, tras tres series de calentamiento, la mediana de once series
 - [x] Pasaron el formato de Rust, Clippy con las advertencias como errores y las 91 pruebas con dependencias bloqueadas. Se completaron `pnpm build:frontend` y `pnpm tauri build --debug --no-bundle -- --locked`. Las cuatro huellas SHA-256 de `dist/` coinciden con las de `bae1609`. Sin cambios en la CSP, instalación ni publicación de versión.
 
 **Reanudación** — Commit local `build: configure Zod for the Tauri content security policy (step 13.1)`. Solicitar autorización para 13.2. El caso de la tarifa numérica sigue pendiente de ese paso. La prueba con el WebView2 de la aplicación instalada queda para la validación de escritorio con esquemas de negocio.
+
+### 2026-12-21 · Paso 13.2 completado
+
+- [x] El usuario autorizó solo 13.2 sobre el commit local `ff77060`. El diagnóstico previo reprodujo una excepción al leer una tarifa numérica en la precarga de una renovación. La aplicación ya admite comparativas con precios parciales y registros anteriores sin identificador.
+- [x] Antes del cambio fallaron tres pruebas de lectura y cinco de integración. Una tarifa numérica dejó guardar una renovación vacía después de fallar la precarga. También se reprodujeron la selección por nombre con un identificador nulo y la generación de un informe con datos dañados. Las cuatro pruebas de lectura ya pasan tras sustituir la aserción de tipo por el esquema.
+- [x] Los esquemas admiten registros parciales y validan los campos conocidos sin reconstruir el objeto. Pasaron 153 pruebas de lectura, cálculo, PDF, historial y renovaciones con la generación dinámica desactivada.
+- [x] Una prueba adicional detectó que el historial podía escribir «Firmado y Activado» antes de detectar datos inválidos. Ahora la [acción de firma](../../../src/js/views/history/actions.ts) valida la comparativa antes de escribir. Pasaron las 72 pruebas de bloqueo y suministros.
+- [x] Se generaron en memoria facturas ficticias de luz 2.0TD, luz 3.0TD y gas RL.1 con el motor de `395a608`. Se recuperaron sin pérdidas en los tres casos. Edge 159 ejecutó el nuevo lector empaquetado con Vite y la CSP de Tauri. Aceptó los dos registros de prueba válidos y rechazó los cuatro dañados sin infracciones de la política.
+- [x] Pasaron la instalación con el bloqueo congelado y sin scripts, Oxfmt, Oxlint, TypeScript, la compilación con Vite y las 543 pruebas de Node.js (10 nuevas). Pasaron también el formato de Rust, Clippy con advertencias como errores y las 91 pruebas de Rust. Se compiló la aplicación de Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
+
+**Comportamiento comprobado**
+
+- El [lector](../../../src/js/domain/comparisons.ts) valida los campos conocidos de luz, gas, tarifas, importes y consultora sin alterar los campos adicionales ni reescribir la base de datos. Los [casos de lectura](../../../test/saved_comparisons.test.ts) cubren ceros, campos ausentes, identificadores inválidos, tipos incorrectos y errores sin valores personales.
+- Al buscar consumos, [la calculadora](../../../src/js/views/calculator_view.ts) puede saltar una fila dañada y recuperar la siguiente compatible. Al relanzar un registro concreto avisa y limpia los datos anteriores si el registro es inválido. El tipo de la propuesta asocia cada energía con los datos de su factura.
+- Una tarifa numérica ya no permite firmar ni guardar una renovación vacía. La precarga valida antes de buscar la ficha. Un identificador inválido impide buscar por nombre. Los informes rechazan la comparativa dañada antes de preparar el PDF o el correo.
+
+**Tamaño y reanudación**
+
+Con el primer esquema de negocio en uso, el JavaScript de la aplicación pasó de 224 556 a 313 243 bytes. Con `gzipSync` de Node.js y excluyendo jsPDF, pasó de 69 169 a 94 475 bytes (+25 306). Repetir la medición en 13.7 con los demás esquemas.
+
+Commit local `fix: validate saved comparisons before reuse and signing (step 13.2)`. Quedan en local 13.1 (`ff77060`) y 13.2. Sin cambios en `main` ni publicación de versión. Las pruebas usaron datos ficticios. Queda pendiente comprobar la aplicación instalada en WebView2. Solicitar autorización para 13.3.
 
 ### Plantilla para la siguiente entrada
 

@@ -87,12 +87,14 @@ async function mount({
   failOpening = false,
   companySnapshot,
   recordData,
+  nextRecord,
 }: {
   email?: string | null;
   cancel?: boolean;
   failOpening?: boolean;
   companySnapshot?: Report['companySnapshot'];
   recordData?: Partial<Comparativa>;
+  nextRecord?: Partial<Comparativa>;
 } = {}) {
   const tbody = new HistoryNode();
   const calls: { command: string; args: EmailArgs }[] = [];
@@ -120,7 +122,7 @@ async function mount({
       querySelector: (selector: string) => (selector === '#table-history tbody' ? tbody : null),
     },
     window: { __TAURI__: {}, addEventListener() {} },
-    getComparativas: async () => [record],
+    getComparativas: async () => (nextRecord ? [record, comparison({ ...record, id: 2, ...nextRecord })] : [record]),
     generatePDFReport: async (data: Report, preview?: boolean, base64?: boolean) => {
       reports.push({ data, preview, base64 });
       return cancel ? null : pdfBase64;
@@ -137,16 +139,35 @@ async function mount({
   };
   const view = mountHistory(services.document, services.window, services);
   await view.init();
-  assert.equal(tbody.children.length, 1);
+  assert.equal(tbody.children.length, nextRecord ? 2 : 1);
   return {
     calls,
     reports,
     toasts,
-    click: () => tbody.children[0].required('.btn-email-history').onclick(),
+    click: (index = 0) => tbody.children[index].required('.btn-email-history').onclick(),
     preview: () => tbody.children[0].required('.btn-preview-history').onclick(),
     print: () => tbody.children[0].required('.btn-print-history').onclick(),
   };
 }
+
+test('un informe con datos dañados no genera adjuntos ni impide preparar el de la siguiente fila', async t => {
+  t.mock.method(console, 'error', () => {});
+  const f = await mount({
+    recordData: {
+      datos_cliente_json: JSON.stringify({ currentGasCost: 600, companySnapshot: { logo: { dato: 'PRIVADO' } } }),
+    },
+    nextRecord: { datos_cliente_json: '{"currentGasCost":420}' },
+  });
+  await f.preview();
+  await f.click();
+  assert.equal(f.reports.length, 0);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.toasts.at(-1)?.type, 'error');
+  assert.doesNotMatch(JSON.stringify(f.toasts), /PRIVADO/);
+  await f.click(1);
+  assert.equal(f.reports[0]?.data.currentCost, 420);
+  assert.equal(f.calls.length, 1);
+});
 
 test('el adjunto de una factura antigua conserva los totales sin inventar precios ni desglose', async t => {
   const snapshot = { config: { consultora_nombre: 'Consultora original' }, logo: null };

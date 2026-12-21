@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
 import { createCalculatorView, type CalculatorServices } from '../src/js/views/calculator_view.ts';
 import type { Comparativa } from '../src/js/comparison_status.ts';
-import type { SavedComparison } from '../src/js/domain/comparisons.ts';
+import { readComparison, type SavedComparison } from '../src/js/domain/comparisons.ts';
 import type { TarifaGas, TarifaLuz } from '../src/js/domain/tariffs.ts';
 import type { Branding } from '../src/js/pdf/model.ts';
 const customers = [
@@ -541,6 +541,8 @@ for (const [name, energy, index, current, proposed, savings, commission] of [
     const list = f.get(light ? 'results-light-list' : 'results-gas-list');
     await list.children[0].querySelector('.btn-save-comparison').click();
     const [client, cups, type, snapshot, lightId, lightSavings, gasId, gasSavings, resolved] = f.saved[0];
+    const serialized = JSON.stringify(snapshot);
+    assert.deepEqual(readComparison(serialized), JSON.parse(serialized));
     assert.equal(client, name);
     assert.equal(cups, points[index].cups);
     assert.equal(type, energy);
@@ -722,6 +724,23 @@ test('guardar y relanzar luz 3.0TD conserva los seis periodos, los excedentes y 
   assert.deepEqual(saved[1], saved[0]);
 });
 
+test('un rechazo con un identificador inválido no reutiliza la ficha anterior ni lanza un cálculo', async () => {
+  const f = mount();
+  await f.choose('Solo Gas');
+  f.fillBill();
+  await f.submit();
+  const raw = gasRejection().datos_cliente_json;
+  assert.ok(typeof raw === 'string');
+  const data = readComparison(raw);
+  const loaded = await f.relaunch(gasRejection({ datos_cliente_json: JSON.stringify({ ...data, clientId: null }) }));
+  assert.equal(loaded, false);
+  assert.equal(f.get('calc-client-cups').value, '');
+  assert.equal(f.get('calc-client-consent').checked, false);
+  assert.equal(f.get('calc-gas-var-price').value, '');
+  assert.equal(f.get('results-gas-list').children.length, 0);
+  assert.match(f.toasts.at(-1)?.message ?? '', /comparativa|factura/i);
+});
+
 test('una factura incompleta o corrupta no permite recalcular con datos de la pantalla anterior', async () => {
   for (const datos_cliente_json of ['{', '{}', '{"gasInput":{"dias":30,"consumo":230}}']) {
     const f = mount();
@@ -864,6 +883,18 @@ test('una comparativa histórica DUAL se relanza solo con la energía del punto 
   assert.equal(f.get('calc-energy-type').value, 'GAS');
   assert.equal(f.get('results-gas-list').children.length, 1);
   assert.equal(f.get('results-light-list').children.length, 0);
+});
+
+test('la precarga de una renovación salta la fila dañada y usa la siguiente factura compatible', async () => {
+  const base = { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, tipo_energia: 'LUZ' } as const;
+  const f = mount({
+    getComparativas: async () => [
+      { ...base, datos_cliente_json: '{"clientId":1,"lightInput":{"p1Cons":"900"}}' },
+      { ...base, datos_cliente_json: '{"clientId":1,"lightInput":{"p1Cons":105}}' },
+    ],
+  });
+  await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
+  assert.equal(f.get('calc-light-p1-cons').value, '105');
 });
 
 test('la renovación recupera la factura por cliente y CUPS aunque haya cambiado el nombre', async () => {

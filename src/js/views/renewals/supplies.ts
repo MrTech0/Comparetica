@@ -1,7 +1,8 @@
+import { isGasType } from '../../domain/tariffs.ts';
 import { element } from '../../utils/forms.ts';
 import type { Comparativa } from '../../comparison_status.ts';
 import type { ClienteResumen } from '../../domain/clients.ts';
-import { readComparison, type SavedComparison } from '../../domain/comparisons.ts';
+import { tryReadComparison, type SavedComparison } from '../../domain/comparisons.ts';
 import { getClientes, getPuntosSuministroByCliente } from '../../db.ts';
 import { normalizeCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply, normalizeSupplyPoints, renewalEnergy } from '../../domain/supplies.ts';
@@ -194,7 +195,13 @@ export function createSupplySelection(document: Document, energyChanged: () => v
     const help = document.getElementById('manual-ren-supply-help');
     input.readOnly = true;
     input.value = record.cliente_nombre || '';
-    const data = readComparison(record.datos_cliente_json ?? {});
+    const data = tryReadComparison(record.datos_cliente_json ?? {});
+    if (!data) {
+      const message = 'Los datos de la comparativa no son válidos. No se puede crear la renovación.';
+      if (help) help.textContent = message;
+      showToast(message, 'error');
+      return;
+    }
     const client = await resolveClient(record, data);
     if (initial !== renewalSupplyContext) return;
     if (!client) {
@@ -215,7 +222,7 @@ export function createSupplySelection(document: Document, energyChanged: () => v
     const gas = selected.fixedEnergy === 'Gas';
     const snapshot = data.proposedTariffSnapshot;
     const tariffType = snapshot?.tipo_tarifa;
-    const offer = tariffType && tariffType.startsWith('RL.') !== gas ? null : snapshot;
+    const offer = tariffType && isGasType(tariffType) !== gas ? null : snapshot;
     return {
       retailer:
         offer?.comercializadora_nombre ||
