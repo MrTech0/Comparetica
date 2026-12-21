@@ -1,3 +1,4 @@
+import { comparisonEpoch } from './comparison_dates.ts';
 import type { SavedComparison } from '../domain/comparisons.ts';
 import { CompanySettingsError } from '../domain/company.ts';
 import { getDb } from './connection.ts';
@@ -128,7 +129,8 @@ export async function getComparativas(): Promise<Comparativa[]> {
 export async function deleteComparativa(id: number) {
   const db = await getDb();
   const result = await db.execute(
-    "DELETE FROM comparativas WHERE id = $1 AND COALESCE(estado, 'Pendiente de aceptación') <> 'Aceptada';",
+    `DELETE FROM comparativas WHERE id = $1 AND COALESCE(estado, 'Pendiente de aceptación') <> 'Aceptada'
+       AND ${comparisonEpoch} IS NOT NULL;`,
     [id],
   );
   if (result.rowsAffected === 0) throw new Error('COMPARISON_DELETE_LOCKED');

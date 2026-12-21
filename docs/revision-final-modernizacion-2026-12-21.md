@@ -18,7 +18,7 @@
 | 2. Sobrescritura de parámetros tras un fallo de lectura | `8d56132` · [Parámetros](../test/settings_parameters.test.ts#L164). Se conserva el borrador y se permite reintentar. |
 | 3. Pérdida de acceso a copias al elegir otra vez su carpeta | `f21ab58` · [Pruebas nativas](../src-tauri/src/commands/backup_directory_tests.rs#L44). Se conservan archivos y ruta al repetir el destino o elegir uno equivalente. |
 | 4. Sustitución del plazo de copias al editarlo | `8d56132` · [Retención de copias](../test/backup.test.ts#L165). Una lectura tardía respeta la edición en curso. |
-| 5. Inactividad incompatible con propuestas recientes | `09a4b4f` · [Ciclo de vida](../test/client_lifecycle.test.ts) y [contratos dudosos](../test/data_retention.test.ts#L257). Sin contrato ni aceptada se usa la fecha más reciente entre el alta y la última propuesta, incluso rechazada. Una pendiente de hoy mantuvo activa la ficha antigua. |
+| 5. Inactividad incompatible con propuestas recientes | `09a4b4f` · [Ciclo de vida](../test/client_lifecycle.test.ts) y [contratos dudosos](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/test/data_retention.test.ts#L257). Sin contrato ni aceptada se usa la fecha más reciente entre el alta y la última propuesta, incluso rechazada. Una pendiente de hoy mantuvo activa la ficha antigua. |
 
 Se han repetido las pruebas automatizadas. La comprobación de escritorio de estas correcciones sigue pendiente. En [el código de main](https://github.com/MrTech0/Comparetica/blob/395a6088e270989dcb3bfcb4e4f67c44e9e3ce1c/src/js/db.js#L981) ya se comparan las fechas directamente y se elimina por nombre sin comprobar contratos. La [etiqueta v0.3.0](https://github.com/MrTech0/Comparetica/blob/v0.3.0/src/js/db.js#L1165) es otro commit con una purga condicional y un esquema anterior. El efecto en el instalador publicado sigue sin verificar. Probar por separado la actualización desde esa versión sobre un duplicado y conservar una copia verificable del original.
 
@@ -28,7 +28,7 @@ Se han repetido las pruebas automatizadas. La comprobación de escritorio de est
 
 ### 1 · Bloqueante. Fechas de comparativas que provocan borrado automático
 
-[Al desbloquear](../src/js/app.ts#L48), [la purga](../src/js/data/maintenance.ts#L26) compara el valor almacenado con un límite textual de SQLite. Si la fecha se ordena antes del límite, la comparativa desaparece aunque su antigüedad sea incierta. Después, una ficha antigua puede quedar sin protección. [Los suministros se eliminan en cascada](../src-tauri/src/db/schema.rs#L258).
+[Al desbloquear](../src/js/app.ts#L48), [la purga](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/maintenance.ts#L26) compara el valor almacenado con un límite textual de SQLite. Si la fecha se ordena antes del límite, la comparativa desaparece aunque su antigüedad sea incierta. Después, una ficha antigua puede quedar sin protección. [Los suministros se eliminan en cascada](../src-tauri/src/db/schema.rs#L258).
 
 Se creó una ficha de 400 días por caso con un suministro, sin contrato ni bloqueo y una única aceptada con `clientId` entero. Resultados del 21 de diciembre de 2026 tras dos ciclos.
 
@@ -38,7 +38,7 @@ Se creó una ficha de 400 días por caso con un suministro, sin contrato ni bloq
 | `2026-12-01 10:00:00` | 1 / 1 / 1 |
 | `ilegible` | 1 / 1 / 1 por el orden del texto |
 
-El [valor de alta predeterminado](../src-tauri/src/db/schema.rs#L149) es `CURRENT_TIMESTAMP`. El riesgo demostrado afecta a fechas anómalas o en otro formato. Se desconoce su frecuencia. El [borrado manual](../src/js/data/clients.ts#L214) usa la comparación inversa. Con fecha vacía o `01/12/2026` eliminó la ficha y dejó la aceptada suelta.
+El [valor de alta predeterminado](../src-tauri/src/db/schema.rs#L149) es `CURRENT_TIMESTAMP`. El riesgo demostrado afecta a fechas anómalas o en otro formato. Se desconoce su frecuencia. El [borrado manual](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/clients.ts#L214) usa la comparación inversa. Con fecha vacía o `01/12/2026` eliminó la ficha y dejó la aceptada suelta.
 
 **Cierre.** Compartir el criterio de fecha válida entre purga, estado y borrado. Conservar los registros y sus vínculos si la antigüedad no se puede demostrar. Verificar los dos lados de los límites de 365 días y seis años, el límite exacto, años bisiestos, horas, fechas ausentes o imposibles y dos arranques. Mantener la eliminación prevista cuando el plazo se ha superado de forma inequívoca.
 
@@ -46,16 +46,16 @@ El [valor de alta predeterminado](../src-tauri/src/db/schema.rs#L149) es `CURREN
 
 1. Crear la ficha A de 400 días con un suministro y una aceptada de hoy sin `clientId`, con un coste de 600 y ahorro de 80.
 2. [Renombrar A](../src/js/data/client_writes.ts#L96) conservando su identificador y dar de alta B con el nombre anterior y otro correo.
-3. [Leer el historial](../src/js/data/comparisons.ts#L67). La coincidencia actual por nombre es única, pero corresponde a B. [Preparar el borrador](../src/js/views/history/reports.ts#L76) pasó al comando simulado el destinatario de B con el informe de A. Se simularon la generación del adjunto y la apertura del correo. No se envió ningún mensaje.
+3. [Leer el historial](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/comparisons.ts#L67). La coincidencia actual por nombre es única, pero corresponde a B. [Preparar el borrador](../src/js/views/history/reports.ts#L76) pasó al comando simulado el destinatario de B con el informe de A. Se simularon la generación del adjunto y la apertura del correo. No se envió ningún mensaje.
 4. Al purgar, A perdió ficha y suministro. La comparativa sobrevivió. En el control con identificador entero se conservaron A y el destinatario correcto.
 
 **Cierre.** Establecer una regla común para identificar al titular al editar, consultar, reutilizar, preparar correos y borrar. Preservar el vínculo antes de renombrar si se puede demostrar. Ante incertidumbre, suspender la eliminación y la selección automática del destinatario. Probar homónimos, nombres reutilizados, cambios de CUPS, identificadores ausentes o erróneos y renombrados repetidos. Evitar asignaciones masivas basadas solo en el nombre actual.
 
 ### 3 · Alta. La protección del borrado manual puede quedar obsoleta
 
-[deleteCliente](../src/js/data/clients.ts#L210) comprueba las aceptadas antes del lote. La última sentencia solo comprueba el identificador de ficha. Se cambió una pendiente a aceptada entre la lectura y el inicio de la transacción. Desaparecieron ficha, suministro y contrato vigente. Quedó la aceptada. También sucedió insertando una aceptada en ese intervalo. Esto demuestra una intercalación posible, sin estimar su frecuencia en la interfaz.
+[deleteCliente](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/clients.ts#L210) comprueba las aceptadas antes del lote. La última sentencia solo comprueba el identificador de ficha. Se cambió una pendiente a aceptada entre la lectura y el inicio de la transacción. Desaparecieron ficha, suministro y contrato vigente. Quedó la aceptada. También sucedió insertando una aceptada en ese intervalo. Esto demuestra una intercalación posible, sin estimar su frecuencia en la interfaz.
 
-Con una aceptada reciente ya guardada y un identificador entero, la operación se bloqueó correctamente. Con `clientId: "13"` para la ficha 13 se eliminó la ficha. [La consulta de titularidad](../src/js/data/clients.ts#L36) y [el lector tipado](../src/js/domain/comparisons.ts#L138) tratan de manera distinta los identificadores inválidos. `PRAGMA foreign_key_check` no detecta vínculos guardados en JSON.
+Con una aceptada reciente ya guardada y un identificador entero, la operación se bloqueó correctamente. Con `clientId: "13"` para la ficha 13 se eliminó la ficha. [La consulta de titularidad](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/clients.ts#L36) y [el lector tipado](../src/js/domain/comparisons.ts#L138) tratan de manera distinta los identificadores inválidos. `PRAGMA foreign_key_check` no detecta vínculos guardados en JSON.
 
 **Cierre.** Comprobar la elegibilidad y efectuar todos los borrados en la misma transacción. Si cambia la situación, conservar también las pendientes, devolver un resultado explícito y evitar un aviso de éxito incorrecto. Añadir una prueba que intercale una aceptación, otra que cambie el bloqueo y otra con identidad incierta.
 
@@ -63,11 +63,11 @@ Con una aceptada reciente ya guardada y un identificador entero, la operación s
 
 **Borrado manual con relaciones activas · decisión de producto previa a la integración.** La [tabla](../src/js/views/clients/table.ts#L86) ofrece eliminar también en una ficha bloqueada. Tras la [confirmación](../src/js/views/clients.ts#L110) se pudieron eliminar por separado una ficha con un contrato vigente y otra con bloqueo activo, ambas sin aceptadas recientes. El diálogo menciona las pendientes y rechazadas, pero omite contratos y suministros afectados. Recomiendo proteger contratos vigentes o dudosos y bloqueos activos también aquí. Las reglas acordadas para la purga automática no resuelven por sí solas esta decisión sobre el borrado voluntario. El diálogo debe informar de todas las consecuencias y las pruebas deben cubrir confirmación y cancelación.
 
-**Logotipo en informes antiguos · media.** Se simuló un [fallo al recuperar el archivo](../src-tauri/src/commands/company.rs#L31) sin copia en los ajustes ni en el navegador. [getCompanyLogo](../src/js/data/company.ts#L41) devolvió `null`. Al leer el historial se [guardó ese valor en la comparativa antigua](../src/js/data/company.ts#L93). Tras recuperar el logotipo persistió la copia sin imagen. Una respuesta simulada de tipo incorrecto también interrumpió la [lectura del historial](../src/js/data/comparisons.ts#L60). Distinguir ausencia confirmada, fallo temporal y formato inválido. Comprobar que se pueda consultar el historial y reintentar sin consolidar información incompleta ni reemplazar copias válidas.
+**Logotipo en informes antiguos · media.** Se simuló un [fallo al recuperar el archivo](../src-tauri/src/commands/company.rs#L31) sin copia en los ajustes ni en el navegador. [getCompanyLogo](../src/js/data/company.ts#L41) devolvió `null`. Al leer el historial se [guardó ese valor en la comparativa antigua](../src/js/data/company.ts#L93). Tras recuperar el logotipo persistió la copia sin imagen. Una respuesta simulada de tipo incorrecto también interrumpió la [lectura del historial](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/comparisons.ts#L60). Distinguir ausencia confirmada, fallo temporal y formato inválido. Comprobar que se pueda consultar el historial y reintentar sin consolidar información incompleta ni reemplazar copias válidas.
 
 ### Rendimiento de clientes · prioridad alta con carteras grandes
 
-[La consulta completa](../src/js/data/clients.ts#L40) busca una aceptada por cada cliente. `EXPLAIN QUERY PLAN` mostró una subconsulta correlacionada y un recorrido de comparativas. Al duplicar el volumen, el tiempo de la lista completa se multiplicó aproximadamente por cuatro. La marca solo se utiliza en la [tabla de clientes](../src/js/views/clients/table.ts#L29).
+[La consulta completa](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/clients.ts#L40) busca una aceptada por cada cliente. `EXPLAIN QUERY PLAN` mostró una subconsulta correlacionada y un recorrido de comparativas. Al duplicar el volumen, el tiempo de la lista completa se multiplicó aproximadamente por cuatro. La marca solo se utiliza en la [tabla de clientes](../src/js/views/clients/table.ts#L29).
 
 | Fichas y aceptadas | Lista completa | Control sin calcular la marca | Primera página de 25 | Historial completo |
 |---:|---:|---:|---:|---:|
@@ -79,7 +79,7 @@ Con una aceptada reciente ya guardada y un identificador entero, la operación s
 SQLite en memoria con los dos índices de [schema.rs](../src-tauri/src/db/schema.rs#L267). Clientes de 60 días, nombres únicos, un suministro y una aceptada por cliente con identificador entero, coste y copia de consultora sin imagen. Una ejecución de calentamiento y mediana de cinco por tamaño. El control sustituyó solo el cálculo de `tiene_aceptada` por cero en memoria. Sirve para aislar el coste y cambia el resultado. Se excluyen el puente nativo, el disco y la interfaz.
 
 - [Calculadora](../src/js/views/calculator/supplies.ts#L194) y [renovaciones](../src/js/views/renewals/supplies.ts#L22) cargan listas completas sin consumir la marca. Usar una consulta específica con los campos que necesitan. Conservar la marca correcta en la tabla de clientes. Repetir las mediciones con homónimos y casos sin aceptadas.
-- [Historial](../src/js/data/comparisons.ts#L69) y [reutilización de propuestas](../src/js/views/calculator_view.ts#L164) leen comparativas completas, incluidas las imágenes guardadas. Medir con imágenes antes de decidir si conviene paginar y pedir los detalles bajo demanda.
+- [Historial](https://github.com/MrTech0/Comparetica/blob/081732244051efcf73e3979ab11521037ced5f4a/src/js/data/comparisons.ts#L69) y [reutilización de propuestas](../src/js/views/calculator_view.ts#L164) leen comparativas completas, incluidas las imágenes guardadas. Medir con imágenes antes de decidir si conviene paginar y pedir los detalles bajo demanda.
 - Dos purgas en una base vacía enviaron dos lotes con cero cambios. [Rust](../src-tauri/src/db/queries.rs#L59) clona la base y persiste el resultado al escribir. Medir este coste con bases cifradas representativas y conservar la recuperación ante fallos. El ensayo en memoria no cuantifica esa escritura.
 
 ## Mantenibilidad y verificación
@@ -110,7 +110,7 @@ Diagnóstico opcional con `pnpm exec tsc -p <proyecto>` y cada opción por separ
 
 ## Orden propuesto para continuar
 
-Cada casilla requiere autorización independiente. Los tres primeros puntos bloquean la recomendación de fusión.
+Este orden corresponde al diagnóstico en `0817322`. Los tres primeros puntos bloquean la recomendación de fusión. Cada casilla requiere autorización independiente. El progreso se registra en la [checklist de implementación](superpowers/plans/2026-12-12-modernizacion-comparetica.md).
 
 - [ ] **14.1** Proteger las comparativas con fechas dudosas y las fichas vinculadas en la purga y el borrado manual. Empezar por las pruebas de regresión del hallazgo 1.
 - [ ] **14.2** Evitar la reasignación del historial a otro titular tras un cambio de nombre. Verificar el destinatario antes de preparar el borrador.

@@ -1,4 +1,4 @@
-import { prepareSql } from '../test-support/sqlite.ts';
+import { connectSqlite, prepareSql } from '../test-support/sqlite.ts';
 import { mockGlobals, type Invocation } from '../test-support/environment.ts';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
@@ -49,6 +49,16 @@ test('una comparativa rechazada sí se puede eliminar del historial', async t =>
   assert.equal(f.find(), undefined);
 });
 
+test('el borrado individual conserva una rechazada si no se puede determinar su fecha', async t => {
+  const sql = connectSqlite(t);
+  sql.exec(`
+    CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, fecha TIMESTAMP);
+    INSERT INTO comparativas VALUES (1,'Rechazada','2019-02-29 12:00:00');
+  `);
+  await assert.rejects(deleteComparativa(1), /COMPARISON_DELETE_LOCKED/);
+  assert.equal(sql.prepare('SELECT fecha FROM comparativas WHERE id=1').get()?.fecha, '2019-02-29 12:00:00');
+});
+
 function setup(
   t: TestContext,
   state: EstadoComparativa = 'Pendiente de aceptación',
@@ -64,7 +74,7 @@ function setup(
   const folder = persistent ? mkdtempSync(join(tmpdir(), 'comparetica-status-')) : null;
   const filename = folder ? join(folder, 'history.sqlite') : ':memory:';
   let sql = new DatabaseSync(filename);
-  sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, estado_cambiado_en TEXT,
+  sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP, estado TEXT, estado_cambiado_en TEXT,
     estado_contrato TEXT, motivo_rechazo_scoring TEXT, estado_cobro TEXT DEFAULT 'Pendiente', fecha_cobro TEXT);`);
   sql
     .prepare(

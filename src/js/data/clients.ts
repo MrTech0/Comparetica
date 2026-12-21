@@ -1,3 +1,4 @@
+import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 import { contractPastMargin } from './contract_dates.ts';
@@ -158,26 +159,28 @@ const inactiveClients = `
   WITH contratos AS (
     SELECT r.cliente_id, MIN(${contractPastMargin}) AS todos_vencidos
     FROM renovaciones r GROUP BY r.cliente_id
+  ), fechas AS MATERIALIZED (
+    SELECT cliente_nombre, ${owner} AS titular, estado, ${comparisonEpoch} AS instante
+    FROM comparativas
   ), historial AS (
     -- Unificar el tipo del identificador JSON y el de las fichas antiguas
     -- permite a SQLite indexar el historial agrupado sin truncar valores como '12A'.
-    SELECT CAST(COALESCE(${owner}, anterior.id) AS TEXT) AS cliente_id,
-           MAX(unixepoch(fecha)) AS ultima,
-           -- NULL indica que no hay aceptadas. Si una fecha es ilegible, IS TRUE
-           -- devuelve 0 y evita dar por vencido el plazo de esa aceptada.
-           MIN(((unixepoch('now') - unixepoch(fecha)) / 86400 > 365 + ?) IS TRUE)
-             FILTER (WHERE comp.estado = 'Aceptada') AS aceptadas_fuera_de_plazo
-    FROM comparativas comp
-    LEFT JOIN clientes anterior ON ${owner} IS NULL AND anterior.nombre_empresa = comp.cliente_nombre
+    SELECT CAST(COALESCE(comp.titular, anterior.id) AS TEXT) AS cliente_id,
+           MAX(comp.instante) AS ultima,
+           MAX(comp.instante IS NULL) AS fecha_dudosa,
+           MAX(comp.instante) FILTER (WHERE comp.estado = 'Aceptada') AS ultima_aceptada
+    FROM fechas comp
+    LEFT JOIN clientes anterior ON comp.titular IS NULL AND anterior.nombre_empresa = comp.cliente_nombre
     GROUP BY cliente_id
   )
   SELECT c.id FROM clientes c
   LEFT JOIN contratos ON contratos.cliente_id = c.id
   LEFT JOIN historial h ON h.cliente_id = CAST(c.id AS TEXT)
   WHERE ${active} AND CASE
+    WHEN h.fecha_dudosa THEN 0
     WHEN contratos.cliente_id IS NOT NULL THEN
       contratos.todos_vencidos AND (h.ultima IS NULL OR h.ultima < unixepoch('now', ?))
-    WHEN h.aceptadas_fuera_de_plazo IS NOT NULL THEN h.aceptadas_fuera_de_plazo
+    WHEN h.ultima_aceptada IS NOT NULL THEN (unixepoch('now') - h.ultima_aceptada) / 86400 > 365 + ?
     ELSE (unixepoch('now') - MAX(unixepoch(c.creado_en), COALESCE(h.ultima, 0))) / 86400 > ? * 30
   END`;
 
@@ -188,7 +191,7 @@ export async function syncClientesEstadoAutomatico() {
     if (!params) throw new Error('No se pudieron leer los plazos de inactividad.');
     const { mesesNuevo, diasVencimiento } = params;
     const margin = '-' + diasVencimiento + ' days';
-    const values = [margin, diasVencimiento, margin, mesesNuevo];
+    const values = [margin, margin, diasVencimiento, mesesNuevo];
 
     // Evitar persistir la base cifrada si no hay cambios. Al escribir, volver a
     // comprobar actividad, estado y plazos dentro de la misma sentencia.
@@ -211,15 +214,18 @@ export async function deleteCliente(id: number) {
   const db = await getDb();
   const [record] = await db.select('SELECT nombre_empresa FROM clientes WHERE id=?', [id]);
   if (!record) throw new Error('Cliente no encontrado.');
-  const [recent] = await db.select(
-    `SELECT COUNT(*) AS count FROM comparativas WHERE ${identifiedOrNamed}
-  AND estado='Aceptada' AND fecha>=datetime('now','-6 years')`,
+  const [history] = await db.select(
+    `SELECT MAX(instante IS NULL) AS dudosa,
+            MAX(estado='Aceptada' AND instante >= ${acceptedCutoff}) AS protegida
+     FROM (SELECT estado, ${comparisonEpoch} AS instante FROM comparativas WHERE ${identifiedOrNamed})`,
     [record.nombre_empresa, id],
   );
-  if (Number(recent.count) > 0) throw new Error('OBLIGACION_LEGAL_RETENCION');
+  if (history.dudosa) throw new Error('No se puede verificar la fecha de una comparativa vinculada.');
+  if (history.protegida) throw new Error('OBLIGACION_LEGAL_RETENCION');
   await db.executeBatch([
     {
       query: `DELETE FROM comparativas AS comp WHERE (estado!='Aceptada' OR estado IS NULL)
+    AND ${comparisonEpoch} IS NOT NULL
     AND EXISTS(SELECT 1 FROM clientes c WHERE c.id=? AND ${belongs})`,
       params: [id],
     },

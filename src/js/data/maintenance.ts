@@ -1,3 +1,4 @@
+import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
@@ -25,14 +26,14 @@ export async function purgeOldData() {
     {
       query: `DELETE FROM comparativas
       WHERE (estado = 'Pendiente de aceptación' OR estado = 'Rechazada' OR estado IS NULL)
-        AND fecha < datetime('now', '-365 days')
+        AND ${comparisonEpoch} < unixepoch('now', '-365 days')
         AND ${inactivityUnchanged};`,
       params: [raw],
     },
     {
       query: `DELETE FROM comparativas
       WHERE estado = 'Aceptada'
-        AND fecha < datetime('now', '-6 years')
+        AND ${comparisonEpoch} < ${acceptedCutoff}
         AND ${inactivityUnchanged};`,
       params: [raw],
     },

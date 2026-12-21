@@ -225,6 +225,12 @@ La [revisión automática de inactividad](src/js/data/clients.ts) se ejecuta al 
 
 En **Configuración → Parámetros** puedes cambiar el plazo inicial de tres meses y el margen de 30 días. El último día de cada plazo está incluido. Por ejemplo, una propuesta rechazada hace 90 días mantiene activa una ficha sin contratos ni aceptadas con el plazo inicial. Puede pasar a inactiva al cumplir 91 días. La [limpieza automática](src/js/data/maintenance.ts) conserva sus propios plazos y se aplica antes de esta revisión.
 
+La limpieza conserva las comparativas aceptadas durante seis años y las pendientes, rechazadas o sin estado durante 365 días. Solo se eliminan al superar el plazo. Si una fecha válida de calendario solo indica el día, se cuenta desde su último segundo en UTC.
+
+**Fechas dudosas.** Si no se puede comprobar la fecha de una comparativa, la limpieza conserva el registro y la ficha vinculada. La revisión de inactividad mantiene activa esa ficha. También se detiene el borrado manual de la ficha o de la comparativa afectada. El resto de la cartera sigue sus plazos habituales.
+
+El [criterio de fecha](src/js/data/comparison_dates.ts) admite la marca de tiempo de SQLite (`AAAA-MM-DD HH:MM:SS`), la fecha `AAAA-MM-DD` y la marca ISO en UTC con `T` y `Z`, con segundos y, opcionalmente, tres cifras de milisegundos. Una fecha ausente o imposible, un número o un formato distinto se conservan sin reinterpretarlos ni sobrescribirlos. Al corregirse la fecha, la siguiente revisión vuelve a aplicar los plazos habituales.
+
 [Agentes](src/js/views/agents.ts) permite cambiar la cartera y eliminar el comercial de origen en una misma operación. Solo se transfieren sus clientes a otro agente activo. La configuración inicial crea el agente principal y asigna los clientes sin comercial en una sola escritura.
 
 El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirmación para Windows-1252. Admite coma, punto y coma o tabulación, comillas escapadas y campos de varias líneas. En la [vista previa](src/js/csv/preview.ts), comprueba la asociación de columnas antes de guardar. El nombre y el CIF/DNI son obligatorios.

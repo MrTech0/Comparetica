@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.7 en GitHub y [revisión global final](../../revision-final-modernizacion-2026-12-21.md) documentada |
+| Último paso completado | 14.1 · Protección de las comparativas con fechas dudosas y las fichas vinculadas |
 | Paso en curso | Ninguno |
-| Siguiente paso | Propuesta 14.1 · Proteger las comparativas con fechas dudosas y sus fichas durante la purga y el borrado manual |
-| Autorización | Pendiente para subir el informe y comenzar 14.1. Integración y publicación fuera del alcance |
+| Siguiente paso | 14.2 · Evitar la reasignación del historial y del destinatario al cambiar el nombre de cliente |
+| Autorización | GitHub contiene hasta el informe `56aed69`. Pedir permiso para subir 14.1 y comenzar 14.2 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1004,6 +1004,32 @@ Con el procedimiento de 13.6, cinco pasadas de calentamiento y mediana de quince
 - [x] El [informe final](../../revision-final-modernizacion-2026-12-21.md) separa las cinco correcciones anteriores de los tres problemas que aún desaconsejan la fusión. Incluye los criterios de aceptación y la lista propuesta para la fase 14. Se modificaron únicamente el informe y esta checklist.
 
 **Reanudación** — GitHub contiene hasta `0817322`. El informe queda en un commit local. Solicitar autorización para subirlo y para iniciar solo 14.1. No se ha cambiado el funcionamiento de la aplicación ni se ha creado una versión.
+
+## 14 · Estabilización tras la revisión global
+
+Los criterios y las reproducciones están en el [informe del 21 de diciembre](../../revision-final-modernizacion-2026-12-21.md). Cada paso requiere autorización propia.
+
+- [x] **14.1** Conservar las comparativas con fechas dudosas y las fichas vinculadas durante la purga, la revisión de inactividad y el borrado manual.
+- [ ] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
+- [ ] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
+- [ ] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
+- [ ] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
+- [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
+
+### 2026-12-21 · Paso 14.1 completado
+
+- [x] Se subió el informe en `56aed69` y se verificaron la referencia remota y la [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/50837577261). `main` se mantiene en `395a608`.
+- [x] Antes de modificar la aplicación, cinco de las 92 pruebas seleccionadas reprodujeron el fallo. Se perdían comparativas en la purga, se desactivaban fichas, se permitían borrados desde Clientes e Historial y una fecha sin hora podía caducar antes de terminar el día. El control de los límites exactos con hora pasó.
+- [x] [Criterio compartido](../../../src/js/data/comparison_dates.ts) en purga, inactividad, borrado desde Clientes y borrado individual del historial. Se conservan las fechas dudosas sin reescribir los datos. Cuatro pruebas alertaron de un intercambio de parámetros al reordenar la consulta de inactividad. Corregido el orden, pasaron las 92 pruebas seleccionadas.
+- [x] Se añadieron seis casos a [retención](../../../test/data_retention.test.ts) y [persistencia del historial](../../../test/comparison_status_persistence.test.ts). Se usaron SQLite, claves externas activas y una vista para fijar el segundo exacto de vencimiento dentro de cada sentencia. Se comprobaron los dos lados de 365 días y seis años, años bisiestos, horas, fechas sin hora y corrección de fechas.
+- [x] Las 92 pruebas de retención, historial, acceso a datos y ciclo de vida pasaron en `Europe/Madrid` y `UTC`. En cada zona se reprodujeron dos arranques en memoria con las nueve tablas y dos índices de [schema.rs](../../../src-tauri/src/db/schema.rs). Se conservaron 108 casos dudosos y sus suministros, se purgaron 24 casos vencidos y `PRAGMA foreign_key_check` quedó vacío. Se comprobó el rechazo de los dos borrados manuales en los 108 casos. No se usaron datos reales.
+- [x] Pasaron Oxfmt, TypeScript, Oxlint, Vite y las 597 pruebas de Node.js. El [README](../../../README.md) indica los formatos contemplados y los plazos.
+- [x] Pasaron Rustfmt, Clippy con advertencias como errores y las 91 pruebas nativas con el bloqueo de versiones. `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable 0.3.0 para Windows. Las huellas SHA-256 de los cuatro archivos de la interfaz coincidieron con la compilación independiente de Vite.
+- [x] Se comprobaron los enlaces y se fijaron nueve referencias del informe al código auditado en `0817322` para preservar la reproducción original.
+
+**Criterio aplicado** — Se admite la hora de SQLite y las marcas ISO en UTC con `Z`, con segundos y opcionalmente tres cifras de milisegundos. Para una fecha de calendario sin hora se toma el último segundo del día en UTC. Los valores ausentes, imposibles o de otros formatos se conservan. Se mantienen los plazos de conservación, los márgenes de inactividad y las reglas de titularidad actuales. Sin migración, cambios de versión ni publicación.
+
+**Reanudación** — Commit local `fix: preserve comparisons with uncertain dates and their clients (step 14.1)`. Solicitar autorización para subirlo e iniciar 14.2. Siguen pendientes los cambios de titularidad de 14.2, la comprobación transaccional del borrado de 14.3 y los ensayos de escritorio de 14.6. Las pruebas en memoria reproducen las operaciones de inicio con el transporte de Tauri simulado.
 
 ### Plantilla para la siguiente entrada
 
