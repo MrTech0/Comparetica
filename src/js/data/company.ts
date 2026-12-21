@@ -48,6 +48,7 @@ export async function getCompanyLogo(): Promise<string | null> {
     } catch (error) {
       console.warn('Error al obtener el logotipo.', error);
     }
+    if (logo !== null && typeof logo !== 'string') throw new Error('Formato de logotipo anterior inválido.');
   }
   if (logo) await setAjuste('company_logo', logo);
   return logo || null;

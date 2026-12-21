@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.5 · Validación de la respuesta de Red Eléctrica |
+| Último paso completado | 13.6 · Importación CSV y resultados de Tauri y SQLite |
 | Paso en curso | Ninguno |
-| Siguiente paso | 13.6 · Importación CSV y resultados de Tauri y SQLite |
-| Autorización | 13.4 en GitHub. 13.5 completado en local. Pendiente de permiso para 13.6 |
+| Siguiente paso | 13.7 · Consolidación, mediciones y regresión |
+| Autorización | 13.5 en GitHub. 13.6 completado en local. Pendiente de permiso para 13.7 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -822,7 +822,7 @@ Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rus
 - [x] **13.3** Revisar la configuración de la consultora, los umbrales de renovación y los plazos de inactividad. Conservar las claves anteriores y bloquear la purga si los parámetros son ilegibles.
 - [x] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
 - [x] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
-- [ ] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
+- [x] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
 - [ ] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
 
 ### 2026-12-20 · Paso 13.1 completado
@@ -927,6 +927,26 @@ Commit local `fix: validate saved comparisons before reuse and signing (step 13.
 - [Inicio](../../../src/js/views/home.ts) conserva el PVPC de hoy si solo falta el mayorista. Si no obtiene un PVPC válido, consulta el día natural anterior. Si ambos intentos fallan, retira las cifras. Los errores de lectura de JSON no incluyen el cuerpo de la respuesta. Las [pruebas automatizadas](../../../test/home_market.test.ts) usan datos ficticios sin consultar la red. Las comprobaciones con la API pública se hicieron aparte en memoria.
 
 **Reanudación** — Commit local `fix: validate REE price series independently and keep valid PVPC data (step 13.5)`. En GitHub está el trabajo hasta 13.4. Queda pendiente comprobar la aplicación instalada en WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.6.
+
+### 2026-12-21 · Paso 13.6 completado
+
+- [x] Se subió 13.5 a la rama de modernización y se verificó la referencia remota. La [CI de `fa00f62`](https://github.com/MrTech0/Comparetica/actions/runs/50792625108) superó JavaScript y Rust. Pasaron las 93 pruebas iniciales de CSV, acceso a datos e IPC.
+- [x] Contrastados los resultados con los comandos nativos. Se reprodujeron errores de recuento, formato de filas y escrituras, estado de sesión, archivos arrastrados y confirmación de retención.
+- [x] Se añadieron doce pruebas. Se ajustaron las respuestas simuladas de tarifas y renovaciones para incluir los dos campos que Rust devuelve tras una escritura. Las 211 pruebas específicas pasaron con `--disallow-code-generation-from-strings`.
+- [x] Edge 159 ejecutó el panel de importación compilado con Vite bajo la política de seguridad de Tauri. Con el puente simulado se verificaron la vista previa, el éxito, el aviso sin segundo envío, el rechazo de bytes incorrectos y los resultados de SQLite y sesión. También se probaron las respuestas inválidas de carpeta, retención y logotipo. Sin infracciones de la política.
+- [x] Pasaron la instalación con el bloqueo congelado y sin scripts, Oxfmt, Oxlint, TypeScript, Vite, las 587 pruebas de Node.js, el formato de Rust, Clippy con advertencias como errores y las 91 pruebas de Rust.
+- [x] Se completó `pnpm tauri build --debug --no-bundle -- --locked` para Windows. El JavaScript de aplicación sin jsPDF pasó de 315 746 a 320 350 bytes y de 95 006 a 96 157 con `gzipSync` (+1 151).
+
+**Decisiones y comprobaciones**
+
+- Se revisaron los 32 comandos del [contrato generado](../../../src/js/tauri_commands.ts). La validación se hace en las funciones que consumen los resultados. El puente conserva los rechazos y las cancelaciones de Rust. Los comandos sin datos de retorno, los mensajes, las versiones y los textos opacos de PDF y recuperación no reciben esquemas genéricos. La configuración de consultora ya tiene lector desde 13.3.
+- Los esquemas Zod comprueban tres resultados de estructura fija. La [sesión](../../../src/js/data/session.ts) requiere tres booleanos coherentes para decidir entre acceso, alta y migración. El [conector](../../../src/js/data/connection.ts) exige enteros seguros para las filas afectadas y el último identificador, que puede tener signo. El [resumen de clientes](../../../src/js/data/client_import.ts) exige tres enteros no negativos que sumen todas las filas enviadas. Sin permiso para actualizar, el segundo contador debe valer cero. En [renovaciones](../../../src/js/data/renewals.ts) basta comparar el total con el tamaño del lote.
+- El [importador CSV](../../../src/js/csv_importer.ts) conserva el archivo y la asociación de campos tras un rechazo. Si Rust confirma el lote pero los contadores no cuadran, se devuelve `null`, se retira la vista previa y se pide revisar los clientes para no repetir la escritura. Se mantienen los controles de codificación, columnas, fechas, duplicados, bloqueos y transacciones en sus módulos originales.
+- Se comprueban los [bytes de CSV y SVG](../../../src/js/utils/file_drop.ts) antes de convertirlos. Se impide migrar un logotipo de tipo incorrecto. En [copias](../../../src/js/views/backup.ts) se rechaza una carpeta vacía o de tipo incorrecto antes de pasarla a Rust. Si el plazo confirmado difiere del solicitado, se exige releerlo antes de volver a guardar.
+- La lectura SQLite admite columnas adicionales y conserva el resultado original. Se rechazan filas mal formadas y celdas que no sean texto, número finito o `null`. Los controles nuevos omiten consultas, parámetros y valores personales en los errores. Los esquemas específicos siguen comprobando los datos de cada entidad.
+- Medición local con Node.js 26.15.0, cinco pasadas de calentamiento y mediana de quince. Con 10 000 filas ficticias de once columnas en memoria, el puente simulado tardó 0,009 ms sin validar, 0,47 ms con el recorrido directo y 28,87 ms al probar `z.array(z.record(...))` sobre las filas. Convertir 1 MiB a `Uint8Array` pasó de 1,19 ms a 2,27 ms con la comprobación de cada byte. No se incluyeron el disco ni la comunicación real con Tauri.
+
+**Reanudación** — Commit local `fix: validate CSV imports and native database results (step 13.6)`. En GitHub está el trabajo hasta 13.5. Queda por comprobar el arrastre desde el Explorador en la aplicación instalada con WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.7.
 
 ### Plantilla para la siguiente entrada
 

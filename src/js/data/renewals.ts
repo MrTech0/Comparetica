@@ -93,6 +93,8 @@ export async function marcarRenovacionCompletada(id: number) {
 }
 
 export async function importRenovacionesBatch(rows: RenovacionImportRow[]) {
-  if (!rows || rows.length === 0) return 0;
-  return invoke('db_import_renovaciones_batch', { rows });
+  const expected = rows.length;
+  if (expected === 0) return 0;
+  const inserted = await invoke('db_import_renovaciones_batch', { rows });
+  return inserted === expected ? inserted : null;
 }

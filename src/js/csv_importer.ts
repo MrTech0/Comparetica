@@ -1,7 +1,7 @@
 import { importClientesBatch } from './db.ts';
 import { refreshRenewals } from './views/renewals.ts';
 import { invoke } from './ipc.ts';
-import { setupFileDropzone } from './utils/file_drop.ts';
+import { checkedFileBytes, setupFileDropzone } from './utils/file_drop.ts';
 import { showToast } from './ui.ts';
 import { autoMatchColumns, mapRecords, type Mapping } from './csv/mapping.ts';
 import { decodeCsv, parseCSVText, type CsvData } from './csv/parser.ts';
@@ -106,7 +106,7 @@ export async function initCsvImporter() {
     }
     if (typeof source === 'string') {
       return invoke('read_text_file', { path: source })
-        .then(bytes => inspect(request, name, new Uint8Array(bytes)))
+        .then(bytes => inspect(request, name, checkedFileBytes(bytes)))
         .catch(() => readError(request));
     }
     const reader = new FileReader();
@@ -152,18 +152,26 @@ export async function initCsvImporter() {
       if (status) status.textContent = 'Guardando ' + rows.length.toLocaleString('es-ES') + ' registros…';
       if (percent) percent.textContent = '';
       if (bar) bar.style.width = '0%';
-      const { added, updated, skipped } = await importClientesBatch(rows, update?.checked ?? false);
+      const summary = await importClientesBatch(rows, update?.checked ?? false);
       clear();
-      showToast(
-        'Importación completada: ' +
-          added.toLocaleString('es-ES') +
-          ' creados, ' +
-          updated.toLocaleString('es-ES') +
-          ' actualizados, ' +
-          skipped.toLocaleString('es-ES') +
-          ' omitidos.',
-        'success',
-      );
+      if (!summary) {
+        showToast(
+          'No se pudo verificar el recuento de la importación. Revisa los clientes antes de repetirla.',
+          'warning',
+        );
+      } else {
+        const { added, updated, skipped } = summary;
+        showToast(
+          'Importación completada: ' +
+            added.toLocaleString('es-ES') +
+            ' creados, ' +
+            updated.toLocaleString('es-ES') +
+            ' actualizados, ' +
+            skipped.toLocaleString('es-ES') +
+            ' omitidos.',
+          'success',
+        );
+      }
     } catch (error) {
       progress?.classList.add('hidden');
       showToast('Error durante la importación: ' + (error instanceof Error ? error.message : String(error)), 'error');

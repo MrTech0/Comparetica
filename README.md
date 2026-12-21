@@ -169,6 +169,10 @@ Ejecuta `node --test test/home_market.test.ts` para comprobar los cambios de hor
 
 Las vistas llaman a [las operaciones públicas](src/js/db.ts). Añade consultas parametrizadas al [módulo de la entidad](src/js/data/) y utiliza [el conector](src/js/data/connection.ts). Para operaciones que deben guardarse juntas, pasa una lista de sentencias y sus parámetros a `executeBatch`. La ficha de cliente y sus suministros son un [ejemplo](src/js/data/client_writes.ts).
 
+El conector comprueba que las consultas devuelvan filas con texto, números finitos o `null`. Conserva las columnas adicionales. En las escrituras comprueba `rowsAffected` y `lastInsertId` antes de usar el resultado. Si la escritura se completó pero su respuesta es ilegible, revisa los datos antes de repetirla.
+
+La [comprobación de sesión](src/js/data/session.ts) requiere indicadores booleanos coherentes. Si recibe un estado inválido, mantiene la pantalla de acceso. La [selección de carpeta](src/js/views/backup.ts) requiere una ruta no vacía, tanto en el asistente inicial como en Configuración. Al cambiar la [retención de copias](src/js/views/backup/retention.ts), si la confirmación no coincide con los días enviados, pulsa **Reintentar lectura** para comprobar el plazo antes de volver a guardar.
+
 Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. La importación CSV se confirma en una sola operación, incluidos los agentes nuevos, clientes, puntos y contratos. La vista conserva el archivo y la asociación de campos si la escritura falla. El consumo de memoria depende del tamaño del archivo y de la base.
 
 ### Edición de la consultora
@@ -178,6 +182,8 @@ Al abrir [Consultora](src/js/views/settings/company.ts), puedes escribir mientra
 **Guardar Datos de Consultora** guarda los valores que había al pulsar el botón. Si sigues escribiendo durante el guardado, pulsa de nuevo para guardar los cambios posteriores. Al cerrar la sesión se pierden los cambios sin guardar.
 
 La [configuración de la consultora](src/js/domain/company.ts) conserva las claves de otras versiones. La migración solo se ejecuta si falta el ajuste en SQLite. El formulario reconoce los campos anteriores `name`, `email` y `phone`. Si ya existen, los actualiza al guardar, incluso al borrar el contacto. Las nuevas comparativas solo incluyen los campos conocidos.
+
+Al [recuperar un logotipo anterior](src/js/data/company.ts), Tauri puede devolver el texto de la imagen o `null` si falta el archivo. Otros tipos de respuesta se rechazan antes de escribir en SQLite.
 
 Si la configuración es ilegible, se bloquea el guardado y se mantiene disponible el historial. Las comparativas antiguas que aún no tengan una copia de la identidad de la consultora esperan a que se recupere el ajuste. Los cambios de identidad y logotipo que requieran fijar esa copia también quedan pendientes.
 
@@ -219,6 +225,10 @@ En **Configuración → Parámetros** puedes cambiar el plazo inicial de tres me
 
 El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirmación para Windows-1252. Admite coma, punto y coma o tabulación, comillas escapadas y campos de varias líneas. En la [vista previa](src/js/csv/preview.ts), comprueba la asociación de columnas antes de guardar. El nombre y el CIF/DNI son obligatorios.
 
+Al arrastrar un CSV, TXT o logotipo desde el Explorador, se [comprueban los bytes recibidos](src/js/utils/file_drop.ts) antes de convertirlos. Si el lector detecta datos inválidos, vuelve a seleccionar el archivo.
+
+El [resumen de importación](src/js/data/client_import.ts) debe contar cada fila como creada, actualizada u omitida. Con la actualización desactivada, el número de actualizaciones debe ser cero. Si Rust confirma la escritura pero el recuento no cuadra, se vacía la vista previa y aparece un aviso. **Revisa los clientes antes de repetir la importación.**
+
 - De forma predeterminada, la primera fila de un documento nuevo crea la ficha. Las filas duplicadas se omiten con sus agentes, puntos y contratos. Al activar la actualización, se aplican las filas en orden y los campos opcionales vacíos o sin asociar conservan el valor anterior. Las fichas bloqueadas se omiten siempre.
 - Para un alta sin agente se usa el primer comercial activo por nombre si existe. Un nombre de agente desconocido crea una ficha. Si hay varias coincidencias, revisa la columna antes de reintentar. Los puntos existentes conservan su energía. Para un nuevo punto de gas usa la cabecera `CUPS Gas`. La cabecera genérica `CUPS` mantiene el valor inicial de luz para puntos nuevos.
 - Usa fechas `DD/MM/AAAA` o `AAAA-MM-DD`. Si solo se indica la firma, se calculan doce meses de duración. Si solo se indica el vencimiento, la firma queda sin fecha. Con las mismas fechas, cliente, CUPS y energía, repetir el archivo conserva un único contrato.
@@ -226,7 +236,7 @@ El [importador](src/js/csv_importer.ts) acepta CSV o TXT en UTF-8 y pide confirm
 
 Para probar la importación de clientes con archivos de ejemplo, ejecuta `node --test test/csv_parser.test.ts test/csv_encoding.test.ts test/csv_mapping.test.ts test/csv_import_lifecycle.test.ts`. El [entorno de importación](test-support/csv.ts) simula la selección y el arrastre de archivos y permite comprobar las operaciones enviadas a Tauri.
 
-Para comprobar las consultas y la recuperación, ejecuta `node --test test/data_access.test.ts test/data_retention.test.ts test/client_lifecycle.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
+Para comprobar las consultas y la recuperación, ejecuta `node --test test/native_results.test.ts test/data_access.test.ts test/data_retention.test.ts test/client_lifecycle.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
 
 ### Formato del código
 
@@ -405,6 +415,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── history_status_lock.test.ts    # Estados y bloqueo de comparativas
 │   ├── home_market.test.ts            # Precios del panel de Inicio
 │   ├── ipc_and_ui.test.ts             # IPC, eventos y componentes comunes
+│   ├── native_results.test.ts         # Resultados de Tauri, SQLite e importaciones por lotes
 │   ├── navigation.test.ts             # Navegación entre vistas
 │   ├── pdf_logo.test.ts               # Tamaño y compresión del logo en los PDF
 │   ├── pdf_protection.test.ts         # Exportación, cancelación y adjunto cifrado

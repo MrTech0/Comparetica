@@ -86,6 +86,24 @@ test('la retención respeta los límites del control y recupera el último valor
   assert.equal(field.disabled, false);
 });
 
+test('un plazo confirmado distinto del solicitado exige releer antes de volver a guardar', async t => {
+  const { field, get, writes } = setup(t, async () => 30);
+  await initBackupView();
+  field.value = '15';
+  await field.change();
+  assert.equal(field.defaultValue, '21');
+  assert.equal(field.disabled, false);
+  await field.change();
+  assert.deepEqual(writes, ['set_backup_retention']);
+  await get('backup-retention-retry').click();
+  assert.equal(field.defaultValue, '21');
+  assert.deepEqual(writes, ['set_backup_retention']);
+  field.value = '30';
+  await field.change();
+  assert.equal(field.defaultValue, '30');
+  assert.deepEqual(writes, ['set_backup_retention', 'set_backup_retention']);
+});
+
 test('una restauración cancelada o rechazada permite reintentar sin reiniciar', async t => {
   const { get, writes } = setup(t, async () => {
     throw new Error('Copia no válida');
@@ -230,6 +248,19 @@ test('el cambio de directorio no invalida el plazo que se está leyendo', async 
   await loading;
   assert.equal(get('backup-directory-input').value, 'ruta nueva');
   assert.equal(field.value, '13');
+});
+
+test('una selección de carpeta inválida nunca restablece la ruta predeterminada', async t => {
+  let selection: unknown;
+  const { get, writes } = setup(t, async () => selection);
+  await initBackupView();
+  for (selection of [null, '   ', true]) {
+    writes.length = 0;
+    await get('change-backup-dir-btn').click();
+    assert.deepEqual(writes, ['select_backup_directory']);
+    assert.equal(get('backup-directory-input').value, 'directorio');
+    assert.equal(get('toast-container').children.at(-1)?.className, 'm3-toast error');
+  }
 });
 
 test('cancelar el cambio o no poder abrir la carpeta conserva la ruta y permite reintentar', async t => {

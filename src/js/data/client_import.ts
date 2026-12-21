@@ -1,7 +1,16 @@
 import { invoke } from '../ipc.ts';
-import type { ClienteImportRow } from '../tauri_commands.ts';
+import type { ClienteImportRow, TauriCommands } from '../tauri_commands.ts';
+import { z } from '../validation.ts';
+
+const count = z.int().nonnegative();
+const summary = z.tuple([count, count, count]) satisfies z.ZodType<TauriCommands['db_import_clientes_batch']['result']>;
 
 export async function importClientesBatch(rows: ClienteImportRow[], updateExisting = false) {
-  const [added, updated, skipped] = await invoke('db_import_clientes_batch', { rows, updateExisting });
+  const expected = rows.length;
+  const result = await invoke('db_import_clientes_batch', { rows, updateExisting });
+  // Rust ya ha confirmado el lote. Un resumen ilegible no equivale a una escritura rechazada.
+  if (!summary.validate(result)) return null;
+  const [added, updated, skipped] = result;
+  if (added + updated + skipped !== expected || (!updateExisting && updated !== 0)) return null;
   return { added, updated, skipped };
 }

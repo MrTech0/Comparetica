@@ -17,6 +17,7 @@ class CsvControl {
   declare selected?: boolean;
   declare checked?: boolean;
   declare disabled?: boolean;
+  declare className: string;
   declare innerText: string;
   declare textContent: string;
   declare onclick: () => void | Promise<void>;

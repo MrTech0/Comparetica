@@ -1,6 +1,23 @@
 import { invoke } from '../ipc.ts';
-export function checkDbStatus() {
-  return invoke('db_check_status');
+import type { DbStatus } from '../tauri_commands.ts';
+import { z } from '../validation.ts';
+
+const statusSchema = z.object({
+  is_initialized: z.boolean(),
+  is_unlocked: z.boolean(),
+  needs_migration: z.boolean(),
+}) satisfies z.ZodType<DbStatus>;
+
+export async function checkDbStatus() {
+  const status = await invoke('db_check_status');
+  if (
+    !statusSchema.validate(status) ||
+    (status.is_unlocked && !status.is_initialized) ||
+    (status.needs_migration && status.is_initialized)
+  ) {
+    throw new Error('Estado de la base de datos inválido.');
+  }
+  return status;
 }
 
 export function setupMasterPassword(password: string) {

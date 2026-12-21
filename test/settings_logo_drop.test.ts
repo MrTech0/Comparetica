@@ -107,3 +107,11 @@ test('a native CSV drop still reaches its importer while the logo field is hidde
   assert.equal(get('settings-company-logo').files[0].name, 'nuevo.svg');
   assert.ok(!get('toast-container').children.some(toast => toast.className === 'm3-toast error'));
 });
+
+test('un byte fuera de rango en el logotipo arrastrado conserva el logotipo guardado', async t => {
+  const { get, settings, emitNative } = await setup(t, { readLogo: async () => [300] });
+  await emitNative('tauri://drag-drop', nativeDrop);
+  assert.equal(get('settings-company-logo').files.length, 0);
+  assert.equal(settings.get('company_logo'), previousLogo);
+  assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /Error al leer el logotipo/);
+});

@@ -26,6 +26,13 @@ export async function loadBackupConfig() {
   await Promise.all([dir && loadDirectory(dir), days && loadRetention(days)]);
 }
 
+export async function selectBackupDirectory() {
+  const path = await invoke('select_backup_directory');
+  // setup_backup_directory reserva null para restablecer la ubicación predeterminada.
+  if (typeof path !== 'string' || !path.trim()) throw new Error('La carpeta seleccionada no es válida.');
+  return path;
+}
+
 function setupDirectory() {
   const change = button('change-backup-dir-btn'),
     reset = button('reset-backup-dir-btn');
@@ -39,7 +46,7 @@ function setupDirectory() {
     if (change) change.disabled = true;
     if (reset) reset.disabled = true;
     try {
-      const parentPath = useDefault ? null : await invoke('select_backup_directory');
+      const parentPath = useDefault ? null : await selectBackupDirectory();
       const path = await invoke('setup_backup_directory', { parentPath });
       directoryRevision++;
       if (dir) dir.value = path;

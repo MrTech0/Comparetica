@@ -45,7 +45,13 @@ function bindRetention(field: HTMLInputElement) {
     if (!getTauri()?.core) return;
     field.disabled = true;
     try {
-      display(await invoke('set_backup_retention', { days }));
+      const saved = await invoke('set_backup_retention', { days });
+      if (saved !== days) {
+        state = 'failed';
+        recovery('No se pudo confirmar el plazo guardado. Vuelve a leerlo antes de modificarlo.');
+        return;
+      }
+      display(saved);
     } catch (error) {
       field.value = field.defaultValue;
       showToast('No se pudo guardar el plazo. Se ha recuperado el valor anterior.', 'error');

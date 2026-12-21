@@ -1,4 +1,4 @@
-import { loadBackupConfig } from './backup.ts';
+import { loadBackupConfig, selectBackupDirectory } from './backup.ts';
 import { loadAgentsTable } from './agents.ts';
 import { saveCompanyConfig, crearAgentePrincipal } from '../db.ts';
 import { createLogoSelection } from '../utils/logo.ts';
@@ -35,8 +35,7 @@ export async function initWizard() {
     if (browse.disabled) return;
     browse.disabled = true;
     try {
-      const chosen = await invoke('select_backup_directory');
-      if (!chosen) return;
+      const chosen = await selectBackupDirectory();
       if (folder) folder.value = await invoke('preview_backup_directory', { parentPath: chosen });
       parentPath = chosen;
     } catch (error) {

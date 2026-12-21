@@ -1,3 +1,4 @@
+import { testCore } from '../test-support/environment.ts';
 import { setupCsv, type ImportBatch } from '../test-support/csv.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,4 +150,38 @@ test('durante la importación un segundo clic y el reinicio no descartan la vist
   assert.equal(count, 1);
   assert.equal(calls, 1);
   assertReadyForNewFile(get);
+});
+
+test('un resumen incoherente avisa y retira el CSV ya enviado para evitar una segunda escritura', async t => {
+  let calls = 0;
+  const { get, load, process } = await importerFixture(t, () => {
+    calls++;
+    return [1, 0, 1];
+  });
+  await load();
+  await process();
+  await process();
+  assert.equal(calls, 1);
+  assert.equal(get('csv-file-input').value, '');
+  assert.equal(get('csv-preview-tbody').children.length, 0);
+  const toast = get('toast-container').children.at(-1);
+  assert.equal(toast?.className, 'm3-toast warning');
+  assert.match(toast?.innerText ?? '', /revisa los clientes/i);
+});
+
+test('la lectura nativa del CSV no convierte bytes inválidos en un archivo importable', async t => {
+  const { get, drop } = setupCsv(t, () => new Uint8Array());
+  await initCsvImporter();
+  const [first, ...rest] = new TextEncoder().encode('Nombre;CIF\nEmpresa;A');
+  let result: unknown;
+  t.mock.method(testCore(), 'invoke', async () => result);
+  for (const value of [first + 256, first - 256, first + 0.1, String(first), null, NaN, undefined]) {
+    result = [value, ...rest];
+    await drop();
+    assert.equal(get('csv-file-info').textContent, '');
+    assert.match(get('toast-container').children.at(-1)?.innerText ?? '', /Error al leer el archivo CSV/);
+  }
+  result = Uint8Array.from([first, ...rest]);
+  await drop();
+  assert.equal(get('csv-file-info').textContent, '');
 });

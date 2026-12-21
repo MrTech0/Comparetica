@@ -32,7 +32,7 @@ test('borrar una tarifa de gas requiere confirmación y recarga el listado', asy
   const invoke = async (...[command, { query, params }]: Invocation<'db_select' | 'db_execute'>) => {
     if (command === 'db_execute') {
       calls.push({ query, params });
-      return { rowsAffected: 1 };
+      return { rowsAffected: 1, lastInsertId: 0 };
     }
     if (!query.includes('FROM tarifas_gas') || calls.length) return [];
     return [{ id: 42, nombre: 'Prueba', comercializadora_nombre: 'Demo', termino_fijo: 10, termino_variable: 0.1 }];

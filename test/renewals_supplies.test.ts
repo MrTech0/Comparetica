@@ -114,7 +114,7 @@ async function mount(
                 assert.ok(args.params);
                 inserts.push(args.params);
               }
-              return {};
+              return { rowsAffected: 1, lastInsertId: inserts.length };
             }
             assert.equal(command, 'db_select');
             // La búsqueda de clientes también consulta sus puntos secundarios.

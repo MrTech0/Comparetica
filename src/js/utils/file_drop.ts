@@ -1,5 +1,17 @@
 import { listen, type NativeEvents } from '../ipc.ts';
 
+export function checkedFileBytes(bytes: number[]) {
+  if (!Array.isArray(bytes)) throw new Error('Respuesta de archivo inválida.');
+  // Uint8Array convierte cadenas y trunca números si no se comprueban antes.
+  const result = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i];
+    if (!Number.isInteger(byte) || byte < 0 || byte > 255) throw new Error('Byte de archivo inválido.');
+    result[i] = byte;
+  }
+  return result;
+}
+
 interface DropHandlers {
   onFile: (file: File) => void;
   onPaths: (paths: string[]) => void;

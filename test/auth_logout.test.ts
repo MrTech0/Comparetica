@@ -1,4 +1,4 @@
-import { mockGlobals } from '../test-support/environment.ts';
+import { mockGlobals, testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from '../test-support/page.ts';
@@ -192,6 +192,20 @@ test('si falla la comprobación de la bóveda se mantiene visible la pantalla de
   await initAuthGuard();
   assert.equal(context.get('auth-overlay').classList.contains('hidden'), false);
   assert.equal(context.get('app-container').inert, true);
+});
+
+test('la cadena false recibida de Tauri nunca desbloquea la interfaz', async t => {
+  const context = setup(t);
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(testCore(), 'invoke', async () => ({
+    is_initialized: true,
+    is_unlocked: 'false',
+    needs_migration: false,
+  }));
+  await initAuthGuard();
+  assert.equal(context.get('auth-overlay').classList.contains('hidden'), false);
+  assert.equal(context.get('app-container').inert, true);
+  assert.equal(context.get('auth-form-login').classList.contains('hidden'), false);
 });
 
 test('un envío doble de recuperación solo cambia la clave una vez y la borra al confirmar', async t => {

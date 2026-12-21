@@ -1,6 +1,6 @@
 import { getCompanyConfig, saveCompanyConfig, getCompanyLogo, deleteCompanyLogo } from '../../db.ts';
 import { createLogoSelection } from '../../utils/logo.ts';
-import { setupFileDropzone } from '../../utils/file_drop.ts';
+import { checkedFileBytes, setupFileDropzone } from '../../utils/file_drop.ts';
 import { invoke } from '../../ipc.ts';
 import { showToast, showConfirm } from '../../ui.ts';
 import { bindCompanyFields, optionalInput, persistLogo, validContact } from './contact.ts';
@@ -83,7 +83,7 @@ export async function setupCompanySettings() {
       if (!logoSelection.validate({ name })) return;
       await logoSelection.select(
         invoke('read_dropped_logo_file', { path })
-          .then(bytes => new File([new Uint8Array(bytes)], name))
+          .then(bytes => new File([checkedFileBytes(bytes)], name))
           .catch(() => {
             throw new Error('Error al leer el logotipo arrastrado. El archivo se ha retirado del campo.');
           }),

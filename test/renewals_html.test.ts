@@ -72,7 +72,7 @@ test('renewals renders stored names as text in list, calendar and suggestions', 
       __TAURI__: {
         core: {
           invoke: async (...[command, { query }]: Invocation<'db_execute' | 'db_select'>) => {
-            if (command === 'db_execute') return {};
+            if (command === 'db_execute') return { rowsAffected: 1, lastInsertId: 0 };
             if (command !== 'db_select') throw new Error(`Unexpected command: ${command}`);
             if (query.includes('FROM ajustes')) return [{ valor: '{"critical":30,"warning":60,"radar":90}' }];
             if (query.includes('FROM renovaciones r')) return [renewal];
