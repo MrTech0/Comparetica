@@ -1,7 +1,7 @@
 import { getRenovaciones, marcarRenovacionCompletada, getRenewalThresholds } from '../db.ts';
 import { showToast, showConfirm } from '../ui.ts';
 import { prefillCalculatorForRenewal } from './calculator_view.ts';
-import { classifyRenewals } from './renewals/dates.ts';
+import { classifyRenewals } from '../domain/renewals.ts';
 import { createRenewalTable } from './renewals/table.ts';
 import { createRenewalCalendar } from './renewals/calendar.ts';
 import { createRenewalForm } from './renewals/form.ts';

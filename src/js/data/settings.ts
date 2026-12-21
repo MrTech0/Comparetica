@@ -2,7 +2,9 @@ import {
   defaultInactivity,
   defaultThresholds,
   parseInactivity,
-  renewalThresholds,
+  parseThresholds,
+  decimalDays,
+  ParameterError,
   type InactivityInput,
   type Thresholds,
 } from '../domain/settings.ts';
@@ -50,35 +52,31 @@ async function previousFields(key: string) {
 }
 
 // Una lectura tardía puede haber visto la clave ausente antes de que el usuario guardase.
-export async function initializeSetting(key: string, value: unknown) {
+export async function insertSettingIfMissing(key: string, value: unknown) {
   const db = await getDb();
   const result = await db.execute(
     'INSERT INTO ajustes (clave, valor, actualizado_en) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(clave) DO NOTHING',
     [key, JSON.stringify(value)],
   );
-  return result.rowsAffected === 0 ? getAjuste(key) : value;
+  return result.rowsAffected === 1;
 }
 
 function initialThresholds() {
   const previous = (key: keyof Thresholds) => {
     const raw = globalThis.localStorage?.getItem('renewal_' + key + '_days');
     if (raw == null) return defaultThresholds[key];
-    // Solo el almacenamiento anterior representaba los días como texto decimal.
-    return /^\d+$/.test(raw) ? Number(raw) : null;
+    return decimalDays(raw);
   };
   return { critical: previous('critical'), warning: previous('warning'), radar: previous('radar') };
 }
 
 export async function readRenewalSettings(): Promise<Thresholds | null> {
   const row = await readSetting('renewal_thresholds');
-  let saved: unknown;
-  if (row) saved = decode(row.valor);
-  else {
-    const initial = initialThresholds();
-    if (!renewalThresholds.validate(initial)) return null;
-    saved = await initializeSetting('renewal_thresholds', initial);
-  }
-  return renewalThresholds.safeParse(saved).data ?? null;
+  if (row) return parseThresholds(decode(row.valor));
+  const initial = parseThresholds(initialThresholds());
+  if (!initial) return null;
+  if (await insertSettingIfMissing('renewal_thresholds', initial)) return initial;
+  return parseThresholds(await getAjuste('renewal_thresholds'));
 }
 
 export async function getRenewalThresholds(): Promise<Thresholds> {
@@ -87,10 +85,11 @@ export async function getRenewalThresholds(): Promise<Thresholds> {
 }
 
 export async function saveRenewalThresholds(thresholds: Thresholds) {
-  const result = renewalThresholds.safeParse(thresholds);
-  if (!result.success) throw new Error('Los umbrales de renovación no son válidos.');
+  const parsed = parseThresholds(thresholds);
+  if (!parsed)
+    throw new ParameterError('Revisa los plazos de renovación. Deben ser días enteros válidos de menor a mayor.');
   const previous = await previousFields('renewal_thresholds');
-  await setAjuste('renewal_thresholds', { ...previous, ...result.data });
+  await setAjuste('renewal_thresholds', { ...previous, ...parsed });
 }
 
 export const inactivityUnchanged = "(SELECT valor FROM ajustes WHERE clave = 'client_inactivity_params') IS ?";
@@ -106,18 +105,22 @@ export async function readInactivitySettings() {
 }
 
 export async function getClientInactivityParams() {
-  const { raw, params } = await readInactivitySettings();
-  const saved =
-    raw === null && params
-      ? parseInactivity(await initializeSetting('client_inactivity_params', defaultInactivity))
-      : params;
-  if (!saved) throw new Error('No se pudieron leer los plazos de inactividad.');
-  return saved;
+  const settings = await readInactivitySettings();
+  let { params } = settings;
+  if (
+    settings.raw === null &&
+    params &&
+    !(await insertSettingIfMissing('client_inactivity_params', defaultInactivity))
+  ) {
+    params = parseInactivity(await getAjuste('client_inactivity_params'));
+  }
+  if (!params) throw new Error('No se pudieron leer los plazos de inactividad.');
+  return params;
 }
 
 export async function saveClientInactivityParams(params: InactivityInput) {
   const parsed = parseInactivity(params);
-  if (!parsed) throw new Error('Los plazos de inactividad no son válidos.');
+  if (!parsed) throw new ParameterError('Revisa los plazos de inactividad. Usa de 1 a 24 meses y de 1 a 180 días.');
   const { mesesNuevo, diasVencimiento } = parsed;
   const previous = await previousFields('client_inactivity_params');
   await setAjuste('client_inactivity_params', {

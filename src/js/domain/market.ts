@@ -9,9 +9,9 @@ const price = z.object({
 export type Price = z.infer<typeof price>;
 
 const indicator = z.object({
-  id: z.string().optional(),
-  type: z.string().optional(),
-  attributes: z.object({ values: z.array(price).min(1) }),
+  id: z.optional(z.string()),
+  type: z.optional(z.string()),
+  attributes: z.object({ values: z.array(price).check(z.minLength(1)) }),
 });
 
 // El panel representa horas completas para el PVPC. El mercado mayorista también publica cuartos de hora.

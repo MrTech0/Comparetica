@@ -1,4 +1,4 @@
-import { calendarStatus } from './dates.ts';
+import { calendarStatus } from '../../domain/renewals.ts';
 import { renderRows, type RenewalRow, type RenewalActions } from './rows.ts';
 
 export function createRenewalCalendar(document: Document, actions: RenewalActions, refresh: () => void) {

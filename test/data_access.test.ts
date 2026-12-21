@@ -356,3 +356,28 @@ test('la revisión de inactividad limita las lecturas aunque crezca la cartera y
   );
   assert.ok(reads <= 5, 'Se hicieron ' + reads + ' lecturas al revisar 100 fichas');
 });
+
+test('el alta manual exige la misma duración y fechas válidas que el formulario antes de escribir en SQLite', async t => {
+  const sql = database(t);
+  const input = {
+    cliente_id: 1,
+    tipo_energia: 'Luz' as const,
+    cups: 'ES0031000000000002AB',
+    comercializadora_actual: 'Ejemplo',
+    tarifa_actual: 'Ejemplo',
+    notas: '',
+    fecha_firma: '2028-02-29',
+    duracion_meses: 12,
+    fecha_vencimiento: '2029-02-28',
+    fecha_aviso_personalizada: null,
+  };
+  for (const duracion_meses of [0, 1.5, 100]) {
+    await assert.rejects(db.addRenovacion({ ...input, duracion_meses }), /duración/i);
+  }
+  for (const fecha_vencimiento of ['2028-02-28', '2029-02-29', '']) {
+    await assert.rejects(db.addRenovacion({ ...input, fecha_vencimiento }), /fechas/i);
+  }
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM renovaciones').get()?.n, 0);
+  await db.addRenovacion(input);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM renovaciones').get()?.n, 1);
+});

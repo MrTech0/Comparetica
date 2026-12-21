@@ -290,3 +290,20 @@ test('cancelar el cambio o no poder abrir la carpeta conserva la ruta y permite 
   assert.equal(dir.value, 'D:\\Copias\\Comparetica_backups');
   assert.deepEqual(paths, ['D:\\Copias', null, 'D:\\Copias']);
 });
+
+test('la retención acepta días decimales completos sin convertir hexadecimal ni exponentes', async t => {
+  const { field, writes } = setup(t, async (_, { days }) => days);
+  await initBackupView();
+  for (const text of ['0x10', '1e1', '1.5', '366']) {
+    field.value = text;
+    await field.change();
+    assert.equal(field.value, '21');
+  }
+  assert.deepEqual(writes, []);
+  for (const value of ['1', '365']) {
+    field.value = value;
+    await field.change();
+    assert.equal(field.defaultValue, value);
+  }
+  assert.equal(writes.length, 2);
+});

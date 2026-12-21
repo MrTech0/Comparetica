@@ -1,7 +1,7 @@
 import { z } from '../validation.ts';
 
-export const companySchema = z
-  .object({
+export const companySchema = z.partial(
+  z.object({
     consultora_nombre: z.string(),
     consultora_calle: z.string(),
     consultora_numero: z.string(),
@@ -16,15 +16,16 @@ export const companySchema = z
     phone: z.string(),
     email: z.string(),
     cif: z.string(),
-  })
-  .partial();
+  }),
+);
 
 export type Company = z.infer<typeof companySchema>;
 
 // Las instalaciones anteriores podían guardar estos campos de contacto como enteros.
 // Las cadenas conservan su formato, incluidos los ceros iniciales.
-const contactText = z.union([z.string(), z.int().nonnegative().transform(String)]).optional();
-const storedCompany = companySchema.extend({
+const legacyNumber = z.pipe(z.int().check(z.nonnegative()), z.transform(String));
+const contactText = z.optional(z.union([z.string(), legacyNumber]));
+const storedCompany = z.extend(companySchema, {
   consultora_numero: contactText,
   consultora_cp: contactText,
   consultora_telefono: contactText,

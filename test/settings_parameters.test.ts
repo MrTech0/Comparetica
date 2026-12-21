@@ -36,6 +36,7 @@ function setup(t: Parameters<typeof connectSqlite>[0]) {
     style = {};
     classList = { add() {}, remove() {} };
     declare hidden: boolean;
+    declare innerText: string;
     declare last?: Field;
     declare input?: () => void;
     declare click: () => Promise<void>;
@@ -359,4 +360,21 @@ test('al editar se conservan las claves anteriores y los campos de otras version
   assert.equal((await getClientInactivityParams()).cliente_inactivo_dias_vencimiento, 180);
   await saveRenewalThresholds({ ...thresholds, critical: 1 });
   assert.deepEqual(f.read(renewal), { ...extra, ...thresholds, critical: 1 });
+});
+
+test('un plazo incorrecto se puede corregir sin confundirlo con un fallo de escritura', async t => {
+  const f = setup(t);
+  await loadParameters();
+  const toast = f.get('toast-container');
+  f.critical.edit(50);
+  await f.saveThresholds.click();
+  assert.match(toast.last?.innerText ?? '', /menor a mayor/);
+  assert.deepEqual(f.read(renewal), thresholds);
+  f.months.edit(25);
+  await f.saveTerms.click();
+  assert.match(toast.last?.innerText ?? '', /inactividad/);
+  assert.deepEqual(f.read(inactivity), terms);
+  f.months.edit(24);
+  await f.saveTerms.click();
+  assert.deepEqual(f.read(inactivity), { mesesNuevo: 24, diasVencimiento: 75 });
 });

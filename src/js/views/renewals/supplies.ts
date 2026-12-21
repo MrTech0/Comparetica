@@ -159,7 +159,7 @@ export function createSupplySelection(document: Document, energyChanged: () => v
     try {
       const points = await getPuntosSuministroByCliente(client.id);
       if (renewalSupplyContext !== context) return;
-      context.points = normalizeSupplyPoints(Array.isArray(points) ? points : []);
+      context.points = normalizeSupplyPoints(points);
       context.ready = true;
       const energies = ['Luz', 'Gas'].filter(energy =>
         context.points.some(point => renewalEnergy(point.tipo_energia) === energy),

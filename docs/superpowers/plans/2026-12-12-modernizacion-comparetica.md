@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.6 · Importación CSV y resultados de Tauri y SQLite |
+| Último paso completado | 13.7 · Consolidación, mediciones y regresión. Fase 13 cerrada |
 | Paso en curso | Ninguno |
-| Siguiente paso | 13.7 · Consolidación, mediciones y regresión |
-| Autorización | 13.5 en GitHub. 13.6 completado en local. Pendiente de permiso para 13.7 |
+| Siguiente paso | Decidir si se sube el commit de 13.7 y revisar las pruebas de escritorio pendientes |
+| Autorización | 13.6 en GitHub. 13.7 completado en local. Sin fusión ni publicación |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -823,7 +823,7 @@ Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rus
 - [x] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
 - [x] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
 - [x] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
-- [ ] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
+- [x] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
 
 ### 2026-12-20 · Paso 13.1 completado
 
@@ -947,6 +947,53 @@ Commit local `fix: validate saved comparisons before reuse and signing (step 13.
 - Medición local con Node.js 26.15.0, cinco pasadas de calentamiento y mediana de quince. Con 10 000 filas ficticias de once columnas en memoria, el puente simulado tardó 0,009 ms sin validar, 0,47 ms con el recorrido directo y 28,87 ms al probar `z.array(z.record(...))` sobre las filas. Convertir 1 MiB a `Uint8Array` pasó de 1,19 ms a 2,27 ms con la comprobación de cada byte. No se incluyeron el disco ni la comunicación real con Tauri.
 
 **Reanudación** — Commit local `fix: validate CSV imports and native database results (step 13.6)`. En GitHub está el trabajo hasta 13.5. Queda por comprobar el arrastre desde el Explorador en la aplicación instalada con WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.7.
+
+### 2026-12-21 · Paso 13.7 completado
+
+- [x] Subido `f89ec8d` con [CI correcta](https://github.com/MrTech0/Comparetica/actions/runs/50824212292) a la rama de modernización. Se verificaron la referencia remota y `main` en `395a608`. Antes de editar pasaron las 587 pruebas de Node.js. El JavaScript de Vite sin jsPDF ocupa 320 350 bytes y 96 157 con `gzipSync`.
+- [x] Se compartieron las validaciones de los ajustes y de las fechas entre CSV, renovaciones y datos. Los casos nuevos reprodujeron errores de conversión de plazos, mensajes, duración y vencimiento. Pasaron 84 pruebas de importación, renovaciones y acceso a datos y 77 de ajustes y limpieza.
+- [x] Con los esquemas de negocio de 13.6, la compilación experimental de Zod Mini en memoria produjo 262 306 bytes y 80 611 con gzip. Se adoptó la entrada `zod/mini` del mismo paquete 4.6.7. Se mantuvieron el bloqueo de versiones, `jitless` y la política de seguridad de Tauri.
+- [x] Se compararon 8 460 casos ficticios contra los lectores de `f89ec8d`, incluidas entradas incorrectas. Coincidieron 780 lecturas de comparativas, 180 de consultora, 4 500 de comisiones, 2 700 de inactividad y 300 de precios.
+- [x] Las 591 pruebas de Node.js pasaron con `pnpm test` y con `node --disallow-code-generation-from-strings --test`. Las 69 pruebas seleccionadas de fechas, mercado, importación y comparativas pasaron tanto en `Europe/Madrid` como en `UTC`.
+- [x] Edge 159 ejecutó el formulario de Parámetros y los esquemas compilados con Vite desde un servidor temporal en `127.0.0.1`. Con Tauri simulado se probó el guardado, el rechazo de plazos desordenados, CSV, sesión, comparativas, consultora, comisiones y horario de octubre. Cero infracciones de la política de seguridad. Se retiró el perfil de prueba.
+- [x] Pasaron la instalación con `pnpm install --frozen-lockfile --ignore-scripts`, Oxfmt, TypeScript, Oxlint, Vite, el formato de Rust, Clippy con advertencias como errores y las 91 pruebas nativas. `pnpm audit --prod` no informó de vulnerabilidades conocidas. `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable de Windows 0.3.0. Los cuatro archivos de `dist` coincidieron con la compilación independiente de Vite por SHA-256.
+
+**Arquitectura y comportamiento**
+
+- El grafo de ejecución de Vite contiene 96 módulos propios y ningún ciclo. [validation.ts](../../../src/js/validation.ts) es la única entrada de Zod. La usan cinco módulos de dominio y tres de datos. El paquete final no contiene módulos de Zod Classic. Los módulos de dominio no importan vistas ni datos. Tanto la capa de datos como los módulos de CSV son independientes de las vistas.
+- [Parámetros](../../../src/js/views/settings/parameters.ts) usa la API pública de datos y muestra los errores de validación por separado de los de escritura. Las [reglas de plazos](../../../src/js/domain/settings.ts) se comparten al leer y guardar. La retención acepta de 1 a 365 días escritos en cifras, sin hexadecimal ni exponentes. En consultora, radar e inactividad solo se vuelve a leer y validar un ajuste recién inicializado si otra escritura se adelantó.
+- El [calendario de contratos](../../../src/js/domain/renewals.ts) se trasladó desde la vista al dominio. CSV y formulario comparten el cálculo del vencimiento. Se conservan el mes de destino y los años de cuatro cifras incluso al calcular el último día del mes. El alta manual exige dos fechas válidas en orden y de 1 a 99 meses tanto en la vista como al escribir. El CSV sigue admitiendo solo el vencimiento. Se retiraron dos comprobaciones de listas que ya garantiza el conector SQLite.
+- Se mantienen los controles de Rust y las comprobaciones en SQL que protegen operaciones concurrentes. No se modificaron los plazos, los cálculos de importes ni el formato de los registros.
+
+**Mediciones de cierre**
+
+Vite 8.4.2 y Node.js 26.15.0. Tamaño del JavaScript de aplicación medido con `Buffer.byteLength` y `gzipSync`, sin la copia externa de jsPDF.
+
+| Referencia | Bytes | Bytes gzip |
+|---|---:|---:|
+| Antes de integrar Zod, `bae1609` | 224 556 | 69 169 |
+| 13.6 con Zod, `f89ec8d` | 320 350 | 96 157 |
+| 13.7 con Zod Mini | 262 494 | 80 724 |
+
+La reducción frente a 13.6 es de 15 433 bytes comprimidos (16,05 %). La fase 13 completa añade 11 555 bytes comprimidos respecto al final de 12.5.
+
+Mediana en microsegundos por operación, tres series de calentamiento y once medidas. Se repitió el caso de 13.1 junto a ejemplos de negocio, con los mismos datos ficticios antes y después del cambio. Se usaron 10 000 operaciones por serie para las lecturas válidas sencillas y 1 000 para las rechazadas, las comisiones y los precios.
+
+| Operación | 13.6 | 13.7 |
+|---|---:|---:|
+| JSON de ejemplo sin esquema | 0,59 | 0,59 |
+| JSON de ejemplo con esquema | 1,75 | 1,70 |
+| JSON de ejemplo con importe incorrecto | 3,33 | 3,29 |
+| Comparativa de luz 2.0TD | 28,17 | 27,82 |
+| Comparativa con identificador de texto | 2,82 | 2,71 |
+| Tres tramos de comisión | 19,68 | 14,97 |
+| Consultora con teléfono antiguo | 2,94 | 2,81 |
+| Plazos de inactividad | 1,26 | 1,20 |
+| 24 precios PVPC y 96 mayoristas | 106,65 | 104,43 |
+
+Con el procedimiento de 13.6, cinco pasadas de calentamiento y mediana de quince, en 13.7 se midieron 0,43 ms para comprobar 10 000 filas de once columnas y 2,92 ms para convertir 1 MiB de bytes. Son mediciones locales en memoria. Excluyen el disco, la comunicación real con Tauri y el renderizado. La elección de Mini se basa en el tamaño y la equivalencia funcional.
+
+**Reanudación** — Commit local `refactor: consolidate validation rules and use Zod Mini (step 13.7)`. GitHub contiene hasta 13.6. No hay más pasos numerados en esta fase. El ensayo en Edge utiliza respuestas simuladas. Sigue pendiente la comprobación con el WebView2 de una instalación real y el arrastre desde el Explorador. Pedir autorización para subir 13.7 antes de cualquier nuevo envío. Sin cambios en `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

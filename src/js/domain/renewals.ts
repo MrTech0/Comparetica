@@ -1,4 +1,4 @@
-import type { Thresholds } from '../../domain/settings.ts';
+import type { Thresholds } from './settings.ts';
 
 type Renewal = { fecha_vencimiento: string; estado_renovacion: string | null };
 type Status = 'CRITICAL' | 'WARNING' | 'RADAR' | 'PENDING' | 'DONE' | 'CANCELLED' | 'INVALID';
@@ -23,13 +23,28 @@ export function calendarDay(value: unknown) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day ? day : null;
 }
 
+function validDuration(months: number) {
+  return Number.isInteger(months) && months >= 1 && months <= 99;
+}
+
+// El alta manual exige ambas fechas. Un CSV antiguo puede tener solo el vencimiento.
+export function manualContractError(start: string, end: string, months: number) {
+  if (!validDuration(months)) return 'La duración debe ser un número entero entre 1 y 99 meses.';
+  if (!start || !end || calendarDay(start) !== start || calendarDay(end) !== end || end < start)
+    return 'Revisa las fechas. El vencimiento no puede ser anterior a la firma.';
+  return null;
+}
+
 export function contractEnd(start: string, months: number) {
   const day = calendarDay(start);
-  if (!day || !Number.isInteger(months) || months < 1 || months > 99) return '';
+  if (!day || !validDuration(months)) return '';
   const date = new Date(day);
-  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months + 1, 0));
-  last.setUTCDate(Math.min(date.getUTCDate(), last.getUTCDate()));
-  return last.toISOString().slice(0, 10);
+  const originalDay = date.getUTCDate();
+  // Date.UTC interpreta los años de 0 a 99 como 1900 a 1999.
+  date.setUTCMonth(date.getUTCMonth() + months + 1, 0);
+  if (date.getUTCFullYear() > 9999) return '';
+  date.setUTCDate(Math.min(originalDay, date.getUTCDate()));
+  return date.toISOString().slice(0, 10);
 }
 
 export function noticeDay(end: string, days: number) {

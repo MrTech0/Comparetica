@@ -1,3 +1,4 @@
+import { decimalDays, validRetention } from '../../domain/settings.ts';
 import { getTauri, invoke } from '../../ipc.ts';
 import { showToast } from '../../ui.ts';
 
@@ -34,10 +35,10 @@ function bindRetention(field: HTMLInputElement) {
 
   async function save() {
     if (field.disabled || state !== 'ready') return;
-    const days = Number(field.value);
+    const days = decimalDays(field.value);
     edited = false;
     recovery();
-    if (!Number.isInteger(days) || days < 1 || days > 365) {
+    if (!validRetention(days)) {
       field.value = field.defaultValue;
       showToast('Introduce un plazo de entre 1 y 365 días completos.', 'error');
       return;
@@ -69,7 +70,7 @@ function bindRetention(field: HTMLInputElement) {
     try {
       const days = getTauri()?.core ? await invoke('get_backup_retention') : 7;
       if (request !== revision) return;
-      if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('Plazo de retención inválido.');
+      if (!validRetention(days)) throw new Error('Plazo de retención inválido.');
       display(days);
       state = 'ready';
     } catch (error) {

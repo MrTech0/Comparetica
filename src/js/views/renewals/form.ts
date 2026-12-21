@@ -5,7 +5,7 @@ import { addRenovacion, getPuntosSuministroByCliente, getRenewalThresholds } fro
 import { showToast } from '../../ui.ts';
 import { normalizeCups, isValidSpanishCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply } from '../../domain/supplies.ts';
-import { calendarDay, localDay, contractEnd, noticeDay } from './dates.ts';
+import { manualContractError, localDay, contractEnd, noticeDay } from '../../domain/renewals.ts';
 import { createSupplySelection, type SupplyContext } from './supplies.ts';
 import { createSuggestions } from './suggestions.ts';
 
@@ -105,14 +105,11 @@ export function createRenewalForm(document: Document, refreshRenewals: () => Pro
       return;
     }
     const duracion_meses = Number(duration.value);
-    if (!Number.isInteger(duracion_meses) || duracion_meses < 1 || duracion_meses > 99) {
-      showToast('La duración debe ser un número entero entre 1 y 99 meses.', 'error');
-      return;
-    }
-    const fecha_firma = calendarDay(start.value);
-    const fecha_vencimiento = calendarDay(end.value);
-    if (!fecha_firma || !fecha_vencimiento || fecha_vencimiento < fecha_firma) {
-      showToast('Revisa las fechas. El vencimiento no puede ser anterior a la firma.', 'error');
+    const fecha_firma = start.value;
+    const fecha_vencimiento = end.value;
+    const error = manualContractError(fecha_firma, fecha_vencimiento, duracion_meses);
+    if (error) {
+      showToast(error, 'error');
       return;
     }
     return {

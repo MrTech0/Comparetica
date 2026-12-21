@@ -33,6 +33,8 @@ export {
 export {
   getAjuste,
   setAjuste,
+  readRenewalSettings,
+  readInactivitySettings,
   getRenewalThresholds,
   saveRenewalThresholds,
   getClientInactivityParams,

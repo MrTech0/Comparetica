@@ -1,6 +1,6 @@
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
-import { getAjuste, initializeSetting, setAjuste } from './settings.ts';
+import { getAjuste, insertSettingIfMissing, setAjuste } from './settings.ts';
 import { companySchema, CompanySettingsError, readCompanySettings, type Company } from '../domain/company.ts';
 
 const missing = Symbol('company_config');
@@ -22,8 +22,8 @@ async function companySettings() {
 
   const previous = readCompanySettings(await previousCompany());
   if (!Object.keys(previous.settings).length) return previous;
-  const current = await initializeSetting('company_config', previous.settings);
-  return readCompanySettings(current);
+  if (await insertSettingIfMissing('company_config', previous.settings)) return previous;
+  return readCompanySettings(await getAjuste('company_config'));
 }
 
 export async function getCompanyConfig(): Promise<Company> {

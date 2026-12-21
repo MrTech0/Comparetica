@@ -6,12 +6,12 @@ const statusSchema = z.object({
   is_initialized: z.boolean(),
   is_unlocked: z.boolean(),
   needs_migration: z.boolean(),
-}) satisfies z.ZodType<DbStatus>;
+}) satisfies z.ZodMiniType<DbStatus>;
 
 export async function checkDbStatus() {
   const status = await invoke('db_check_status');
   if (
-    !statusSchema.validate(status) ||
+    !z.validate(statusSchema, status) ||
     (status.is_unlocked && !status.is_initialized) ||
     (status.needs_migration && status.is_initialized)
   ) {

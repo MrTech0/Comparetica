@@ -3,9 +3,9 @@ import type { SqlStatement, TauriCommands } from '../tauri_commands.ts';
 import { z } from '../validation.ts';
 
 const execution = z.object({
-  rowsAffected: z.int().nonnegative(),
+  rowsAffected: z.int().check(z.nonnegative()),
   lastInsertId: z.int(),
-}) satisfies z.ZodType<TauriCommands['db_execute']['result']>;
+}) satisfies z.ZodMiniType<TauriCommands['db_execute']['result']>;
 
 // Recorrer las filas sin reconstruir el resultado ni reunir errores por cada celda.
 function validRows(rows: TauriCommands['db_select']['result']) {
@@ -33,7 +33,7 @@ const db = {
   },
   async execute(query: string, params: Params = []) {
     const result = await invoke('db_execute', { query, params });
-    if (!execution.validate(result))
+    if (!z.validate(execution, result))
       throw new Error('No se pudo verificar el resultado de la escritura. Revisa los datos antes de repetirla.');
     return result;
   },

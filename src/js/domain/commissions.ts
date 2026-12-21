@@ -5,24 +5,23 @@ export type TierUnit = z.infer<typeof unit>;
 
 // El formulario entrega texto y las tarifas guardadas pueden contener números.
 // La conversión explícita excluye cadenas vacías, booleanos y notación hexadecimal.
-const decimal = z
-  .string()
-  .trim()
-  .regex(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/)
-  .transform(Number);
-const amount = z.union([z.number(), decimal]).pipe(z.number().nonnegative());
-const common = { comision: amount, unidad: unit.optional() };
+const decimal = z.pipe(
+  z.string().check(z.trim(), z.regex(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/)),
+  z.transform(Number),
+);
+const amount = z.pipe(z.union([z.number(), decimal]), z.number().check(z.nonnegative()));
+const common = { comision: amount, unidad: z.optional(unit) };
 
 // Las primeras versiones solo guardaban «hasta» y la comisión. Las extensiones
 // de otras versiones se conservan al editar, sin aceptar límites contradictorios.
 const tierSchema = z.union([
   z.looseObject({
     ...common,
-    tipo: z.literal('hasta').default('hasta'),
+    tipo: z._default(z.literal('hasta'), 'hasta'),
     hasta: amount,
-    desde: z.undefined().optional(),
+    desde: z.optional(z.undefined()),
   }),
-  z.looseObject({ ...common, tipo: z.literal('desde'), desde: amount, hasta: z.undefined().optional() }),
+  z.looseObject({ ...common, tipo: z.literal('desde'), desde: amount, hasta: z.optional(z.undefined()) }),
   z.looseObject({ ...common, tipo: z.literal('rango'), desde: amount, hasta: amount }),
 ]);
 export type Tramo = z.infer<typeof tierSchema>;

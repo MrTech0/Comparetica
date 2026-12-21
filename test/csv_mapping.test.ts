@@ -73,3 +73,11 @@ test('un mismo origen no se puede asignar al nombre del cliente y al comercial',
   const data = { headers: ['Nombre', 'CIF'], rows: [['Casa', 'B12345674']] };
   assert.throws(() => mapRecords(data, { ...autoMatchColumns(data.headers), agente_nombre: 0 }), /columna/);
 });
+
+test('el CSV conserva el siglo de la firma y avisa si el vencimiento requiere más de cuatro cifras', () => {
+  const headers = ['Nombre', 'CIF', 'Firma'];
+  const parse = (day: string) => mapRecords({ headers, rows: [['Prueba', 'X', day]] }, autoMatchColumns(headers));
+  assert.equal(parse('0099-04-15')[0].fecha_vencimiento, '0100-04-15');
+  assert.throws(() => parse('9999-12-31'), /vencimiento.*fuera.*registro 1/i);
+  assert.equal(parse('2028-02-29')[0].fecha_vencimiento, '2029-02-28');
+});

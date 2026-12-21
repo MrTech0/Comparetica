@@ -1,3 +1,4 @@
+import { manualContractError } from '../domain/renewals.ts';
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
 import type { RenovacionImportRow } from '../tauri_commands.ts';
@@ -41,7 +42,6 @@ export async function getRenovaciones(): Promise<Renovacion[]> {
     WHERE (c.estado = 'activo' OR c.estado IS NULL)
     ORDER BY r.fecha_vencimiento ASC;
   `);
-  if (!Array.isArray(rows)) return [];
   const optional = (value: (typeof rows)[number][string]) => (value == null ? null : String(value));
   return rows.map(row => ({
     id: Number(row.id),
@@ -62,6 +62,8 @@ export async function getRenovaciones(): Promise<Renovacion[]> {
 }
 
 export async function addRenovacion(input: RenovacionManual) {
+  const error = manualContractError(input.fecha_firma, input.fecha_vencimiento, input.duracion_meses);
+  if (error) throw new Error(error);
   const db = await getDb();
   return db.execute(
     `INSERT INTO renovaciones (

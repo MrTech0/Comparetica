@@ -1,6 +1,10 @@
-import { saveRenewalThresholds, saveClientInactivityParams } from '../../db.ts';
-import { readInactivitySettings, readRenewalSettings } from '../../data/settings.ts';
-import { renewalThresholds } from '../../domain/settings.ts';
+import {
+  readInactivitySettings,
+  readRenewalSettings,
+  saveRenewalThresholds,
+  saveClientInactivityParams,
+} from '../../db.ts';
+import { ParameterError } from '../../domain/settings.ts';
 import { showToast } from '../../ui.ts';
 import { refreshRenewals } from '../renewals.ts';
 import { optionalInput } from './contact.ts';
@@ -19,7 +23,7 @@ function parameterGroup<K extends Field>(
   keys: K[],
   read: () => Promise<Record<K, number> | null>,
   save: (values: Record<K, number>) => Promise<unknown>,
-  options: { success: string; valid?: (values: Record<K, number>) => boolean; afterSave?: () => Promise<void> },
+  options: { success: string; afterSave?: () => Promise<void> },
 ) {
   const button = document.getElementById('btn-save-' + name + '-params') as HTMLButtonElement | null;
   const errorPanel = document.getElementById(name + '-params-error');
@@ -61,15 +65,11 @@ function parameterGroup<K extends Field>(
     if (!loaded || saving) return;
     const values = {} as Record<K, number>;
     for (const { key, input } of fields) {
-      if (!input?.value || !input.reportValidity() || !Number.isInteger(input.valueAsNumber)) {
+      if (!input?.value || !input.reportValidity()) {
         showToast('Revisa los plazos. Todos los campos requieren números enteros válidos.', 'error');
         return;
       }
       values[key] = input.valueAsNumber;
-    }
-    if (options.valid && !options.valid(values)) {
-      showToast('Revisa los plazos de renovación. Deben ir de menor a mayor.', 'error');
-      return;
     }
     saving = true;
     button.disabled = true;
@@ -83,6 +83,10 @@ function parameterGroup<K extends Field>(
         'success',
       );
     } catch (error) {
+      if (error instanceof ParameterError) {
+        showToast(error.message, 'error');
+        return;
+      }
       console.error('Error al guardar los parámetros.', error);
       showToast('No se pudieron guardar los parámetros. Vuelve a intentarlo.', 'error');
       return;
@@ -102,7 +106,6 @@ function createGroups() {
     readRenewalSettings,
     saveRenewalThresholds,
     {
-      valid: values => renewalThresholds.validate(values),
       success: 'Parámetros y umbrales de renovación guardados con éxito.',
       afterSave: refreshRenewals,
     },

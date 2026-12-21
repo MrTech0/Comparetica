@@ -1,4 +1,4 @@
-import { calendarDay, type classifyRenewals } from './dates.ts';
+import { calendarDay, type classifyRenewals } from '../../domain/renewals.ts';
 import type { Renovacion } from '../../data/renewals.ts';
 
 export type RenewalRow = ReturnType<typeof classifyRenewals<Renovacion>>['rows'][number];
@@ -16,8 +16,7 @@ function escapeHtml(value: unknown) {
     .replace(/'/g, '&#039;');
 }
 
-function formatDate(value: string | null) {
-  const day = calendarDay(value);
+function formatDate(day: string | null) {
   return day ? new Date(day).toLocaleDateString('es-ES', { timeZone: 'UTC' }) : '—';
 }
 
@@ -47,7 +46,7 @@ function rowHtml(row: RenewalRow, compact: boolean) {
         <span style="display: block; font-size: 13px;">${escapeHtml(ren.comercializadora_actual || 'No especificada')}</span>
         <span style="font-size: 11px; color: var(--color-on-surface-variant);">${escapeHtml(ren.tarifa_actual || '')}</span>
       </td>
-      <td style="font-size:12.5px;">${formatDate(ren.fecha_firma)}</td>
+      <td style="font-size:12.5px;">${formatDate(calendarDay(ren.fecha_firma))}</td>
       <td style="font-size:12.5px;font-weight:600;">${formatDate(date)}</td>
       <td style="font-size:13px;font-weight:700;">${days === null ? '—' : days + ' días'}</td>`;
   const retailer = compact ? ' - ' + escapeHtml(ren.comercializadora_actual || 'No esp.') : '';

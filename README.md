@@ -133,9 +133,9 @@ La acción de correo abre un borrador con el PDF adjunto en Windows. El destinat
 
 Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.ts test/history_status_lock.test.ts test/history_email.test.ts test/comparison_status_persistence.test.ts test/comparison_branding.test.ts`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
-La [vista de renovaciones](src/js/views/renewals.ts) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/views/renewals/dates.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
+La [vista de renovaciones](src/js/views/renewals.ts) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/domain/renewals.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
 
-Al sumar meses, el formulario ajusta el vencimiento al último día del mes de destino si el día original no existe. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
+El formulario y el CSV ajustan el vencimiento al último día del mes de destino si el día original no existe. El alta manual exige una duración de 1 a 99 meses y dos fechas válidas en orden, también al guardar desde la capa de datos. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
 
 Para probar renovaciones y la selección de suministros, ejecuta `node --test test/renewals_calendar.test.ts test/renewals_html.test.ts test/renewals_supplies.test.ts test/history_status_lock.test.ts test/data_access.test.ts test/calculator_supplies.test.ts`.
 
@@ -145,11 +145,15 @@ Los [validadores](src/js/utils/validators.ts) comprueban el formato de los CUPS.
 
 ### Validación en tiempo de ejecución
 
-Para los esquemas nuevos del frontend, importa `z` desde [validation.ts](src/js/validation.ts). Este módulo configura [Zod](https://github.com/colinhacks/zod) con `jitless: true` antes de construir el primer esquema. Oxlint detecta las importaciones estáticas directas de Zod en los demás módulos de la interfaz. Usa `safeParse` para manejar entradas rechazadas y `z.infer` cuando el tipo se derive del esquema. Evita `z.compile()` en la interfaz porque genera código dinámico y Tauri aplica `script-src 'self'`.
+Importa `z` desde [validation.ts](src/js/validation.ts). Es el único punto de entrada de [Zod](https://github.com/colinhacks/zod). Usa `zod/mini` del mismo paquete con `jitless: true` para reducir el código distribuido y respetar la política `script-src 'self'` de Tauri. Oxlint detecta las importaciones estáticas directas de Zod en los demás módulos de la interfaz. Evita `z.compile()` en la interfaz porque genera código dinámico.
 
-La [prueba de compatibilidad](test/validation.test.ts) comprueba que la validación admita un número, rechace su representación como texto e identifique el campo incorrecto sin intentar crear funciones dinámicas. Ejecútala con `node --test test/validation.test.ts`.
+- Coloca las reglas compartidas en [domain](src/js/domain/) y comprueba las respuestas nativas donde se consumen en [data](src/js/data/). Las vistas conservan la validación del navegador y muestran mensajes específicos sin exponer los datos recibidos.
+- Usa `z.validate(esquema, valor)` para comprobar una entrada y conservar el objeto original. Usa `esquema.safeParse(valor)` cuando necesites el resultado de una conversión, aplicar valores predeterminados o seleccionar solo los campos conocidos. Deriva tipos con `z.infer`.
+- Si dos operaciones intentan inicializar el mismo ajuste, la primera inserción se conserva. La segunda vuelve a leer y validar el valor de SQLite. Un ajuste ilegible sigue el tratamiento propio de su grupo.
 
-El [lector de comparativas](src/js/domain/comparisons.ts) valida el contenido de `datos_cliente_json` antes de usarlo. Los esquemas admiten facturas parciales anteriores y distinguen los campos ausentes de los que tienen tipos incorrectos. `validate` comprueba el objeto sin transformarlo, por lo que las claves adicionales de otras versiones se conservan. No se modifican las filas al validarlas.
+La [prueba de compatibilidad](test/validation.test.ts) comprueba que la validación admita un número, rechace su representación como texto e identifique el campo incorrecto sin intentar crear funciones dinámicas. Ejecútala con `node --disallow-code-generation-from-strings --test test/validation.test.ts`.
+
+El [lector de comparativas](src/js/domain/comparisons.ts) valida el contenido de `datos_cliente_json` antes de usarlo. Los esquemas admiten facturas parciales anteriores y distinguen los campos ausentes de los que tienen tipos incorrectos. `z.validate` comprueba el objeto sin transformarlo, por lo que las claves adicionales de otras versiones se conservan. No se modifican las filas al validarlas.
 
 - Usa `tryReadComparison` si la operación puede omitir una fila inválida o avisar al usuario. Devuelve `null` en caso de error. Al buscar consumos, el comparador puede continuar con otra factura compatible. Al relanzar una comparativa concreta debe utilizar únicamente la seleccionada.
 - Usa `readComparison` cuando la operación requiera los datos guardados, como la generación del PDF. Devuelve una comparativa validada o lanza un error sin incluir los valores del cliente.
@@ -171,7 +175,7 @@ Las vistas llaman a [las operaciones públicas](src/js/db.ts). Añade consultas 
 
 El conector comprueba que las consultas devuelvan filas con texto, números finitos o `null`. Conserva las columnas adicionales. En las escrituras comprueba `rowsAffected` y `lastInsertId` antes de usar el resultado. Si la escritura se completó pero su respuesta es ilegible, revisa los datos antes de repetirla.
 
-La [comprobación de sesión](src/js/data/session.ts) requiere indicadores booleanos coherentes. Si recibe un estado inválido, mantiene la pantalla de acceso. La [selección de carpeta](src/js/views/backup.ts) requiere una ruta no vacía, tanto en el asistente inicial como en Configuración. Al cambiar la [retención de copias](src/js/views/backup/retention.ts), si la confirmación no coincide con los días enviados, pulsa **Reintentar lectura** para comprobar el plazo antes de volver a guardar.
+La [comprobación de sesión](src/js/data/session.ts) requiere indicadores booleanos coherentes. Si recibe un estado inválido, mantiene la pantalla de acceso. La [selección de carpeta](src/js/views/backup.ts) requiere una ruta no vacía, tanto en el asistente inicial como en Configuración. Para la [retención de copias](src/js/views/backup/retention.ts), escribe entre 1 y 365 días en cifras enteras, sin exponentes. Si la confirmación no coincide con los días enviados, pulsa **Reintentar lectura** para comprobar el plazo antes de volver a guardar.
 
 Rust prepara cada escritura o lote en una copia de la base en memoria. La sesión solo cambia tras confirmar SQLite y sustituir el archivo cifrado. Esto requiere memoria temporal adicional proporcional al tamaño de la base. Si falla una sentencia o la escritura al disco, la sesión conserva los datos anteriores y se puede reintentar. La importación CSV se confirma en una sola operación, incluidos los agentes nuevos, clientes, puntos y contratos. La vista conserva el archivo y la asociación de campos si la escritura falla. El consumo de memoria depende del tamaño del archivo y de la base.
 
@@ -329,7 +333,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── data/                      # Consultas por entidad y transacciones nativas
 │       ├── ipc.ts                     # Puente de llamadas y eventos de Tauri
 │       ├── tauri_commands.ts          # Tipos generados desde Rust
-│       ├── validation.ts              # Zod compatible con la política de seguridad de Tauri
+│       ├── validation.ts              # Zod Mini compatible con la política de seguridad de Tauri
 │       ├── events.ts                  # Eventos internos de la interfaz
 │       ├── ui.ts                      # Notificaciones y diálogos comunes
 │       ├── calculator.ts              # Cálculos de facturación de luz y gas
@@ -338,7 +342,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── pdf/                       # Informes, certificados, clave de recuperación y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
-│       ├── domain/                   # Consultora, clientes, suministros, comparativas, tarifas, mercado y ajustes
+│       ├── domain/                   # Consultora, clientes, suministros, comparativas, renovaciones, tarifas, mercado y ajustes
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo

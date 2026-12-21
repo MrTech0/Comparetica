@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
-// Configurar antes de crear esquemas para que Zod no pruebe Function bajo la CSP de Tauri.
+// Configurar Zod Mini antes de construir esquemas para respetar la CSP de Tauri.
 z.config({ jitless: true });
 
 export { z };

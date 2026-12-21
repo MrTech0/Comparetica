@@ -1,29 +1,45 @@
 import { z } from '../validation.ts';
 
-export const renewalThresholds = z
+export class ParameterError extends Error {}
+
+export function decimalDays(text: string) {
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+const days180 = z.int().check(z.minimum(1), z.maximum(180));
+const days365 = z.int().check(z.minimum(1), z.maximum(365));
+
+export function validRetention(days: unknown) {
+  return z.validate(days365, days);
+}
+
+const renewalThresholds = z
   .object({
-    critical: z.int().min(1).max(180),
-    warning: z.int().min(1).max(365),
-    radar: z.int().min(1).max(365),
+    critical: days180,
+    warning: days365,
+    radar: days365,
   })
-  .refine(({ critical, warning, radar }) => critical <= warning && warning <= radar);
+  .check(z.refine(({ critical, warning, radar }) => critical <= warning && warning <= radar));
 
 export type Thresholds = z.infer<typeof renewalThresholds>;
 export const defaultThresholds: Thresholds = { critical: 30, warning: 60, radar: 90 };
 export const defaultInactivity = { mesesNuevo: 3, diasVencimiento: 30 };
 
-const months = z.int().min(1).max(24);
-const days = z.int().min(1).max(180);
+export function parseThresholds(data: unknown) {
+  return renewalThresholds.safeParse(data).data ?? null;
+}
+
+const months = z.int().check(z.minimum(1), z.maximum(24));
 const inactivity = z.object({
-  mesesNuevo: months.optional(),
-  diasVencimiento: days.optional(),
-  cliente_inactivo_meses_nuevo: months.optional(),
-  cliente_inactivo_dias_vencimiento: days.optional(),
+  mesesNuevo: z.optional(months),
+  diasVencimiento: z.optional(days180),
+  cliente_inactivo_meses_nuevo: z.optional(months),
+  cliente_inactivo_dias_vencimiento: z.optional(days180),
 });
 export type InactivityInput = z.infer<typeof inactivity>;
 
 export function parseInactivity(data: unknown) {
-  if (!inactivity.validate(data)) return null;
+  if (!z.validate(inactivity, data)) return null;
   const { cliente_inactivo_meses_nuevo: oldMonths, cliente_inactivo_dias_vencimiento: oldDays } = data;
   const mesesNuevo = data.mesesNuevo ?? oldMonths;
   const diasVencimiento = data.diasVencimiento ?? oldDays;

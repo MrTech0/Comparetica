@@ -1,6 +1,6 @@
 import type { ClienteImportRow } from '../tauri_commands.ts';
 import { normalizeCups, normalizeDocument } from '../utils/validators.ts';
-import { calendarDay, contractEnd } from '../views/renewals/dates.ts';
+import { calendarDay, contractEnd } from '../domain/renewals.ts';
 import type { CsvData } from './parser.ts';
 
 export const columns = [
@@ -112,6 +112,8 @@ export function mapRecords(data: CsvData, mapping: Mapping): ClienteImportRow[] 
       // SQLite exige un texto. La fecha desconocida se muestra como un guion en renovaciones.
       item.fecha_firma = start ? date(start, index) : '';
       item.fecha_vencimiento = end ? date(end, index) : contractEnd(item.fecha_firma, 12);
+      if (!item.fecha_vencimiento)
+        throw new Error('Vencimiento fuera del intervalo admitido en el registro ' + (index + 1) + '.');
       if (start && item.fecha_vencimiento < item.fecha_firma)
         throw new Error('Vencimiento anterior a la firma en el registro ' + (index + 1) + '.');
     }
