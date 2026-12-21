@@ -129,13 +129,17 @@ Para verificar el catálogo, los informes y el certificado con datos ficticios, 
 
 La [vista del historial](src/js/views/history.ts) coordina [los filtros, la tabla, los controles y las acciones](src/js/views/history/). La búsqueda por cliente y CUPS se combina con los filtros de suministro, estado, contrato y cobro. Se puede ordenar por fecha, ahorro conjunto de luz y gas o comisión. Los indicadores resumen el historial completo incluso cuando se filtran las filas.
 
-La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha mediante el identificador guardado. Para comparativas antiguas sin identificador se exige que el nombre corresponda a una única ficha. Si hay varias, el historial conserva una fila y deja el correo sin asignar. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
+La acción de correo abre un borrador con el PDF adjunto en Windows. El destinatario se obtiene de la ficha vinculada por identificador. Al terminar el PDF se vuelve a comprobar la relación y la dirección. Si han cambiado o ya no se pueden verificar, se cancela el borrador. Si solo se conservan el coste actual y el ahorro, el informe calcula el coste propuesto por diferencia e indica qué información falta.
 
-Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.ts test/history_status_lock.test.ts test/history_email.test.ts test/comparison_status_persistence.test.ts test/comparison_branding.test.ts`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
+**Comparativas anteriores sin identificador.** Al abrir una base anterior, la [migración de titularidad](src-tauri/src/db/comparison_links.sql) busca una única ficha en la que coincidan el nombre, el CUPS y la energía (luz o gas) y cuya alta sea anterior o simultánea a la propuesta. Si el alta solo indica el día, debe ser de un día anterior. El vínculo se guarda una sola vez. Un cambio posterior del nombre o del suministro, incluso mediante CSV, no reasigna el historial a otra ficha. En el PDF se conserva el nombre original.
+
+Cuando faltan pruebas o hay varias fichas compatibles, el historial sigue disponible para consulta y PDF si los datos del informe son válidos. Se bloquean el borrador, la firma y la reutilización automática. La aplicación conserva por separado las posibles fichas relacionadas por nombre, CUPS o referencia para evitar su borrado o inactivación automática. Esta protección no les atribuye la venta. Los plazos de conservación del historial siguen vigentes. Al caducar la comparativa termina la protección que dependía de ella.
+
+Para probar filtros, orden, bloqueos, cobros y el borrador de correo, ejecuta `node --test test/history_column_search.test.ts test/history_status_lock.test.ts test/history_email.test.ts test/comparison_status_persistence.test.ts test/comparison_branding.test.ts test/comparison_owner.test.ts`. Las pruebas usan datos ficticios y verifican el PDF y los parámetros del comando nativo sin abrir el gestor de correo.
 
 La [vista de renovaciones](src/js/views/renewals.ts) coordina [la tabla, el calendario y el formulario](src/js/views/renewals/). Los filtros y los contadores usan las mismas [reglas de vencimiento](src/js/domain/renewals.ts). Con la configuración inicial, los avisos se agrupan hasta 30, 60 y 90 días, con los límites incluidos. Un contrato pendiente a más de 90 días sigue pendiente y queda fuera de aviso. Las cancelaciones y las fechas inválidas se pueden filtrar y quedan fuera de las alertas.
 
-El formulario y el CSV ajustan el vencimiento al último día del mes de destino si el día original no existe. El alta manual exige una duración de 1 a 99 meses y dos fechas válidas en orden, también al guardar desde la capa de datos. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. Si una comparativa antigua admite varias fichas para el mismo suministro, se evita la selección automática. Al volver al comparador, los consumos antiguos sin identificador solo se recuperan si el nombre es único y el suministro es compatible.
+El formulario y el CSV ajustan el vencimiento al último día del mes de destino si el día original no existe. El alta manual exige una duración de 1 a 99 meses y dos fechas válidas en orden, también al guardar desde la capa de datos. Puedes editar la fecha propuesta. Desde el historial se recuperan el cliente por su identificador y la tarifa de la firma. La renovación y la recuperación de consumos requieren la ficha identificada y un suministro compatible con el registro seleccionado.
 
 Para probar renovaciones y la selección de suministros, ejecuta `node --test test/renewals_calendar.test.ts test/renewals_html.test.ts test/renewals_supplies.test.ts test/history_status_lock.test.ts test/data_access.test.ts test/calculator_supplies.test.ts`.
 
@@ -157,7 +161,7 @@ El [lector de comparativas](src/js/domain/comparisons.ts) valida el contenido de
 
 - Usa `tryReadComparison` si la operación puede omitir una fila inválida o avisar al usuario. Devuelve `null` en caso de error. Al buscar consumos, el comparador puede continuar con otra factura compatible. Al relanzar una comparativa concreta debe utilizar únicamente la seleccionada.
 - Usa `readComparison` cuando la operación requiera los datos guardados, como la generación del PDF. Devuelve una comparativa validada o lanza un error sin incluir los valores del cliente.
-- Un identificador inválido impide recuperar una ficha por nombre. Los registros antiguos sin identificador conservan sus comprobaciones de identidad y suministro. La firma comprueba los datos antes de cambiar el estado del contrato y habilitar el cobro.
+- Un identificador inválido impide recuperar una ficha por nombre. Los registros antiguos sin titular confirmado conservan la consulta y la generación de informes. La firma comprueba los datos antes de cambiar el estado del contrato y habilitar el cobro.
 
 Para comprobar estos casos, ejecuta `node --test test/saved_comparisons.test.ts test/calculator_supplies.test.ts test/history_email.test.ts test/history_status_lock.test.ts test/renewals_supplies.test.ts`.
 
@@ -410,6 +414,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── client_lifecycle.test.ts       # Estados y ciclo de vida de clientes
 │   ├── commissions.test.ts            # Tramos, unidades y límites de las comisiones
 │   ├── comparison_branding.test.ts    # Conservación de los datos de consultora en el historial
+│   ├── comparison_owner.test.ts       # Titularidad histórica, renombrados y protección de fichas
 │   ├── comparison_status_persistence.test.ts # Cambios de estado, bloqueos y cobros en SQLite
 │   ├── csv_encoding.test.ts           # Codificación de archivos seleccionados y arrastrados
 │   ├── csv_import_lifecycle.test.ts   # Envíos, errores y reintentos de la importación

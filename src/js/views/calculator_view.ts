@@ -146,10 +146,13 @@ export function createCalculatorView(document: Document, services: CalculatorSer
     bill.clearBills();
     try {
       let data = record ? tryReadComparison(record.datos_cliente_json ?? {}) : null;
-      if (record && !data) {
+      if (record && !data?.clientId) {
         supplies.reset();
         element<HTMLInputElement>('calc-client-name', document).value = '';
-        showToast('Los datos de la comparativa no son válidos. Revisa la factura original.', 'warning');
+        showToast(
+          'No se puede verificar la ficha o los datos de la comparativa. Revisa la factura original.',
+          'warning',
+        );
         return false;
       }
       const source = await supplies.selectOrigin(data ? { ...origin, cliente_id: data.clientId } : origin);
@@ -172,12 +175,7 @@ export function createCalculatorView(document: Document, services: CalculatorSer
           )
             continue;
           const saved = tryReadComparison(candidate.datos_cliente_json);
-          if (!saved) continue;
-          const belongs =
-            saved.clientId !== undefined
-              ? saved.clientId === selected.client.id
-              : source.uniqueName && candidate.cliente_nombre === selected.clientName;
-          if (!belongs) continue;
+          if (saved?.clientId !== selected.client.id) continue;
           data = saved;
           break;
         }

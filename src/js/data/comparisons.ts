@@ -1,5 +1,6 @@
 import { comparisonEpoch } from './comparison_dates.ts';
-import type { SavedComparison } from '../domain/comparisons.ts';
+import { tryReadComparison, type SavedComparison } from '../domain/comparisons.ts';
+import { comparisonOwner } from './comparison_owner.ts';
 import { CompanySettingsError } from '../domain/company.ts';
 import { getDb } from './connection.ts';
 import { getCompanySnapshot, preserveComparisonCompanySnapshots } from './company.ts';
@@ -27,18 +28,22 @@ export async function addComparativa(
   ahorroGasAnual: number,
   comisionTotal: number,
 ) {
+  const { clientId } = datosClienteJson;
+  if (clientId === undefined || !Number.isSafeInteger(clientId) || clientId <= 0) {
+    throw new Error('Selecciona una ficha de cliente válida.');
+  }
   const db = await getDb();
   const savedData = {
     ...datosClienteJson,
     companySnapshot: datosClienteJson.companySnapshot || (await getCompanySnapshot()),
   };
-  return await db.execute(
+  const result = await db.execute(
     `INSERT INTO comparativas (
       cliente_nombre, cliente_cups, tipo_energia, datos_cliente_json,
       tarifa_luz_propuesta_id, ahorro_luz_anual,
       tarifa_gas_propuesta_id, ahorro_gas_anual,
       comision_total
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);`,
+    ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9 FROM clientes WHERE id = $10;`,
     [
       clienteNombre,
       clienteCups,
@@ -49,8 +54,11 @@ export async function addComparativa(
       tarifaGasPropuestaId,
       ahorroGasAnual,
       comisionTotal,
+      clientId,
     ],
   );
+  if (!result.rowsAffected) throw new Error('La ficha del cliente ya no existe.');
+  return result;
 }
 
 /**
@@ -65,7 +73,6 @@ export async function getComparativas(): Promise<Comparativa[]> {
     // Los cambios de identidad y logotipo siguen exigiendo conservar el historial.
     if (!(error instanceof CompanySettingsError)) throw error;
   }
-  // Solo las comparativas sin identificador pueden recurrir al nombre, si es único.
   const rows = await db.select(`
     SELECT c.*,
            tl.nombre as tarifa_luz_nombre, cl.nombre as comercializadora_luz_nombre,
@@ -76,14 +83,7 @@ export async function getComparativas(): Promise<Comparativa[]> {
     LEFT JOIN comercializadoras cl ON tl.comercializadora_id = cl.id
     LEFT JOIN tarifas_gas tg ON c.tarifa_gas_propuesta_id = tg.id
     LEFT JOIN comercializadoras cg ON tg.comercializadora_id = cg.id
-    LEFT JOIN (
-      SELECT nombre_empresa, MIN(id) AS id FROM clientes GROUP BY nombre_empresa HAVING COUNT(*) = 1
-    ) unico ON unico.nombre_empresa = c.cliente_nombre
-    LEFT JOIN clientes cli ON cli.id = CASE
-      WHEN NOT json_valid(c.datos_cliente_json) THEN NULL
-      WHEN json_type(c.datos_cliente_json, '$.clientId') IS NULL THEN unico.id
-      WHEN json_type(c.datos_cliente_json, '$.clientId') = 'integer' THEN json_extract(c.datos_cliente_json, '$.clientId')
-    END
+    LEFT JOIN clientes cli ON cli.id = ${comparisonOwner}
     ORDER BY c.fecha DESC, c.id DESC;
   `);
   type Value = (typeof rows)[number][string];
@@ -123,6 +123,20 @@ export async function getComparativas(): Promise<Comparativa[]> {
   });
 }
 
+// La tabla puede quedar abierta mientras se modifica el correo o se prepara el PDF.
+export async function getComparisonRecipient(record: Comparativa): Promise<string | null> {
+  const clientId = tryReadComparison(record.datos_cliente_json)?.clientId;
+  if (clientId === undefined) return null;
+  const db = await getDb();
+  const [row] = await db.select(
+    `SELECT cli.email FROM comparativas comp
+     JOIN clientes cli ON cli.id = ${comparisonOwner}
+     WHERE comp.id = ? AND cli.id = ?`,
+    [record.id, clientId],
+  );
+  return typeof row?.email === 'string' ? row.email.trim() || null : null;
+}
+
 /**
  * Elimina un registro del historial de comparativas por su ID.
  */
@@ -130,7 +144,7 @@ export async function deleteComparativa(id: number) {
   const db = await getDb();
   const result = await db.execute(
     `DELETE FROM comparativas WHERE id = $1 AND COALESCE(estado, 'Pendiente de aceptación') <> 'Aceptada'
-       AND ${comparisonEpoch} IS NOT NULL;`,
+       AND ${comparisonEpoch} IS NOT NULL AND ${comparisonOwner} IS NOT NULL;`,
     [id],
   );
   if (result.rowsAffected === 0) throw new Error('COMPARISON_DELETE_LOCKED');

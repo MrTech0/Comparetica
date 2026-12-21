@@ -16,6 +16,7 @@ function database(t: TestContext) {
     PRAGMA foreign_keys = ON;
     CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT);
     CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT);
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
     CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, creado_en TEXT, estado TEXT DEFAULT 'activo',
       bloqueado_en TEXT, bloqueado_hasta DATE);
     CREATE TABLE puntos_suministro (cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE, cups TEXT);
@@ -233,6 +234,7 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
       ('Sin estado reciente', NULL, datetime('now', '-365 days', '+1 hour')),
       ('Aceptada antigua', 'Aceptada', datetime('now', '-6 years', '-1 hour')),
       ('Aceptada vigente', 'Aceptada', datetime('now', '-6 years', '+1 hour'));
+    UPDATE comparativas SET datos_cliente_json='{"clientId":1}' WHERE cliente_nombre='Aceptada vigente';
 
     INSERT INTO clientes (nombre_empresa,creado_en) VALUES
       ('Aceptada vigente', datetime('now', '-7 years')),
@@ -293,8 +295,8 @@ test('la revisión respeta el margen por día local, la firma vacía del CSV y l
       (1,date('now','localtime','-45 days')), (2,date('now','localtime','-46 days')),
       (3,date('now','localtime','-60 days')), (4,date('now','localtime','-60 days'));
     INSERT INTO comparativas VALUES
-      ('Actividad','Rechazada',datetime('now','-40 days'),'{}'),
-      ('Antigua','Pendiente de aceptación',datetime('now','-46 days'),'{}');
+      ('Actividad','Rechazada',datetime('now','-40 days'),'{"clientId":3}'),
+      ('Antigua','Pendiente de aceptación',datetime('now','-46 days'),'{"clientId":4}');
   `);
   assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 2 });
   assert.deepEqual(
@@ -359,11 +361,11 @@ test('la actividad de una ficha no se descarta al ignorar o normalizar una fecha
       ('Aceptada',datetime('now','-400 days')), ('Control',datetime('now','-400 days'));
     INSERT INTO renovaciones VALUES (2,'',date('now','-90 days'));
     INSERT INTO comparativas VALUES
-      ('Pendiente','Pendiente de aceptación',NULL,'{}'),
-      ('Pendiente','Rechazada',datetime('now','-200 days'),'{}'),
-      ('Rechazo','Rechazada','01/12/2026','{}'),
+      ('Pendiente','Pendiente de aceptación',NULL,'{"clientId":1}'),
+      ('Pendiente','Rechazada',datetime('now','-200 days'),'{"clientId":1}'),
+      ('Rechazo','Rechazada','01/12/2026','{"clientId":2}'),
       ('Antes','Aceptada','2020-02-31','{"clientId":3}'),
-      ('Control','Rechazada',datetime('now','-200 days'),'{}');
+      ('Control','Rechazada',datetime('now','-200 days'),'{"clientId":4}');
   `);
   await syncClientesEstadoAutomatico();
   assert.deepEqual(
@@ -382,7 +384,7 @@ test('el borrado de la ficha se detiene antes de eliminar historial si alguna fe
   sql.exec(`
     INSERT INTO clientes (nombre_empresa,creado_en) VALUES ('Nueva',datetime('now','-400 days'));
     INSERT INTO puntos_suministro VALUES (1,'ES01');
-    INSERT INTO comparativas VALUES ('Nueva','Rechazada',datetime('now'),'{}');
+    INSERT INTO comparativas VALUES ('Nueva','Rechazada',datetime('now'),'{"clientId":1}');
   `);
   for (const [state, date] of [
     ['Aceptada', '01/12/2026'],
@@ -415,7 +417,7 @@ test('en el segundo exacto de vencimiento se mantiene la protección y solo se p
     END;
     INSERT INTO clientes (nombre_empresa) VALUES ('En el límite');
     INSERT INTO muestras VALUES
-      ('En el límite','Aceptada','0 seconds','{}'),('Anterior','Aceptada','-1 second','{}'),
+      ('En el límite','Aceptada','0 seconds','{"clientId":1}'),('Anterior','Aceptada','-1 second','{"clientId":1}'),
       ('Posterior','Aceptada','+1 second','{}'),('Hoy','Rechazada','0 seconds','{}'),
       ('Antes','Rechazada','-1 second','{}'),('Después','Rechazada','+1 second','{}');
   `);
@@ -442,7 +444,7 @@ test('una fecha sin hora se conserva hasta que haya transcurrido su último día
   sql.exec(`
     INSERT INTO clientes (nombre_empresa) VALUES ('Día límite');
     INSERT INTO comparativas VALUES
-      ('Día límite','Aceptada',date('now','-6 years'),'{}'),
+      ('Día límite','Aceptada',date('now','-6 years'),'{"clientId":1}'),
       ('Propuesta','Rechazada',date('now','-365 days'),'{}'),
       ('Anterior','Aceptada',date('now','-6 years','-1 day'),'{}');
   `);

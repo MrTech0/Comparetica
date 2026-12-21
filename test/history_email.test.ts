@@ -88,6 +88,7 @@ async function mount({
   companySnapshot,
   recordData,
   nextRecord,
+  currentRecipient,
 }: {
   email?: string | null;
   cancel?: boolean;
@@ -95,6 +96,7 @@ async function mount({
   companySnapshot?: Report['companySnapshot'];
   recordData?: Partial<Comparativa>;
   nextRecord?: Partial<Comparativa>;
+  currentRecipient?: () => string | null;
 } = {}) {
   const tbody = new HistoryNode();
   const calls: { command: string; args: EmailArgs }[] = [];
@@ -123,6 +125,7 @@ async function mount({
     },
     window: { __TAURI__: {}, addEventListener() {} },
     getComparativas: async () => (nextRecord ? [record, comparison({ ...record, id: 2, ...nextRecord })] : [record]),
+    getComparisonRecipient: async (item: Comparativa) => (currentRecipient ? currentRecipient() : item.cliente_email),
     generatePDFReport: async (data: Report, preview?: boolean, base64?: boolean) => {
       reports.push({ data, preview, base64 });
       return cancel ? null : pdfBase64;
@@ -304,4 +307,13 @@ test('failure to open the mail app displays an error without reporting success',
     f.toasts.some(toast => toast.type === 'success'),
     false,
   );
+});
+
+test('si cambia el contacto mientras se prepara el PDF no se abre el borrador con ninguna dirección', async () => {
+  for (const email of [null, 'otro@example.invalid']) {
+    const f = await mount({ currentRecipient: () => email });
+    await f.click();
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.toasts.at(-1)?.type, 'error');
+  }
 });

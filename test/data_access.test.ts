@@ -26,6 +26,7 @@ function database(t: TestContext) {
       cups TEXT NOT NULL, direccion_alias TEXT, tipo_energia TEXT, notas TEXT, UNIQUE(cliente_id, cups));
     INSERT INTO puntos_suministro (cliente_id, cups) VALUES (1,'ORIGINAL');
     CREATE TABLE comparativas (cliente_nombre TEXT, fecha TEXT, estado TEXT, datos_cliente_json TEXT);
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
     CREATE TABLE renovaciones (id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id),
       tipo_energia TEXT, cups TEXT, comercializadora_actual TEXT, tarifa_actual TEXT, fecha_firma TEXT,
       duracion_meses INTEGER, fecha_vencimiento TEXT, fecha_aviso_personalizada TEXT, notas TEXT,
@@ -118,12 +119,12 @@ test('la ficha y sus suministros se guardan juntos al crear y editar un cliente'
 
 test('si no se puede borrar un cliente, se conserva su historial y se mantiene el plazo de retención', async t => {
   const sql = database(t);
-  sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Pendiente de aceptación');
+  sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Empresa Á',datetime('now'),'Pendiente de aceptación','{"clientId":1}');
     INSERT INTO renovaciones(cliente_id) VALUES (1)`);
   await assert.rejects(db.deleteCliente(1), /FOREIGN KEY/);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   sql.exec(
-    "DELETE FROM renovaciones; INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Aceptada')",
+    "DELETE FROM renovaciones; INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Empresa Á',datetime('now'),'Aceptada','{\"clientId\":1}')",
   );
   await assert.rejects(db.deleteCliente(1), /OBLIGACION_LEGAL_RETENCION/);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
@@ -334,9 +335,9 @@ test('la revisión de inactividad limita las lecturas aunque crezca la cartera y
  INSERT INTO clientes(id,cif,nombre_empresa,creado_en) SELECT i,'DOC'||i,'Nombre'||i,datetime('now','-150 days') FROM n;
  INSERT INTO renovaciones(cliente_id,fecha_firma,fecha_vencimiento) SELECT id,'',date('now','-90 days') FROM clientes WHERE id>11;
  INSERT INTO comparativas VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":10}'),
- ('Nombre11',datetime('now','-430 days'),'Aceptada','{}'),
- ('Nombre12',datetime('now'),'Rechazada',NULL),
- ('Nombre13',datetime('now','-45 days'),'Rechazada',NULL);`);
+ ('Nombre11',datetime('now','-430 days'),'Aceptada','{"clientId":11}'),
+ ('Nombre12',datetime('now'),'Rechazada','{"clientId":12}'),
+ ('Nombre13',datetime('now','-45 days'),'Rechazada','{"clientId":13}');`);
   const core = getTauri()?.core;
   assert.ok(core);
   const invoke = core.invoke;

@@ -1,3 +1,4 @@
+import { comparisonOwner } from './comparison_owner.ts';
 import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import { getDb } from './connection.ts';
@@ -58,11 +59,9 @@ export async function purgeOldData() {
           SELECT 1 FROM renovaciones r
           WHERE r.cliente_id = clientes.id AND NOT (${contractPastMargin})
         )
-        AND nombre_empresa NOT IN (SELECT DISTINCT cliente_nombre FROM comparativas)
+        AND id NOT IN (SELECT cliente_id FROM resguardos_comparativas)
         AND id NOT IN (
-          SELECT DISTINCT json_extract(datos_cliente_json, '$.clientId') FROM comparativas
-          WHERE CASE WHEN json_valid(datos_cliente_json)
-            THEN json_type(datos_cliente_json, '$.clientId') = 'integer' ELSE 0 END
+          SELECT titular FROM (SELECT ${comparisonOwner} AS titular FROM comparativas) WHERE titular IS NOT NULL
         );`,
       params: [raw, margin],
     },

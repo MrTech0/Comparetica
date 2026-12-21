@@ -1,4 +1,5 @@
 import type { Comparativa } from '../../comparison_status.ts';
+import type { getComparisonRecipient } from '../../db.ts';
 import { isLightType, isGasType } from '../../domain/tariffs.ts';
 import { hasPrices, type Report } from '../../pdf/model.ts';
 import type { generatePDFReport } from '../../pdf.ts';
@@ -58,10 +59,15 @@ function reportFor(record: Comparativa): Report {
   };
 }
 
-type Services = { generatePDFReport: typeof generatePDFReport; invoke: typeof invoke; showToast: typeof showToast };
+type Services = {
+  getComparisonRecipient: typeof getComparisonRecipient;
+  generatePDFReport: typeof generatePDFReport;
+  invoke: typeof invoke;
+  showToast: typeof showToast;
+};
 export function createReportActions(
   window: Window & { __TAURI__?: unknown },
-  { generatePDFReport, invoke, showToast }: Services,
+  { getComparisonRecipient, generatePDFReport, invoke, showToast }: Services,
 ) {
   const drafts = new Set<number>();
   async function reprint(record: Comparativa, preview: boolean) {
@@ -85,6 +91,10 @@ export function createReportActions(
       showToast('Generando reporte y preparando correo electrónico...', 'info');
       const pdfBase64 = await generatePDFReport(reportFor(c), false, true);
       if (!pdfBase64) return;
+      if ((await getComparisonRecipient(c)) !== recipient) {
+        showToast('El destinatario ha cambiado o ya no se puede verificar. Vuelve a abrir el historial.', 'error');
+        return;
+      }
       const safeClientName = c.cliente_nombre.toLowerCase().replace(/[^a-z0-9]/g, '_');
       const pdfFilename = `comparativa_${safeClientName}.pdf`;
       if (window.__TAURI__) {

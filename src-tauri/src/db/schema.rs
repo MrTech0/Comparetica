@@ -269,6 +269,25 @@ impl DbState {
         )
         .map_err(|e| e.to_string())?;
 
+        // Resolver solo el historial anterior a esta migración. No volver a interpretarlo
+        // tras renombrar una ficha ni usar la energía por defecto de los puntos antiguos.
+        let migrated: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='resguardos_comparativas')",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !migrated {
+            // Los nombres y los CUPS de la tabla temporal deben permanecer en memoria.
+            conn.pragma_update(None, "temp_store", "MEMORY")
+                .map_err(|e| e.to_string())?;
+            let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+            tx.execute_batch(include_str!("comparison_links.sql"))
+                .map_err(|e| e.to_string())?;
+            tx.commit().map_err(|e| e.to_string())?;
+        }
+
         // Migración automática: Copiar CUPS de clientes a puntos_suministro si aún no existen
         conn.execute(
             "

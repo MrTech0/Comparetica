@@ -16,6 +16,7 @@ async function mount(
   const record = comparison({
     id: 1,
     cliente_nombre: 'Cliente de prueba',
+    datos_cliente_json: '{"clientId":1}',
     cliente_cups: 'ES0031000000000001AB',
     tipo_energia: 'GAS',
     fecha: '2026-10-03',
@@ -635,3 +636,12 @@ for (const timestamp of [null, 'fecha inválida'] as const) {
     assert.equal(f.changes.length, 0);
   });
 }
+
+test('una comparativa sin titular confirmado no se firma ni habilita el cobro', async t => {
+  const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'En trámite', datos_cliente_json: '{}' });
+  await f.choose('contract', 'Firmado y Activado');
+  assert.equal(f.record.estado_contrato, 'En trámite');
+  assert.equal(f.renewals.length, 0);
+  assert.equal(f.row().required('.btn-manage-cobro').disabled, true);
+  assert.equal(f.toasts.at(-1)?.type, 'error');
+});

@@ -1,3 +1,4 @@
+import { comparisonOwner } from './comparison_owner.ts';
 import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
@@ -32,13 +33,8 @@ function client(row: Row): Cliente {
   };
 }
 
-// Antes de guardar clientId solo se disponía del nombre. Ante la duda se
-// mantiene la protección de las aceptadas, sin borrar historial ambiguo.
-const owner = `CASE WHEN json_valid(datos_cliente_json) THEN json_extract(datos_cliente_json,'$.clientId') END`;
-const identifiedOrNamed = `(CASE WHEN ${owner} IS NULL THEN cliente_nombre=? ELSE ${owner}=? END)`;
-const uniqueName = '(SELECT COUNT(*) FROM clientes other WHERE other.nombre_empresa=comp.cliente_nombre)=1';
-const belongs = `(CASE WHEN ${owner} IS NULL THEN comp.cliente_nombre=c.nombre_empresa AND ${uniqueName} ELSE ${owner}=c.id END)`;
-const accepted = `EXISTS (SELECT 1 FROM comparativas comp WHERE ${belongs} AND comp.estado='Aceptada') AS tiene_aceptada`;
+// Las coincidencias dudosas protegen la ficha sin atribuirle ventas de otro cliente.
+const accepted = `EXISTS (SELECT 1 FROM comparativas WHERE estado='Aceptada' AND ${comparisonOwner}=c.id) AS tiene_aceptada`;
 const active = "(c.estado = 'activo' OR c.estado IS NULL)";
 const byTerm = `(c.nombre_empresa LIKE ? OR c.cif LIKE ? OR c.cups LIKE ? OR EXISTS (
  SELECT 1 FROM puntos_suministro p WHERE p.cliente_id=c.id AND p.cups LIKE ?))`;
@@ -160,23 +156,21 @@ const inactiveClients = `
     SELECT r.cliente_id, MIN(${contractPastMargin}) AS todos_vencidos
     FROM renovaciones r GROUP BY r.cliente_id
   ), fechas AS MATERIALIZED (
-    SELECT cliente_nombre, ${owner} AS titular, estado, ${comparisonEpoch} AS instante
+    SELECT ${comparisonOwner} AS cliente_id, estado, ${comparisonEpoch} AS instante
     FROM comparativas
   ), historial AS (
-    -- Unificar el tipo del identificador JSON y el de las fichas antiguas
-    -- permite a SQLite indexar el historial agrupado sin truncar valores como '12A'.
-    SELECT CAST(COALESCE(comp.titular, anterior.id) AS TEXT) AS cliente_id,
+    SELECT cliente_id,
            MAX(comp.instante) AS ultima,
            MAX(comp.instante IS NULL) AS fecha_dudosa,
            MAX(comp.instante) FILTER (WHERE comp.estado = 'Aceptada') AS ultima_aceptada
     FROM fechas comp
-    LEFT JOIN clientes anterior ON comp.titular IS NULL AND anterior.nombre_empresa = comp.cliente_nombre
+    WHERE cliente_id IS NOT NULL
     GROUP BY cliente_id
   )
   SELECT c.id FROM clientes c
   LEFT JOIN contratos ON contratos.cliente_id = c.id
-  LEFT JOIN historial h ON h.cliente_id = CAST(c.id AS TEXT)
-  WHERE ${active} AND CASE
+  LEFT JOIN historial h ON h.cliente_id = c.id
+  WHERE ${active} AND c.id NOT IN (SELECT cliente_id FROM resguardos_comparativas) AND CASE
     WHEN h.fecha_dudosa THEN 0
     WHEN contratos.cliente_id IS NOT NULL THEN
       contratos.todos_vencidos AND (h.ultima IS NULL OR h.ultima < unixepoch('now', ?))
@@ -212,21 +206,24 @@ export async function syncClientesEstadoAutomatico() {
 
 export async function deleteCliente(id: number) {
   const db = await getDb();
-  const [record] = await db.select('SELECT nombre_empresa FROM clientes WHERE id=?', [id]);
+  const [record] = await db.select(
+    'SELECT EXISTS(SELECT 1 FROM resguardos_comparativas r WHERE r.cliente_id=c.id) AS pendiente FROM clientes c WHERE c.id=?',
+    [id],
+  );
   if (!record) throw new Error('Cliente no encontrado.');
+  if (record.pendiente) throw new Error('No se puede confirmar la titularidad de una comparativa anterior.');
   const [history] = await db.select(
     `SELECT MAX(instante IS NULL) AS dudosa,
             MAX(estado='Aceptada' AND instante >= ${acceptedCutoff}) AS protegida
-     FROM (SELECT estado, ${comparisonEpoch} AS instante FROM comparativas WHERE ${identifiedOrNamed})`,
-    [record.nombre_empresa, id],
+     FROM (SELECT estado, ${comparisonEpoch} AS instante FROM comparativas WHERE ${comparisonOwner}=?)`,
+    [id],
   );
   if (history.dudosa) throw new Error('No se puede verificar la fecha de una comparativa vinculada.');
   if (history.protegida) throw new Error('OBLIGACION_LEGAL_RETENCION');
   await db.executeBatch([
     {
-      query: `DELETE FROM comparativas AS comp WHERE (estado!='Aceptada' OR estado IS NULL)
-    AND ${comparisonEpoch} IS NOT NULL
-    AND EXISTS(SELECT 1 FROM clientes c WHERE c.id=? AND ${belongs})`,
+      query: `DELETE FROM comparativas WHERE (estado!='Aceptada' OR estado IS NULL)
+        AND ${comparisonEpoch} IS NOT NULL AND ${comparisonOwner}=?`,
       params: [id],
     },
     { query: 'DELETE FROM clientes WHERE id=?', params: [id] },

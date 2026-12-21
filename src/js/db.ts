@@ -51,6 +51,7 @@ export {
 export {
   addComparativa,
   getComparativas,
+  getComparisonRecipient,
   deleteComparativa,
   updateComparativaEstado,
   updateComparativaContrato,

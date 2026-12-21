@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   addComparativa,
   getComparativas,
+  getComparisonRecipient,
   getCompanyConfig,
   saveCompanyConfig,
   saveCompanyLogo,
@@ -205,13 +206,13 @@ test('el historial conserva una fila y el destinatario por identificador aunque 
   assert.deepEqual(await recipients(), [null]);
 });
 
-test('una comparativa antigua solo ofrece destinatario cuando el nombre identifica una única ficha', async t => {
+test('una coincidencia solo por nombre no basta para ofrecer un destinatario, aunque la ficha sea única', async t => {
   const f = setup(t);
   f.legacy(1);
   f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba','unico@example.invalid')");
   assert.deepEqual(
     (await getComparativas()).map(row => row.cliente_email),
-    ['unico@example.invalid'],
+    [null],
   );
   f.sql.exec("INSERT INTO clientes VALUES (2,'Cliente de prueba','otro@example.invalid')");
   assert.deepEqual(
@@ -223,7 +224,8 @@ test('una comparativa antigua solo ofrece destinatario cuando el nombre identifi
 for (const logo of [logoA, null]) {
   test(`a saved comparison keeps its ${logo ? 'custom' : 'default'} branding after settings change`, async t => {
     const f = setup(t, logo);
-    await f.add({ currentGasCost: 600 });
+    f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+    await f.add({ clientId: 1, currentGasCost: 600 });
     await saveCompanyConfig({ consultora_nombre: 'Consultora nueva' });
     await saveCompanyLogo(logoB);
     await deleteCompanyLogo();
@@ -235,7 +237,8 @@ for (const logo of [logoA, null]) {
 test('saving an already calculated comparison retains the captured branding', async t => {
   const f = setup(t, logoB);
   const companySnapshot = { config: { consultora_nombre: 'Consultora al calcular' }, logo: logoA };
-  await f.add({ companySnapshot });
+  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+  await f.add({ clientId: 1, companySnapshot });
   assert.deepEqual(f.data(1).companySnapshot, companySnapshot);
 });
 
@@ -300,4 +303,28 @@ test('legacy preservation skips damaged JSON and leaves existing snapshots intac
   );
   assert.deepEqual(f.data(2), frozen);
   assert.equal(f.data(3).companySnapshot?.logo, logoA);
+});
+
+test('el borrador verifica la ficha y su correo actuales sin reutilizar un registro reasignado', async t => {
+  const f = setup(t);
+  f.sql.exec(`INSERT INTO clientes VALUES
+    (1,'Cliente de prueba','original@example.invalid'), (2,'Cliente de prueba','otro@example.invalid')`);
+  await f.add({ clientId: 1 });
+  const [record] = await getComparativas();
+  assert.equal(await getComparisonRecipient(record), 'original@example.invalid');
+  f.sql.exec("UPDATE clientes SET email='actual@example.invalid' WHERE id=1");
+  assert.equal(await getComparisonRecipient(record), 'actual@example.invalid');
+  f.sql.exec(`UPDATE comparativas SET datos_cliente_json='{"clientId":2}'`);
+  assert.equal(await getComparisonRecipient(record), null);
+  f.sql.exec('DELETE FROM comparativas');
+  assert.equal(await getComparisonRecipient(record), null);
+});
+
+test('no se guarda una nueva comparativa sin ficha o después de borrar la seleccionada', async t => {
+  const f = setup(t);
+  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+  await assert.rejects(f.add({}), /cliente|ficha/i);
+  f.sql.exec('DELETE FROM clientes WHERE id=1');
+  await assert.rejects(f.add({ clientId: 1 }), /cliente|ficha/i);
+  assert.equal(f.sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
 });

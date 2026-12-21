@@ -40,6 +40,7 @@ function history(t: Parameters<typeof setupLogoConverter>[0], password: string |
     return null;
   };
   const actions = createReportActions(globalThis.window, {
+    getComparisonRecipient: async item => item.cliente_email,
     generatePDFReport,
     invoke,
     showToast: (message, type) => {

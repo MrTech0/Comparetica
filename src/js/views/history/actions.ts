@@ -118,8 +118,8 @@ export function createHistoryActions(
   async function changeContract(c: Comparativa, value: EstadoContrato) {
     if (value === 'Rechazado por Scoring') return dialogs.openScoring(c);
     // La firma habilita el cobro antes de abrir la renovación.
-    if (value === 'Firmado y Activado' && !tryReadComparison(c.datos_cliente_json)) {
-      showToast('No se puede firmar el contrato. Revisa los datos de la comparativa.', 'error');
+    if (value === 'Firmado y Activado' && !tryReadComparison(c.datos_cliente_json)?.clientId) {
+      showToast('No se puede firmar el contrato. Revisa el titular y los datos de la comparativa.', 'error');
       return;
     }
     if (!(await saveContract(c, value))) return;

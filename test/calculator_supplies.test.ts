@@ -423,8 +423,16 @@ test('reset clears the selected registered point and closes customer suggestions
 test('renewal prefill selects the exact registered point and its matching history', async () => {
   const f = mount({
     getComparativas: async () => [
-      { cliente_nombre: 'Veeam', cliente_cups: points[0].cups, datos_cliente_json: { lightInput: { p1Cons: 999 } } },
-      { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, datos_cliente_json: { lightInput: { p1Cons: 123 } } },
+      {
+        cliente_nombre: 'Veeam',
+        cliente_cups: points[0].cups,
+        datos_cliente_json: { clientId: 1, lightInput: { p1Cons: 999 } },
+      },
+      {
+        cliente_nombre: 'Veeam',
+        cliente_cups: points[1].cups,
+        datos_cliente_json: { clientId: 1, lightInput: { p1Cons: 123 } },
+      },
     ],
   });
   await f.prefill({
@@ -447,6 +455,7 @@ test('prefill cannot inject an unregistered CUPS or automatically relaunch a mis
   f.get('calc-form-container').style.display = 'none';
   const missing: HistoryRecord = {
     cliente_nombre: 'Solo Gas',
+    datos_cliente_json: '{"clientId":3}',
     cliente_cups: 'ES0031000000000009ZZ',
     tipo_energia: 'GAS',
   };
@@ -621,6 +630,7 @@ function gasRejection(changes: HistoryRecord = {}) {
     cliente_cups: points[5].cups,
     tipo_energia: 'GAS' as const,
     datos_cliente_json: JSON.stringify({
+      clientId: 3,
       gasInput: { dias: 30, consumo: 300, alquiler: 0.6, impuestoHidrocarburos: 0.00234, iva: 21, otherConcepts: 0 },
       proposedTariffSnapshot: { tipo_tarifa: 'RL.1', termino_fijo: 9, termino_variable: 0.05 },
       currentGasCostDetail: { period: { fijo: 9.863013698630137, variable: 24 } },
@@ -868,6 +878,7 @@ test('el rechazo de luz 2.0TD recupera precios de los importes anteriores y orde
   await f.choose('Solo Luz');
   f.fillBill();
   const data: SavedComparison = {
+    clientId: 2,
     lightInput: {
       dias: 30,
       p1Pot: 4.6,
@@ -954,4 +965,23 @@ test('la renovación no atribuye consumos históricos sin id cuando el nombre es
   await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
   assert.equal(f.get('calc-client-cups').value, points[1].cups);
   assert.equal(f.get('calc-light-p1-cons').value, '');
+});
+
+test('un nombre y CUPS actuales no bastan para recuperar consumos sin titular confirmado', async () => {
+  const f = mount({
+    getComparativas: async () => [
+      { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, datos_cliente_json: { lightInput: { p1Cons: 999 } } },
+    ],
+  });
+  await f.prefill({ cliente_id: 1, cliente_nombre: 'Veeam', cups: points[1].cups, tipo_energia: 'Luz' });
+  assert.equal(f.get('calc-light-p1-cons').value, '');
+});
+
+test('un rechazo sin titular confirmado no se relanza con otra ficha del mismo nombre', async () => {
+  const f = mount();
+  const data = JSON.parse(String(gasRejection().datos_cliente_json));
+  delete data.clientId;
+  await f.relaunch(gasRejection({ datos_cliente_json: JSON.stringify(data) }));
+  assert.equal(f.get('calc-client-cups').value, '');
+  assert.equal(f.get('calc-gas-var-price').value, '');
 });

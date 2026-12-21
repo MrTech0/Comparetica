@@ -217,6 +217,7 @@ test('a customer without registered points cannot create a manual renewal', asyn
 test('una comparativa DUAL antigua recupera la energía del punto registrado', async t => {
   const f = await mount(t);
   await f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: gasAlmacen,
     tipo_energia: 'DUAL',
@@ -232,7 +233,7 @@ test('history renewal fixes its customer and supply, and reopening manual creati
   let saved = 0,
     cancelled = 0;
   await f.openFromHistory(
-    { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
+    { datos_cliente_json: '{"clientId":1}', cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
     {
       onSaved: () => {
         saved++;
@@ -264,7 +265,7 @@ test('cancelling a history renewal calls its cancellation handler once without s
   let saved = 0,
     cancelled = 0;
   await f.openFromHistory(
-    { cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
+    { datos_cliente_json: '{"clientId":1}', cliente_nombre: 'Veeam', cliente_cups: gasAlmacen, tipo_energia: 'GAS' },
     {
       onSaved: () => {
         saved++;
@@ -307,6 +308,7 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
     return points[id];
   });
   const first = f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: luzCentral,
     tipo_energia: 'LUZ',
@@ -316,6 +318,7 @@ test('a cancelled history preload cannot overwrite another comparison for the sa
   await waiting;
   f.view.handleRenewalModalCancel();
   await f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: gasAlmacen,
     tipo_energia: 'GAS',
@@ -337,6 +340,7 @@ test('history locks the customer while the client lookup is still pending', asyn
     return pending;
   });
   const opening = f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -360,6 +364,7 @@ for (const [energy, cups, suffix] of [
       [`tarifas_${suffix}`]: [{ nombre: tariff, comercializadora_nombre: retailer }],
     });
     await f.openFromHistory({
+      datos_cliente_json: '{"clientId":1}',
       cliente_nombre: 'Veeam',
       cliente_cups: cups,
       tipo_energia: energy,
@@ -404,6 +409,7 @@ test('history locks the offer immediately while the client lookup is pending', a
     return pending;
   });
   const opening = f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -437,6 +443,7 @@ test('a pending manual suggestion cannot appear or change the offer after openin
   const searching = input.oninput();
   await waiting;
   await f.openFromHistory({
+    datos_cliente_json: '{"clientId":1}',
     cliente_nombre: 'Veeam',
     cliente_cups: gasCentral,
     tipo_energia: 'GAS',
@@ -548,9 +555,9 @@ test('la firma conserva la ficha si se renombra y no reutiliza un nombre cuando 
   assert.equal(f.inserts.length, 0);
 });
 
-test('una firma antigua entre homónimos se resuelve por el único CUPS y energía compatibles', async t => {
+test('una firma con vínculo verificado usa la ficha correcta entre homónimos', async t => {
   const f = await mount(t, undefined, () => homonyms);
-  await f.openFromHistory(origin);
+  await f.openFromHistory({ ...origin, datos_cliente_json: '{"clientId":2}' });
   await f.save();
   assert.deepEqual(f.inserts[0]?.slice(0, 3), [2, 'Gas', otroGas]);
 });
@@ -630,7 +637,7 @@ test('la cancelación durante una escritura no deshace la firma que está guard�
   };
   const events: string[] = [];
   await f.openFromHistory(
-    { ...origin, cliente_nombre: 'Otro cliente' },
+    { ...origin, datos_cliente_json: '{"clientId":2}', cliente_nombre: 'Otro cliente' },
     {
       onSaved: () => events.push('saved'),
       onCancelled: () => events.push('cancelled'),
@@ -661,7 +668,7 @@ test('un fallo de escritura mantiene el formulario y permite reintentar la misma
   };
   const events: string[] = [];
   await f.openFromHistory(
-    { ...origin, cliente_nombre: 'Otro cliente' },
+    { ...origin, datos_cliente_json: '{"clientId":2}', cliente_nombre: 'Otro cliente' },
     {
       onSaved: () => events.push('saved'),
       onCancelled: () => events.push('cancelled'),
@@ -674,4 +681,12 @@ test('un fallo de escritura mantiene el formulario y permite reintentar la misma
   await f.save();
   assert.equal(f.inserts.length, 1);
   assert.deepEqual(events, ['saved']);
+});
+
+test('una firma sin titular confirmado no admite la ficha que reutiliza nombre y CUPS', async t => {
+  const f = await mount(t);
+  await f.openFromHistory({ ...origin, cliente_nombre: 'Otro cliente', datos_cliente_json: '{}' });
+  await f.save();
+  assert.equal(f.get('manual-ren-client-id').value, '');
+  assert.equal(f.inserts.length, 0);
 });

@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.1 · Protección de las comparativas con fechas dudosas y las fichas vinculadas |
+| Último paso completado | 14.2 · Mantener la titularidad de las comparativas al cambiar de nombre |
 | Paso en curso | Ninguno |
-| Siguiente paso | 14.2 · Evitar la reasignación del historial y del destinatario al cambiar el nombre de cliente |
-| Autorización | GitHub contiene hasta el informe `56aed69`. Pedir permiso para subir 14.1 y comenzar 14.2 |
+| Siguiente paso | 14.3 · Acordar la política de borrado manual y comprobarla dentro de la transacción |
+| Autorización | GitHub contiene hasta `41cd55a` (14.1). Pedir permiso para subir 14.2 y comenzar 14.3 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1010,7 +1010,7 @@ Con el procedimiento de 13.6, cinco pasadas de calentamiento y mediana de quince
 Los criterios y las reproducciones están en el [informe del 21 de diciembre](../../revision-final-modernizacion-2026-12-21.md). Cada paso requiere autorización propia.
 
 - [x] **14.1** Conservar las comparativas con fechas dudosas y las fichas vinculadas durante la purga, la revisión de inactividad y el borrado manual.
-- [ ] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
+- [x] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
 - [ ] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
 - [ ] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
 - [ ] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
@@ -1030,6 +1030,22 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 **Criterio aplicado** — Se admite la hora de SQLite y las marcas ISO en UTC con `Z`, con segundos y opcionalmente tres cifras de milisegundos. Para una fecha de calendario sin hora se toma el último segundo del día en UTC. Los valores ausentes, imposibles o de otros formatos se conservan. Se mantienen los plazos de conservación, los márgenes de inactividad y las reglas de titularidad actuales. Sin migración, cambios de versión ni publicación.
 
 **Reanudación** — Commit local `fix: preserve comparisons with uncertain dates and their clients (step 14.1)`. Solicitar autorización para subirlo e iniciar 14.2. Siguen pendientes los cambios de titularidad de 14.2, la comprobación transaccional del borrado de 14.3 y los ensayos de escritorio de 14.6. Las pruebas en memoria reproducen las operaciones de inicio con el transporte de Tauri simulado.
+
+### 2026-12-21 · Paso 14.2 completado
+
+- [x] Se subió `41cd55a` (14.1) a la rama de modernización. Se verificaron la [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/50839502909), la referencia remota y `main` en `395a608`.
+- [x] Se reprodujeron la selección de destinatario por nombre y la apertura de un borrador con el contacto desactualizado. Corregidas ambas rutas, pasaron 40 pruebas de correo, historial y PDF.
+- [x] El usuario eligió vincular una comparativa antigua sin identificador solo si coincide con una única ficha en nombre, CUPS y energía y la ficha ya existía en la fecha de la propuesta. Se probó la migración en Rust con cambio de nombre por CSV y reapertura de la base cifrada.
+- [x] Tras el corte se revisaron las modificaciones y se repitieron 139 pruebas. Fallaron las dos que detectan ventas atribuidas a una ficha ajena y borrado manual de un registro dudoso. Corregidas las consultas de titularidad y protección, pasaron las 139.
+- [x] Se reprodujeron tres vías de reutilización sin titular confirmado en el comparador y las renovaciones. Corregidas, pasaron las 63 pruebas de ambas vistas. Dos pruebas más detectaron la firma antes de identificar la ficha y el alta de comparativas sin cliente. Se comprueba la firma antes de habilitar el cobro y la existencia del cliente en la propia inserción.
+- [x] En `Europe/Madrid` y `UTC`, el ensayo de dos arranques con SQLite en memoria conservó ocho fichas, ocho suministros y cuatro comparativas. Al reutilizar los nombres solo se prepararon dos borradores, uno con identificador previo y otro con vínculo recuperado. Se impidieron los otros dos por falta de CUPS y cambio del correo durante el PDF. Se simularon el adjunto y la apertura del correo. Sin envío ni datos reales.
+- [x] Pasaron Oxfmt, TypeScript, Oxlint, Vite, `pnpm test` (610 pruebas), Rustfmt, Clippy con advertencias como errores y las 92 pruebas nativas con el bloqueo de versiones. `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable Windows 0.3.0. Coincidieron por SHA-256 los cuatro archivos de la interfaz con la compilación independiente. Se actualizaron el [README](../../../README.md) y los enlaces del informe.
+
+**Migración** — [SQLite](../../../src-tauri/src/db/comparison_links.sql) evalúa los registros anteriores una sola vez en una transacción, antes de permitir cambios y de completar suministros antiguos con energía por defecto. Añade el identificador a los casos comprobados y conserva el nombre histórico. Si solo se conoce el día de alta, debe ser anterior. La tabla `resguardos_comparativas` protege posibles fichas por nombre, CUPS o referencia ante una duda. No autoriza a usar sus datos. Los plazos de retención del historial no cambian. Las comparativas dudosas siguen disponibles para consulta e informe si los datos son legibles. Las altas nuevas exigen un identificador existente.
+
+**Comprobaciones** — [Casos en SQLite](../../../test/comparison_owner.test.ts) y [prueba de CSV y reapertura](../../../src-tauri/src/db/tests/imports.rs). Se midió también una migración en memoria con 5.000 registros ficticios. Se resolvieron 2.500 y se protegieron los otros 2.500 sin asignar titular. La prueba no mide el cifrado ni el disco.
+
+**Reanudación** — Commit local `fix: preserve comparison ownership across client changes (step 14.2)`. Pedir autorización para subirlo e iniciar 14.3. Quedan pendientes el borrado concurrente y la política para contratos o bloqueos activos. Antes de integrar, probar la actualización con una copia desechable de una instalación anterior y revisar el borrador en Outlook en 14.6. Sin fusión ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

@@ -53,6 +53,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
     sql.exec(`CREATE TABLE ajustes(clave TEXT PRIMARY KEY,valor TEXT,actualizado_en TEXT);
       CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT,creado_en TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
       CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
+      CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
       CREATE TABLE puntos_suministro(cliente_id INTEGER,cups TEXT);
       CREATE TABLE renovaciones(id INTEGER PRIMARY KEY,cliente_id INTEGER,cups TEXT,fecha_firma TEXT DEFAULT '',fecha_vencimiento TEXT);`);
     const values = new Map<string, string>();
@@ -167,8 +168,8 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
           ('Bloqueada','bloqueado',datetime('now','-150 days'));
         INSERT INTO comparativas VALUES
           ('Nombre anterior','{"clientId":1}','Pendiente de aceptación',datetime('now')),
-          ('Rechazada','{}','Rechazada',datetime('now')),
-          ('Sin estado',NULL,NULL,datetime('now')),
+          ('Rechazada','{"clientId":3}','Rechazada',datetime('now')),
+          ('Sin estado','{"clientId":4}',NULL,datetime('now')),
           ('Baja manual','{"clientId":5}','Pendiente de aceptación',datetime('now')),
           ('Bloqueada','{"clientId":6}','Pendiente de aceptación',datetime('now'));
       `);
@@ -188,11 +189,11 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
           ('Propuesta anterior al cambio de nombre','activo',datetime('now','-150 days'));
         INSERT INTO comparativas VALUES
           ('Al límite','{"clientId":1}','Rechazada',datetime('now','-60 days')),
-          ('Al límite','{}','Pendiente de aceptación',datetime('now','-100 days')),
-          ('Fuera','{}','Pendiente de aceptación',datetime('now','-61 days')),
-          ('Alta reciente','{}','Rechazada',datetime('now','-80 days')),
+          ('Al límite','{"clientId":1}','Pendiente de aceptación',datetime('now','-100 days')),
+          ('Fuera','{"clientId":2}','Pendiente de aceptación',datetime('now','-61 days')),
+          ('Alta reciente','{"clientId":3}','Rechazada',datetime('now','-80 days')),
           ('Antes','{"clientId":4}','Rechazada',datetime('now','-90 days')),
-          ('Propuesta anterior al cambio de nombre','{}','Pendiente de aceptación',datetime('now','-59 days'));
+          ('Propuesta anterior al cambio de nombre','{"clientId":4}','Pendiente de aceptación',datetime('now','-59 days'));
       `);
       assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });
       assert.deepEqual(await activeIds(), [1, 3, 4]);
@@ -208,7 +209,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
           ('En plazo','activo',datetime('now','-500 days')),
           ('Fuera','activo',datetime('now','-500 days'));
         INSERT INTO comparativas VALUES
-          ('En plazo','{}','Aceptada',datetime('now','-410 days')),
+          ('En plazo','{"clientId":1}','Aceptada',datetime('now','-410 days')),
           ('Fuera','{"clientId":2}','Aceptada',datetime('now','-411 days'));
       `);
       assert.deepEqual(await syncClientesEstadoAutomatico(), { transitionedCount: 1 });

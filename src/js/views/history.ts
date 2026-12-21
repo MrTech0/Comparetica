@@ -1,6 +1,7 @@
 import type { Comparativa } from '../comparison_status.ts';
 import {
   getComparativas,
+  getComparisonRecipient,
   deleteComparativa,
   updateComparativaEstado,
   updateComparativaCobro,
@@ -21,6 +22,7 @@ import { createHistoryTable } from './history/table.ts';
 function historyServices() {
   return {
     getComparativas,
+    getComparisonRecipient,
     deleteComparativa,
     updateComparativaEstado,
     updateComparativaCobro,

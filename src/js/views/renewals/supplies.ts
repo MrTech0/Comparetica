@@ -2,7 +2,7 @@ import { isGasType } from '../../domain/tariffs.ts';
 import { element } from '../../utils/forms.ts';
 import type { Comparativa } from '../../comparison_status.ts';
 import type { ClienteResumen } from '../../domain/clients.ts';
-import { tryReadComparison, type SavedComparison } from '../../domain/comparisons.ts';
+import { tryReadComparison } from '../../domain/comparisons.ts';
 import { getClientes, getPuntosSuministroByCliente } from '../../db.ts';
 import { normalizeCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply, normalizeSupplyPoints, renewalEnergy } from '../../domain/supplies.ts';
@@ -16,30 +16,6 @@ export interface SupplyContext {
   fixedCups: string;
   fixedEnergy: ReturnType<typeof renewalEnergy>;
   saving: boolean;
-}
-
-async function resolveClient(record: Comparativa, data: SavedComparison) {
-  const clients = await getClientes({ soloActivos: true });
-  if (Object.hasOwn(data, 'clientId')) {
-    return clients.find(client => client.id === data.clientId);
-  }
-  // Solo para comparativas antiguas sin identificador. No elegir por el orden de las fichas.
-  const name = record.cliente_nombre?.trim().toLowerCase();
-  const matches = clients.filter(c => name && c.nombre_empresa?.trim().toLowerCase() === name);
-  if (matches.length < 2) return matches[0];
-  const cups = normalizeCups(record.cliente_cups);
-  const energy = renewalEnergy(record.tipo_energia);
-  const checks = await Promise.all(
-    matches.map(async client => {
-      const points = await getPuntosSuministroByCliente(client.id);
-      return energy
-        ? hasRegisteredSupply(points, cups, energy)
-        : normalizeSupplyPoints(points).some(point => point.cups === cups);
-    }),
-  );
-  const compatible = matches.filter((_, index) => checks[index]);
-  if (compatible.length === 1) return compatible[0];
-  return undefined;
 }
 
 export function createSupplySelection(document: Document, energyChanged: () => void) {
@@ -202,7 +178,10 @@ export function createSupplySelection(document: Document, energyChanged: () => v
       showToast(message, 'error');
       return;
     }
-    const client = await resolveClient(record, data);
+    const client =
+      data.clientId === undefined
+        ? undefined
+        : (await getClientes({ soloActivos: true })).find(item => item.id === data.clientId);
     if (initial !== renewalSupplyContext) return;
     if (!client) {
       const message =

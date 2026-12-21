@@ -179,3 +179,60 @@ fn failed_supply_import_rolls_back_the_client() {
     assert!(result.unwrap_err().contains("punto rechazado"));
     assert!(rows.is_empty());
 }
+
+#[test]
+fn legacy_comparison_keeps_its_owner_after_csv_rename_and_reopen() {
+    let dir = setup_test_dir("csv_comparison_owner");
+    let mut db = DbState::new(dir.clone());
+    db.open_db([4; 32]).unwrap();
+    // Simular el último esquema sin la migración de titularidad.
+    db.execute("DROP TABLE IF EXISTS resguardos_comparativas", vec![])
+        .unwrap();
+    db.execute(
+        "INSERT INTO clientes (nombre_empresa,cif,creado_en) VALUES
+        ('Original','B12345674','2020-01-01 10:00:00')",
+        vec![],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO puntos_suministro (cliente_id,cups,tipo_energia)
+        VALUES (1,'ES0031000000000001AB','GAS')",
+        vec![],
+    )
+    .unwrap();
+    db.execute(
+        r#"INSERT INTO comparativas (cliente_nombre,cliente_cups,tipo_energia,datos_cliente_json)
+       VALUES ('Original','ES0031000000000001AB','Gas','{"currentGasCost":600}'),
+              ('Original',NULL,'Gas','{}')"#,
+        vec![],
+    )
+    .unwrap();
+    db.open_db([4; 32]).unwrap();
+    db.import_clientes_batch(vec![csv_row("B12345674", "Equipo")], true)
+        .unwrap();
+    db.execute(
+        "INSERT INTO clientes (nombre_empresa,cif) VALUES ('Original','B87654321')",
+        vec![],
+    )
+    .unwrap();
+    db.open_db([4; 32]).unwrap();
+    let rows = db.select("SELECT cliente_nombre, json_extract(datos_cliente_json, '$.clientId') AS titular,
+        json_extract(datos_cliente_json, '$.currentGasCost') AS coste FROM comparativas ORDER BY id",vec![]).unwrap();
+    let blocked = db.execute("DELETE FROM clientes WHERE id=1", vec![]);
+    let name = db
+        .select("SELECT nombre_empresa FROM clientes WHERE id=1", vec![])
+        .unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            serde_json::json!({"cliente_nombre":"Original","titular":1,"coste":600}),
+            serde_json::json!({"cliente_nombre":"Original","titular":null,"coste":null})
+        ]
+    );
+    assert!(blocked.unwrap_err().contains("FOREIGN KEY"));
+    assert_eq!(
+        name,
+        vec![serde_json::json!({"nombre_empresa":"Cliente CSV"})]
+    );
+}
