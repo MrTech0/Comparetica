@@ -26,10 +26,12 @@ fn failed_batch_rolls_back_sql_and_disk_errors_before_retry() {
             SqlStatement {
                 query: "INSERT INTO clientes (nombre_empresa,cif) VALUES (?,?)".into(),
                 params: vec!["Ficticio".into(), "PRUEBA".into()],
+                expected_rows: None,
             },
             SqlStatement {
                 query: "INSERT INTO puntos_suministro (cliente_id,cups) VALUES (?,?)".into(),
                 params: vec![Value::from(id), "ES-FICTICIO".into()],
+                expected_rows: None,
             },
         ]
     };
@@ -213,4 +215,39 @@ fn failed_plaintext_import_does_not_replace_the_active_session() {
         .is_empty());
     assert_eq!(fs::read(state.enc_db_path()).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn guarded_batch_rolls_back_if_the_target_changed() {
+    let dir = setup_test_dir("guarded_delete");
+    let mut db = DbState::new(dir.clone());
+    db.open_db([4; 32]).unwrap();
+    db.execute(
+        "INSERT INTO clientes (nombre_empresa,cif) VALUES ('Uno','A'),('Dos','B')",
+        vec![],
+    )
+    .unwrap();
+    let original = fs::read(db.enc_db_path()).unwrap();
+    let batch = |sql: &str| {
+        serde_json::from_value(serde_json::json!([
+            {"query":"INSERT INTO agentes (nombre) VALUES ('Temporal')","params":[]},
+            {"query":sql,"params":[],"expected_rows":1}
+        ]))
+        .unwrap()
+    };
+    for sql in ["DELETE FROM clientes WHERE id=99", "DELETE FROM clientes"] {
+        let result = db.execute_batch(batch(sql));
+        assert_eq!(result.unwrap_err(), "DB_UNEXPECTED_ROWS");
+        assert_eq!(fs::read(db.enc_db_path()).unwrap(), original);
+        assert!(db
+            .select("SELECT id FROM agentes", vec![])
+            .unwrap()
+            .is_empty());
+    }
+    db.execute_batch(batch("DELETE FROM clientes WHERE id=1"))
+        .unwrap();
+    db.open_db([4; 32]).unwrap();
+    let rows = db.select("SELECT cif FROM clientes", vec![]).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert_eq!(rows, vec![serde_json::json!({"cif":"B"})]);
 }

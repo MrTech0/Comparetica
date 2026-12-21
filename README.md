@@ -219,6 +219,12 @@ Para probar los límites, las migraciones y la protección de los datos, ejecuta
 
 [Clientes](src/js/views/clients.ts) busca también por los CUPS secundarios. Al guardar se comprueban los documentos sin espacios ni guiones y se evitan puntos repetidos en la misma ficha. La selección de historial usa el identificador de cliente. Si hay homónimos, el borrado conserva el historial antiguo que no se puede atribuir a una ficha concreta. Los plazos de conservación se mantienen.
 
+El [borrado manual de un cliente](src/js/data/client_deletion.ts) muestra el nombre, el CIF/DNI y cuántos puntos de suministro, contratos vencidos y comparativas pendientes, rechazadas o sin estado se eliminarán. Puedes cancelar sin guardar cambios. Las aceptadas quedan fuera de este borrado y siguen su propio plazo de limpieza.
+
+- Si hay un bloqueo activo o dudoso, una aceptada dentro del plazo de conservación o dudas sobre la titularidad, la fecha o el estado de una comparativa, la ficha se conserva.
+- Todos los contratos deben haber superado el margen de inactividad. Con un margen de 30 días, un contrato que venció hace 30 días aún protege la ficha. Al día siguiente se puede borrar si se cumplen las demás condiciones. Si el margen es ilegible o las fechas del contrato son dudosas, revisa los datos antes de repetir la operación.
+- Al confirmar, la [transacción](src-tauri/src/db/queries.rs) vuelve a comprobar las protecciones, la identidad de la ficha y los identificadores de los registros afectados. Si cambia el alcance del borrado o falla una operación, se cancela el lote completo. Revisa la ficha antes de volver a intentarlo.
+
 La [revisión automática de inactividad](src/js/data/clients.ts) se ejecuta al iniciar sesión, después de la limpieza del historial. Solo examina fichas activas. Puedes reactivar una ficha desde **Clientes**.
 
 | Situación de la ficha | Cuándo pasa a inactiva |
@@ -250,7 +256,7 @@ El [resumen de importación](src/js/data/client_import.ts) debe contar cada fila
 
 Para probar la importación de clientes con archivos de ejemplo, ejecuta `node --test test/csv_parser.test.ts test/csv_encoding.test.ts test/csv_mapping.test.ts test/csv_import_lifecycle.test.ts`. El [entorno de importación](test-support/csv.ts) simula la selección y el arrastre de archivos y permite comprobar las operaciones enviadas a Tauri.
 
-Para comprobar las consultas y la recuperación, ejecuta `node --test test/native_results.test.ts test/data_access.test.ts test/data_retention.test.ts test/client_lifecycle.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
+Para comprobar las consultas y la recuperación, ejecuta `node --test test/native_results.test.ts test/data_access.test.ts test/data_retention.test.ts test/client_deletion.test.ts test/client_agent_views.test.ts test/client_lifecycle.test.ts` y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml --lib db::tests`. Las pruebas de Rust trabajan con copias temporales de [muestras ficticias de versiones anteriores](src-tauri/tests/fixtures/rusqlite-0.32.1/README.md).
 
 ### Formato del código
 
@@ -411,6 +417,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── calculator.test.ts             # Facturación y formato de precios
 │   ├── calculator_supplies.test.ts    # Selección de suministros y cálculo de propuestas
 │   ├── client_agent_views.test.ts     # Vistas de clientes y agentes
+│   ├── client_deletion.test.ts        # Protecciones y cambios durante el borrado manual
 │   ├── client_lifecycle.test.ts       # Estados y ciclo de vida de clientes
 │   ├── commissions.test.ts            # Tramos, unidades y límites de las comisiones
 │   ├── comparison_branding.test.ts    # Conservación de los datos de consultora en el historial

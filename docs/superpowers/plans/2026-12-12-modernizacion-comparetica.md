@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.2 · Mantener la titularidad de las comparativas al cambiar de nombre |
+| Último paso completado | 14.3 · Proteger el borrado manual de clientes dentro de la transacción |
 | Paso en curso | Ninguno |
-| Siguiente paso | 14.3 · Acordar la política de borrado manual y comprobarla dentro de la transacción |
-| Autorización | GitHub contiene hasta `41cd55a` (14.1). Pedir permiso para subir 14.2 y comenzar 14.3 |
+| Siguiente paso | 14.4 · Permitir reintentar la copia del logotipo cuando falle la lectura |
+| Autorización | 14.2 subido. 14.3 local. Pedir permiso para subirlo y comenzar 14.4 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1011,7 +1011,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 
 - [x] **14.1** Conservar las comparativas con fechas dudosas y las fichas vinculadas durante la purga, la revisión de inactividad y el borrado manual.
 - [x] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
-- [ ] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
+- [x] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
 - [ ] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
 - [ ] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
 - [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
@@ -1046,6 +1046,22 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 **Comprobaciones** — [Casos en SQLite](../../../test/comparison_owner.test.ts) y [prueba de CSV y reapertura](../../../src-tauri/src/db/tests/imports.rs). Se midió también una migración en memoria con 5.000 registros ficticios. Se resolvieron 2.500 y se protegieron los otros 2.500 sin asignar titular. La prueba no mide el cifrado ni el disco.
 
 **Reanudación** — Commit local `fix: preserve comparison ownership across client changes (step 14.2)`. Pedir autorización para subirlo e iniciar 14.3. Quedan pendientes el borrado concurrente y la política para contratos o bloqueos activos. Antes de integrar, probar la actualización con una copia desechable de una instalación anterior y revisar el borrador en Outlook en 14.6. Sin fusión ni publicación de versión.
+
+### 2026-12-21 · Paso 14.3 completado
+
+- [x] Se subió `b96ab5f` a la rama de modernización. Pasó la [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/50886823289). Se comprobaron la referencia remota y `main` en `395a608`.
+- [x] El usuario eligió impedir el borrado manual con contratos vigentes, dudosos o dentro del margen de inactividad configurado, igual que en la purga automática. También se protegen los bloqueos activos o dudosos y las comparativas que deben conservarse.
+- [x] Antes de la corrección fallaron las pruebas de borrado y la vista llegó a mostrar un aviso de éxito con un contrato recién renovado. Se reprodujeron también el cambio de una propuesta a aceptada, la inserción de otra aceptada, el bloqueo, el cambio de plazo, la titularidad incierta y la sustitución de un suministro sin variar el total.
+- [x] Las 70 pruebas de borrado, titularidad, retención, acceso a datos y vista de clientes pasaron tras la corrección. La vista muestra los recuentos, permite cancelar y distingue un cambio de datos del éxito de la operación.
+- [x] Con el esquema nativo y la migración de titularidad en SQLite en memoria se ensayaron siete fichas ficticias en `Europe/Madrid` y `UTC`. Solo se eliminaron las dos autorizadas. Una conservó su aceptada antigua hasta la limpieza. Tras dos ciclos de limpieza y revisión quedaron cinco fichas, cinco suministros, cinco contratos y siete comparativas. Las comprobaciones de integridad y claves foráneas pasaron en ambos casos. Se simuló el transporte de Tauri.
+- [x] Pasaron Oxfmt, las tres configuraciones de TypeScript, Oxlint, Vite, `pnpm test` (630 pruebas), Rustfmt, Clippy con advertencias como errores y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml` (93 pruebas). Se verificó la correspondencia entre las declaraciones de Tauri y Rust.
+- [x] `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable Windows 0.3.0. Coincidieron por SHA-256 los cuatro archivos de la interfaz con la compilación independiente. Se actualizaron el [README](../../../README.md) y el enlace histórico al diálogo del informe.
+
+**Comprobación antes de borrar** — La [consulta de borrado](../../../src/js/data/client_deletion.ts) se ejecuta al preparar el diálogo y dentro del borrado de la ficha. Comprueba el nombre, el CIF/DNI, las protecciones, los plazos guardados y los identificadores de los registros afectados. La [purga automática](../../../src/js/data/maintenance.ts) comparte el criterio de bloqueos y [vencimientos](../../../src/js/data/contract_dates.ts). Se conserva la ficha si un contrato depende de un margen ilegible. Por precaución se conservan también los estados desconocidos y las fechas con año cero o negativo.
+
+**Transacción** — El [lote de Rust](../../../src-tauri/src/db/queries.rs) admite un recuento esperado opcional por sentencia. Exige una ficha y las comparativas confirmadas. Los suministros y contratos se eliminan por las claves foráneas existentes. Las [pruebas de SQLite](../../../test/client_deletion.test.ts) cubren la reversión de un borrado parcial y las [pruebas nativas](../../../src-tauri/src/db/tests/transactions.rs) comprueban que un recuento incorrecto mantiene la sesión y el archivo cifrado. El reintento correcto se conserva tras reabrir la base.
+
+**Reanudación** — Commit local `fix: guard manual client deletion within the transaction (step 14.3)`. Solicitar autorización para subirlo e iniciar 14.4. Las [pruebas de la vista](../../../test/client_agent_views.test.ts) simulan la confirmación. En 14.6 comprobar también el diálogo de escritorio con datos ficticios, tanto al cancelar como al confirmar. Sin cambios en `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

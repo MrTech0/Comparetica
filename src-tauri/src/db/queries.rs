@@ -88,13 +88,23 @@ impl DbState {
     }
 
     pub fn execute(&mut self, query: &str, params: Vec<Value>) -> Result<Value, String> {
-        self.write(|tx| execute_statement(tx, query, &params))
+        self.write(|tx| {
+            let rows = execute_statement(tx, query, &params)?;
+            Ok(serde_json::json!({"rowsAffected": rows, "lastInsertId": tx.last_insert_rowid()}))
+        })
     }
 
     pub fn execute_batch(&mut self, statements: Vec<SqlStatement>) -> Result<(), String> {
         self.write(|tx| {
             for statement in statements {
-                execute_statement(tx, &statement.query, &statement.params)?;
+                let rows = execute_statement(tx, &statement.query, &statement.params)?;
+                // SQLite cuenta filas directas, sin incluir las eliminadas en cascada.
+                if statement
+                    .expected_rows
+                    .is_some_and(|expected| rows != expected)
+                {
+                    return Err("DB_UNEXPECTED_ROWS".into());
+                }
             }
             Ok(())
         })
@@ -157,27 +167,13 @@ impl DbState {
     }
 }
 
-fn execute_statement(conn: &Connection, query: &str, params: &[Value]) -> Result<Value, String> {
+fn execute_statement(conn: &Connection, query: &str, params: &[Value]) -> Result<usize, String> {
     let rusqlite_params = params_to_rusqlite(params);
     let param_refs: Vec<&dyn rusqlite::ToSql> =
         rusqlite_params.iter().map(|p| p.as_ref()).collect();
 
-    let rows_affected = conn
-        .execute(query, param_refs.as_slice())
-        .map_err(|e| e.to_string())?;
-    let last_insert_id = conn.last_insert_rowid();
-
-    let mut res = Map::new();
-    res.insert(
-        "rowsAffected".to_string(),
-        Value::Number(serde_json::Number::from(rows_affected)),
-    );
-    res.insert(
-        "lastInsertId".to_string(),
-        Value::Number(serde_json::Number::from(last_insert_id)),
-    );
-
-    Ok(Value::Object(res))
+    conn.execute(query, param_refs.as_slice())
+        .map_err(|e| e.to_string())
 }
 
 fn params_to_rusqlite(params: &[Value]) -> Vec<Box<dyn rusqlite::ToSql>> {

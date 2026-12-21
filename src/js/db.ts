@@ -66,8 +66,8 @@ export {
   searchClientes,
   updateClienteEstado,
   syncClientesEstadoAutomatico,
-  deleteCliente,
 } from './data/clients.ts';
+export { deleteCliente } from './data/client_deletion.ts';
 export { addCliente, updateCliente, saveClienteConPuntos } from './data/client_writes.ts';
 export { getPuntosSuministroByCliente, syncPuntosSuministroCliente } from './data/supplies.ts';
 export {

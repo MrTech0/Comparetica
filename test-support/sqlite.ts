@@ -36,7 +36,12 @@ export function connectSqlite(t: TestContext) {
     assert.equal(command, 'db_execute_batch');
     sql.exec('BEGIN');
     try {
-      for (const statement of args.statements) prepareSql(sql, statement).run();
+      for (const statement of args.statements) {
+        const result = prepareSql(sql, statement).run();
+        if (statement.expected_rows != null && result.changes !== statement.expected_rows) {
+          throw new Error('DB_UNEXPECTED_ROWS');
+        }
+      }
       sql.exec('COMMIT');
       return null;
     } catch (error) {

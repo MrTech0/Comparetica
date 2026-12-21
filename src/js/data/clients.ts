@@ -1,5 +1,5 @@
 import { comparisonOwner } from './comparison_owner.ts';
-import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
+import { comparisonEpoch } from './comparison_dates.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 import { contractPastMargin } from './contract_dates.ts';
@@ -202,30 +202,4 @@ export async function syncClientesEstadoAutomatico() {
     console.error('Error en syncClientesEstadoAutomatico:', err);
     return { transitionedCount: 0, error: err instanceof Error ? err.message : String(err) };
   }
-}
-
-export async function deleteCliente(id: number) {
-  const db = await getDb();
-  const [record] = await db.select(
-    'SELECT EXISTS(SELECT 1 FROM resguardos_comparativas r WHERE r.cliente_id=c.id) AS pendiente FROM clientes c WHERE c.id=?',
-    [id],
-  );
-  if (!record) throw new Error('Cliente no encontrado.');
-  if (record.pendiente) throw new Error('No se puede confirmar la titularidad de una comparativa anterior.');
-  const [history] = await db.select(
-    `SELECT MAX(instante IS NULL) AS dudosa,
-            MAX(estado='Aceptada' AND instante >= ${acceptedCutoff}) AS protegida
-     FROM (SELECT estado, ${comparisonEpoch} AS instante FROM comparativas WHERE ${comparisonOwner}=?)`,
-    [id],
-  );
-  if (history.dudosa) throw new Error('No se puede verificar la fecha de una comparativa vinculada.');
-  if (history.protegida) throw new Error('OBLIGACION_LEGAL_RETENCION');
-  await db.executeBatch([
-    {
-      query: `DELETE FROM comparativas WHERE (estado!='Aceptada' OR estado IS NULL)
-        AND ${comparisonEpoch} IS NOT NULL AND ${comparisonOwner}=?`,
-      params: [id],
-    },
-    { query: 'DELETE FROM clientes WHERE id=?', params: [id] },
-  ]);
 }

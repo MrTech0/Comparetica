@@ -33,6 +33,7 @@ export interface RenovacionImportRow {
 export interface SqlStatement {
   query: string;
   params: Array<JsonValue>;
+  expected_rows?: number | null;
 }
 export interface TauriCommands {
   read_text_file: Command<{ path: string }, Array<number>>;

@@ -1,6 +1,6 @@
 import { comparisonOwner } from './comparison_owner.ts';
 import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
-import { contractPastMargin } from './contract_dates.ts';
+import { blockAbsentOrExpired, contractsExpired, removableProposal } from './client_deletion.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 
@@ -26,7 +26,7 @@ export async function purgeOldData() {
   await db.executeBatch([
     {
       query: `DELETE FROM comparativas
-      WHERE (estado = 'Pendiente de aceptación' OR estado = 'Rechazada' OR estado IS NULL)
+      WHERE ${removableProposal}
         AND ${comparisonEpoch} < unixepoch('now', '-365 days')
         AND ${inactivityUnchanged};`,
       params: [raw],
@@ -44,21 +44,8 @@ export async function purgeOldData() {
       WHERE datetime(creado_en) < datetime('now', '-365 days')
         AND date(creado_en, '+0 days') = substr(creado_en, 1, 10)
         AND ${inactivityUnchanged}
-        AND (
-          (estado IS NOT 'bloqueado' AND bloqueado_en IS NULL AND bloqueado_hasta IS NULL)
-          OR (
-            bloqueado_hasta = date(bloqueado_hasta, '+0 days')
-            AND bloqueado_hasta < date('now', 'localtime')
-            AND (bloqueado_en IS NULL OR (
-              date(bloqueado_en, '+0 days') = substr(bloqueado_en, 1, 10)
-              AND date(bloqueado_en) <= bloqueado_hasta
-            ))
-          )
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM renovaciones r
-          WHERE r.cliente_id = clientes.id AND NOT (${contractPastMargin})
-        )
+        AND ${blockAbsentOrExpired}
+        AND ${contractsExpired}
         AND id NOT IN (SELECT cliente_id FROM resguardos_comparativas)
         AND id NOT IN (
           SELECT titular FROM (SELECT ${comparisonOwner} AS titular FROM comparativas) WHERE titular IS NOT NULL

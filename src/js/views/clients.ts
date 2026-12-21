@@ -74,8 +74,8 @@ function createView() {
     }
   }
   function bind(clients: Cliente[]) {
-    const buttons = (selector: string, action: (c: Cliente, b: HTMLElement) => unknown) => {
-      for (const btn of table.querySelectorAll<HTMLElement>(selector)) {
+    const buttons = (selector: string, action: (c: Cliente, b: HTMLButtonElement) => unknown) => {
+      for (const btn of table.querySelectorAll<HTMLButtonElement>(selector)) {
         const client = clients.find(c => c.id === Number(btn.getAttribute('data-id')));
         if (client) btn.addEventListener('click', () => action(client, btn));
       }
@@ -107,23 +107,35 @@ function createView() {
         showToast('Error al actualizar estado. ' + message(error), 'error');
       }
     });
-    buttons('.delete-client-btn', async client => {
-      if (
-        !(await showConfirm(
-          '¿Desea eliminar al cliente «' +
-            client.nombre_empresa +
-            '»? Se eliminarán sus comparativas pendientes y rechazadas. Esta acción no se puede deshacer.',
-          'Eliminar Cliente',
-        ))
-      )
-        return;
+    buttons('.delete-client-btn', async (client, button) => {
+      if (button.disabled) return;
+      button.disabled = true;
       try {
-        await deleteCliente(client.id);
+        const deleted = await deleteCliente(client.id, async summary => {
+          if (summary.nombre_empresa !== client.nombre_empresa || summary.cif !== client.cif) {
+            throw new Error('La ficha ha cambiado. Actualiza la lista antes de continuar.');
+          }
+          const { puntos, contratos, propuestas } = summary;
+          const details = [
+            `¿Desea eliminar al cliente «${summary.nombre_empresa}» (${summary.cif})?`,
+            'Se eliminará la ficha junto con los siguientes datos.',
+            puntos === 1 ? '1 punto de suministro' : `${puntos} puntos de suministro`,
+            contratos === 1 ? '1 contrato vencido' : `${contratos} contratos vencidos`,
+            propuestas === 1
+              ? '1 comparativa pendiente, rechazada o sin estado'
+              : `${propuestas} comparativas pendientes, rechazadas o sin estado`,
+            'Esta acción no se puede deshacer.',
+          ];
+          return showConfirm(details.join('\n'), 'Eliminar Cliente');
+        });
+        if (!deleted) return;
         showToast('Cliente eliminado correctamente.', 'success');
         await load(page);
       } catch (error) {
         if (message(error) === 'OBLIGACION_LEGAL_RETENCION') await block.warn(client);
         else showToast('Error al eliminar cliente. ' + message(error), 'error');
+      } finally {
+        button.disabled = false;
       }
     });
   }

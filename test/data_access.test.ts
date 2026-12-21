@@ -120,7 +120,7 @@ test('la ficha y sus suministros se guardan juntos al crear y editar un cliente'
 test('si no se puede borrar un cliente, se conserva su historial y se mantiene el plazo de retención', async t => {
   const sql = database(t);
   sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Empresa Á',datetime('now'),'Pendiente de aceptación','{"clientId":1}');
-    INSERT INTO renovaciones(cliente_id) VALUES (1)`);
+    INSERT INTO renovaciones(cliente_id,fecha_firma,fecha_vencimiento) VALUES (1,'','2020-01-01')`);
   await assert.rejects(db.deleteCliente(1), /FOREIGN KEY/);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   sql.exec(

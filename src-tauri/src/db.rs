@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex};
 pub struct SqlStatement {
     pub query: String,
     pub params: Vec<serde_json::Value>,
+    pub expected_rows: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]

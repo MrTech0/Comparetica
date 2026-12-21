@@ -17,7 +17,7 @@ function database(t: TestContext) {
     CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT);
     CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT);
     CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
-    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, creado_en TEXT, estado TEXT DEFAULT 'activo',
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT, creado_en TEXT, estado TEXT DEFAULT 'activo',
       bloqueado_en TEXT, bloqueado_hasta DATE);
     CREATE TABLE puntos_suministro (cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE, cups TEXT);
     CREATE TABLE renovaciones (cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE,
@@ -410,7 +410,7 @@ test('en el segundo exacto de vencimiento se mantiene la protección y solo se p
   sql.exec(`
     ALTER TABLE comparativas RENAME TO muestras;
     CREATE VIEW comparativas AS
-      SELECT cliente_nombre, estado, datetime('now', CASE WHEN estado='Aceptada' THEN '-6 years' ELSE '-365 days' END, fecha) AS fecha,
+      SELECT rowid AS rowid, cliente_nombre, estado, datetime('now', CASE WHEN estado='Aceptada' THEN '-6 years' ELSE '-365 days' END, fecha) AS fecha,
         datos_cliente_json FROM muestras;
     CREATE TRIGGER borrar INSTEAD OF DELETE ON comparativas BEGIN
       DELETE FROM muestras WHERE cliente_nombre=OLD.cliente_nombre;
