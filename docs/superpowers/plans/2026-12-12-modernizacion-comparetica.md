@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.4 · Validación de los tramos de comisiones |
+| Último paso completado | 13.5 · Validación de la respuesta de Red Eléctrica |
 | Paso en curso | Ninguno |
-| Siguiente paso | 13.5 · Validación de la respuesta de Red Eléctrica |
-| Autorización | 13.3 en GitHub. 13.4 completado en local. Pendiente de permiso para 13.5 |
+| Siguiente paso | 13.6 · Importación CSV y resultados de Tauri y SQLite |
+| Autorización | 13.4 en GitHub. 13.5 completado en local. Pendiente de permiso para 13.6 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -821,7 +821,7 @@ Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rus
 - [x] **13.2** Validar las comparativas actuales y antiguas al leerlas. Cubrir las renovaciones, la calculadora y los informes. Reproducir el caso de `tipo_tarifa` numérico en la precarga y comprobar que una fila dañada no impida usar el resto.
 - [x] **13.3** Revisar la configuración de la consultora, los umbrales de renovación y los plazos de inactividad. Conservar las claves anteriores y bloquear la purga si los parámetros son ilegibles.
 - [x] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
-- [ ] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
+- [x] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
 - [ ] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
 - [ ] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
 
@@ -909,6 +909,24 @@ Commit local `fix: validate saved comparisons before reuse and signing (step 13.
 - El [cálculo](../../../src/js/views/calculator/offers.ts) sigue aplicando los límites inclusivos, la última coincidencia, la regla para huecos y la mayor de las comisiones de luz. Un grupo ilegible aporta cero sin afectar a los demás. Las [pruebas de comisiones](../../../test/commissions.test.ts) y el [README](../../../README.md) describen estos casos. No se recalculan comparativas guardadas.
 
 **Reanudación** — Commit local `fix: validate commission tiers and units without changing valid payouts (step 13.4)`. En GitHub está el trabajo hasta 13.3. Se usaron datos ficticios. Queda pendiente comprobar la aplicación instalada en WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.5.
+
+### 2026-12-21 · Paso 13.5 completado
+
+- [x] Se subió `a9ffa43` a `codex/modernizacion-comparetica` y se verificó la referencia remota. `main` sigue en `395a608`. Pasaron JavaScript y Rust en la [CI de 13.4](https://github.com/MrTech0/Comparetica/actions/runs/50781992125).
+- [x] Antes del cambio pasaron las nueve pruebas de Inicio con `--disallow-code-generation-from-strings`. Se revisó el formato de la [API de Red Eléctrica](https://www.ree.es/es/datos/apidatos) y se consultaron tres fechas. El 20 de diciembre de 2026 se recibieron 24 precios PVPC y 96 mayoristas. El 29 de marzo se recibieron 23 y 92, y el 25 de octubre, 25 y 100.
+- [x] Se reprodujeron siete fallos en la identificación y validación de series, fechas, medias y diagnósticos. Con el nuevo lector pasaron las 17 pruebas de Inicio, TypeScript y Oxlint. Se contrastaron los 72 precios PVPC, 288 mayoristas y las seis medias de los tres días de prueba. Al retirar o dañar el indicador mayorista se mantuvo el PVPC íntegro.
+- [x] Se corrigió un caso adicional en el que un precio de las 10:15 se mostraba como una hora completa. El precio mayorista sigue admitiendo intervalos de quince minutos. Se volvió a comprobar la igualdad de las tres respuestas reales y sus variantes sin mayorista válido. Las 19 pruebas de Inicio pasaron tanto con `TZ=Europe/Madrid` como con `TZ=UTC`, sin generación dinámica de código.
+- [x] Edge 159 ejecutó la plantilla de Inicio y el código empaquetado con Vite bajo la política de seguridad de Tauri. Con respuestas simuladas, la falta del precio mayorista y un importe en texto mantuvieron las 24 tarjetas PVPC. Se probó además la consulta de ayer, el fallo de ambos intentos y la recuperación posterior. Sin infracciones de la política.
+- [x] Pasaron la instalación con el bloqueo congelado y sin scripts, Oxfmt, Oxlint, TypeScript, la compilación con Vite, las 575 pruebas de Node.js (10 nuevas), el formato de Rust, Clippy con advertencias como errores y las 91 pruebas de Rust.
+- [x] Se completó `pnpm tauri build --debug --no-bundle -- --locked` para Windows. El JavaScript de la aplicación sin jsPDF pasó de 315 383 a 315 746 bytes y de 94 814 a 95 006 con `gzipSync` (+192).
+
+**Decisiones y comprobaciones**
+
+- El [lector de mercado](../../../src/js/domain/market.ts) comprueba el contenedor y cada indicador de manera independiente. Para cada uno toma la primera serie válida. Descarta los que identifican a la vez PVPC y mercado mayorista. Admite el cero y los precios negativos. Rechaza valores JSON `null`, cadenas y cifras no finitas.
+- Las fechas deben pertenecer al día consultado. Una entrada incorrecta o un instante repetido invalida su serie completa. Se distinguen las dos horas locales repetidas de octubre por su desplazamiento. No se impone una longitud fija a las series.
+- [Inicio](../../../src/js/views/home.ts) conserva el PVPC de hoy si solo falta el mayorista. Si no obtiene un PVPC válido, consulta el día natural anterior. Si ambos intentos fallan, retira las cifras. Los errores de lectura de JSON no incluyen el cuerpo de la respuesta. Las [pruebas automatizadas](../../../test/home_market.test.ts) usan datos ficticios sin consultar la red. Las comprobaciones con la API pública se hicieron aparte en memoria.
+
+**Reanudación** — Commit local `fix: validate REE price series independently and keep valid PVPC data (step 13.5)`. En GitHub está el trabajo hasta 13.4. Queda pendiente comprobar la aplicación instalada en WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.6.
 
 ### Plantilla para la siguiente entrada
 

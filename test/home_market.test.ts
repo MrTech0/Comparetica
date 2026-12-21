@@ -47,7 +47,12 @@ async function offline(): Promise<never> {
   throw new TypeError('Sin conexión');
 }
 
-function setupMarket(t: import('node:test').TestContext, fetchPrices: typeof fetch = async () => marketResponse()) {
+function setupMarket(
+  t: import('node:test').TestContext,
+  fetchPrices: typeof fetch = async () => marketResponse(),
+  now = '2026-09-29T12:00:00',
+) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(now).getTime() });
   const nodes = new Map<string, MarketElement>();
   const get = (id: string) => {
     const node = nodes.get(id) ?? element();
@@ -56,11 +61,13 @@ function setupMarket(t: import('node:test').TestContext, fetchPrices: typeof fet
   };
   mockGlobals(t, { document: { getElementById: get, createElement: element } });
   const request = t.mock.method(globalThis, 'fetch', fetchPrices);
-  t.mock.method(console, 'warn', () => {});
-  t.mock.method(console, 'error', () => {});
+  const warn = t.mock.method(console, 'warn', () => {});
+  const logError = t.mock.method(console, 'error', () => {});
 
   const view = {
     request,
+    warn,
+    logError,
     pvpc: get('market-avg-kwh'),
     spot: get('market-avg-mwh'),
     breakdown: get('market-hourly-breakdown'),
@@ -159,8 +166,7 @@ for (const [now, yesterday, label] of [
   ['2026-10-25T23:30:00', '2026-10-24', '24 de octubre de 2026'],
 ]) {
   test(`el respaldo de REE usa el día natural anterior desde ${now}`, async t => {
-    t.mock.timers.enable({ apis: ['Date'], now: new Date(now).getTime() });
-    const view = setupMarket(t, async () => marketResponse({ day: yesterday }));
+    const view = setupMarket(t, async () => marketResponse({ day: yesterday }), now);
     view.request.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
     await initHomeView();
     const dates = view.request.mock.calls.map(call =>
@@ -176,10 +182,10 @@ for (const [now, yesterday, label] of [
 }
 
 test('un PVPC nulo no se convierte en precio cero y se consulta el día anterior', async t => {
-  let count = 0;
-  const view = setupMarket(t, async () => marketResponse({ pvpc: count++ ? 93 : null }));
+  const view = setupMarket(t, async () => marketResponse({ day: '2026-09-28', pvpc: 93 }));
+  view.request.mock.mockImplementationOnce(async () => marketResponse({ pvpc: null }));
   await initHomeView();
-  assert.equal(count, 2);
+  assert.equal(view.request.mock.callCount(), 2);
   assert.equal(view.pvpc.innerText, '0,09300 €/kWh');
   assert.match(view.date.innerText, /ayer/);
 });
@@ -188,4 +194,187 @@ test('un indicador de mercado incompleto no invalida el PVPC disponible', async 
   await initHomeView();
   assert.equal(view.spot.innerText, 'No disponible');
   assert.equal(view.pvpc.innerText, '0,13000 €/kWh');
+});
+
+const morning = '2026-09-29T10:00:00.000+02:00';
+const noon = '2026-09-29T12:00:00.000+02:00';
+const indicator = (id: string, values: unknown) => ({ id, attributes: { values } });
+
+test('un indicador roto o repetido no oculta los precios válidos del día', async t => {
+  const view = setupMarket(t, async () =>
+    Response.json({
+      included: [
+        null,
+        { type: 'otro' },
+        indicator('1001', []),
+        indicator('600', 'sin datos'),
+        indicator('1001', [
+          { value: 0, datetime: morning },
+          { value: 150, datetime: noon },
+        ]),
+        { type: 'Precio mercado SPOT', attributes: { values: [{ value: -7.5, datetime: morning }] } },
+      ],
+    }),
+  );
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 1);
+  assert.equal(view.pvpc.innerText, '0,07500 €/kWh');
+  assert.equal(view.spot.innerText, '-7,50 €/MWh');
+  assert.equal(view.grid.children.length, 2);
+  assert.doesNotMatch(view.date.innerText, /ayer/);
+});
+
+test('la serie mayorista de otro día o con registros inválidos no afecta a la media ni a las horas del PVPC', async t => {
+  const invalid = [
+    { value: 90, datetime: '2026-09-28T10:00:00+02:00' },
+    { value: 90, datetime: '2026-02-31T10:00:00+01:00' },
+    { value: 90, datetime: morning },
+    { value: '90', datetime: noon },
+    { value: null, datetime: noon },
+  ];
+  const payload = (bad: unknown) =>
+    Response.json({
+      included: [
+        { type: 'PVPC', attributes: { values: [{ value: 115, datetime: morning }] } },
+        indicator('600', [{ value: 35, datetime: morning }, bad]),
+      ],
+    });
+  const view = setupMarket(t, async () => payload(invalid[0]));
+  for (const [index, bad] of invalid.entries()) {
+    view.request.mock.mockImplementation(async () => payload(bad));
+    if (index === 0) await initHomeView();
+    else await view.refresh.click();
+    assert.equal(view.request.mock.callCount(), index + 1);
+    assert.equal(view.pvpc.innerText, '0,11500 €/kWh');
+    assert.equal(view.spot.innerText, 'No disponible');
+    assert.equal(view.grid.children.length, 1);
+    assert.equal(view.error.style.display, 'none');
+  }
+});
+
+test('una etiqueta contradictoria no permite mostrar el precio mayorista como PVPC', async t => {
+  const view = setupMarket(t, async () =>
+    Response.json({
+      included: [
+        { ...indicator('600', [{ value: 20, datetime: morning }]), type: 'PVPC' },
+        { ...indicator('1001', [{ value: 110, datetime: morning }]), type: 'PVPC' },
+      ],
+    }),
+  );
+  await initHomeView();
+  assert.equal(view.pvpc.innerText, '0,11000 €/kWh');
+  assert.equal(view.spot.innerText, 'No disponible');
+  assert.equal(view.request.mock.callCount(), 1);
+});
+
+test('el PVPC de otra fecha no se anuncia como precio de hoy', async t => {
+  const view = setupMarket(t, async () => marketResponse({ day: '2026-09-28', pvpc: 99 }));
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 2);
+  assert.match(view.date.innerText, /28 de septiembre de 2026 \(Precios de ayer\)/);
+  assert.equal(view.pvpc.innerText, '0,09900 €/kWh');
+});
+
+test('un día imposible o una hora duplicada no producen una media parcial', async t => {
+  const view = setupMarket(t, async () => marketResponse({ day: '2026-02-30' }), '2026-03-02T12:00:00');
+  view.request.mock.mockImplementationOnce(async () =>
+    Response.json({
+      included: [
+        indicator('1001', [
+          { value: 10, datetime: '2026-03-02T02:00:00+01:00' },
+          { value: 90, datetime: '2026-03-02T02:00:00+01:00' },
+        ]),
+      ],
+    }),
+  );
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 2);
+  assertUnavailable(view);
+});
+
+test('el cambio de hora de octubre mantiene las dos horas locales con distinto desplazamiento', async t => {
+  const view = setupMarket(
+    t,
+    async () =>
+      Response.json({
+        included: [
+          indicator('1001', [
+            { value: 40, datetime: '2026-10-25T02:00:00.000+02:00' },
+            { value: 70, datetime: '2026-10-25T02:00:00.000+01:00' },
+          ]),
+        ],
+      }),
+    '2026-10-25T12:00:00',
+  );
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 1);
+  assert.equal(view.grid.children.length, 2);
+  assert.equal(view.pvpc.innerText, '0,05500 €/kWh');
+});
+
+test('el JSON ilegible no se vuelca en los diagnósticos ni deja cifras en pantalla', async t => {
+  const view = setupMarket(t, async () => new Response('PRIVADO'));
+  await initHomeView();
+  assertUnavailable(view);
+  const logs = [...view.warn.mock.calls, ...view.logError.mock.calls].flatMap(call => call.arguments).map(String);
+  assert.doesNotMatch(logs.join(' '), /PRIVADO/);
+});
+
+test('el desbordamiento de la media mayorista deja disponible el PVPC sin mostrar infinito', async t => {
+  const view = setupMarket(t, async () =>
+    Response.json({
+      included: [
+        indicator('1001', [{ value: 0, datetime: morning }]),
+        indicator('600', [
+          { value: 1e308, datetime: morning },
+          { value: 1e308, datetime: noon },
+        ]),
+      ],
+    }),
+  );
+  await initHomeView();
+  assert.equal(view.spot.innerText, 'No disponible');
+  assert.equal(view.pvpc.innerText, '0,00000 €/kWh');
+  assert.equal(view.request.mock.callCount(), 1);
+});
+
+test('el desglose horario no presenta un cuarto de hora como un precio PVPC de una hora entera', async t => {
+  const view = setupMarket(t, async () =>
+    Response.json({
+      included: [
+        indicator('1001', [{ value: 70, datetime: '2026-09-28T10:00:00+02:00' }]),
+        indicator('600', [
+          { value: 0, datetime: '2026-09-28T10:00:00+02:00' },
+          { value: -2, datetime: '2026-09-28T10:15:00+02:00' },
+        ]),
+      ],
+    }),
+  );
+  view.request.mock.mockImplementationOnce(async () =>
+    Response.json({
+      included: [
+        indicator('1001', [
+          { value: 20, datetime: morning },
+          { value: 90, datetime: '2026-09-29T10:15:00+02:00' },
+        ]),
+      ],
+    }),
+  );
+  await initHomeView();
+  assert.equal(view.request.mock.callCount(), 2);
+  assert.match(view.date.innerText, /ayer/);
+  assert.equal(view.grid.children.length, 1);
+  assert.equal(view.pvpc.innerText, '0,07000 €/kWh');
+  assert.equal(view.spot.innerText, '-1,00 €/MWh');
+});
+
+test('una respuesta de error o sin lista de indicadores agota el respaldo sin conservar datos antiguos', async t => {
+  const view = setupMarket(t);
+  await initHomeView();
+  assert.equal(view.grid.children.length, 1);
+  view.request.mock.mockImplementationOnce(async () => Response.json({ errors: [{ detail: 'Sin datos' }] }));
+  view.request.mock.mockImplementationOnce(async () => Response.json({ included: {} }));
+  await view.refresh.click();
+  assert.equal(view.request.mock.callCount(), 3);
+  assertUnavailable(view);
 });

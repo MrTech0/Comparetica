@@ -1,32 +1,5 @@
 import { element } from '../utils/forms.ts';
-
-interface Price {
-  value: number;
-  datetime: string;
-}
-function isPrice(item: unknown): item is Price {
-  return (
-    !!item &&
-    typeof item === 'object' &&
-    'value' in item &&
-    typeof item.value === 'number' &&
-    Number.isFinite(item.value) &&
-    'datetime' in item &&
-    typeof item.datetime === 'string' &&
-    Number.isFinite(Date.parse(item.datetime))
-  );
-}
-
-interface Indicator {
-  id?: string;
-  type?: string;
-  attributes?: { values?: unknown };
-}
-function values(indicator?: Indicator): Price[] {
-  const prices: unknown = indicator?.attributes?.values;
-  if (!Array.isArray(prices) || !prices.every(isPrice)) return [];
-  return prices;
-}
+import { readMarketData, type Price } from '../domain/market.ts';
 
 export async function initHomeView() {
   document.getElementById('refresh-market-btn')?.addEventListener('click', loadMarketData);
@@ -43,15 +16,15 @@ async function fetchDayData(date: Date) {
   const url = `https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real?start_date=${dateStr}T00:00&end_date=${dateStr}T23:59&time_trunc=hour&_=${Date.now()}`;
 
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error('Network response was not OK');
-  const json: { included?: Indicator[] } = await response.json();
-  if (!Array.isArray(json?.included)) throw new Error('Respuesta de mercado no válida.');
-  const pvpcValues = values(json.included.find(i => i?.id === '1001' || i?.type === 'PVPC'));
-  if (!pvpcValues.length) throw new Error('No hay precios PVPC válidos.');
-  const spotValues = values(
-    json.included.find(i => i?.id === '600' || (typeof i?.type === 'string' && i.type.toLowerCase().includes('spot'))),
-  );
-  return { pvpcValues, spotValues };
+  if (!response.ok) throw new Error('Error al consultar los precios de REE.');
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    // El error de lectura puede incluir datos de la respuesta.
+    throw new Error('La respuesta de REE no contiene JSON válido.');
+  }
+  return readMarketData(json, dateStr);
 }
 
 async function loadMarketData() {
@@ -96,18 +69,13 @@ async function loadMarketData() {
       isFallback = true;
     }
 
-    const { pvpcValues, spotValues } = data;
-
-    // Calcular los precios medios
-    // PVPC viene en €/MWh. Dividimos entre 1000 para pasarlo a €/kWh
-    const avgPvpcMwh = pvpcValues.reduce((sum, item) => sum + item.value, 0) / pvpcValues.length;
-    const avgPvpcKwh = avgPvpcMwh / 1000;
+    const { pvpc, spot } = data;
+    const avgPvpcKwh = pvpc.averageMwh / 1000;
 
     avgKwhEl.innerText = `${avgPvpcKwh.toLocaleString('es-ES', { minimumFractionDigits: 5, maximumFractionDigits: 5 })} €/kWh`;
 
-    if (spotValues && spotValues.length > 0) {
-      const avgSpotMwh = spotValues.reduce((sum, item) => sum + item.value, 0) / spotValues.length;
-      avgMwhEl.innerText = `${avgSpotMwh.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/MWh`;
+    if (spot) {
+      avgMwhEl.innerText = `${spot.averageMwh.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/MWh`;
     } else {
       avgMwhEl.innerText = 'No disponible';
     }
@@ -127,7 +95,7 @@ async function loadMarketData() {
     if (dateLabel) dateLabel.innerText = friendlyDate;
 
     // Renderizar rejilla horaria de precios
-    renderHourlyGrid(grid, pvpcValues, !isFallback);
+    renderHourlyGrid(grid, pvpc.values, !isFallback);
 
     // Actualizar hora de sincronización
     if (syncTimeEl) {

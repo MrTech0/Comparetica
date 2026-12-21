@@ -19,7 +19,7 @@
 
 - **Comparador y Motor de Cálculo**: Proyecta consumos y calcula el gasto anualizado estimado del cliente (incluyendo alquiler de contador, impuestos y cargos regulados) frente a las tarifas disponibles en el mercado.
 - **Precisión de hasta 10 Decimales**: Los precios de potencia (€/kW/año) y energía (€/kWh) se muestran con hasta 10 decimales cuando hacen falta, con un mínimo de 2 y sin ceros finales redundantes (por ejemplo, `0.15` se muestra como `0.15`).
-- **Precios de la Energía Regulada (PVPC)**: La pantalla de inicio consulta la API oficial de Red Eléctrica de España (REE) para mostrar el precio medio diario del PVPC y el desglose por horas. También muestra el precio medio mayorista cuando REE facilita ese indicador; en caso contrario indica «No disponible».
+- **Precios de la energía regulada (PVPC)**. La pantalla de inicio consulta la [API de Red Eléctrica](https://www.ree.es/es/datos/apidatos) para mostrar la media diaria del PVPC y el desglose por horas. Si el precio mayorista falta o es ilegible, muestra «No disponible» en esa tarjeta y mantiene el PVPC.
 - **Gestión de Tarifas (CRUD)**: Panel interno para registrar, editar y dar de baja comercializadoras y tarifas de luz o gas.
 - **Modo Privado (Confidencialidad)**: Interruptor en la barra lateral que oculta visualmente (difumina) las comisiones del asesor de cara al cliente en todas las vistas de la aplicación durante presentaciones en vivo.
 - **Seguridad y Cifrado Local**: Base de datos SQLite cifrada en reposo mediante AES-256-GCM, con derivación de claves por Argon2id y metadatos de bóveda en `vault.json`. Las operaciones habituales de descifrado y guardado usan memoria (`rusqlite::serialize`/`deserialize`); el archivo cifrado se escribe primero en un temporal sincronizado y después se sustituye mediante `fs::rename`.
@@ -156,6 +156,14 @@ El [lector de comparativas](src/js/domain/comparisons.ts) valida el contenido de
 - Un identificador inválido impide recuperar una ficha por nombre. Los registros antiguos sin identificador conservan sus comprobaciones de identidad y suministro. La firma comprueba los datos antes de cambiar el estado del contrato y habilitar el cobro.
 
 Para comprobar estos casos, ejecuta `node --test test/saved_comparisons.test.ts test/calculator_supplies.test.ts test/history_email.test.ts test/history_status_lock.test.ts test/renewals_supplies.test.ts`.
+
+### Precios de Red Eléctrica
+
+El [lector de mercado](src/js/domain/market.ts) comprueba por separado el PVPC y el precio mayorista. Para cada indicador se usa la primera serie válida del día solicitado. Se admiten importes numéricos finitos, incluidos cero y precios negativos. Si hay un registro inválido o se repite el mismo instante, se descarta esa serie para evitar una media engañosa. Las dos horas locales repetidas en octubre son válidas si sus desplazamientos horarios son distintos.
+
+[Inicio](src/js/views/home.ts) muestra el PVPC por horas en €/kWh. La media mayorista en €/MWh admite también registros de quince minutos. Si falla la consulta de hoy o falta un PVPC válido, se consulta el día natural anterior y se indica la fecha. Si fallan ambos intentos, el panel retira las cifras y permite reintentar.
+
+Ejecuta `node --test test/home_market.test.ts` para comprobar los cambios de hora, las respuestas parciales y la recuperación tras errores sin depender de la red.
 
 ### Acceso a datos y recuperación de escrituras
 
@@ -320,7 +328,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── pdf/                       # Informes, certificados, clave de recuperación y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
-│       ├── domain/                   # Consultora, clientes, suministros, comparativas, tarifas y ajustes
+│       ├── domain/                   # Consultora, clientes, suministros, comparativas, tarifas, mercado y ajustes
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo
