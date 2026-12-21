@@ -1,4 +1,4 @@
-import { tiersFromJson, minimum } from '../../domain/commissions.ts';
+import { tiersFromJson, minimum, type TierUnit } from '../../domain/commissions.ts';
 import {
   calculateGasBill,
   calculateLightBill,
@@ -96,8 +96,8 @@ function offers<T extends Tariff>(
   const results = tariffs.map(tariff => {
     const costDetail = calculate(tariff);
     const resolvedComision = Math.max(
-      commission(tariff.comision_tramos_consumo, annualConsumption),
-      'comision_tramos_potencia' in tariff ? commission(tariff.comision_tramos_potencia, maxPower) : 0,
+      commission(tariff.comision_tramos_consumo, annualConsumption, 'kWh'),
+      'comision_tramos_potencia' in tariff ? commission(tariff.comision_tramos_potencia, maxPower, 'kW') : 0,
     );
     return {
       tariff: { ...tariff, resolvedComision },
@@ -110,10 +110,10 @@ function offers<T extends Tariff>(
   return { current, results };
 }
 
-function commission(source: string | null, value: number): number {
+function commission(source: string | null, value: number, unit: TierUnit): number {
   if (!source) return 0;
   try {
-    const tiers = tiersFromJson(source);
+    const tiers = tiersFromJson(source, unit);
     if (!tiers.length) return 0;
     const min = minimum(tiers[0]);
     if (value < min) return 0;

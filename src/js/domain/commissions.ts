@@ -1,37 +1,57 @@
-// Las primeras versiones solo guardaban «hasta» y la comisión, sin tipo ni unidad.
-export type Tramo = { comision: number } & (
-  | { tipo: 'hasta'; hasta: number }
-  | { tipo: 'desde'; desde: number }
-  | { tipo: 'rango'; desde: number; hasta: number }
-);
+import { z } from '../validation.ts';
 
-function amount(value: unknown) {
-  if (typeof value === 'string' && value.trim()) value = Number(value);
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
-    throw new Error('Revisa los importes de los tramos de comisión.');
-  return value;
-}
+const unit = z.enum(['kWh', 'kW']);
+export type TierUnit = z.infer<typeof unit>;
+
+// El formulario entrega texto y las tarifas guardadas pueden contener números.
+// La conversión explícita excluye cadenas vacías, booleanos y notación hexadecimal.
+const decimal = z
+  .string()
+  .trim()
+  .regex(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/)
+  .transform(Number);
+const amount = z.union([z.number(), decimal]).pipe(z.number().nonnegative());
+const common = { comision: amount, unidad: unit.optional() };
+
+// Las primeras versiones solo guardaban «hasta» y la comisión. Las extensiones
+// de otras versiones se conservan al editar, sin aceptar límites contradictorios.
+const tierSchema = z.union([
+  z.looseObject({
+    ...common,
+    tipo: z.literal('hasta').default('hasta'),
+    hasta: amount,
+    desde: z.undefined().optional(),
+  }),
+  z.looseObject({ ...common, tipo: z.literal('desde'), desde: amount, hasta: z.undefined().optional() }),
+  z.looseObject({ ...common, tipo: z.literal('rango'), desde: amount, hasta: amount }),
+]);
+export type Tramo = z.infer<typeof tierSchema>;
 
 export function tier(value: unknown): Tramo {
-  if (!value || typeof value !== 'object' || !('comision' in value)) throw new Error('Faltan datos de la comisión.');
-  const tipo = 'tipo' in value ? value.tipo : null;
-  const comision = amount(value.comision);
-  if ((!tipo || tipo === 'hasta') && 'hasta' in value) return { tipo: 'hasta', hasta: amount(value.hasta), comision };
-  if (tipo === 'desde' && 'desde' in value) return { tipo, desde: amount(value.desde), comision };
-  if (tipo === 'rango' && 'desde' in value && 'hasta' in value) {
-    const desde = amount(value.desde),
-      hasta = amount(value.hasta);
-    if (desde > hasta) throw new Error('El límite inferior del tramo supera el superior.');
-    return { tipo, desde, hasta, comision };
-  }
-  throw new Error('Tramo de comisión incompleto.');
+  const result = tierSchema.safeParse(value);
+  if (!result.success) throw new Error('Revisa el tipo, la unidad, los límites y el importe del tramo de comisión.');
+  const entry = result.data;
+  if (entry.tipo === 'rango' && entry.desde > entry.hasta)
+    throw new Error('El límite inferior del tramo de comisión supera el superior.');
+  return entry;
 }
 
-export function tiersFromJson(source: string | null): Tramo[] {
-  if (!source) return [];
-  const values: unknown = JSON.parse(source);
+export function tiersFromJson(source: string | null, expectedUnit?: TierUnit): Tramo[] {
+  if (source === null || source === '') return [];
+  let values: unknown;
+  try {
+    values = JSON.parse(source);
+  } catch {
+    // El error de JSON.parse puede incluir un fragmento del contenido original.
+    throw new Error('No se pudieron leer los tramos de comisión.');
+  }
   if (!Array.isArray(values)) throw new Error('Formato de comisión desconocido.');
-  return values.map(tier);
+  return values.map(value => {
+    const entry = tier(value);
+    if (expectedUnit && entry.unidad && entry.unidad !== expectedUnit)
+      throw new Error('La unidad del tramo de comisión debe ser ' + expectedUnit + '.');
+    return entry;
+  });
 }
 
 export const minimum = (t: Tramo) => (t.tipo === 'hasta' ? 0 : t.desde);

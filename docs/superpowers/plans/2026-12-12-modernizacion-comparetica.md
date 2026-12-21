@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.3 · Configuración de la consultora, renovaciones e inactividad |
+| Último paso completado | 13.4 · Validación de los tramos de comisiones |
 | Paso en curso | Ninguno |
-| Siguiente paso | 13.4 · Validación de los tramos de comisiones |
-| Autorización | 13.1 y 13.2 en GitHub. 13.3 completado en local. Pendiente de permiso para 13.4 |
+| Siguiente paso | 13.5 · Validación de la respuesta de Red Eléctrica |
+| Autorización | 13.3 en GitHub. 13.4 completado en local. Pendiente de permiso para 13.5 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -820,7 +820,7 @@ Incorporar Zod de forma selectiva en la interfaz. Conservar los controles de Rus
 - [x] **13.1** Integrar Zod y comprobar su compatibilidad con TypeScript, Vite, Node y la política de seguridad de Tauri. Medir el tamaño de compilación y el coste de validación.
 - [x] **13.2** Validar las comparativas actuales y antiguas al leerlas. Cubrir las renovaciones, la calculadora y los informes. Reproducir el caso de `tipo_tarifa` numérico en la precarga y comprobar que una fila dañada no impida usar el resto.
 - [x] **13.3** Revisar la configuración de la consultora, los umbrales de renovación y los plazos de inactividad. Conservar las claves anteriores y bloquear la purga si los parámetros son ilegibles.
-- [ ] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
+- [x] **13.4** Validar los tramos de comisiones conservando los formatos anteriores y los límites.
 - [ ] **13.5** Validar la respuesta de Red Eléctrica manteniendo los precios PVPC válidos cuando falte otro indicador.
 - [ ] **13.6** Revisar la importación CSV y los resultados de Tauri y SQLite. Incorporar esquemas solo donde aporten comprobaciones adicionales y registrar las decisiones.
 - [ ] **13.7** Unificar validaciones redundantes, revisar el impacto en la arquitectura, repetir las mediciones y completar las pruebas de regresión.
@@ -891,6 +891,24 @@ Commit local `fix: validate saved comparisons before reuse and signing (step 13.
 - Un ajuste de inactividad ilegible bloquea la [revisión de estado](../../../src/js/data/clients.ts) y toda la [purga automática](../../../src/js/data/maintenance.ts), incluidas las comparativas y las fichas sin contratos. Cada borrado comprueba dentro de la transacción que el ajuste sigue intacto. Las [pruebas con SQLite](../../../test/data_retention.test.ts) cubren la corrección del ajuste y un cambio entre la lectura y el inicio del lote. No se modificaron los plazos de conservación ni el borrado manual.
 
 **Reanudación** — Commit local `fix: validate stored settings and suspend cleanup on invalid inactivity periods (step 13.3)`. En GitHub están 13.1 y 13.2. Las comprobaciones usaron datos ficticios. Queda pendiente la prueba manual en el WebView2 de la aplicación instalada. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.4.
+
+### 2026-12-21 · Paso 13.4 completado
+
+- [x] Se subió `9fbd63f` a `codex/modernizacion-comparetica` y se verificó la referencia remota. `main` sigue en `395a608`. Pasaron JavaScript y Rust en la [CI de 13.3](https://github.com/MrTech0/Comparetica/actions/runs/50771534671).
+- [x] Antes del cambio pasaron las 58 pruebas específicas con `--disallow-code-generation-from-strings`. Se revisaron las tarifas antiguas de `fe330c8`, las unidades de `4e20e01`, las reglas de cálculo de `395a608` y el comportamiento actual del catálogo.
+- [x] Antes de corregir los fallos se reprodujeron cinco problemas de lectura y cálculo y dos de guardado de tarifas. Edge también confirmó que editar el tramo descartaba los campos adicionales y que se aceptaba una unidad incorrecta. Tras el cambio pasaron las 65 pruebas específicas iniciales y la comprobación de edición en Edge.
+- [x] Se compararon 11 352 ofertas ficticias de gas RL.1 y luz 2.0TD y 3.0TD con `9fbd63f` mediante igualdad estricta de los resultados completos. Coincidieron todas las ofertas válidas. Cuando un tramo de potencia indicaba kWh en vez de kW se aplicaban 90 € por error. Ahora se conserva la comisión válida de consumo de 12,50 €. Se añadió una prueba de guardado de la comparativa para este caso.
+- [x] Pasaron las 66 pruebas específicas con generación dinámica desactivada, las 565 de Node.js (8 nuevas) y las 91 de Rust. También pasaron la instalación con el bloqueo congelado y sin scripts, Oxfmt, Oxlint, TypeScript, la compilación con Vite, el formato de Rust y Clippy con advertencias como errores.
+- [x] En Edge 159 con Vite y la política de seguridad de Tauri, cambiar «Hasta» por «Desde» conservó los datos adicionales de la fila y eliminó el límite sobrante. Una unidad incorrecta no sustituyó las filas ya mostradas. No se registraron infracciones. Se revisó además la tabla del catálogo con tres tarifas ficticias y seis grupos de consumo y potencia.
+- [x] Se completó `pnpm tauri build --debug --no-bundle -- --locked` para Windows. El JavaScript de la aplicación sin jsPDF pasó de 314 464 a 315 383 bytes y de 94 719 a 94 814 con `gzipSync` (+95).
+
+**Decisiones y comprobaciones**
+
+- El [esquema de tramos](../../../src/js/domain/commissions.ts) admite los registros antiguos con `hasta` y `comision`, además de «Hasta», «Desde» y «Rango». Conserva ceros y decimales. Rechaza tipos, unidades y límites contradictorios, importes negativos y valores no finitos. Los errores omiten el JSON recibido.
+- El [formulario](../../../src/js/views/tariffs/tiers.ts) conserva las claves adicionales al editar o reordenar un tramo. Antes de insertar o actualizar una tarifa, la [capa de datos](../../../src/js/data/tariffs.ts) comprueba el grupo de consumo en kWh y el de potencia en kW cuando corresponde. La unidad puede faltar en registros anteriores. SQLite conserva la tarifa previa si la edición es inválida.
+- El [cálculo](../../../src/js/views/calculator/offers.ts) sigue aplicando los límites inclusivos, la última coincidencia, la regla para huecos y la mayor de las comisiones de luz. Un grupo ilegible aporta cero sin afectar a los demás. Las [pruebas de comisiones](../../../test/commissions.test.ts) y el [README](../../../README.md) describen estos casos. No se recalculan comparativas guardadas.
+
+**Reanudación** — Commit local `fix: validate commission tiers and units without changing valid payouts (step 13.4)`. En GitHub está el trabajo hasta 13.3. Se usaron datos ficticios. Queda pendiente comprobar la aplicación instalada en WebView2. Sin cambios en `main` ni publicación de versión. Solicitar autorización para 13.5.
 
 ### Plantilla para la siguiente entrada
 

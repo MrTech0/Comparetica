@@ -109,6 +109,14 @@ El [historial](src/js/comparison_status.ts) permite cambiar una aceptación o un
 
 El [catálogo](src/js/views/tariffs.ts) usa los mismos campos para crear y editar una tarifa. La potencia se introduce en €/kW/día y se guarda en €/kW/año. El catálogo y la calculadora comparten la [lectura de tramos de comisión](src/js/domain/commissions.ts), incluidos los límites decimales y los tramos antiguos sin tipo.
 
+Los tramos de consumo anual se expresan en kWh y los de potencia en kW. Se admiten importes y límites finitos no negativos, incluidos el cero y los decimales. Un tramo antiguo con `hasta` y `comision` se interpreta como «Hasta». La unidad puede faltar en registros anteriores. Si está presente, debe coincidir con el grupo. El formulario conserva los campos adicionales al editar o reordenar una fila.
+
+La [calculadora](src/js/views/calculator/offers.ts) incluye ambos extremos de un rango. Si coinciden varios tramos, aplica el último que coincida. Por debajo del mínimo del primer tramo aplica cero. Si se alcanza ese mínimo y ningún tramo cubre el valor, mantiene la regla anterior y aplica el importe del último tramo. En luz elige la mayor comisión entre consumo y potencia.
+
+Si un tramo es ilegible, el catálogo marca el grupo como inválido y evita sobrescribir la tarifa. En el cálculo ese grupo aporta cero. Los demás grupos y ofertas siguen disponibles. Las comparativas ya guardadas conservan su comisión original.
+
+Para comprobar estos casos, ejecuta `node --test test/commissions.test.ts test/tariffs_catalog.test.ts test/calculator_supplies.test.ts`.
+
 Los [informes](src/js/pdf.ts) conservan la oferta y la identidad de la consultora guardadas en cada comparativa. Al reimprimir una comparativa antigua, el historial puede recuperar un total a partir del otro y del ahorro. El PDF indica qué precios o desgloses faltan. La eliminación de una tarifa no elimina el historial.
 
 Al guardar o adjuntar una comparativa desde el historial, deja el campo vacío solo si quieres un PDF sin protección. Con contraseña, la aplicación de escritorio [cifra el informe en memoria](src-tauri/src/commands/pdf.rs) con AES-256 (PDF 2.0, revisión 6). Usa una contraseña larga y única y comunícala por otro canal. El correo y el nombre del archivo quedan fuera del cifrado. Los lectores compatibles permiten imprimir y copiar. Las restricciones de edición dependen del lector.
@@ -372,6 +380,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │   ├── calculator_supplies.test.ts    # Selección de suministros y cálculo de propuestas
 │   ├── client_agent_views.test.ts     # Vistas de clientes y agentes
 │   ├── client_lifecycle.test.ts       # Estados y ciclo de vida de clientes
+│   ├── commissions.test.ts            # Tramos, unidades y límites de las comisiones
 │   ├── comparison_branding.test.ts    # Conservación de los datos de consultora en el historial
 │   ├── comparison_status_persistence.test.ts # Cambios de estado, bloqueos y cobros en SQLite
 │   ├── csv_encoding.test.ts           # Codificación de archivos seleccionados y arrastrados

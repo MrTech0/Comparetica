@@ -1,4 +1,5 @@
 import { getDb } from './connection.ts';
+import { tiersFromJson } from '../domain/commissions.ts';
 import {
   isLightType,
   isGasType,
@@ -98,12 +99,15 @@ const gasColumns = [
   'comision_tramos_consumo',
   'notas',
 ] as const;
-async function save<T extends Record<string, number | string | null>>(
+async function save<K extends string>(
   table: 'tarifas_luz' | 'tarifas_gas',
-  columns: readonly (keyof T & string)[],
-  data: T,
+  columns: readonly K[],
+  data: (EntradaLuz | EntradaGas) & Record<K, number | string | null>,
   id?: number,
 ) {
+  // Comprobar ambos grupos antes de escribir y conservar el JSON original.
+  tiersFromJson(data.comision_tramos_consumo, 'kWh');
+  if ('comision_tramos_potencia' in data) tiersFromJson(data.comision_tramos_potencia, 'kW');
   const db = await getDb();
   const params = columns.map(key => data[key]);
   if (id == null)

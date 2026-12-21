@@ -5,26 +5,30 @@ import { minimum, tier, tiersFromJson, type Tramo } from '../../domain/commissio
 type Group = 'light-tramos-consumo' | 'light-tramos-potencia' | 'gas-tramos-consumo';
 const unit = (group: Group) => (group === 'light-tramos-potencia' ? 'kW' : 'kWh');
 const container = (group: Group) => element('dialog-' + group + '-container');
+// Conservar las claves adicionales de cada tramo aunque se reordenen o eliminen filas.
+const original = new WeakMap<Element, Tramo>();
 
 export function readTiers(group: Group) {
   const rows = container(group).querySelectorAll('.comision-tramo-row');
   if (!rows.length) return null;
   const tiers = Array.from(rows, row => {
     const value = (key: string) => row.querySelector<HTMLInputElement | HTMLSelectElement>('.tramo-' + key)?.value;
-    const entry = tier({
-      tipo: value('tipo'),
+    return tier({
+      ...original.get(row),
+      tipo: value('tipo') ?? '',
+      unidad: unit(group),
       desde: value('desde'),
       hasta: value('hasta'),
       comision: value('comision'),
     });
-    return { ...entry, unidad: unit(group) };
   });
   return JSON.stringify(tiers.sort((a, b) => minimum(a) - minimum(b)));
 }
 
 export function showTiers(group: Group, source: string | null) {
+  const entries = tiersFromJson(source, unit(group));
   container(group).innerHTML = '';
-  for (const entry of tiersFromJson(source)) addRow(group, entry);
+  for (const entry of entries) addRow(group, entry);
 }
 
 export function setupTiers() {
@@ -38,6 +42,7 @@ export function setupTiers() {
 
 function addRow(group: Group, tr?: Tramo) {
   const row = document.createElement('div');
+  if (tr) original.set(row, tr);
   row.className = 'comision-tramo-row';
   const tipo = tr?.tipo ?? 'hasta',
     unidad = unit(group);

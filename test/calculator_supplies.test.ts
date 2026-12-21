@@ -558,6 +558,34 @@ for (const [name, energy, index, current, proposed, savings, commission] of [
   });
 }
 
+test('una unidad de potencia incorrecta conserva la comisión válida de consumo al guardar la comparativa', async t => {
+  t.mock.method(console, 'error', () => {});
+  const f = mount({
+    getTarifasLuz: async () => [
+      {
+        id: 8,
+        tipo_tarifa: '2.0TD',
+        nombre: 'Plan',
+        comercializadora_nombre: 'Demo',
+        potencia_p1: 30,
+        potencia_p2: 10,
+        energia_p1: 0.1,
+        energia_p2: 0.1,
+        energia_p3: 0.1,
+        comision_tramos_consumo: '[{"tipo":"desde","desde":3650,"comision":12.5,"unidad":"kWh"}]',
+        comision_tramos_potencia: '[{"tipo":"desde","desde":4.6,"comision":90,"unidad":"kWh"}]',
+      },
+    ],
+  });
+  await f.choose('Solo Luz');
+  f.fillBill();
+  await f.submit();
+  await f.get('results-light-list').children[0].querySelector('.btn-save-comparison').click();
+  const [, , , snapshot, , , , , commission] = f.saved[0];
+  assert.equal(commission, 12.5);
+  assert.equal(readComparison(JSON.stringify(snapshot)).proposedTariffSnapshot?.resolvedComision, 12.5);
+});
+
 test('previewing and saving a calculated comparison keeps the branding captured when calculating', async () => {
   const captured = { config: { consultora_nombre: 'Consultora original' }, logo: 'data:image/png;base64,bG9nbyBB' };
   let current: Branding = captured;

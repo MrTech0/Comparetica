@@ -1,14 +1,14 @@
 import { formatPriceDecimals as format } from '../../calculator.ts';
 import { powerKeys, energyKeys, type TarifaGas, type TarifaLuz } from '../../domain/tariffs.ts';
-import { tiersFromJson } from '../../domain/commissions.ts';
+import { tiersFromJson, type TierUnit } from '../../domain/commissions.ts';
 import { escapeHtml } from '../../utils/forms.ts';
 import { showConfirm, showToast } from '../../ui.ts';
 import { M3DateRangePicker } from '../../components/date_range_picker.ts';
 import { openTariff } from './forms.ts';
 
-function commission(source: string | null, label: string, unit: string) {
+function commission(source: string | null, label: string, unit: TierUnit) {
   try {
-    const tiers = tiersFromJson(source);
+    const tiers = tiersFromJson(source, unit);
     if (!tiers.length) return '';
     const lines = tiers.map(t => {
       const range =

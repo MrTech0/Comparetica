@@ -118,6 +118,9 @@ test('un tramo de potencia conserva el límite decimal y la comisión con cénti
   assert.deepEqual(JSON.parse(tariff.comision_tramos_potencia), [
     { tipo: 'desde', desde: 4.6, unidad: 'kW', comision: 21.55 },
   ]);
+  const wrongUnit = '[{"tipo":"desde","desde":4.6,"unidad":"kWh","comision":90}]';
+  await assert.rejects(db.updateTarifaLuz(tariff.id, { ...tariff, comision_tramos_potencia: wrongUnit }), /comisión/);
+  assert.equal((await db.getTarifasLuz())[0].comision_tramos_potencia, tariff.comision_tramos_potencia);
 });
 
 test('una colisión al editar no borra ninguna tarifa ni cambia su proveedor', async t => {
@@ -137,4 +140,29 @@ test('una colisión al editar no borra ninguna tarifa ni cambia su proveedor', a
   assert.equal((await db.getTarifasGas(2))[0].id, second.lastInsertId);
   await db.deleteTarifaGas(second.lastInsertId);
   assert.equal((await db.getTarifasGas()).length, 1);
+});
+
+test('SQLite no guarda grupos dañados ni reemplaza la comisión previa al fallar la edición', async t => {
+  catalog(t);
+  const old = '[{"hasta":1234.5,"comision":21.55,"extra":{"version":1}}]';
+  const base = {
+    comercializadora_id: 1,
+    nombre: 'Gas',
+    tipo_tarifa: 'RL.1' as const,
+    termino_fijo: 10,
+    termino_variable: 0.1,
+    comision_tramos_consumo: old,
+    notas: null,
+  };
+  await assert.rejects(db.addTarifaGas({ ...base, comision_tramos_consumo: '[{' }), /comisión/);
+  assert.deepEqual(await db.getTarifasGas(), []);
+  const { lastInsertId } = await db.addTarifaGas(base);
+  const invalid = '[{"hasta":100,"comision":2},{"tipo":"desde","desde":100,"comision":"0x20"}]';
+  await assert.rejects(
+    db.updateTarifaGas(lastInsertId, { ...base, nombre: 'Cambio', comision_tramos_consumo: invalid }),
+    /comisión/,
+  );
+  const [saved] = await db.getTarifasGas();
+  assert.equal(saved.nombre, 'Gas');
+  assert.equal(saved.comision_tramos_consumo, old);
 });
