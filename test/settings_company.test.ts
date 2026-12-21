@@ -126,6 +126,40 @@ test('borrar solo el logo conserva los campos editados sin guardarlos', async t 
   assert.equal(f.settings.has('company_logo'), false);
 });
 
+test('al editar contactos anteriores se pueden borrar los valores que también usaba el certificado', async t => {
+  const f = await company(t);
+  f.store({ name: 'Empresa', phone: '612345678', email: 'contacto@example.invalid', cif: 'A00000000' });
+  await f.open();
+  assert.equal(f.field('name').value, 'Empresa');
+  assert.equal(f.field('phone').value, '612345678');
+  assert.equal(f.field('email').value, 'contacto@example.invalid');
+  f.edit('phone', '');
+  f.edit('email', 'nueva@example.invalid');
+  await f.submit();
+  assert.equal(f.stored().phone, '');
+  assert.equal(f.stored().consultora_telefono, '');
+  assert.equal(f.stored().email, 'nueva@example.invalid');
+  assert.equal(f.stored().cif, 'A00000000');
+  await f.open();
+  assert.equal(f.field('phone').value, '');
+});
+
+test('una consultora dañada bloquea el envío hasta que una nueva lectura es válida', async t => {
+  const f = await company(t);
+  const damaged = '{"consultora_nombre":"Consultora","consultora_cp":[]}';
+  f.settings.set('company_config', damaged);
+  await f.open();
+  assert.equal(f.submitButton.disabled, true);
+  f.edit('name', 'Borrador');
+  await f.submit();
+  assert.equal(f.settings.get('company_config'), damaged);
+  f.store({ consultora_nombre: 'Corregida', consultora_cp: '01001' });
+  await f.open();
+  assert.equal(f.submitButton.disabled, false);
+  assert.equal(f.field('name').value, 'Borrador');
+  assert.equal(f.field('cp').value, '01001');
+});
+
 test('una lectura incompleta no permite guardar datos parciales y se puede reintentar', async t => {
   const f = await company(t);
   f.store({ consultora_nombre: 'En disco', consultora_ciudad: 'Valencia' });

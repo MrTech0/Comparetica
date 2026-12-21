@@ -1,5 +1,6 @@
 import { saveRenewalThresholds, saveClientInactivityParams } from '../../db.ts';
 import { readInactivitySettings, readRenewalSettings } from '../../data/settings.ts';
+import { renewalThresholds } from '../../domain/settings.ts';
 import { showToast } from '../../ui.ts';
 import { refreshRenewals } from '../renewals.ts';
 import { optionalInput } from './contact.ts';
@@ -101,7 +102,7 @@ function createGroups() {
     readRenewalSettings,
     saveRenewalThresholds,
     {
-      valid: ({ critical, warning, radar }) => critical <= warning && warning <= radar,
+      valid: values => renewalThresholds.validate(values),
       success: 'Parámetros y umbrales de renovación guardados con éxito.',
       afterSave: refreshRenewals,
     },

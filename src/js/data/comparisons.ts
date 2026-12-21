@@ -1,4 +1,5 @@
 import type { SavedComparison } from '../domain/comparisons.ts';
+import { CompanySettingsError } from '../domain/company.ts';
 import { getDb } from './connection.ts';
 import { getCompanySnapshot, preserveComparisonCompanySnapshots } from './company.ts';
 import {
@@ -56,7 +57,13 @@ export async function addComparativa(
  */
 export async function getComparativas(): Promise<Comparativa[]> {
   const db = await getDb();
-  await preserveComparisonCompanySnapshots();
+  try {
+    await preserveComparisonCompanySnapshots();
+  } catch (error) {
+    // Solo la lectura puede aplazar la copia hasta que se recupere la consultora.
+    // Los cambios de identidad y logotipo siguen exigiendo conservar el historial.
+    if (!(error instanceof CompanySettingsError)) throw error;
+  }
   // Solo las comparativas sin identificador pueden recurrir al nombre, si es único.
   const rows = await db.select(`
     SELECT c.*,

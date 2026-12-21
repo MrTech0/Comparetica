@@ -1,5 +1,5 @@
 import { getDb } from './connection.ts';
-import { readInactivitySettings } from './settings.ts';
+import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import type { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from '../domain/clients.ts';
 import type { TauriCommands } from '../tauri_commands.ts';
@@ -197,7 +197,7 @@ export async function syncClientesEstadoAutomatico() {
     const result = await db.execute(
       `UPDATE clientes SET estado = 'inactivo'
        WHERE id IN (${inactiveClients})
-         AND (SELECT valor FROM ajustes WHERE clave = 'client_inactivity_params') IS ?`,
+         AND ${inactivityUnchanged}`,
       [...values, raw],
     );
     return { transitionedCount: result.rowsAffected };

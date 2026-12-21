@@ -1,6 +1,6 @@
 import { contractPastMargin } from './contract_dates.ts';
 import { getDb } from './connection.ts';
-import { readInactivitySettings } from './settings.ts';
+import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 
 // El esquema nativo crea las tablas con AUTOINCREMENT, incluida sqlite_sequence.
 export async function clearAllTables() {
@@ -19,26 +19,29 @@ export async function clearAllTables() {
 export async function purgeOldData() {
   const db = await getDb();
   const { raw, params } = await readInactivitySettings();
-  const margin = params ? '-' + params.diasVencimiento + ' days' : null;
+  if (!params) return;
+  const margin = '-' + params.diasVencimiento + ' days';
   await db.executeBatch([
     {
       query: `DELETE FROM comparativas
       WHERE (estado = 'Pendiente de aceptación' OR estado = 'Rechazada' OR estado IS NULL)
-        AND fecha < datetime('now', '-365 days');`,
-      params: [],
+        AND fecha < datetime('now', '-365 days')
+        AND ${inactivityUnchanged};`,
+      params: [raw],
     },
     {
       query: `DELETE FROM comparativas
       WHERE estado = 'Aceptada'
-        AND fecha < datetime('now', '-6 years');`,
-      params: [],
+        AND fecha < datetime('now', '-6 years')
+        AND ${inactivityUnchanged};`,
+      params: [raw],
     },
     {
       // El borrado en cascada solo es seguro si todos los contratos han superado el margen.
       query: `DELETE FROM clientes
       WHERE datetime(creado_en) < datetime('now', '-365 days')
         AND date(creado_en, '+0 days') = substr(creado_en, 1, 10)
-        AND (SELECT valor FROM ajustes WHERE clave = 'client_inactivity_params') IS ?
+        AND ${inactivityUnchanged}
         AND (
           (estado IS NOT 'bloqueado' AND bloqueado_en IS NULL AND bloqueado_hasta IS NULL)
           OR (

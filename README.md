@@ -161,7 +161,29 @@ Al abrir [Consultora](src/js/views/settings/company.ts), puedes escribir mientra
 
 **Guardar Datos de Consultora** guarda los valores que había al pulsar el botón. Si sigues escribiendo durante el guardado, pulsa de nuevo para guardar los cambios posteriores. Al cerrar la sesión se pierden los cambios sin guardar.
 
-Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/settings_company.test.ts test/settings_logo_save.test.ts test/settings_logo_optimization.test.ts`.
+La [configuración de la consultora](src/js/domain/company.ts) conserva las claves de otras versiones. La migración solo se ejecuta si falta el ajuste en SQLite. El formulario reconoce los campos anteriores `name`, `email` y `phone`. Si ya existen, los actualiza al guardar, incluso al borrar el contacto. Las nuevas comparativas solo incluyen los campos conocidos.
+
+Si la configuración es ilegible, se bloquea el guardado y se mantiene disponible el historial. Las comparativas antiguas que aún no tengan una copia de la identidad de la consultora esperan a que se recupere el ajuste. Los cambios de identidad y logotipo que requieran fijar esa copia también quedan pendientes.
+
+Para probar respuestas fuera de orden, reintentos y guardado simultáneo con la edición, ejecuta `node --test test/comparison_branding.test.ts test/settings_company.test.ts test/settings_logo_save.test.ts test/settings_logo_optimization.test.ts`.
+
+### Parámetros de renovación e inactividad
+
+Los [esquemas de ajustes](src/js/domain/settings.ts) aplican los límites del formulario tanto al leer como al guardar. Cada grupo se comprueba por separado. Si falla la lectura, el grupo afectado conserva el borrador y permite reintentar la consulta.
+
+| Parámetro | Intervalo de enteros | Valor inicial |
+|---|---|---|
+| Alerta crítica | 1 a 180 días | 30 |
+| Vencimiento próximo | 1 a 365 días | 60 |
+| Radar | 1 a 365 días | 90 |
+| Inactividad sin contratos ni comparativas aceptadas | 1 a 24 meses | 3 |
+| Margen tras el vencimiento | 1 a 180 días | 30 |
+
+Los umbrales de renovación deben cumplir `crítica ≤ próximo ≤ radar`. Si son ilegibles, el radar se muestra con los valores iniciales y conserva el ajuste original. La migración admite los días guardados como texto decimal en las claves anteriores `renewal_*_days`.
+
+Cuando falta el ajuste de inactividad se aplican los plazos iniciales. **Si el ajuste es ilegible, la aplicación aplaza tanto la revisión de inactividad como la limpieza automática de fichas e historial.** Se admiten las claves anteriores `cliente_inactivo_meses_nuevo` y `cliente_inactivo_dias_vencimiento`. Si coexisten con las actuales, los valores deben coincidir. Cada sentencia de borrado comprueba en SQLite que el ajuste sigue siendo el que se validó.
+
+Para probar los límites, las migraciones y la protección de los datos, ejecuta `node --test test/settings_parameters.test.ts test/data_retention.test.ts test/client_lifecycle.test.ts`.
 
 ### Clientes, agentes e importación CSV
 
@@ -290,7 +312,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │       ├── pdf/                       # Informes, certificados, clave de recuperación y salida
 │       ├── csv_importer.ts            # Importación CSV de clientes y renovaciones
 │       ├── csv/                       # Codificación, lectura, asociación de campos y vista previa
-│       ├── domain/                   # Consultora, clientes, suministros, comparativas y tarifas
+│       ├── domain/                   # Consultora, clientes, suministros, comparativas, tarifas y ajustes
 │       ├── utils/validators.ts        # Validación de DNI, CIF, NIE y CUPS
 │       ├── utils/file_drop.ts         # Arrastre de archivos en navegador y Tauri
 │       ├── utils/logo.ts              # Validación SVG y conversión única a PNG al adjuntar el logo

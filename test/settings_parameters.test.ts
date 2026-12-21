@@ -1,7 +1,12 @@
 import { mockGlobals, testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getClientInactivityParams, getRenewalThresholds } from '../src/js/db.ts';
+import {
+  getClientInactivityParams,
+  getRenewalThresholds,
+  saveClientInactivityParams,
+  saveRenewalThresholds,
+} from '../src/js/db.ts';
 import { connectSqlite } from '../test-support/sqlite.ts';
 import { loadParameters, setupParameters } from '../src/js/views/settings/parameters.ts';
 
@@ -267,4 +272,91 @@ test('la inicialización del radar y la inactividad no puede reemplazar un ajust
     assert.deepEqual(f.read(key), values);
     for (const [name, value] of Object.entries(values)) assert.equal(Reflect.get(loaded, name), value);
   }
+});
+
+test('los umbrales del radar respetan el orden y los límites también al leer y escribir en SQLite', async t => {
+  const f = setup(t);
+  for (const invalid of [
+    { critical: 46, warning: 45, radar: 100 },
+    { critical: 17, warning: 101, radar: 100 },
+    { critical: 181, warning: 200, radar: 365 },
+    { critical: 1, warning: 1, radar: 366 },
+    { critical: 0, warning: 30, radar: 90 },
+    { critical: 1, warning: 1.5, radar: 90 },
+  ]) {
+    f.store(renewal, invalid);
+    await loadParameters();
+    assert.equal(f.saveThresholds.disabled, true);
+    assert.equal(f.saveTerms.disabled, false);
+    assert.deepEqual(await getRenewalThresholds(), { critical: 30, warning: 60, radar: 90 });
+    assert.deepEqual(f.read(renewal), invalid);
+    f.store(renewal, thresholds);
+    await assert.rejects(saveRenewalThresholds(invalid), /renovación/);
+    assert.deepEqual(f.read(renewal), thresholds);
+  }
+  await saveRenewalThresholds({ critical: 180, warning: 365, radar: 365 });
+  assert.deepEqual(await getRenewalThresholds(), { critical: 180, warning: 365, radar: 365 });
+});
+
+test('la migración acepta los días anteriores en decimal y evita escribir un radar incoherente', async t => {
+  const f = setup(t);
+  f.sql.prepare('DELETE FROM ajustes WHERE clave=?').run(renewal);
+  const local = new Map([
+    ['renewal_critical_days', '0x10'],
+    ['renewal_warning_days', '45'],
+  ]);
+  mockGlobals(t, { localStorage: { getItem: (key: string) => local.get(key) ?? null } });
+  for (const value of ['0x10', '1e1', '46']) {
+    local.set('renewal_critical_days', value);
+    await loadParameters();
+    assert.equal(f.saveThresholds.disabled, true);
+    assert.equal(f.sql.prepare('SELECT valor FROM ajustes WHERE clave=?').get(renewal), undefined);
+  }
+  local.set('renewal_critical_days', '17');
+  await loadParameters();
+  assert.equal(f.saveThresholds.disabled, false);
+  assert.deepEqual(f.read(renewal), { critical: 17, warning: 45, radar: 90 });
+});
+
+test('los plazos no se truncan, completan ni sustituyen por valores iniciales cuando son ilegibles', async t => {
+  const f = setup(t);
+  for (const invalid of [
+    { mesesNuevo: 3 },
+    { ...terms, mesesNuevo: 25 },
+    { ...terms, diasVencimiento: 181 },
+    { ...terms, mesesNuevo: 0 },
+    { ...terms, diasVencimiento: 1.2 },
+  ]) {
+    f.store(inactivity, invalid);
+    await loadParameters();
+    assert.equal(f.saveTerms.disabled, true);
+    assert.equal(f.saveThresholds.disabled, false);
+    await assert.rejects(getClientInactivityParams(), /inactividad/);
+    assert.deepEqual(f.read(inactivity), invalid);
+    f.store(inactivity, terms);
+    await assert.rejects(saveClientInactivityParams(invalid), /inactividad/);
+    assert.deepEqual(f.read(inactivity), terms);
+  }
+});
+
+test('al editar se conservan las claves anteriores y los campos de otras versiones', async t => {
+  const f = setup(t);
+  const extra = { anterior: { visible: true } };
+  f.store(inactivity, { ...extra, cliente_inactivo_meses_nuevo: 3, diasVencimiento: 10 });
+  f.store(renewal, { ...extra, ...thresholds });
+  await loadParameters();
+  assert.equal(f.months.value, '3');
+  assert.equal(f.days.value, '10');
+  f.months.edit(24);
+  f.days.edit(180);
+  await f.saveTerms.click();
+  assert.deepEqual(f.read(inactivity), {
+    ...extra,
+    mesesNuevo: 24,
+    diasVencimiento: 180,
+    cliente_inactivo_meses_nuevo: 24,
+  });
+  assert.equal((await getClientInactivityParams()).cliente_inactivo_dias_vencimiento, 180);
+  await saveRenewalThresholds({ ...thresholds, critical: 1 });
+  assert.deepEqual(f.read(renewal), { ...extra, ...thresholds, critical: 1 });
 });

@@ -1,4 +1,5 @@
 import { z } from '../validation.ts';
+import { companySchema } from './company.ts';
 import { isGasType, isLightType, type TarifaGas, type TarifaLuz } from './tariffs.ts';
 
 const amount = z.number().nonnegative();
@@ -134,28 +135,9 @@ const tariff = z
   })
   .partial();
 
-const company = z
-  .object({
-    consultora_nombre: z.string(),
-    consultora_calle: z.string(),
-    consultora_numero: z.string(),
-    consultora_cp: z.string(),
-    consultora_ciudad: z.string(),
-    consultora_provincia: z.string(),
-    consultora_email: z.string(),
-    consultora_telefono: z.string(),
-    consultora_web: z.string(),
-    name: z.string(),
-    address: z.string(),
-    phone: z.string(),
-    email: z.string(),
-    cif: z.string(),
-  })
-  .partial();
-
 const comparison = z.object({
   clientId: z.int().positive().optional(),
-  companySnapshot: z.object({ config: company.optional(), logo: z.string().nullish() }).nullish(),
+  companySnapshot: z.object({ config: companySchema.optional(), logo: z.string().nullish() }).nullish(),
   proposedTariffSnapshot: tariff.nullish(),
   lightInput: lightInput.nullish(),
   gasInput: gasInput.nullish(),

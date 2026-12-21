@@ -1,4 +1,5 @@
-type Thresholds = { critical: number; warning: number; radar: number };
+import type { Thresholds } from '../../domain/settings.ts';
+
 type Renewal = { fecha_vencimiento: string; estado_renovacion: string | null };
 type Status = 'CRITICAL' | 'WARNING' | 'RADAR' | 'PENDING' | 'DONE' | 'CANCELLED' | 'INVALID';
 

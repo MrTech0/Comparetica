@@ -1,42 +1,41 @@
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
-import { getAjuste, setAjuste } from './settings.ts';
-import type { Company } from '../domain/company.ts';
+import { getAjuste, initializeSetting, setAjuste } from './settings.ts';
+import { companySchema, CompanySettingsError, readCompanySettings, type Company } from '../domain/company.ts';
 
-function company(value: unknown): Company | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const fields: Record<string, string> = {};
-  for (const [key, field] of Object.entries(value)) {
-    if (typeof field === 'string' || typeof field === 'number') fields[key] = String(field);
-  }
-  return fields;
-}
+const missing = Symbol('company_config');
 
 // Compatibilidad con instalaciones anteriores a la tabla de ajustes cifrada.
-export async function getCompanyConfig(): Promise<Company> {
-  const saved = company(await getAjuste('company_config'));
-  if (saved) return saved;
-  let config: Company | null = null;
+async function previousCompany(): Promise<unknown> {
   try {
-    const previous = globalThis.localStorage?.getItem('company_config');
-    if (previous) config = company(JSON.parse(previous));
-  } catch (error) {
-    console.warn('Configuración local no válida.', error);
+    const local = globalThis.localStorage?.getItem('company_config');
+    return local == null ? await invoke('get_company_config') : JSON.parse(local);
+  } catch {
+    // Los errores de JSON pueden contener parte de los datos de la consultora.
+    throw new CompanySettingsError('No se pudo leer la configuración anterior de la consultora.');
   }
-  if (!config) {
-    try {
-      config = company(await invoke('get_company_config'));
-    } catch (error) {
-      console.warn('Error al obtener la configuración de la consultora.', error);
-    }
-  }
-  if (config && Object.keys(config).length) await setAjuste('company_config', config);
-  return config ?? {};
+}
+
+async function companySettings() {
+  const saved = await getAjuste('company_config', missing);
+  if (saved !== missing) return readCompanySettings(saved);
+
+  const previous = readCompanySettings(await previousCompany());
+  if (!Object.keys(previous.settings).length) return previous;
+  const current = await initializeSetting('company_config', previous.settings);
+  return readCompanySettings(current);
+}
+
+export async function getCompanyConfig(): Promise<Company> {
+  return (await companySettings()).config;
 }
 
 export async function saveCompanyConfig(configData: Company) {
+  const result = companySchema.safeParse(configData);
+  if (!result.success) throw new Error('Los datos de la consultora no son válidos.');
+  const { settings } = await companySettings();
   await preserveComparisonCompanySnapshots();
-  await setAjuste('company_config', configData);
+  await setAjuste('company_config', { ...settings, ...result.data });
 }
 
 export async function getCompanyLogo(): Promise<string | null> {

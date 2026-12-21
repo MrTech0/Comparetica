@@ -1,6 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { connectSqlite } from '../test-support/sqlite.ts';
+import { testCore } from '../test-support/environment.ts';
 import {
   purgeOldData,
   saveClientInactivityParams,
@@ -128,6 +129,60 @@ test('una configuración dañada impide borrar contratos incluso después de 30 
     sql.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('client_inactivity_params', ?)").run(raw);
     await purgeOldData();
     assert.deepEqual(clients(sql), ['Con contrato'], raw);
+  }
+});
+
+test('si los plazos son ilegibles no se purgan ni las fichas sin contratos ni el historial', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Antigua', datetime('now','-400 days'));
+    INSERT INTO comparativas VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{}'),
+      ('Aceptación','Aceptada',datetime('now','-7 years'),'{}');
+    INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','{');
+  `);
+  await purgeOldData();
+  assert.deepEqual(clients(sql), ['Antigua']);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
+
+  await saveClientInactivityParams({ mesesNuevo: 3, diasVencimiento: 30 });
+  await purgeOldData();
+  assert.deepEqual(clients(sql), []);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
+});
+
+test('la purga vuelve a comprobar los plazos dentro del lote antes de borrar el historial', async t => {
+  const sql = database(t);
+  sql.exec(`
+    INSERT INTO comparativas VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{}'),
+      ('Aceptación','Aceptada',datetime('now','-7 years'),'{}');
+  `);
+  const core = testCore();
+  const invoke = core.invoke;
+  core.invoke = async (...call) => {
+    if (call[0] === 'db_execute_batch') {
+      sql.exec("INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','null')");
+    }
+    return invoke(...call);
+  };
+  await purgeOldData();
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
+});
+
+test('una clave antigua no enmascara un plazo actual inválido o contradictorio', async t => {
+  const sql = database(t);
+  t.mock.method(console, 'error', () => {});
+  sql.exec(`
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Con contrato', datetime('now','-400 days'));
+    INSERT INTO renovaciones VALUES (1, '', date('now','localtime','-60 days'));
+  `);
+  for (const days of [null, 0, '30', 1.5, 15, 181]) {
+    const raw = JSON.stringify({ mesesNuevo: 3, diasVencimiento: days, cliente_inactivo_dias_vencimiento: 30 });
+    sql.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES ('client_inactivity_params', ?)").run(raw);
+    const result = await syncClientesEstadoAutomatico();
+    assert.match(result.error ?? '', /plazos de inactividad/, raw);
+    await purgeOldData();
+    assert.deepEqual(clients(sql), ['Con contrato'], raw);
+    assert.equal(sql.prepare('SELECT estado FROM clientes').get()?.estado, 'activo');
   }
 });
 

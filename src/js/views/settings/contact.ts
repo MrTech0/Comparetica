@@ -16,6 +16,12 @@ const fields = {
   phone: 'consultora_telefono',
 } as const satisfies Record<string, keyof Company>;
 
+const previousContact: Partial<Record<keyof Company, keyof Company>> = {
+  consultora_nombre: 'name',
+  consultora_telefono: 'phone',
+  consultora_email: 'email',
+};
+
 export function optionalInput(id: string) {
   return document.getElementById(id) as HTMLInputElement | null;
 }
@@ -23,22 +29,29 @@ export function optionalInput(id: string) {
 // El evento input también registra un borrado que deja un campo inicialmente vacío.
 export function bindCompanyFields() {
   const edited = new Set<HTMLInputElement>();
+  let loaded: Company = {};
   const inputs = Object.entries(fields).map(([suffix, key]) => {
     const input = optionalInput('settings-company-' + suffix);
     if (input) input.addEventListener('input', () => edited.add(input));
-    return { input, key };
+    return { input, key, previous: previousContact[key] };
   });
 
   function display(data: Company) {
-    for (const { input, key } of inputs) {
-      if (input && !edited.has(input)) input.value = data[key] ?? '';
+    loaded = data;
+    for (const { input, key, previous } of inputs) {
+      if (input && !edited.has(input)) input.value = data[key] ?? (previous && data[previous]) ?? '';
     }
   }
 
   function snapshot() {
     const submitted = Array.from(edited, input => ({ input, value: input.value }));
+    const data = readCompany('settings');
+    // Evitar que el certificado recupere un contacto borrado por su clave anterior.
+    for (const { key, previous } of inputs) {
+      if (previous && Object.hasOwn(loaded, previous)) data[previous] = data[key];
+    }
     return {
-      data: readCompany('settings'),
+      data,
       markSaved() {
         // Durante la escritura en SQLite el usuario puede seguir editando.
         for (const { input, value } of submitted) {

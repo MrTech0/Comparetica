@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   addComparativa,
   getComparativas,
+  getCompanyConfig,
   saveCompanyConfig,
   saveCompanyLogo,
   deleteCompanyLogo,
@@ -86,6 +87,91 @@ function setup(t: TestContext, logo: string | null = logoA) {
     },
   };
 }
+
+test('el historial sigue disponible y aplaza la copia de la consultora si sus datos son ilegibles', async t => {
+  const f = setup(t);
+  f.legacy(1);
+  f.legacy(2, { companySnapshot: { config: { name: 'Fijada' }, logo: null } });
+  f.sql.exec("UPDATE ajustes SET valor='{' WHERE clave='company_config'");
+  assert.equal((await getComparativas()).length, 2);
+  assert.equal(f.data(1).companySnapshot, undefined);
+  assert.equal(f.data(2).companySnapshot?.config?.name, 'Fijada');
+  await assert.rejects(saveCompanyLogo(logoB), /consultora/i);
+  f.sql.prepare("UPDATE ajustes SET valor=? WHERE clave='company_config'").run(JSON.stringify(originalConfig));
+  await getComparativas();
+  assert.deepEqual(f.data(1).companySnapshot, { config: originalConfig, logo: logoA });
+  assert.equal(f.data(2).companySnapshot?.config?.name, 'Fijada');
+});
+
+test('una configuración ilegible en SQLite no se sustituye por una copia antigua ni se fija en el historial', async t => {
+  const f = setup(t);
+  f.legacy(1);
+  localStorage.setItem('company_config', JSON.stringify({ consultora_nombre: 'Copia anterior' }));
+  for (const raw of [
+    '{"dato":"PRIVADO",}',
+    'null',
+    '[]',
+    '{"consultora_nombre":["PRIVADO"]}',
+    '{"consultora_email":false}',
+  ]) {
+    f.sql.prepare("UPDATE ajustes SET valor=? WHERE clave='company_config'").run(raw);
+    await assert.rejects(getCompanyConfig(), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /consultora/i);
+      assert.doesNotMatch(error.message, /PRIVADO/);
+      return true;
+    });
+    await assert.rejects(saveCompanyConfig({ consultora_nombre: 'Nueva' }), /consultora/i);
+    assert.equal(f.sql.prepare("SELECT valor FROM ajustes WHERE clave='company_config'").get()?.valor, raw);
+    assert.equal(f.data(1).companySnapshot, undefined);
+  }
+});
+
+test('la edición conserva las claves de la consultora sin copiar ajustes ajenos a la comparativa', async t => {
+  const f = setup(t);
+  const old = { name: 'Anterior', cif: 'A00000000', phone: 612345678, consultora_numero: 12, consultora_cp: '03001' };
+  const extra = { extension: { visible: true }, ruta: 'PRIVADO' };
+  const config = { ...old, ...extra };
+  f.sql.prepare("UPDATE ajustes SET valor=? WHERE clave='company_config'").run(JSON.stringify(config));
+  f.legacy(1);
+  const expected = { ...old, phone: '612345678', consultora_numero: '12' };
+  assert.deepEqual(await getCompanyConfig(), expected);
+  await saveCompanyConfig({ consultora_nombre: 'Nueva' });
+  assert.deepEqual(f.data(1).companySnapshot?.config, expected);
+  const raw = f.sql.prepare("SELECT valor FROM ajustes WHERE clave='company_config'").get()?.valor;
+  assert.ok(typeof raw === 'string');
+  assert.deepEqual(JSON.parse(raw), { ...expected, ...extra, consultora_nombre: 'Nueva' });
+});
+
+test('una migración tardía de la consultora conserva la configuración guardada durante la lectura', async t => {
+  const { sql, core } = setup(t);
+  sql.exec("DELETE FROM ajustes WHERE clave='company_config'");
+  localStorage.setItem('company_config', JSON.stringify({ consultora_nombre: 'Anterior' }));
+  const invoke = core.invoke;
+  core.invoke = async (...call) => {
+    const result = await invoke(...call);
+    if (call[0] === 'db_select') {
+      core.invoke = invoke;
+      sql
+        .prepare("INSERT INTO ajustes (clave, valor) VALUES ('company_config', ?)")
+        .run(JSON.stringify(originalConfig));
+    }
+    return result;
+  };
+  assert.deepEqual(await getCompanyConfig(), originalConfig);
+  assert.deepEqual(await getCompanyConfig(), originalConfig);
+});
+
+test('el primer arranque migra el contacto anterior y conserva las claves que aún no conoce', async t => {
+  const { sql } = setup(t);
+  sql.exec("DELETE FROM ajustes WHERE clave='company_config'");
+  const old = { consultora_cp: 28000, consultora_telefono: 612345678, otra: { version: 1 } };
+  localStorage.setItem('company_config', JSON.stringify(old));
+  assert.deepEqual(await getCompanyConfig(), { consultora_cp: '28000', consultora_telefono: '612345678' });
+  const raw = sql.prepare("SELECT valor FROM ajustes WHERE clave='company_config'").get()?.valor;
+  assert.ok(typeof raw === 'string');
+  assert.deepEqual(JSON.parse(raw), { ...old, consultora_cp: '28000', consultora_telefono: '612345678' });
+});
 
 test('si falla el borrado nativo del logo, se conserva la configuración y se permite reintentar', async t => {
   const { sql, core } = setup(t);
