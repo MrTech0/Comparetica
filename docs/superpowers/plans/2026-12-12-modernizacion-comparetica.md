@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 13.7 · Consolidación, mediciones y regresión. Fase 13 cerrada |
+| Último paso completado | 13.7 en GitHub y [revisión global final](../../revision-final-modernizacion-2026-12-21.md) documentada |
 | Paso en curso | Ninguno |
-| Siguiente paso | Decidir si se sube el commit de 13.7 y revisar las pruebas de escritorio pendientes |
-| Autorización | 13.6 en GitHub. 13.7 completado en local. Sin fusión ni publicación |
+| Siguiente paso | Propuesta 14.1 · Proteger las comparativas con fechas dudosas y sus fichas durante la purga y el borrado manual |
+| Autorización | Pendiente para subir el informe y comenzar 14.1. Integración y publicación fuera del alcance |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -994,6 +994,16 @@ Mediana en microsegundos por operación, tres series de calentamiento y once med
 Con el procedimiento de 13.6, cinco pasadas de calentamiento y mediana de quince, en 13.7 se midieron 0,43 ms para comprobar 10 000 filas de once columnas y 2,92 ms para convertir 1 MiB de bytes. Son mediciones locales en memoria. Excluyen el disco, la comunicación real con Tauri y el renderizado. La elección de Mini se basa en el tamaño y la equivalencia funcional.
 
 **Reanudación** — Commit local `refactor: consolidate validation rules and use Zod Mini (step 13.7)`. GitHub contiene hasta 13.6. No hay más pasos numerados en esta fase. El ensayo en Edge utiliza respuestas simuladas. Sigue pendiente la comprobación con el WebView2 de una instalación real y el arrastre desde el Explorador. Pedir autorización para subir 13.7 antes de cualquier nuevo envío. Sin cambios en `main` ni publicación de versión.
+
+### 2026-12-21 · Revisión global completada
+
+- [x] Se subió `0817322` a la rama de modernización. `main` se mantiene en `395a608`.
+- [x] Se repitieron los casos de la auditoría anterior y se comprobaron en memoria fechas de comparativas, borrado manual, aceptación concurrente y logotipos antiguos. Se reprodujeron pérdidas de datos con fechas de comparativas no normalizadas.
+- [x] [CI correcta](https://github.com/MrTech0/Comparetica/actions/runs/50831522679). Pasaron formato, tipos, lint, Vite, 591 pruebas de Node, Rustfmt, Clippy, 91 pruebas nativas y la compilación Windows de depuración sin empaquetar. Se contrastaron las dependencias, la arquitectura y el tamaño de la aplicación.
+- [x] Se reprodujeron la reasignación del correo al reutilizar un nombre y el borrado de una ficha tras una aceptación concurrente. Se midieron las consultas de 250 a 2.000 clientes. Solo se usaron datos ficticios.
+- [x] El [informe final](../../revision-final-modernizacion-2026-12-21.md) separa las cinco correcciones anteriores de los tres problemas que aún desaconsejan la fusión. Incluye los criterios de aceptación y la lista propuesta para la fase 14. Se modificaron únicamente el informe y esta checklist.
+
+**Reanudación** — GitHub contiene hasta `0817322`. El informe queda en un commit local. Solicitar autorización para subirlo y para iniciar solo 14.1. No se ha cambiado el funcionamiento de la aplicación ni se ha creado una versión.
 
 ### Plantilla para la siguiente entrada
 
