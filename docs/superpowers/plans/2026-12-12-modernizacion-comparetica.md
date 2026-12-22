@@ -13,9 +13,9 @@
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 14.5 · Reducir el coste de las consultas de selección de clientes |
 | Paso en curso | 14.6 · Verificación global realizada. Validación de escritorio parcial. Ver el [informe del 22](../../verificacion-modernizacion-2026-12-22.md) |
-| Siguiente paso | Solicitar permiso para subir el informe. Retomar las pruebas de escritorio pendientes antes de decidir la integración |
+| Siguiente paso | Pedir autorización para subir los dos commits de documentación y corregir la casilla invisible de actualización de duplicados del CSV |
 | Autorización | 14.5 subido. Informe de 14.6 local. Sin autorización para integrar en `main` ni publicar una versión |
-| Cambios de aplicación pendientes de verificar | Instalación y desinstalación registradas, diálogo de carpeta, arrastre desde el Explorador y borrador editable en Outlook. Actualización firmada antes de distribuir. |
+| Cambios de aplicación pendientes de verificar | Casilla de actualización del CSV, instalación y desinstalación registradas y borrador editable en Outlook. Actualización firmada antes de distribuir. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1126,11 +1126,12 @@ En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la p
 - [x] Se creó un MSI temporal 0.3.0 con nombre e identificador de prueba. La extracción administrativa devolvió 0 y coincidió con la de WiX. Se consultó el diálogo final en las tablas del MSI. Se retiraron la compilación, el MSI, los datos ficticios y los perfiles temporales del ensayo.
 - [x] El [informe del 22](../../verificacion-modernizacion-2026-12-22.md) recoge los resultados, las adaptaciones del ensayo, la advertencia del descompilador de WiX y las comprobaciones pendientes. Se añadió un enlace desde el diagnóstico histórico. Sin cambios en el código de aplicación, las dependencias, la versión o `main`.
 
-**Para retomar 14.6** — El commit local `docs: record modernization verification and pending Windows checks (step 14.6)` documenta el estado. Pedir autorización para subirlo a la rama de modernización. La rama está lista para revisión. Aplazar la fusión hasta registrar el resultado de los siguientes ensayos con datos ficticios en un Windows desechable.
+**Para retomar 14.6** — El commit local `64039f4` contiene la primera verificación. El commit `docs: record Windows folder selection, CSV and logo checks (step 14.6)` recoge la continuación tras la interrupción. Los dos están pendientes de envío a la rama de modernización. Solicitar autorización para subirlos y para corregir la casilla de duplicados antes de reconsiderar la fusión.
 
 - [ ] Instalación registrada, transición desde la instalación anterior, dos arranques y desinstalación.
-- [ ] Cancelar y aceptar el aviso al seleccionar otra carpeta con archivos. Volver a elegir la activa. La automatización no consiguió activar la ventana. La reelección por comando nativo conservó la copia.
-- [ ] Arrastrar CSV y SVG desde el Explorador a la aplicación instalada.
+- [x] Repetido el ensayo tras recuperar el acceso a la ventana. El [selector nativo](../../verificacion-modernizacion-2026-12-22.md) conservó el archivo y la configuración al cancelar. Al aceptar, el archivo quedó en la ruta anunciada. Repetir con la carpeta ya activa conservó el contenido y la configuración sin pedir otra confirmación.
+- [x] Con ayuda del usuario se comprobó el arrastre físico de CSV y SVG a la copia aislada. Tras reabrir la ventana se seleccionaron los mismos archivos desde el diálogo nativo y se autorizó el guardado de prueba. El CSV omitió el duplicado. Después de reiniciar se conservaron la única ficha original, el nombre de la consultora y el logotipo verde. Ver el [alcance del ensayo](../../verificacion-modernizacion-2026-12-22.md). Se retiró el entorno temporal.
+- [ ] **Corrección propuesta, pendiente de autorización.** La opción de actualizar duplicados por CIF/DNI carece de indicador visible. Reproducir el fallo, mantener la omisión por defecto y verificar activación con ratón y teclado, foco visible y ambas decisiones de importación.
 - [ ] En un perfil de prueba de Outlook, comprobar que el borrador es editable y que destinatario y adjunto son correctos. Cerrar sin enviar.
 - [ ] Antes de distribuir, verificar por separado una actualización firmada posterior. Requiere una versión de prueba y queda fuera de la decisión sobre la fusión.
 

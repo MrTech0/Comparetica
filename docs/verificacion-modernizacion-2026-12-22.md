@@ -2,7 +2,7 @@
 
 **22 de diciembre de 2026 · Paso 14.6 · Windows x64 · 0.3.0**
 
-**Recomendación** — La rama está lista para una revisión de código. Mantendría pendiente la fusión hasta cerrar las comprobaciones de escritorio indicadas al final. No se ha modificado la versión, enviado correo ni registrado un producto en Windows.
+**Recomendación** — La rama está lista para una revisión de código. Aplazaría la fusión hasta hacer visible la opción de actualizar duplicados y cerrar las comprobaciones de escritorio pendientes. No se ha modificado la versión, enviado correo ni registrado un producto en Windows.
 
 Se ha evaluado [`a2bf460`](https://github.com/MrTech0/Comparetica/commit/a2bf46007d4576b35d21183d579e2191dfb71085) de `codex/modernizacion-comparetica`. A esa altura, la rama contenía 55 commits sobre `main` (`395a608`), sin commits por detrás, y 339 archivos cambiados. Esta entrada de documentación queda fuera de esa cuenta. Véanse la [revisión del 21](revision-final-modernizacion-2026-12-21.md) y la [checklist de implementación](superpowers/plans/2026-12-12-modernizacion-comparetica.md).
 
@@ -59,6 +59,30 @@ El código auxiliar de prueba abrió la muestra con sus propias credenciales, a�
 
 No se detectaron excepciones de página ni infracciones de la política de contenido en los arranques con datos. Se verificaron en el EML `X-Unsent: 1`, un único destinatario `prueba@example.invalid`, la estructura MIME y el contenido del PDF de prueba de 3.184 bytes. El ensayo del EML usó un PDF sintético. Las pruebas de titularidad y generación de comparativas se ejecutaron por separado.
 
+### Comprobación adicional del selector nativo
+
+El primer intento no pudo activar la ventana. Se repitió la prueba con el usuario delante del equipo en otra copia del mismo código. Se limitaron la carpeta inicial y los destinos admitidos por el selector a una ruta temporal. Se ejercitaron la pantalla de Copias, el selector de Windows, la advertencia y la lógica real de cambio de directorio.
+
+- Al cancelar el aviso, la configuración mantuvo la ruta anterior y el primer archivo de prueba quedó en su sitio.
+- Al aceptar, el archivo apareció intacto en la ruta exacta anunciada por el aviso y se creó la carpeta vacía seleccionada. La pantalla y el archivo de configuración mostraron la nueva ruta.
+- Tras añadir un segundo archivo, volver a elegir el mismo directorio padre conservó ambos archivos sin mostrar otro aviso. La huella SHA-256 de la configuración se mantuvo.
+
+### Arrastre, importación y persistencia
+
+En la misma copia aislada, el usuario arrastró desde el Explorador el [CSV de ejemplo](../test/fixtures/clientes-utf8.csv) y un SVG de 160 × 80 píxeles. La vista previa del CSV mostró la única fila y asignó las cuatro columnas. Se leyeron correctamente «Consultoría Muñoz» y «José Núñez». En Consultora se observó el archivo `ejemplo.svg` en el control de selección.
+
+La ventana se cerró antes de guardar. Para completar el ensayo, se volvieron a cargar los mismos archivos mediante el selector de Windows en el perfil temporal. Se comprobaron por separado la recepción del arrastre y el guardado.
+
+- Con la opción de actualizar duplicados desactivada por defecto, el importador indicó 0 creados, 0 actualizados y 1 omitido. Tras cerrar y volver a abrir, la lista contenía solo la ficha original con su nombre, CIF y correo intactos.
+- WebView2 informó de la conversión del SVG a PNG. Tras guardar y reiniciar, se veían el rectángulo verde y el nombre de la consultora de ejemplo, sin volver a elegir el archivo.
+- Se mantuvo la ruta de copias elegida. Al cerrar se generaron copias automáticas y se conservaron los dos archivos de control. Se retiraron los datos de prueba, las compilaciones de diagnóstico y sus perfiles de WebView2.
+
+### Hallazgo pendiente · Regla de duplicados sin indicador visible
+
+En la vista previa, «Actualizar clientes existentes si coincide el CIF/DNI» aparece como texto sin casilla visible. El [formulario](../src/html/views/settings/import.html) enlaza el texto con el campo `csv-duplicate-update`, pero no incluye el elemento `m3-checkbox-control` que esperan los [estilos](../src/styles/components/checkbox.css). El diseño oculta el control nativo. El [importador](../src/js/csv_importer.ts) sí lee su estado al procesar el archivo. Pulsar el texto puede cambiar la decisión de actualizar fichas sin que se vea el cambio.
+
+La misma combinación existe en [el formulario original](https://github.com/MrTech0/Comparetica/blob/395a6088e270989dcb3bfcb4e4f67c44e9e3ce1c/src/index.html#L1525) y [los estilos de la base](https://github.com/MrTech0/Comparetica/blob/395a6088e270989dcb3bfcb4e4f67c44e9e3ce1c/src/styles/components.css#L1718). La prueba de escritorio confirmó la omisión por defecto. No se sobrescribió la ficha de prueba. Propongo corregir esta ambigüedad antes de integrar y verificar los dos estados con ratón, teclado y foco visible.
+
 ## Empaquetado de Windows
 
 Sobre la exportación limpia se ejecutó `pnpm exec tauri build --config <configuración de prueba> --debug --bundles msi --no-sign -- --locked --quiet`. Se cambiaron el nombre y el identificador de la copia y se desactivó la generación de artefactos de actualización. El MSI x64 de diagnóstico tenía la versión 0.3.0 y ocupaba 8.679.424 bytes.
@@ -71,9 +95,8 @@ Sobre la exportación limpia se ejecutó `pnpm exec tauri build --config <config
 
 Usar una máquina Windows desechable o una instantánea recuperable sin bases ni carpetas personales, con la misma identidad de producto entre la instalación anterior y la candidata. Guardar la copia ficticia fuera del perfil que se restablecerá. En este equipo no estaba disponible el ejecutable de Windows Sandbox.
 
+- [ ] **Importación CSV.** Verificar que se ve la casilla de actualización y su estado. Con el mismo CIF, confirmar que se omite la ficha por defecto y que solo se modifica tras una selección explícita.
 - [ ] **Instalación registrada.** Instalar la versión anterior en el entorno de prueba, cargar datos ficticios y comprobar que la copia se puede restaurar. Ensayar el cambio a la candidata con una ruta de actualización compatible con la versión instalada. Comprobar dos arranques, cliente, tarifa, historial y opciones de copia, el botón final del instalador y la desinstalación. Anotar la versión y el resultado. No ejecutar el instalador sobre una instalación personal de 0.3.0.
-- [ ] **Selector nativo.** En Copias, elegir otra carpeta que contenga una subcarpeta `Comparetica_backups` con un archivo ficticio. Cancelar el aviso y comprobar que la ruta y el archivo originales permanecen. Repetir y aceptar. Verificar que se conserva el archivo en la ruta anunciada, se selecciona una carpeta vacía y volver a elegirla no provoca otro cambio de nombre. Se observó el directorio en la vista, pero Computer Use devolvió `failed to activate captured window` al activar la ventana. El ensayo por comando nativo no cubre el diálogo de Windows.
-- [ ] **Arrastre desde el Explorador.** Probar un [CSV de ejemplo](../test/fixtures/clientes-utf8.csv) y un SVG de prueba en sus zonas. Comprobar la vista previa, la importación sin duplicados y la conservación del logotipo tras reiniciar. La prueba de eventos del paso 9.2 no cubre el gesto desde otra ventana.
 - [ ] **Outlook.** Usar un perfil de correo de prueba. Abrir la comparativa de un cliente ficticio, comprobar que el borrador es editable, verificar el único destinatario y abrir el adjunto. Cerrar sin enviar. Repetir con titular dudoso y comprobar que no se ofrece el correo de un homónimo. No se usó la cuenta personal.
 
 Antes de distribuir, verificar además una actualización firmada con una versión de prueba posterior, incluida la descarga, la verificación de la firma, la instalación y el reinicio. Este ensayo requiere una autorización de publicación independiente si se va a distribuir el paquete.
