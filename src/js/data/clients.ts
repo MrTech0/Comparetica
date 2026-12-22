@@ -33,8 +33,8 @@ function client(row: Row): Cliente {
   };
 }
 
-// Las coincidencias dudosas protegen la ficha sin atribuirle ventas de otro cliente.
-const accepted = `EXISTS (SELECT 1 FROM comparativas WHERE estado='Aceptada' AND ${comparisonOwner}=c.id) AS tiene_aceptada`;
+// Calcular una vez los titulares confirmados. Un identificador dudoso no atribuye ventas a otra ficha.
+const accepted = `(c.id IN (SELECT ${comparisonOwner} FROM comparativas WHERE estado='Aceptada')) IS TRUE AS tiene_aceptada`;
 const active = "(c.estado = 'activo' OR c.estado IS NULL)";
 const byTerm = `(c.nombre_empresa LIKE ? OR c.cif LIKE ? OR c.cups LIKE ? OR EXISTS (
  SELECT 1 FROM puntos_suministro p WHERE p.cliente_id=c.id AND p.cups LIKE ?))`;
@@ -90,15 +90,26 @@ export async function getClientesPaginated(
   };
 }
 
-export async function getClientesForSelect(limit = 100, soloActivos = true) {
-  return searchClientes('', limit, soloActivos);
+const summaryQuery = 'SELECT c.id,c.nombre_empresa,c.cif,c.cups,c.estado FROM clientes c';
+
+export async function getClienteResumenPorId(id: number, { soloActivos = true } = {}): Promise<ClienteResumen | null> {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const db = await getDb();
+  const [row] = await db.select(`${summaryQuery} WHERE c.id=? ${soloActivos ? 'AND ' + active : ''}`, [id]);
+  return row ? summary(row) : null;
 }
+
+export async function getClientesForSelect(limit: number | 'all' = 100, soloActivos = true) {
+  // El comparador filtra en español tras la consulta. LIMIT -1 conserva todas las coincidencias.
+  return searchClientes('', limit === 'all' ? -1 : limit, soloActivos);
+}
+
 export async function searchClientes(term: string, limit = 50, soloActivos = true): Promise<ClienteResumen[]> {
   const db = await getDb();
   const search = term.trim();
   const params = search ? Array<string>(4).fill('%' + search + '%') : [];
   const rows = await db.select(
-    `SELECT id,nombre_empresa,cif,cups,estado FROM clientes c
+    `${summaryQuery}
  WHERE ${search ? byTerm : '1'} ${soloActivos ? 'AND ' + active : ''} ORDER BY nombre_empresa,id LIMIT ?`,
     [...params, limit],
   );

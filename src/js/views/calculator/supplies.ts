@@ -1,5 +1,5 @@
 import { element } from '../../utils/forms.ts';
-import type { Cliente } from '../../domain/clients.ts';
+import type { ClienteResumen } from '../../domain/clients.ts';
 import type { Renovacion } from '../../data/renewals.ts';
 import type { CalculatorServices } from '../calculator_view.ts';
 import { normalizeCups, isValidSpanishCups } from '../../utils/validators.ts';
@@ -7,7 +7,7 @@ import { hasRegisteredSupply, isSupplyEnergy, normalizeSupplyPoints } from '../.
 
 export type SupplyOrigin = Pick<Renovacion, 'cliente_nombre' | 'tipo_energia' | 'cups'> & { cliente_id?: number };
 interface SelectionContext {
-  client: Cliente;
+  client: ClienteResumen;
   points: ReturnType<typeof normalizeSupplyPoints>;
   ready: boolean;
 }
@@ -22,10 +22,14 @@ export function setEnergySelectLocked(locked: boolean, reason = '', root = docum
 export function createSupplySelection(
   document: Document,
   {
-    getClientes,
+    getClienteResumenPorId,
+    getClientesForSelect,
     getPuntosSuministroByCliente,
     showToast,
-  }: Pick<CalculatorServices, 'getClientes' | 'getPuntosSuministroByCliente' | 'showToast'>,
+  }: Pick<
+    CalculatorServices,
+    'getClienteResumenPorId' | 'getClientesForSelect' | 'getPuntosSuministroByCliente' | 'showToast'
+  >,
   onChange: () => void,
 ) {
   const nameInput = element<HTMLInputElement>('calc-client-name', document);
@@ -115,7 +119,7 @@ export function createSupplySelection(
   }
 
   async function selectClient(
-    client: Cliente,
+    client: ClienteResumen,
     preferredSupply: Pick<SupplyOrigin, 'cups' | 'tipo_energia'> | null = null,
     keepConsent = false,
   ) {
@@ -191,7 +195,7 @@ export function createSupplySelection(
         return;
       }
       try {
-        const clients = await getClientes({ soloActivos: true });
+        const clients = await getClientesForSelect('all');
         if (request !== suggestionRequest) return;
         const matches = clients.filter(client =>
           [client.nombre_empresa, client.cif].some(value =>
@@ -303,11 +307,12 @@ export function createSupplySelection(
     showNoClientAlert: () => Promise<'omit' | 'redirect'>,
   ) {
     const { client, clientName, clientCups, energyType, isCurrent } = selection;
-    const clients = await getClientes();
-    if (!isCurrent()) return false;
     const match = client
-      ? clients.find(c => c.id === client.id)
-      : clients.find(c => c.nombre_empresa.toLowerCase() === clientName.toLowerCase());
+      ? await getClienteResumenPorId(client.id, { soloActivos: false })
+      : (await getClientesForSelect('all', false)).find(
+          c => c.nombre_empresa.toLowerCase() === clientName.toLowerCase(),
+        );
+    if (!isCurrent()) return false;
     if (!match) {
       if ((await showNoClientAlert()) === 'redirect' && isCurrent()) document.getElementById('nav-clients')?.click();
       return false;
@@ -365,12 +370,16 @@ export function createSupplySelection(
     reset('Cargando los suministros del cliente…', Boolean(sameClient));
     nameInput.value = cliente_nombre || '';
     const pending = current();
-    const clients = await getClientes();
+    let client: ClienteResumen | null;
+    if (cliente_id != null) {
+      client = await getClienteResumenPorId(cliente_id, { soloActivos: false });
+    } else {
+      const name = nameInput.value.toLowerCase();
+      const clients = await getClientesForSelect('all', false);
+      const candidates = clients.filter(c => c.nombre_empresa.toLowerCase() === name);
+      client = candidates.length === 1 ? candidates[0] : null;
+    }
     if (!pending.isCurrent()) return false;
-    const candidates = clients.filter(c =>
-      cliente_id != null ? c.id === cliente_id : c.nombre_empresa.toLowerCase() === nameInput.value.toLowerCase(),
-    );
-    const client = candidates.length === 1 ? candidates[0] : null;
     if (!client || client.id !== previous?.id) consent.checked = false;
     if (!client) {
       showToast('Selecciona el cliente de origen en la lista para comprobar sus suministros.', 'warning');

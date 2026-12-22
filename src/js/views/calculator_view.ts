@@ -3,7 +3,8 @@ import { tryReadComparison } from '../domain/comparisons.ts';
 import { isSupplyEnergy } from '../domain/supplies.ts';
 import { element } from '../utils/forms.ts';
 import {
-  getClientes,
+  getClienteResumenPorId,
+  getClientesForSelect,
   getPuntosSuministroByCliente,
   getTarifasLuz,
   getTarifasGas,
@@ -25,7 +26,8 @@ export { setEnergySelectLocked } from './calculator/supplies.ts';
 
 function services() {
   return {
-    getClientes,
+    getClienteResumenPorId,
+    getClientesForSelect,
     getPuntosSuministroByCliente,
     getTarifasLuz,
     getTarifasGas,

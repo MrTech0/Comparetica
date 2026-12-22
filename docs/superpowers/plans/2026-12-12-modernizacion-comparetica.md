@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.4 · Reintentar la copia del logotipo en comparativas antiguas |
+| Último paso completado | 14.5 · Reducir el coste de las consultas de selección de clientes |
 | Paso en curso | Ninguno |
-| Siguiente paso | 14.5 · Evitar el cálculo de aceptadas en los selectores y medir las consultas |
-| Autorización | 14.3 subido. 14.4 local. Pedir permiso para subirlo y comenzar 14.5 |
+| Siguiente paso | 14.6 · Verificación global y ensayos de escritorio antes de valorar la integración |
+| Autorización | 14.4 subido. 14.5 local. Pedir permiso para subirlo y comenzar 14.6 |
 | Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1013,7 +1013,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.2** Evitar asociar el historial de un cliente al correo de otro tras un cambio de nombre.
 - [x] **14.3** Acordar las protecciones del borrado manual y comprobarlas dentro de la transacción.
 - [x] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
-- [ ] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
+- [x] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
 - [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
 
 ### 2026-12-21 · Paso 14.1 completado
@@ -1077,6 +1077,45 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 **Límite** — Si una versión anterior ya guardó `logo: null`, no es posible distinguir un fallo antiguo de una elección expresa de la bombilla. Se mantienen esas copias y las demás identidades históricas sin reescribirlas.
 
 **Reanudación** — Commit local `fix: retry historical branding after logo read failures (step 14.4)`. Solicitar autorización para subirlo e iniciar 14.5. En 14.6 comprobar la vista previa y el reintento con archivos de ejemplo en WebView2. Sin cambios en `main` ni publicación de versión.
+
+### 2026-12-22 · Paso 14.5 completado
+
+- [x] Se subió `949bfea` y pasó la [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/51017278799). Se verificaron la rama remota y `main` en `395a608`.
+- [x] Se midió el rendimiento antes de editar el código. Con 2.000 fichas activas y una aceptada por cliente, la lista usada para sugerencias tardó 2.440,153 ms de mediana en SQLite en memoria.
+- [x] Se reprodujeron los accesos al historial desde la calculadora y las renovaciones y la lectura reiterada del titular. Se mantuvo el límite predeterminado de 100 del selector existente y se añadió una opción sin límite para el comparador. Las 115 pruebas específicas pasaron tras los cambios. Se comprobaron homónimos, búsqueda con tildes, clientes más allá de la posición 100, estados antiguos nulos y fichas desactivadas o bloqueadas después de elegirlas.
+- [x] Se añadió la herramienta [client_queries.ts](../../../test-support/client_queries.ts) para repetir las mediciones con carteras de 250 a 2.000 fichas.
+- [x] Pasaron Oxfmt, las tres configuraciones de TypeScript, Oxlint, Vite, `pnpm test` (648 pruebas), Rustfmt, Clippy con advertencias como errores y `cargo +stable test --locked --manifest-path src-tauri/Cargo.toml` (94 pruebas). La compilación `pnpm tauri build --debug --no-bundle -- --locked` generó el ejecutable Windows 0.3.0. Los cuatro archivos de la interfaz coincidieron por SHA-256 con la compilación independiente.
+
+**Consultas** — La [calculadora](../../../src/js/views/calculator/supplies.ts) sigue buscando por nombre o CIF/DNI entre todas las fichas activas. Al validar la selección consulta por identificador, incluidos los estados inactivo y bloqueado para explicar por qué no se puede comparar. La [renovación desde el historial](../../../src/js/views/renewals/supplies.ts) exige la ficha activa del identificador y comprueba el suministro. Los [tipos de los selectores](../../../test-support/types/domain.ts) excluyen los datos de contacto y la marca de aceptadas. La tabla y la lista completa [calculan la marca](../../../src/js/data/clients.ts) una vez por consulta a partir de titulares válidos, sin crear índices ni cambiar el esquema.
+
+**Comprobación de las lecturas** — Con 104 fichas y 55 comparativas, la [prueba de acceso a datos](../../../test/data_access.test.ts) instrumenta la evaluación de los datos del titular en SQLite. El recuento en la lista completa bajó de 16.386 a 209. Los selectores no consultan las comparativas. `EXPLAIN QUERY PLAN` confirma la búsqueda de la ficha por clave primaria.
+
+**Medición del 22 de diciembre** — `node test-support/client_queries.ts` usa Node 26.15.0 y SQLite 3.54.1 en memoria, sin interfaz, disco ni puente nativo. Se calentó cada operación una vez y se tomó la mediana de cinco ejecuciones en milisegundos. Cada ficha activa tiene 60 días, un suministro y una propuesta sin imagen. En la primera serie todas están aceptadas. En la segunda hay dos fichas por nombre y solo la de identificador par tiene una aceptada. En la tercera todas están rechazadas.
+
+La columna «Antes» es la lista completa que usaba el comparador en `949bfea`, medida antes de cambiar el código. «Selector» es la nueva lista de datos básicos y «Por ID» recupera una sola ficha. Las últimas tres columnas incluyen el cálculo de aceptadas. Cada página contiene 25 fichas.
+
+| Caso | Fichas | Antes | Selector | Por ID | Lista completa | Primera página | Última página |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Únicos | 250 | 41,063 | 0,531 | 0,035 | 1,273 | 0,772 | 0,888 |
+| Únicos | 500 | 183,352 | 0,693 | 0,053 | 2,474 | 1,125 | 1,453 |
+| Únicos | 1.000 | 689,747 | 1,569 | 0,031 | 4,536 | 2,058 | 2,791 |
+| Únicos | 2.000 | 2.440,153 | 3,437 | 0,030 | 9,355 | 3,882 | 5,388 |
+| Homónimos | 250 | 35,343 | 0,381 | 0,032 | 0,863 | 0,495 | 0,631 |
+| Homónimos | 500 | 185,105 | 0,707 | 0,031 | 1,640 | 0,736 | 1,081 |
+| Homónimos | 1.000 | 614,590 | 1,400 | 0,052 | 3,705 | 1,287 | 1,904 |
+| Homónimos | 2.000 | 2.197,099 | 3,137 | 0,030 | 7,886 | 2,037 | 3,827 |
+| Sin aceptadas | 250 | 5,298 | 0,371 | 0,028 | 0,651 | 0,283 | 0,418 |
+| Sin aceptadas | 500 | 19,788 | 0,698 | 0,028 | 1,187 | 0,354 | 0,600 |
+| Sin aceptadas | 1.000 | 77,603 | 1,313 | 0,028 | 2,298 | 0,453 | 0,975 |
+| Sin aceptadas | 2.000 | 304,037 | 3,415 | 0,048 | 5,183 | 0,843 | 1,741 |
+
+El [informe original](../../revision-final-modernizacion-2026-12-21.md) registró 4.200,21 ms para la lista de 2.000 fichas con nombres únicos y 8,13 ms para el control que sustituía la marca por cero. Al repetir la medición se usó la referencia local de 2.440,153 ms para comparar en el mismo entorno. El selector actual tarda 3,437 ms. La nueva lista completa calcula la marca real en 9,355 ms.
+
+**Coste de paginar** — Con nombres únicos, todas las propuestas aceptadas y los identificadores ya en orden, la primera página de 2.000 fichas pasó de 1,251 a 3,882 ms. Con homónimos bajó de 19,600 a 2,037 ms. La consulta anterior podía encontrar enseguida las primeras 25 coincidencias. La nueva calcula el conjunto de titulares una vez y evita repetir la búsqueda al avanzar de página.
+
+En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la primera página pasó de 3,43 a 21,17 ms y la última de 21.177,96 a 22,86 ms. Se mantuvo la consulta que reduce el coste de las páginas finales. En el esquema completo, `node test-support/client_queries.ts --logo-16k` dio 22,505 y 24,101 ms en esas páginas. Leer el historial completo pasó de 15,899 ms sin imágenes a 371,800 ms con esa carga. Se simula el volumen de texto sin decodificar imágenes. La paginación del historial queda como posible mejora posterior.
+
+**Reanudación** — Commit local `perf: avoid comparison scans in client selectors (step 14.5)`. Solicitar autorización para subirlo e iniciar la verificación global y los ensayos de escritorio de 14.6. Sin fusión con `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 

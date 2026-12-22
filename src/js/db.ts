@@ -62,6 +62,7 @@ export { importClientesBatch } from './data/client_import.ts';
 export {
   getClientes,
   getClientesPaginated,
+  getClienteResumenPorId,
   getClientesForSelect,
   searchClientes,
   updateClienteEstado,

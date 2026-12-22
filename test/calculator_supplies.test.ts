@@ -1,3 +1,5 @@
+import { connectSqlite } from '../test-support/sqlite.ts';
+import { getClienteResumenPorId, getClientesForSelect } from '../src/js/db.ts';
 import { elementsById } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +9,11 @@ import type { Comparativa } from '../src/js/comparison_status.ts';
 import { readComparison, type SavedComparison } from '../src/js/domain/comparisons.ts';
 import type { TarifaGas, TarifaLuz } from '../src/js/domain/tariffs.ts';
 import type { Branding } from '../src/js/pdf/model.ts';
-const customers = [
-  { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo' },
-  { id: 2, nombre_empresa: 'Solo Luz', cif: 'B22222222', estado: 'activo' },
-  { id: 3, nombre_empresa: 'Solo Gas', cif: 'B33333333', estado: 'activo' },
-  { id: 4, nombre_empresa: 'Sin puntos', cif: 'B44444444', estado: 'activo' },
+const customers: Awaited<ReturnType<CalculatorServices['getClientesForSelect']>> = [
+  { id: 1, nombre_empresa: 'Veeam', cif: 'B12345678', estado: 'activo', cups: null },
+  { id: 2, nombre_empresa: 'Solo Luz', cif: 'B22222222', estado: 'activo', cups: null },
+  { id: 3, nombre_empresa: 'Solo Gas', cif: 'B33333333', estado: 'activo', cups: null },
+  { id: 4, nombre_empresa: 'Sin puntos', cif: 'B44444444', estado: 'activo', cups: null },
 ];
 const points = [
   { id: 1, cliente_id: 1, tipo_energia: 'LUZ', cups: 'ES0021000000000000AB', direccion_alias: 'Central' },
@@ -127,7 +129,8 @@ type Services = {
   addComparativa: (...args: SaveArgs) => Promise<unknown>;
   generatePDFReport?: (data: Parameters<CalculatorServices['generatePDFReport']>[0]) => Promise<void>;
   getCompanySnapshot: () => Promise<Branding>;
-  getClientes: () => Promise<typeof customers>;
+  getClientesForSelect: CalculatorServices['getClientesForSelect'];
+  getClienteResumenPorId: CalculatorServices['getClienteResumenPorId'];
   getPuntosSuministroByCliente: (id: number) => Promise<typeof points>;
   getComparativas: () => Promise<HistoryRecord[]>;
   getTarifasLuz: () => Promise<Partial<TarifaLuz>[]>;
@@ -178,7 +181,9 @@ function mount(overrides: Partial<Services> = {}) {
   const services: Services = {
     addComparativa: async (...args) => saved.push(args),
     notifySaved() {},
-    getClientes: async () => customers,
+    getClientesForSelect: async () => customers,
+    getClienteResumenPorId: async id =>
+      (await services.getClientesForSelect('all', false)).find(c => c.id === id) ?? null,
     getPuntosSuministroByCliente: async id => points.filter(point => point.cliente_id === id),
     getComparativas: async () => [],
     getTarifasLuz: async () => [light],
@@ -398,7 +403,7 @@ test('late customer and supply responses cannot repopulate a cleared or differen
   assert.equal(f.get('calc-client-cups').value, points[5].cups);
 
   const clientsRequest = Promise.withResolvers<typeof customers>();
-  const late = mount({ getClientes: () => clientsRequest.promise });
+  const late = mount({ getClientesForSelect: () => clientsRequest.promise });
   const typing = late.type('Veeam');
   await settle();
   await late.get('calc-form').fire('reset');
@@ -957,7 +962,10 @@ test('la renovación recupera la factura por cliente y CUPS aunque haya cambiado
 
 test('la renovación no atribuye consumos históricos sin id cuando el nombre es ambiguo', async () => {
   const f = mount({
-    getClientes: async () => [...customers, { id: 5, nombre_empresa: 'Veeam', cif: 'B99999999', estado: 'activo' }],
+    getClientesForSelect: async () => [
+      ...customers,
+      { id: 5, nombre_empresa: 'Veeam', cif: 'B99999999', estado: 'activo', cups: null },
+    ],
     getComparativas: async () => [
       { cliente_nombre: 'Veeam', cliente_cups: points[1].cups, datos_cliente_json: { lightInput: { p1Cons: 999 } } },
     ],
@@ -984,4 +992,33 @@ test('un rechazo sin titular confirmado no se relanza con otra ficha del mismo n
   await f.relaunch(gasRejection({ datos_cliente_json: JSON.stringify(data) }));
   assert.equal(f.get('calc-client-cups').value, '');
   assert.equal(f.get('calc-gas-var-price').value, '');
+});
+
+test('la calculadora encuentra la última ficha sin leer comparativas y comprueba de nuevo su estado al enviar', async t => {
+  const sql = connectSqlite(t);
+  sql.exec(`
+    CREATE TABLE clientes(id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT, cups TEXT, estado TEXT);
+    WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<119)
+    INSERT INTO clientes SELECT i,'Anterior'||i,'C'||i,NULL,'activo' FROM n;
+    INSERT INTO clientes VALUES(2,'Águila','C2',NULL,'activo'),(3,'Águila','C3',NULL,NULL),
+      (4,'Águila','C4',NULL,'inactivo'), (5,'Águila','C5',NULL,'bloqueado');
+  `);
+  const f = mount({ getClientesForSelect, getClienteResumenPorId });
+  await f.type('águila');
+  const suggestions = f.get('clients-autocomplete-list');
+  assert.equal(suggestions.children.length, 2);
+  assert.match(suggestions.children[1].textContent, /C3/);
+  await suggestions.children[1].click();
+  await settle();
+  assert.equal(f.get('calc-client-cups').value, points[5].cups);
+  f.fillBill();
+  for (const status of ['inactivo', 'bloqueado']) {
+    sql.prepare('UPDATE clientes SET estado=? WHERE id=3').run(status);
+    await f.submit();
+    assert.match(f.toasts.at(-1)?.message ?? '', new RegExp(status));
+    assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
+  }
+  sql.exec("UPDATE clientes SET estado='activo' WHERE id=3");
+  await f.submit();
+  assert.equal(f.get('results-gas-list').children.length, 1);
 });

@@ -382,3 +382,55 @@ test('el alta manual exige la misma duración y fechas válidas que el formulari
   await db.addRenovacion(input);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM renovaciones').get()?.n, 1);
 });
+
+test('la lista y la página calculan las aceptadas sin volver a leer el historial por cada ficha', async t => {
+  const sql = cartera(t);
+  let visits = 0;
+  sql.function('leer_titular', value => {
+    visits++;
+    return value;
+  });
+  sql.exec(`
+    WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
+    INSERT INTO clientes(id,cif,nombre_empresa) SELECT i,'DOC'||i,'Igual' FROM n;
+    ALTER TABLE comparativas RENAME TO muestras;
+    CREATE VIEW comparativas AS SELECT estado, leer_titular(datos_cliente_json) AS datos_cliente_json FROM muestras;
+    INSERT INTO muestras SELECT 'Antes',datetime('now'),'Aceptada',json_object('clientId',id)
+      FROM clientes WHERE id>=10 AND id%2=0;
+    INSERT INTO muestras VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":"11"}'),
+      ('Igual',datetime('now'),'Aceptada','{}'), ('Igual',datetime('now'),'Aceptada','{'),
+      ('Igual',datetime('now'),'Rechazada','{"clientId":11}'),
+      ('Igual',datetime('now'),'Aceptada','{"clientId":10}');
+  `);
+  const verify = (clients: Awaited<ReturnType<typeof db.getClientes>>) => {
+    for (const client of clients) assert.equal(client.tiene_aceptada, Number(client.id >= 10 && client.id % 2 === 0));
+    // El criterio de titularidad valida y extrae varios campos de cada JSON.
+    assert.ok(visits <= 55 * 5, 'Se leyeron los datos de las comparativas ' + visits + ' veces para 55 filas');
+    visits = 0;
+  };
+  const clients = await db.getClientes();
+  assert.equal(clients.length, 104);
+  verify(clients);
+  const page = await db.getClientesPaginated(2, 25, 'Igual');
+  assert.equal(page.totalCount, 100);
+  assert.equal(page.clients[0]?.id, 35);
+  verify(page.clients);
+});
+
+test('la selección sin límite conserva el orden y los homónimos sin acceder al historial', async t => {
+  const sql = database(t);
+  sql.exec(`
+    DROP TABLE comparativas;
+    WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
+    INSERT INTO clientes(id,cif,nombre_empresa) SELECT i,'DOC'||i,'Nombre' FROM n;
+  `);
+  assert.equal((await db.getClientesForSelect()).length, 100);
+  const clients = await db.getClientesForSelect('all');
+  assert.equal(clients.length, 102);
+  assert.deepEqual(clients[0], { id: 2, nombre_empresa: 'Anterior', cif: 'BBB', estado: null, cups: null });
+  assert.equal(clients.at(-1)?.id, 109);
+  assert.deepEqual(
+    (await db.getClientesForSelect(3, false)).map(c => c.id),
+    [2, 3, 4],
+  );
+});

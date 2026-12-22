@@ -3,7 +3,7 @@ import { element } from '../../utils/forms.ts';
 import type { Comparativa } from '../../comparison_status.ts';
 import type { ClienteResumen } from '../../domain/clients.ts';
 import { tryReadComparison } from '../../domain/comparisons.ts';
-import { getClientes, getPuntosSuministroByCliente } from '../../db.ts';
+import { getClienteResumenPorId, getPuntosSuministroByCliente } from '../../db.ts';
 import { normalizeCups } from '../../utils/validators.ts';
 import { hasRegisteredSupply, normalizeSupplyPoints, renewalEnergy } from '../../domain/supplies.ts';
 import { showToast } from '../../ui.ts';
@@ -178,10 +178,7 @@ export function createSupplySelection(document: Document, energyChanged: () => v
       showToast(message, 'error');
       return;
     }
-    const client =
-      data.clientId === undefined
-        ? undefined
-        : (await getClientes({ soloActivos: true })).find(item => item.id === data.clientId);
+    const client = data.clientId === undefined ? null : await getClienteResumenPorId(data.clientId);
     if (initial !== renewalSupplyContext) return;
     if (!client) {
       const message =

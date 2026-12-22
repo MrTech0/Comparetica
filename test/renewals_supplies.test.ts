@@ -1,3 +1,4 @@
+import { connectSqlite } from '../test-support/sqlite.ts';
 import type { Comparativa } from '../src/js/comparison_status.ts';
 import { elementsById, mockGlobals, testCore, type Invocation } from '../test-support/environment.ts';
 import test, { type TestContext } from 'node:test';
@@ -118,7 +119,11 @@ async function mount(
             }
             assert.equal(command, 'db_select');
             // La búsqueda de clientes también consulta sus puntos secundarios.
-            if (args.query.includes('FROM clientes')) return await getClients();
+            if (args.query.includes('FROM clientes')) {
+              const rows = await getClients();
+              const id = args.params?.[0];
+              return typeof id === 'number' ? rows.filter(client => client.id === id) : rows;
+            }
             if (args.query.includes('FROM puntos_suministro')) {
               const id = args.params?.[0];
               assert.ok(typeof id === 'number');
@@ -689,4 +694,36 @@ test('una firma sin titular confirmado no admite la ficha que reutiliza nombre y
   await f.save();
   assert.equal(f.get('manual-ren-client-id').value, '');
   assert.equal(f.inserts.length, 0);
+});
+
+test('la firma lee solo la ficha activa del identificador sin recorrer la cartera ni las comparativas', async t => {
+  const sql = connectSqlite(t);
+  sql.exec(`
+    CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT);
+    INSERT INTO clientes VALUES(1,'Veeam','A1',NULL,'activo'),(2,'Veeam','A2',NULL,NULL);
+  `);
+  const sqlite = testCore().invoke;
+  const f = await mount(t);
+  const invoke = testCore().invoke;
+  const returned: number[] = [];
+  testCore().invoke = async (...call) => {
+    if (call[0] === 'db_select' && call[1].query.includes('FROM clientes')) {
+      const result = await sqlite(...call);
+      assert.ok(Array.isArray(result));
+      returned.push(result.length);
+      return result;
+    }
+    return invoke(...call);
+  };
+  const record = { ...origin, datos_cliente_json: '{"clientId":2}' };
+  await f.openFromHistory(record);
+  assert.equal(f.get('manual-ren-client-id').value, '2');
+  assert.equal(f.get('manual-ren-cups').value, otroGas);
+  for (const state of ['inactivo', 'bloqueado']) {
+    sql.prepare('UPDATE clientes SET estado=? WHERE id=2').run(state);
+    await f.openFromHistory(record);
+    assert.equal(f.get('manual-ren-client-id').value, '');
+    assert.match(f.get('manual-ren-supply-help').textContent, /ficha activa/i);
+  }
+  assert.deepEqual(returned, [1, 0, 0]);
 });

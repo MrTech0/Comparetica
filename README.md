@@ -223,6 +223,10 @@ Para probar los límites, las migraciones y la protección de los datos, ejecuta
 
 [Clientes](src/js/views/clients.ts) busca también por los CUPS secundarios. Al guardar se comprueban los documentos sin espacios ni guiones y se evitan puntos repetidos en la misma ficha. La selección de historial usa el identificador de cliente. Si hay homónimos, el borrado conserva el historial antiguo que no se puede atribuir a una ficha concreta. Los plazos de conservación se mantienen.
 
+El [comparador](src/js/views/calculator/supplies.ts) busca sugerencias por nombre o CIF/DNI entre todas las fichas activas. Al calcular, vuelve a comprobar la ficha seleccionada por identificador y valida sus suministros. Al [iniciar una renovación desde el historial](src/js/views/renewals/supplies.ts), solo se admite la ficha activa vinculada a la comparativa. Los selectores consultan los datos básicos sin leer el historial para calcular la marca de aceptadas. La tabla de Clientes mantiene esa marca por titular confirmado.
+
+Para medir las [consultas de clientes](test-support/client_queries.ts) desde la raíz del proyecto, ejecuta `node test-support/client_queries.ts`. Añade `--logo-16k` para simular 16 KiB de texto Base64 por comparativa. El ensayo usa SQLite en memoria con datos ficticios. Comprueba el orden, la identidad y las aceptadas antes de mostrar la mediana de cinco ejecuciones. Los tiempos dependen del equipo y excluyen el puente de Tauri, el disco y el dibujo de la pantalla.
+
 El [borrado manual de un cliente](src/js/data/client_deletion.ts) muestra el nombre, el CIF/DNI y cuántos puntos de suministro, contratos vencidos y comparativas pendientes, rechazadas o sin estado se eliminarán. Puedes cancelar sin guardar cambios. Las aceptadas quedan fuera de este borrado y siguen su propio plazo de limpieza.
 
 - Si hay un bloqueo activo o dudoso, una aceptada dentro del plazo de conservación o dudas sobre la titularidad, la fecha o el estado de una comparativa, la ficha se conserva.
@@ -469,6 +473,7 @@ Vite compila los módulos TypeScript y los estilos CSS de la interfaz. Tauri con
 │
 ├── test-support/                      # Utilidades compartidas de las pruebas
 │   ├── types/                         # Pruebas de tipos del frontend con pnpm typecheck
+│   ├── client_queries.ts              # Medición local de las consultas de clientes
 │   ├── company_settings.ts            # Datos y logotipo de la consultora
 │   ├── csv.ts                         # Selección de archivos, arrastre y vista previa del CSV
 │   ├── environment.ts                 # Objetos globales temporales y llamadas de Tauri
