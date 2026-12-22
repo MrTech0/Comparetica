@@ -2,6 +2,8 @@
 
 **21 de diciembre de 2026 · Windows x64 · 0.3.0**
 
+> **Seguimiento del 22 de diciembre** — Esta revisión describe `0817322`. Las correcciones 14.1 a 14.5 y las pruebas de `a2bf460` se evalúan en el [informe de verificación](verificacion-modernizacion-2026-12-22.md).
+
 **Recomendación — aplazar la fusión.** Mantendría TypeScript, Oxc, Zod Mini, Rust, Tauri y SQLite. La separación de módulos funciona y el tamaño es manejable. La deuda técnica es **moderada en conjunto y alta en la conservación y atribución de datos**. Antes de integrar corregiría tres problemas reproducidos en esta revisión. La aplicación puede eliminar historial de antigüedad incierta, asociar un informe al correo de otra ficha y borrar un cliente cuando acaba de aceptarse una propuesta.
 
 | Referencia | Alcance |

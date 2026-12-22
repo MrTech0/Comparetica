@@ -12,10 +12,10 @@
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 14.5 · Reducir el coste de las consultas de selección de clientes |
-| Paso en curso | Ninguno |
-| Siguiente paso | 14.6 · Verificación global y ensayos de escritorio antes de valorar la integración |
-| Autorización | 14.4 subido. 14.5 local. Pedir permiso para subirlo y comenzar 14.6 |
-| Cambios de aplicación pendientes de verificar | Instalación registrada, arrastre desde el Explorador, borrado de fábrica, Outlook y actualización firmada. Ver el cierre de 9.2 y las comprobaciones visuales de 11.2 y 11.3. |
+| Paso en curso | 14.6 · Verificación global realizada. Validación de escritorio parcial. Ver el [informe del 22](../../verificacion-modernizacion-2026-12-22.md) |
+| Siguiente paso | Solicitar permiso para subir el informe. Retomar las pruebas de escritorio pendientes antes de decidir la integración |
+| Autorización | 14.5 subido. Informe de 14.6 local. Sin autorización para integrar en `main` ni publicar una versión |
+| Cambios de aplicación pendientes de verificar | Instalación y desinstalación registradas, diálogo de carpeta, arrastre desde el Explorador y borrador editable en Outlook. Actualización firmada antes de distribuir. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1116,6 +1116,23 @@ El [informe original](../../revision-final-modernizacion-2026-12-21.md) registr�
 En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la primera página pasó de 3,43 a 21,17 ms y la última de 21.177,96 a 22,86 ms. Se mantuvo la consulta que reduce el coste de las páginas finales. En el esquema completo, `node test-support/client_queries.ts --logo-16k` dio 22,505 y 24,101 ms en esas páginas. Leer el historial completo pasó de 15,899 ms sin imágenes a 371,800 ms con esa carga. Se simula el volumen de texto sin decodificar imágenes. La paginación del historial queda como posible mejora posterior.
 
 **Reanudación** — Commit local `perf: avoid comparison scans in client selectors (step 14.5)`. Solicitar autorización para subirlo e iniciar la verificación global y los ensayos de escritorio de 14.6. Sin fusión con `main` ni publicación de versión.
+
+### 2026-12-22 · Paso 14.6 · Verificación global y validación parcial de escritorio
+
+- [x] Subido `a2bf460` a la rama de modernización. `main` permanece en `395a608`. Pasaron formato, tipos, lint, compilación del frontend y 648 pruebas de Node. `pnpm audit` sin avisos.
+- [x] Rustfmt, Clippy, 94 pruebas Rust y compilación Windows de depuración correctos. [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/51020657484) correcta.
+- [x] En la copia temporal con rutas de datos e inicio aisladas, cuatro procesos de WebView2 probaron la base anterior, cancelación y confirmación de borrado, fallos y reintentos, conservación de datos, restablecimiento de fábrica y restauración cifrada. Se comprobó el EML local con un PDF de ejemplo. Sin enviar correo.
+- [x] En una exportación limpia con instalación sin red pasaron los controles del frontend y 648 pruebas en cada zona horaria, `Europe/Madrid` y `UTC`. Coincidieron por SHA-256 los cuatro archivos compilados. Pasó de nuevo la medición de consultas de clientes hasta 2.000 fichas.
+- [x] Se creó un MSI temporal 0.3.0 con nombre e identificador de prueba. La extracción administrativa devolvió 0 y coincidió con la de WiX. Se consultó el diálogo final en las tablas del MSI. Se retiraron la compilación, el MSI, los datos ficticios y los perfiles temporales del ensayo.
+- [x] El [informe del 22](../../verificacion-modernizacion-2026-12-22.md) recoge los resultados, las adaptaciones del ensayo, la advertencia del descompilador de WiX y las comprobaciones pendientes. Se añadió un enlace desde el diagnóstico histórico. Sin cambios en el código de aplicación, las dependencias, la versión o `main`.
+
+**Para retomar 14.6** — El commit local `docs: record modernization verification and pending Windows checks (step 14.6)` documenta el estado. Pedir autorización para subirlo a la rama de modernización. La rama está lista para revisión. Aplazar la fusión hasta registrar el resultado de los siguientes ensayos con datos ficticios en un Windows desechable.
+
+- [ ] Instalación registrada, transición desde la instalación anterior, dos arranques y desinstalación.
+- [ ] Cancelar y aceptar el aviso al seleccionar otra carpeta con archivos. Volver a elegir la activa. La automatización no consiguió activar la ventana. La reelección por comando nativo conservó la copia.
+- [ ] Arrastrar CSV y SVG desde el Explorador a la aplicación instalada.
+- [ ] En un perfil de prueba de Outlook, comprobar que el borrador es editable y que destinatario y adjunto son correctos. Cerrar sin enviar.
+- [ ] Antes de distribuir, verificar por separado una actualización firmada posterior. Requiere una versión de prueba y queda fuera de la decisión sobre la fusión.
 
 ### Plantilla para la siguiente entrada
 
