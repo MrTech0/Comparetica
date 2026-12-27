@@ -2,7 +2,7 @@
 
 **22 de diciembre de 2026 · Paso 14.6 · Windows x64 · 0.3.0**
 
-**Seguimiento del 27 de diciembre** — Se corrigió y comprobó la casilla de actualización de duplicados en el [paso 14.7](superpowers/plans/2026-12-12-modernizacion-comparetica.md). El [ensayo final con Windows Installer](https://github.com/MrTech0/Comparetica/actions/runs/52101143640) pasó en una máquina desechable. Para decidir la integración queda la comprobación en Outlook. Se detectó además una discrepancia en una de las entradas de firma del catálogo publicado.
+**Seguimiento del 27 de diciembre** — Se corrigió y comprobó la casilla de actualización de duplicados en el [paso 14.7](superpowers/plans/2026-12-12-modernizacion-comparetica.md). El [ensayo final con Windows Installer](https://github.com/MrTech0/Comparetica/actions/runs/52101143640) pasó en una máquina desechable. El usuario confirmó el funcionamiento del borrador en Outlook. En el paso 14.8 se corrigió en la rama la discrepancia de la firma de MSVC.
 
 **Recomendación del 22 de diciembre** — La rama está lista para una revisión de código. Aplazaría la fusión hasta hacer visible la opción de actualizar duplicados y cerrar las comprobaciones de escritorio pendientes. No se ha modificado la versión, enviado correo ni registrado un producto en Windows.
 
@@ -153,13 +153,13 @@ La discrepancia ya existía en `main`. El [cliente de actualizaciones](../src/js
 
 **Seguimiento en 14.8** — Se sustituyó únicamente la firma de MSVC en el [catálogo de la rama](../updates/latest.json) por los 424 bytes del archivo `.msi.sig` oficial (SHA-256 `cecc33163a77e5df3041740c39cb0f8216370ce07e38b32cc7c1954bc7095bca`). Al repetir la verificación, las tres entradas coincidieron con el archivo y validaron el MSI con la clave pública de Comparetica. El [script de publicación](../scripts/update-latest-json.ts) ya verifica la coherencia de los tres destinos. Las [pruebas](../test/release_update.test.ts) comprueban también el catálogo incluido en el repositorio. La tabla anterior refleja el estado de `main` en `395a608`. La aplicación recibirá la corrección cuando se integre en `main`. Sigue pendiente el ensayo de instalación y reinicio con una versión posterior firmada.
 
-## Qué falta para decidir la integración
+## Resultado de las comprobaciones previas a la integración
 
-La instalación se verificó en una máquina desechable de GitHub. El usuario comprobará el EML por separado en un equipo o perfil de prueba de Outlook.
+La instalación se verificó en una máquina desechable de GitHub. La confirmación del usuario sobre Outlook completa los ensayos de escritorio del paso 14.6.
 
 - [x] **Importación CSV.** El 27 de diciembre se comprobó la casilla con ratón y teclado en WebView2. Con tres archivos para el mismo CIF, solo se actualizó la ficha al marcar la opción en el segundo. El tercero volvió a omitir el duplicado por defecto.
 - [x] **Instalación registrada.** El 27 de diciembre se verificaron la instalación de 0.3.0, el reemplazo por la candidata de la misma versión, los arranques, las tres copias restauradas, la configuración, el botón final y la desinstalación.
-- [ ] **Outlook.** Abrir `comparativa-qa.eml` en el perfil de prueba. Verificar que se puede editar el asunto y el cuerpo, que solo figura `prueba@example.invalid` y que el PDF abre con un ahorro anual de 80 €. Cerrar sin enviar y anotar la versión de Outlook y el resultado. La ausencia de destinatario en el caso dudoso ya se comprobó en la aplicación.
+- [x] **Outlook.** El 27 de diciembre el usuario confirmó que la prueba del borrador `comparativa-qa.eml` funcionó correctamente. No especificó la versión de Outlook. El destinatario y el PDF se habían verificado también en el archivo local y se había comprobado que una coincidencia dudosa no generaba un borrador.
 
 Antes de distribuir, verificar además una actualización firmada con una versión de prueba posterior, incluida la descarga, la verificación de la firma, la instalación y el reinicio. Este ensayo requiere una autorización de publicación independiente si se va a distribuir el paquete.
 
