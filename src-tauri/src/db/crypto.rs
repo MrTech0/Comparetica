@@ -1,6 +1,6 @@
 use aes_gcm::{
     aead::{Aead, KeyInit},
-    Aes256Gcm, Nonce,
+    Aes256Gcm, Key, Nonce,
 };
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose, Engine as _};
@@ -25,19 +25,19 @@ pub(super) fn generate_unambiguous_recovery_key() -> String {
 }
 
 pub(super) fn derive_key(secret: &str, salt: &[u8]) -> Result<[u8; 32], String> {
-    let params = Params::new(65536, 3, 1, Some(32)).map_err(|e| e.to_string())?;
+    // Argon2 escribe la salida completa del tamaño que requiere AES-256.
+    let mut key = Key::<Aes256Gcm>::default();
+    let params = Params::new(65536, 3, 1, Some(key.len())).map_err(|e| e.to_string())?;
     let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
-    let mut key = [0u8; 32];
     argon2
         .hash_password_into(secret.as_bytes(), salt, &mut key)
         .map_err(|e| e.to_string())?;
-    Ok(key)
+    Ok(key.into())
 }
 
 pub(super) fn encrypt_bytes(key: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| e.to_string())?;
-    let mut nonce_bytes = [0u8; 12];
-    rng().fill_bytes(&mut nonce_bytes);
+    let nonce_bytes = rand::random::<[u8; 12]>();
     let nonce = Nonce::from(nonce_bytes);
     let ciphertext = cipher
         .encrypt(&nonce, plaintext)

@@ -10,6 +10,10 @@ mod reset;
 #[path = "../tests/unit/auth_commands.rs"]
 mod auth_command_tests;
 
+#[cfg(test)]
+#[path = "../tests/unit/support.rs"]
+mod test_support;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

@@ -14,7 +14,7 @@ pub(crate) async fn encrypt_pdf(base64_data: String, password: String) -> Result
         .map_err(|_| PDF_ERROR.to_owned())?
 }
 
-fn protect(base64_data: &str, password: &str) -> Result<String, String> {
+fn validate_password(password: &str) -> Result<(), String> {
     // R6 aplica SASLprep y recorta a 127 bytes. Evitar claves vacías o modificadas sin aviso.
     if password.is_empty()
         || password.len() > 127
@@ -22,7 +22,11 @@ fn protect(base64_data: &str, password: &str) -> Result<String, String> {
     {
         return Err(PASSWORD_ERROR.to_owned());
     }
+    Ok(())
+}
 
+fn protect(base64_data: &str, password: &str) -> Result<String, String> {
+    validate_password(password)?;
     let input = STANDARD.decode(base64_data).map_err(|_| PDF_ERROR)?;
     let options = LoadOptions {
         strict: true,

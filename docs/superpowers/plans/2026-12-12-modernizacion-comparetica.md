@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.6 · Verificación de escritorio cerrada tras la confirmación de Outlook. Los pasos 14.7 y 14.8 también están completados. |
-| Paso en curso | Ninguno. Ver el [informe de verificación](../../verificacion-modernizacion-2026-12-22.md). |
-| Siguiente paso | Esperar autorización para abrir una solicitud de integración. |
-| Autorización | Subida de 14.8 y del cierre de 14.6 a la rama de modernización. Sin fusión ni publicación de versión. |
-| Pendiente de verificar | Antes de distribuir, verificar una actualización firmada a una versión superior. |
+| Último paso completado | 14.9 · Revisadas las 83 ubicaciones de CodeQL y superadas las verificaciones locales. |
+| Paso en curso | Ninguno. La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) está abierta. |
+| Siguiente paso | Pedir autorización para subir 14.9 a la misma rama y comprobar CodeQL y la CI de ese commit. |
+| Autorización | Revisión y commit local de 14.9. Sin fusión ni publicación de versión. |
+| Pendiente de verificar | Repetir CodeQL tras subir los cambios. Antes de distribuir, verificar una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1017,6 +1017,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
 - [x] **14.7** Mostrar la selección y el foco de la casilla de actualización de duplicados del CSV.
 - [x] **14.8** Corregir la firma de la entrada MSVC y verificar la coherencia de las entradas de Windows antes de publicar.
+- [x] **14.9** Revisar las 83 alertas de CodeQL de la PR #1 y verificar localmente los cambios y la compatibilidad con los datos guardados.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1187,6 +1188,21 @@ Pasaron `node --test test/release_update.test.ts` (20 pruebas), `pnpm format:che
 ### 2026-12-27 · Cierre de 14.6 tras la prueba de Outlook
 
 El usuario confirmó el funcionamiento del borrador y autorizó subir los cambios. Se cierra la verificación de escritorio en `docs: record user confirmation of the Outlook draft (step 14.6)`. La apertura de una solicitud de integración y la fusión en `main` requieren autorización aparte. La actualización firmada a una versión posterior se comprobará antes de distribuir.
+
+### 2026-12-27 · Paso 14.9 · Revisión de CodeQL
+
+**Origen** — [PR #1](https://github.com/MrTech0/Comparetica/pull/1) abierta sobre `e16e404`. La [comprobación de CodeQL](https://github.com/MrTech0/Comparetica/runs/161241922499) notificó 82 ubicaciones en Rust y una en TypeScript. La [CI funcional](https://github.com/MrTech0/Comparetica/actions/runs/52144768747) pasó en ese mismo commit.
+
+- [x] **Aplicación, 10 avisos**. En [sesión](../../../src-tauri/src/db/session.rs), siete inicializaciones precedían al llenado aleatorio y dos a la copia de una clave ya descifrada. En [cifrado](../../../src-tauri/src/db/crypto.rs), Argon2 escribía en el búfer antes de devolverlo. No se confirmó el uso de una clave o sal constante. El alta, la recuperación y el cambio de contraseña comparten la renovación de credenciales. Se generan directamente los valores aleatorios, se comprueba la longitud al convertir la clave y la salida de Argon2 usa el tamaño de clave de AES-256. Se conservan el formato, los parámetros y los mensajes de error.
+- [x] **Pruebas de Rust, 72 avisos**. Había 69 en las pruebas de la base de datos, uno en las de restablecimiento y dos en las de PDF. Las pruebas generan claves y contraseñas por caso y las reutilizan cuando reabren los mismos datos. La base y los comandos de Tauri leen las credenciales de la copia histórica desde su [manifiesto](../../../src-tauri/tests/fixtures/rusqlite-0.32.1/metadata.json) mediante [utilidades exclusivas de pruebas](../../../src-tauri/tests/unit/support.rs). Se mantienen intactos los archivos de compatibilidad. La [validación del PDF](../../../src-tauri/src/commands/pdf.rs) se comprueba por separado y durante la exportación, con casos de 127 y 128 bytes UTF-8.
+- [x] **Prueba de TypeScript, un aviso**. La expresión que retiraba etiquetas en [Ajustes](../../../test/settings_dom.test.ts) solo se usaba en aserciones sobre la plantilla estática. Se consultan los bloques de ayuda del panel y solo se normalizan los espacios. No se inserta HTML ni se ha cambiado la vista.
+- [x] Seis pruebas pasaron antes y después de modificar la bóveda. Incluyen la independencia de dos bóvedas con igual contraseña, la renovación de sales, el rechazo de claves de 31 y 33 bytes sin escribir datos, los vectores históricos de Argon2 y la compatibilidad con las copias anteriores. Pasaron también 22 comprobaciones de importación, transacciones, compatibilidad y acceso desde Tauri, cinco de PDF y diez de Ajustes.
+
+**Verificación local** — Pasaron `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (657 pruebas) y `pnpm build:frontend`. En Rust pasaron `cargo +stable fmt --all --check`, Clippy con `--all-targets -- -D warnings` y las 98 pruebas de `cargo +stable test`. Se usó `--manifest-path src-tauri/Cargo.toml` y, para Clippy y las pruebas, `--locked --offline`. Se compiló la aplicación para Windows con `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. No se crearon instaladores ni versiones.
+
+**Comprobación de cobertura** — Se contrastaron las 83 ubicaciones del informe original con el diff. En [la prueba del PDF](../../../src-tauri/tests/unit/pdf.rs) se conserva deliberadamente la tabla de entradas inválidas de la antigua línea 91. Se pasa solo al validador. También se comprueba que la exportación rechace entradas inválidas y admita el límite de 127 bytes. No se han silenciado reglas ni descartado avisos en GitHub.
+
+**Reanudación** — Localizar el commit `refactor: clarify vault key handling and isolate test credentials (step 14.9)` en la rama de modernización. Con autorización, subirlo a la misma rama y revisar CodeQL y la CI de la PR #1 para su nuevo identificador. El análisis de `e16e404` no permite confirmar cuántas alertas quedan en el nuevo código. La revisión de la PR y la autorización para integrar en `main` siguen pendientes.
 
 ### Plantilla para la siguiente entrada
 

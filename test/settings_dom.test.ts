@@ -96,8 +96,11 @@ describe('Integridad del DOM y Prototipos', () => {
   });
 
   test('Parámetros explica qué reinicia el plazo y cuándo una fecha dudosa protege la ficha', () => {
-    const panel = html.split('id="panel-settings-params"')[1].split('id="panel-settings-legal"')[0];
-    const text = panel.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    const panel = html.match(/id="panel-settings-params"[^>]*>([\s\S]*?)id="panel-settings-legal"/);
+    assert.ok(panel, 'Debe existir el panel de parámetros antes del panel legal');
+    const hints = panel[1].match(/<small\b[^>]*>[\s\S]*?<\/small>/g);
+    assert.ok(hints, 'Debe haber textos de ayuda en el panel de parámetros');
+    const text = hints.join(' ').replace(/\s+/g, ' ');
     assert.match(text, /alta o (?:de )?la última comparativa/i);
     assert.match(text, /rechazada/i);
     assert.match(text, /30 días por mes/i);

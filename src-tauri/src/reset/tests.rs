@@ -14,7 +14,7 @@ impl Profile {
 
     fn session(&self) -> DbState {
         let mut state = DbState::new(self.0.clone());
-        state.open_db([4; 32]).unwrap();
+        state.open_db(rand::random()).unwrap();
         fs::write(state.vault_path(), b"vault").unwrap();
         fs::write(self.0.join("config.json"), b"{}").unwrap();
         state

@@ -1,4 +1,5 @@
 use crate::db::{DbState, SharedDbState};
+use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
@@ -6,8 +7,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
-
-const PASSWORD: &str = "FixturePassword032!";
 
 struct LoginFixture {
     dir: PathBuf,
@@ -23,16 +22,8 @@ impl LoginFixture {
         let dir =
             std::env::temp_dir().join(format!("comparetica-login-ipc-{}-{id}", std::process::id()));
         fs::create_dir(&dir).unwrap();
-        fs::write(
-            dir.join("comparetica.db.enc"),
-            include_bytes!("../fixtures/rusqlite-0.32.1/database.enc"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("vault.json"),
-            include_bytes!("../fixtures/rusqlite-0.32.1/vault.json"),
-        )
-        .unwrap();
+        fs::write(dir.join("comparetica.db.enc"), SQLITE_032_DATABASE).unwrap();
+        fs::write(dir.join("vault.json"), SQLITE_032_VAULT).unwrap();
         let state = Arc::new(Mutex::new(DbState::new(dir.clone())));
         Self { dir, state }
     }
@@ -96,7 +87,7 @@ fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
 
     let (response_tx, response_rx) = mpsc::channel();
     webview.as_ref().clone().on_message(
-        login_request(PASSWORD),
+        login_request(SQLITE_032.password),
         Box::new(move |_, _, response, _, _| {
             response_tx.send(response).unwrap();
         }),
@@ -135,7 +126,7 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
         .build()
         .unwrap();
 
-    let wrong = tauri::test::get_ipc_response(&webview, login_request("WrongPassword2026!"));
+    let wrong = tauri::test::get_ipc_response(&webview, login_request(&test_password()));
     assert!(wrong.is_err());
     assert!(
         !fixture
@@ -148,7 +139,7 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
     );
 
     for _ in 0..2 {
-        let valid = tauri::test::get_ipc_response(&webview, login_request(PASSWORD));
+        let valid = tauri::test::get_ipc_response(&webview, login_request(SQLITE_032.password));
         assert_eq!(
             valid.unwrap().deserialize::<serde_json::Value>().unwrap(),
             serde_json::Value::Null
@@ -163,12 +154,17 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
 #[test]
 fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_password() {
     let fixture = LoginFixture::new();
-    fixture.state.lock().unwrap().login(PASSWORD).unwrap();
+    fixture
+        .state
+        .lock()
+        .unwrap()
+        .login(SQLITE_032.password)
+        .unwrap();
     let app = fixture.app();
     let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .unwrap();
-    let new_password = "UpdatedPassword2026!";
+    let new_password = test_password();
     let request = |current_password: &str| {
         let mut request = login_request("");
         request.cmd = "db_change_password".into();
@@ -179,7 +175,7 @@ fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_pass
         request
     };
     let vault_before = fs::read(fixture.dir.join("vault.json")).unwrap();
-    let wrong = tauri::test::get_ipc_response(&webview, request("WrongCurrentPassword!"));
+    let wrong = tauri::test::get_ipc_response(&webview, request(&test_password()));
     assert!(wrong.is_err());
     assert_eq!(
         fs::read(fixture.dir.join("vault.json")).unwrap(),
@@ -200,7 +196,7 @@ fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_pass
 
     let (response_tx, response_rx) = mpsc::channel();
     webview.as_ref().clone().on_message(
-        request(PASSWORD),
+        request(SQLITE_032.password),
         Box::new(move |_, _, response, _, _| {
             response_tx.send(response).unwrap();
         }),
@@ -219,16 +215,14 @@ fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_pass
         }
     };
     assert!(new_recovery_key.starts_with("RC-"));
-    let metadata: serde_json::Value =
-        serde_json::from_str(include_str!("../fixtures/rusqlite-0.32.1/metadata.json")).unwrap();
-    assert_ne!(new_recovery_key, metadata["recovery_key"].as_str().unwrap());
+    assert_ne!(new_recovery_key, SQLITE_032.recovery_key);
     {
         let mut state = fixture.state.lock().unwrap();
         assert!(state.get_status().unwrap().is_unlocked);
         state.logout().unwrap();
     }
-    assert!(tauri::test::get_ipc_response(&webview, login_request(PASSWORD)).is_err());
-    assert!(tauri::test::get_ipc_response(&webview, login_request(new_password)).is_ok());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(SQLITE_032.password)).is_err());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(&new_password)).is_ok());
     assert_eq!(
         fixture
             .state

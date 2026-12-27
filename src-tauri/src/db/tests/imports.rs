@@ -13,7 +13,7 @@ fn csv_row(cif: &str, agent: &str) -> ClienteImportRow {
 fn csv_does_not_substitute_the_default_agent_when_the_insert_fails() {
     let dir = setup_test_dir("csv_new_agent");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state
         .execute(
             "INSERT INTO agentes (nombre) VALUES ('Predeterminado')",
@@ -37,7 +37,7 @@ fn csv_does_not_substitute_the_default_agent_when_the_insert_fails() {
 fn csv_skips_duplicates_before_creating_agents_points_or_contracts() {
     let dir = setup_test_dir("csv_skip");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state
         .execute(
             "INSERT INTO clientes (nombre_empresa,cif) VALUES ('Anterior','b-12345674')",
@@ -71,7 +71,7 @@ fn csv_skips_duplicates_before_creating_agents_points_or_contracts() {
 fn csv_preserves_unmapped_values_and_existing_gas_on_repeat_update() {
     let dir = setup_test_dir("csv_repeat");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state
         .execute(
             "INSERT INTO agentes (id,nombre) VALUES (10,'Ana'),(11,'Berta')",
@@ -102,7 +102,8 @@ fn csv_preserves_unmapped_values_and_existing_gas_on_repeat_update() {
 fn csv_failed_renewal_rolls_back_whole_file_and_allows_retry() {
     let dir = setup_test_dir("csv_retry");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    let mdk = rand::random();
+    state.open_db(mdk).unwrap();
     state.execute("CREATE TRIGGER blocked BEFORE INSERT ON renovaciones WHEN NEW.cliente_id=2 BEGIN SELECT RAISE(ABORT, 'contrato rechazado'); END", vec![]).unwrap();
     let file = || {
         vec![
@@ -119,7 +120,7 @@ fn csv_failed_renewal_rolls_back_whole_file_and_allows_retry() {
     state.execute("DROP TRIGGER blocked", vec![]).unwrap();
     state.import_clientes_batch(file(), false).unwrap();
     state.logout().unwrap();
-    state.open_db([4; 32]).unwrap();
+    state.open_db(mdk).unwrap();
     let persisted = counts(&state);
     fs::remove_dir_all(dir).unwrap();
     assert!(failure.unwrap_err().contains("contrato rechazado"));
@@ -134,7 +135,7 @@ fn csv_failed_renewal_rolls_back_whole_file_and_allows_retry() {
 fn csv_rejects_ambiguous_agents_and_preserves_blocked_clients() {
     let dir = setup_test_dir("csv_ambiguity");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state
         .execute(
             "INSERT INTO agentes(nombre) VALUES ('María'), ('MARÍA')",
@@ -157,7 +158,7 @@ fn csv_rejects_ambiguous_agents_and_preserves_blocked_clients() {
 fn failed_supply_import_rolls_back_the_client() {
     let dir = setup_test_dir("supply_retry");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state.execute("CREATE TRIGGER blocked BEFORE INSERT ON puntos_suministro BEGIN SELECT RAISE(ABORT, 'punto rechazado'); END", vec![]).unwrap();
     let result = state.import_clientes_batch(
         vec![ClienteImportRow {
@@ -184,7 +185,8 @@ fn failed_supply_import_rolls_back_the_client() {
 fn legacy_comparison_keeps_its_owner_after_csv_rename_and_reopen() {
     let dir = setup_test_dir("csv_comparison_owner");
     let mut db = DbState::new(dir.clone());
-    db.open_db([4; 32]).unwrap();
+    let mdk = rand::random();
+    db.open_db(mdk).unwrap();
     // Simular el último esquema sin la migración de titularidad.
     db.execute("DROP TABLE IF EXISTS resguardos_comparativas", vec![])
         .unwrap();
@@ -207,7 +209,7 @@ fn legacy_comparison_keeps_its_owner_after_csv_rename_and_reopen() {
         vec![],
     )
     .unwrap();
-    db.open_db([4; 32]).unwrap();
+    db.open_db(mdk).unwrap();
     db.import_clientes_batch(vec![csv_row("B12345674", "Equipo")], true)
         .unwrap();
     db.execute(
@@ -215,7 +217,7 @@ fn legacy_comparison_keeps_its_owner_after_csv_rename_and_reopen() {
         vec![],
     )
     .unwrap();
-    db.open_db([4; 32]).unwrap();
+    db.open_db(mdk).unwrap();
     let rows = db.select("SELECT cliente_nombre, json_extract(datos_cliente_json, '$.clientId') AS titular,
         json_extract(datos_cliente_json, '$.currentGasCost') AS coste FROM comparativas ORDER BY id",vec![]).unwrap();
     let blocked = db.execute("DELETE FROM clientes WHERE id=1", vec![]);

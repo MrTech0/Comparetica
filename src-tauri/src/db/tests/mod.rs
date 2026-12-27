@@ -1,12 +1,23 @@
 use super::crypto::*;
+use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
 use base64::{engine::general_purpose, Engine as _};
-use rand::{rng, Rng};
 use serde_json::Value;
 
 use super::*;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+fn assert_fresh_salts(previous: &VaultConfig, current: &VaultConfig) {
+    let mut seen = std::collections::HashSet::new();
+    for vault in [previous, current] {
+        for encoded in [&vault.salt_password, &vault.salt_recovery] {
+            let salt = general_purpose::STANDARD.decode(encoded).unwrap();
+            assert_eq!(salt.len(), 32);
+            assert!(seen.insert(salt), "Cada sal debe ser distinta");
+        }
+    }
+}
 
 struct Uuid;
 impl Uuid {
@@ -33,12 +44,6 @@ fn setup_test_dir(test_name: &str) -> PathBuf {
     let _ = fs::create_dir_all(&path);
     path
 }
-
-const SQLITE_032_PASSWORD: &str = "FixturePassword032!";
-const SQLITE_032_DATABASE: &[u8] =
-    include_bytes!("../../../tests/fixtures/rusqlite-0.32.1/database.enc");
-const SQLITE_032_VAULT: &[u8] =
-    include_bytes!("../../../tests/fixtures/rusqlite-0.32.1/vault.json");
 
 mod compatibility;
 mod imports;

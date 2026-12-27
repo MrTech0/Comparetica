@@ -4,7 +4,8 @@ use super::*;
 fn test_logout_blocks_access_and_preserves_data_for_next_login() {
     let dir = setup_test_dir("logout_relogin");
     let mut state = DbState::new(dir.clone());
-    state.setup_master_password("LogoutPassword2026!").unwrap();
+    let password = test_password();
+    state.setup_master_password(&password).unwrap();
     let vault_before = fs::read(state.vault_path()).unwrap();
     state.conn.as_ref().unwrap().execute_batch(
         "CREATE TABLE logout_probe (value TEXT); INSERT INTO logout_probe VALUES ('saved before logout');"
@@ -25,9 +26,9 @@ fn test_logout_blocks_access_and_preserves_data_for_next_login() {
             .execute("DELETE FROM logout_probe", vec![])
             .unwrap_err()
             .contains("bloqueada"));
-        assert!(state.login("WrongPassword2026!").is_err());
+        assert!(state.login(&test_password()).is_err());
         assert!(!state.get_status().unwrap().is_unlocked);
-        state.login("LogoutPassword2026!").unwrap();
+        state.login(&password).unwrap();
         let rows = state
             .select("SELECT value FROM logout_probe", vec![])
             .unwrap();
@@ -42,7 +43,7 @@ fn test_logout_blocks_access_and_preserves_data_for_next_login() {
 fn test_logout_keeps_session_available_if_persistence_fails() {
     let dir = setup_test_dir("logout_persistence_failure");
     let mut state = DbState::new(dir.clone());
-    state.open_db([8; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     state.conn.as_ref().unwrap().execute_batch(
         "CREATE TABLE logout_probe (value TEXT); INSERT INTO logout_probe VALUES ('not yet saved');"
     ).unwrap();
@@ -101,7 +102,7 @@ fn test_recovery_keys_keep_unambiguous_format_and_are_fresh() {
 
 #[test]
 fn test_repeated_encryption_uses_fresh_nonces_and_preserves_payload() {
-    let key = [7u8; 32];
+    let key = rand::random();
     let payload = b"Synthetic nonce compatibility payload";
     let first = encrypt_bytes(&key, payload).unwrap();
     let second = encrypt_bytes(&key, payload).unwrap();
@@ -141,11 +142,12 @@ fn test_vault_and_login_lifecycle() {
     let dir = setup_test_dir("vault_and_login_lifecycle");
 
     let mut db = DbState::new(dir.clone());
+    let password = test_password();
     let recovery_key = db
-        .setup_master_password("PasswordSegura123")
+        .setup_master_password(&password)
         .expect("Setup master password failed");
     let original = fs::read(db.vault_path()).unwrap();
-    assert!(db.setup_master_password("OtraClave456").is_err());
+    assert!(db.setup_master_password(&test_password()).is_err());
     assert_eq!(fs::read(db.vault_path()).unwrap(), original);
 
     // Verifies recovery key starts with "RC-"
@@ -177,7 +179,7 @@ fn test_vault_and_login_lifecycle() {
 
     // Verifies login with a wrong password fails (is_err())
     assert!(
-        db_restarted.login("ContrasenaIncorrecta123").is_err(),
+        db_restarted.login(&test_password()).is_err(),
         "Login with wrong password should fail"
     );
     let status_after_wrong = db_restarted.get_status().expect("get_status failed");
@@ -188,7 +190,7 @@ fn test_vault_and_login_lifecycle() {
 
     // Verifies login with the correct password succeeds and unlocks the DB
     assert!(
-        db_restarted.login("PasswordSegura123").is_ok(),
+        db_restarted.login(&password).is_ok(),
         "Login with correct password should succeed"
     );
     let status_after_correct = db_restarted.get_status().expect("get_status failed");
@@ -207,8 +209,10 @@ fn test_recovery_key_flow() {
 
     // Sets up master password and gets initial recovery key
     let mut db = DbState::new(dir.clone());
+    let password = test_password();
+    let new_password = test_password();
     let initial_recovery_key = db
-        .setup_master_password("PasswordSegura123")
+        .setup_master_password(&password)
         .expect("Setup master password failed");
     assert!(
         initial_recovery_key.starts_with("RC-"),
@@ -217,10 +221,10 @@ fn test_recovery_key_flow() {
 
     drop(db);
 
-    // Recreates DbState and calls recover_access with the original recovery key and a new password ("NuevaPassword456")
+    // Recreates DbState and calls recover_access with the original recovery key and a new password
     let mut db_recovered = DbState::new(dir.clone());
     let new_recovery_key = db_recovered
-        .recover_access(&initial_recovery_key, "NuevaPassword456")
+        .recover_access(&initial_recovery_key, &new_password)
         .expect("recover_access failed");
 
     // Asserts that a new recovery key is returned and is different from the original
@@ -237,8 +241,7 @@ fn test_recovery_key_flow() {
 
     // Asserts that the original recovery key can no longer be used (rotation / invalidation)
     let mut db_verify = DbState::new(dir.clone());
-    let old_recovery_attempt =
-        db_verify.recover_access(&initial_recovery_key, "TerceraPassword789");
+    let old_recovery_attempt = db_verify.recover_access(&initial_recovery_key, &test_password());
     assert!(
         old_recovery_attempt.is_err(),
         "Old recovery key must be invalidated"
@@ -246,12 +249,12 @@ fn test_recovery_key_flow() {
 
     // Old password must also fail
     assert!(
-        db_verify.login("PasswordSegura123").is_err(),
+        db_verify.login(&password).is_err(),
         "Old master password must fail"
     );
 
     // Asserts that login with the new password succeeds
-    let new_login_result = db_verify.login("NuevaPassword456");
+    let new_login_result = db_verify.login(&new_password);
     assert!(
         new_login_result.is_ok(),
         "Login with new password must succeed"
@@ -264,4 +267,54 @@ fn test_recovery_key_flow() {
 
     drop(db_verify);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn same_password_creates_independent_vaults() {
+    let password = test_password();
+    let mut first = DbState::new(setup_test_dir("first_vault"));
+    let mut second = DbState::new(setup_test_dir("second_vault"));
+    first.setup_master_password(&password).unwrap();
+    second.setup_master_password(&password).unwrap();
+
+    let a = first.load_vault().unwrap().unwrap();
+    let b = second.load_vault().unwrap().unwrap();
+    assert_fresh_salts(&a, &b);
+    assert!(first.mdk.is_some() && second.mdk.is_some() && first.mdk != second.mdk);
+    fs::remove_dir_all(&first.app_data_dir).unwrap();
+    fs::remove_dir_all(&second.app_data_dir).unwrap();
+}
+
+#[test]
+fn invalid_key_lengths_leave_the_vault_locked_and_unmodified() {
+    let dir = setup_test_dir("invalid_key_lengths");
+    let mut db = DbState::new(dir.clone());
+    let password = test_password();
+    let recovery = generate_unambiguous_recovery_key();
+    let salt_p = rand::random::<[u8; 32]>();
+    let salt_r = rand::random::<[u8; 32]>();
+    let key_p = derive_key(&password, &salt_p).unwrap();
+    let key_r = derive_key(&recovery, &salt_r).unwrap();
+    db.save_vault(&VaultConfig {
+        is_initialized: true,
+        salt_password: general_purpose::STANDARD.encode(salt_p),
+        salt_recovery: general_purpose::STANDARD.encode(salt_r),
+        encrypted_mdk_password: encrypt_aes_gcm(&key_p, &rand::random::<[u8; 31]>()).unwrap(),
+        encrypted_mdk_recovery: encrypt_aes_gcm(&key_r, &rand::random::<[u8; 33]>()).unwrap(),
+    })
+    .unwrap();
+    let original = fs::read(db.vault_path()).unwrap();
+
+    assert_eq!(
+        db.login(&password).unwrap_err(),
+        "Error de integridad de clave"
+    );
+    assert_eq!(
+        db.recover_access(&recovery, &test_password()).unwrap_err(),
+        "Clave de recuperación incorrecta"
+    );
+    assert!(db.conn.is_none() && db.mdk.is_none());
+    assert!(!db.enc_db_path().exists());
+    assert_eq!(fs::read(db.vault_path()).unwrap(), original);
+    fs::remove_dir_all(dir).unwrap();
 }

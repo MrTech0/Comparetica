@@ -4,7 +4,7 @@ use super::*;
 fn failed_write_cannot_bypass_persistence_using_select() {
     let dir = setup_test_dir("read_only");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     let result = state.select(
         "INSERT INTO agentes (nombre) VALUES ('Cambio') RETURNING id",
         vec![],
@@ -19,7 +19,8 @@ fn failed_write_cannot_bypass_persistence_using_select() {
 fn failed_batch_rolls_back_sql_and_disk_errors_before_retry() {
     let dir = setup_test_dir("transaction");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    let mdk = rand::random();
+    state.open_db(mdk).unwrap();
     let original = fs::read(state.enc_db_path()).unwrap();
     let batch = |id| {
         vec![
@@ -50,7 +51,7 @@ fn failed_batch_rolls_back_sql_and_disk_errors_before_retry() {
     state.execute_batch(batch(1)).unwrap();
     drop(state);
     let mut reopened = DbState::new(dir.clone());
-    reopened.open_db([4; 32]).unwrap();
+    reopened.open_db(mdk).unwrap();
     let rows = reopened
         .select(
             "SELECT cif, p.cups FROM clientes c JOIN puntos_suministro p ON p.cliente_id = c.id",
@@ -70,7 +71,7 @@ fn failed_write_is_not_visible_or_saved_by_a_later_operation() {
     let mut state = DbState::new(dir.clone());
     fs::write(state.vault_path(), SQLITE_032_VAULT).unwrap();
     fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
-    state.login(SQLITE_032_PASSWORD).unwrap();
+    state.login(SQLITE_032.password).unwrap();
     let original = fs::read(state.enc_db_path()).unwrap();
     let query = "SELECT nombre FROM agentes WHERE nombre = 'Agente de prueba'";
     let insert = "INSERT INTO agentes (nombre) VALUES ('Agente de prueba')";
@@ -89,11 +90,11 @@ fn failed_write_is_not_visible_or_saved_by_a_later_operation() {
         )
         .unwrap();
     state.logout().unwrap();
-    state.login(SQLITE_032_PASSWORD).unwrap();
+    state.login(SQLITE_032.password).unwrap();
     let after_reopen = state.select(query, vec![]).unwrap();
     state.execute(insert, vec![]).unwrap();
     state.logout().unwrap();
-    state.login(SQLITE_032_PASSWORD).unwrap();
+    state.login(SQLITE_032.password).unwrap();
     let after_retry = state.select(query, vec![]).unwrap();
     fs::remove_dir_all(dir).unwrap();
     assert!(error.contains("temporal"), "{error}");
@@ -115,7 +116,8 @@ fn failed_imports_can_be_retried_without_duplicate_or_partial_rows() {
         include_bytes!("../../../tests/fixtures/rusqlite-0.32.1/legacy.sqlite"),
     )
     .unwrap();
-    state.open_db([4; 32]).unwrap();
+    let mdk = rand::random();
+    state.open_db(mdk).unwrap();
     let clients = || {
         vec![ClienteImportRow {
             nombre_empresa: "Cliente ficticio".into(),
@@ -162,7 +164,7 @@ fn failed_imports_can_be_retried_without_duplicate_or_partial_rows() {
     let retry = state.import_clientes_batch(clients(), false).unwrap();
     state.import_renovaciones_batch(renewals()).unwrap();
     state.logout().unwrap();
-    state.open_db([4; 32]).unwrap();
+    state.open_db(mdk).unwrap();
     let persisted = counts(&state);
     let fk = state.select("PRAGMA foreign_keys", vec![]).unwrap();
     fs::remove_dir_all(dir).unwrap();
@@ -183,15 +185,16 @@ fn failed_migration_preserves_plaintext_until_encrypted_write_succeeds() {
     fs::write(state.legacy_db_path(), original).unwrap();
     let blocker = state.enc_db_path().with_extension("enc.tmp");
     fs::create_dir(&blocker).unwrap();
-    assert!(state.open_db([4; 32]).is_err());
+    let mdk = rand::random();
+    assert!(state.open_db(mdk).is_err());
     assert_eq!(fs::read(state.legacy_db_path()).unwrap(), original);
     assert!(state.conn.is_none() && state.mdk.is_none());
     fs::remove_dir(blocker).unwrap();
-    state.open_db([4; 32]).unwrap();
+    state.open_db(mdk).unwrap();
     assert!(!state.legacy_db_path().exists());
     assert!(state.enc_db_path().is_file());
     state.logout().unwrap();
-    state.open_db([4; 32]).unwrap();
+    state.open_db(mdk).unwrap();
     assert_eq!(
         state.select("SELECT id FROM clientes", vec![]).unwrap()[0]["id"],
         73
@@ -203,7 +206,7 @@ fn failed_migration_preserves_plaintext_until_encrypted_write_succeeds() {
 fn failed_plaintext_import_does_not_replace_the_active_session() {
     let dir = setup_test_dir("import_retry");
     let mut state = DbState::new(dir.clone());
-    state.open_db([4; 32]).unwrap();
+    state.open_db(rand::random()).unwrap();
     let original = fs::read(state.enc_db_path()).unwrap();
     let blocker = state.enc_db_path().with_extension("enc.tmp");
     fs::create_dir(&blocker).unwrap();
@@ -221,7 +224,8 @@ fn failed_plaintext_import_does_not_replace_the_active_session() {
 fn guarded_batch_rolls_back_if_the_target_changed() {
     let dir = setup_test_dir("guarded_delete");
     let mut db = DbState::new(dir.clone());
-    db.open_db([4; 32]).unwrap();
+    let mdk = rand::random();
+    db.open_db(mdk).unwrap();
     db.execute(
         "INSERT INTO clientes (nombre_empresa,cif) VALUES ('Uno','A'),('Dos','B')",
         vec![],
@@ -246,7 +250,7 @@ fn guarded_batch_rolls_back_if_the_target_changed() {
     }
     db.execute_batch(batch("DELETE FROM clientes WHERE id=1"))
         .unwrap();
-    db.open_db([4; 32]).unwrap();
+    db.open_db(mdk).unwrap();
     let rows = db.select("SELECT cif FROM clientes", vec![]).unwrap();
     fs::remove_dir_all(dir).unwrap();
     assert_eq!(rows, vec![serde_json::json!({"cif":"B"})]);

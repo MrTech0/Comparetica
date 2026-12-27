@@ -1,9 +1,9 @@
-use super::protect;
+use super::{protect, validate_password, PASSWORD_ERROR};
 use crate::commands::files::compose_draft;
+use crate::test_support::test_password;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use lopdf::{dictionary, Document, LoadOptions, Permissions, Stream};
 
-const SECRET: &str = "Contraseña de prueba 42";
 const CONTENT: &[u8] = b"BT (Comparativa confidencial) Tj ET";
 
 fn report() -> String {
@@ -38,10 +38,11 @@ fn report() -> String {
 #[test]
 fn report_requires_user_password_and_preserves_print_and_copy() {
     let input = report();
-    let encrypted = protect(&input, SECRET).unwrap();
+    let password = format!("Contraseña {}", test_password());
+    let encrypted = protect(&input, &password).unwrap();
     let bytes = STANDARD.decode(&encrypted).unwrap();
     assert!(bytes.starts_with(b"%PDF-2.0"));
-    for secret in [CONTENT, b"Titulo privado", SECRET.as_bytes()] {
+    for secret in [CONTENT, b"Titulo privado", password.as_bytes()] {
         assert!(!bytes.windows(secret.len()).any(|part| part == secret));
     }
     let pdf = Document::load_mem(&bytes).unwrap();
@@ -66,12 +67,13 @@ fn report_requires_user_password_and_preserves_print_and_copy() {
             | Permissions::COPYABLE_FOR_ACCESSIBILITY
     );
     assert!(pdf.authenticate_password("").is_err());
-    assert!(pdf.authenticate_password("incorrecta").is_err());
-    assert!(pdf.authenticate_owner_password(SECRET).is_err());
+    assert!(pdf.authenticate_password(&test_password()).is_err());
+    assert!(pdf.authenticate_owner_password(&password).is_err());
     assert!(pdf
-        .authenticate_password(&format!("{SECRET}_owner"))
+        .authenticate_password(&format!("{password}_owner"))
         .is_err());
-    let pdf = Document::load_mem_with_options(&bytes, LoadOptions::with_password(SECRET)).unwrap();
+    let pdf =
+        Document::load_mem_with_options(&bytes, LoadOptions::with_password(&password)).unwrap();
     let streams = pdf.get_page_contents(pdf.get_pages()[&1]);
     assert_eq!(streams.len(), 1);
     assert_eq!(
@@ -82,16 +84,30 @@ fn report_requires_user_password_and_preserves_print_and_copy() {
             .content,
         CONTENT
     );
-    assert_ne!(encrypted, protect(&input, SECRET).unwrap());
+    assert_ne!(encrypted, protect(&input, &password).unwrap());
 }
 
 #[test]
-fn rejects_empty_ambiguous_or_truncated_passwords_and_invalid_data() {
-    let input = report();
+fn rejects_empty_ambiguous_or_truncated_passwords() {
     for invalid in ["", "\u{00ad}", "a\u{0007}", &"á".repeat(64)] {
-        assert!(protect(&input, invalid).is_err());
+        assert_eq!(validate_password(invalid).unwrap_err(), PASSWORD_ERROR);
     }
-    let limit = format!("{}x", "á".repeat(63));
+}
+
+#[test]
+fn enforces_the_utf8_byte_limit_before_encrypting() {
+    let input = report();
+    let password = test_password();
+    let limit = format!("{password}{}x", "á".repeat(47));
+    assert_eq!(limit.len(), 127);
+    assert_eq!(
+        protect(&input, &format!("{limit}x")).unwrap_err(),
+        PASSWORD_ERROR
+    );
+    assert_eq!(
+        protect(&input, &format!("{password}\u{00ad}")).unwrap_err(),
+        PASSWORD_ERROR
+    );
     let bytes = STANDARD.decode(protect(&input, &limit).unwrap()).unwrap();
     assert_eq!(
         Document::load_mem_with_options(&bytes, LoadOptions::with_password(&limit))
@@ -100,16 +116,22 @@ fn rejects_empty_ambiguous_or_truncated_passwords_and_invalid_data() {
             .len(),
         1
     );
+}
+
+#[test]
+fn rejects_invalid_pdf_data() {
+    let password = test_password();
     for invalid in ["?", &STANDARD.encode(b"no es un PDF")] {
-        assert!(protect(invalid, SECRET).is_err());
+        assert!(protect(invalid, &password).is_err());
     }
 }
 
 #[test]
 fn draft_contains_the_exact_encrypted_attachment_without_the_password() {
-    let encrypted = protect(&report(), SECRET).unwrap();
+    let password = test_password();
+    let encrypted = protect(&report(), &password).unwrap();
     let draft = compose_draft("demo@example.invalid", "informe.pdf", &encrypted).unwrap();
-    assert!(!draft.contains(SECRET));
+    assert!(!draft.contains(&password));
     let (_, part) = draft
         .split_once("filename=\"informe.pdf\"\r\n\r\n")
         .unwrap();

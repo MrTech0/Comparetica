@@ -6,8 +6,9 @@ fn test_persistence_roundtrip_integrity() {
 
     // Sets up master password
     let mut db = DbState::new(dir.clone());
+    let password = test_password();
     let _recovery = db
-        .setup_master_password("PasswordSegura123")
+        .setup_master_password(&password)
         .expect("Setup master password failed");
 
     // Executes an INSERT query:
@@ -31,7 +32,7 @@ fn test_persistence_roundtrip_integrity() {
     // Simulates app restart: recreates DbState on same dir, logs in with master password
     let mut db_restart = DbState::new(dir.clone());
     db_restart
-        .login("PasswordSegura123")
+        .login(&password)
         .expect("Login after restart failed");
 
     // Executes SELECT query:
@@ -62,8 +63,8 @@ fn test_atomic_persistence_and_empty_file_handling() {
     let _ = fs::create_dir_all(&test_dir);
 
     let mut state = DbState::new(test_dir.clone());
-    let pwd = "Password123!";
-    let _rec = state.setup_master_password(pwd).unwrap();
+    let password = test_password();
+    state.setup_master_password(&password).unwrap();
 
     // 1. Verificar que persist_db generó comparetica.db.enc y NO dejó .enc.tmp
     let enc_file = test_dir.join("comparetica.db.enc");
@@ -99,17 +100,8 @@ fn test_atomic_persistence_and_empty_file_handling() {
     assert!(tmp_file.exists());
 
     // Cargar vault y abrir db para probar limpieza de .tmp
-    let vault = state.load_vault().unwrap().unwrap();
-    let salt_p = general_purpose::STANDARD
-        .decode(&vault.salt_password)
-        .unwrap();
-    let key_p = derive_key(pwd, &salt_p).unwrap();
-    let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
-    let mut mdk = [0u8; 32];
-    mdk.copy_from_slice(&mdk_bytes);
-
     let mut fresh_state = DbState::new(test_dir.clone());
-    fresh_state.open_db(mdk).unwrap();
+    fresh_state.login(&password).unwrap();
     assert!(
         !tmp_file.exists(),
         "open_db debe limpiar cualquier .enc.tmp huérfano existente"
@@ -122,8 +114,7 @@ fn test_atomic_persistence_and_empty_file_handling() {
     fs::write(&empty_enc, b"").unwrap();
 
     let mut empty_state = DbState::new(empty_test_dir.clone());
-    let fake_mdk = [7u8; 32];
-    let open_res = empty_state.open_db(fake_mdk);
+    let open_res = empty_state.open_db(rand::random());
 
     assert!(
         open_res.is_err(),
@@ -147,8 +138,8 @@ fn test_ajustes_table_lifecycle_and_persistence() {
     let _ = fs::create_dir_all(&test_dir);
 
     let mut state = DbState::new(test_dir.clone());
-    let pwd = "Password123!";
-    let _rec = state.setup_master_password(pwd).unwrap();
+    let password = test_password();
+    state.setup_master_password(&password).unwrap();
 
     // 1. Insertar y actualizar ajustes
     let insert_res = state.execute(
@@ -173,19 +164,10 @@ fn test_ajustes_table_lifecycle_and_persistence() {
     );
 
     // 2. Probar persistencia y recuperación tras reinicio de estado
-    let vault = state.load_vault().unwrap().unwrap();
-    let salt_p = general_purpose::STANDARD
-        .decode(&vault.salt_password)
-        .unwrap();
-    let key_p = derive_key(pwd, &salt_p).unwrap();
-    let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
-    let mut mdk = [0u8; 32];
-    mdk.copy_from_slice(&mdk_bytes);
-
     drop(state);
 
     let mut restarted_state = DbState::new(test_dir.clone());
-    restarted_state.open_db(mdk).unwrap();
+    restarted_state.login(&password).unwrap();
 
     let recovered_rows = restarted_state
         .select(
@@ -205,13 +187,12 @@ fn test_ajustes_table_lifecycle_and_persistence() {
 #[test]
 fn test_direct_bytes_encryption_and_in_memory_legacy_import() {
     // 1. Verificar primitivas de cifrado/descifrado directo en bytes
-    let mut test_key = [0u8; 32];
-    rng().fill_bytes(&mut test_key);
+    let test_key = rand::random();
     let sample_payload = b"Prueba de cifrado directo en bytes sin Base64";
 
     let encrypted_bytes =
         encrypt_bytes(&test_key, sample_payload).expect("encrypt_bytes debe tener éxito");
-    // Debe tener 12 bytes de nonce + ciphertext (payload + 16 bytes de tag Poly1305/GCM)
+    // Debe tener 12 bytes de nonce + ciphertext (payload + 16 bytes de etiqueta GCM)
     assert_eq!(encrypted_bytes.len(), 12 + sample_payload.len() + 16);
 
     let decrypted_bytes =
@@ -232,8 +213,8 @@ fn test_direct_bytes_encryption_and_in_memory_legacy_import() {
     let _ = fs::create_dir_all(&test_dir);
 
     let mut state = DbState::new(test_dir.clone());
-    let pwd = "MasterPassword2026!";
-    let _ = state.setup_master_password(pwd).unwrap();
+    let password = test_password();
+    state.setup_master_password(&password).unwrap();
 
     // Crear una base de datos SQLite legacy en memoria y serializarla a bytes
     let mut legacy_conn = Connection::open_in_memory().unwrap();
@@ -277,20 +258,11 @@ fn test_direct_bytes_encryption_and_in_memory_legacy_import() {
     );
 
     // 3. Verificar persistencia cifrada directa tras importación
-    let vault = state.load_vault().unwrap().unwrap();
-    let salt_p = general_purpose::STANDARD
-        .decode(&vault.salt_password)
-        .unwrap();
-    let key_p = derive_key(pwd, &salt_p).unwrap();
-    let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password).unwrap();
-    let mut mdk = [0u8; 32];
-    mdk.copy_from_slice(&mdk_bytes);
-
     drop(state);
 
-    // Reabrir estado con open_db (usando decrypt_bytes directo)
+    // Reabrir la base desde la bóveda guardada
     let mut reopened_state = DbState::new(test_dir.clone());
-    reopened_state.open_db(mdk).unwrap();
+    reopened_state.login(&password).unwrap();
 
     let reopened_rows = reopened_state
         .select("SELECT nombre FROM legacy_clientes;", vec![])
@@ -311,8 +283,8 @@ fn test_cliente_estado_columns_and_migration() {
     let _ = fs::create_dir_all(&test_dir);
 
     let mut state = DbState::new(test_dir.clone());
-    let pwd = "Password123!";
-    let _ = state.setup_master_password(pwd).unwrap();
+    let password = test_password();
+    state.setup_master_password(&password).unwrap();
 
     // 1. Insertar cliente sin especificar estado (debe ser 'activo' por defecto)
     let insert_res = state.execute(

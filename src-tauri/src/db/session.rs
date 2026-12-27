@@ -3,7 +3,6 @@ use super::{
     DbState, DbStatus, VaultConfig,
 };
 use base64::{engine::general_purpose, Engine as _};
-use rand::{rng, Rng};
 
 impl DbState {
     pub fn get_status(&self) -> Result<DbStatus, String> {
@@ -29,19 +28,23 @@ impl DbState {
             );
         }
 
-        let mut salt_p = [0u8; 32];
-        let mut salt_r = [0u8; 32];
-        let mut mdk = [0u8; 32];
-        rng().fill_bytes(&mut salt_p);
-        rng().fill_bytes(&mut salt_r);
-        rng().fill_bytes(&mut mdk);
+        let mdk = rand::random::<[u8; 32]>();
+        let recovery_key = self.save_new_credentials(password, &mdk)?;
+        self.open_db(mdk)?;
 
+        Ok(recovery_key)
+    }
+
+    // Alta, recuperación y cambio de contraseña renuevan ambas sales y la clave de recuperación.
+    fn save_new_credentials(&self, password: &str, mdk: &[u8; 32]) -> Result<String, String> {
+        let salt_p = rand::random::<[u8; 32]>();
+        let salt_r = rand::random::<[u8; 32]>();
         let key_p = derive_key(password, &salt_p)?;
         let recovery_key = generate_unambiguous_recovery_key();
         let key_r = derive_key(&recovery_key, &salt_r)?;
 
-        let encrypted_mdk_password = encrypt_aes_gcm(&key_p, &mdk)?;
-        let encrypted_mdk_recovery = encrypt_aes_gcm(&key_r, &mdk)?;
+        let encrypted_mdk_password = encrypt_aes_gcm(&key_p, mdk)?;
+        let encrypted_mdk_recovery = encrypt_aes_gcm(&key_r, mdk)?;
 
         let config = VaultConfig {
             is_initialized: true,
@@ -52,8 +55,6 @@ impl DbState {
         };
 
         self.save_vault(&config)?;
-        self.open_db(mdk)?;
-
         Ok(recovery_key)
     }
 
@@ -66,13 +67,9 @@ impl DbState {
             .map_err(|e| e.to_string())?;
         let key_p = derive_key(password, &salt_p)?;
 
-        let mdk_bytes = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password)?;
-        if mdk_bytes.len() != 32 {
-            return Err("Error de integridad de clave".to_string());
-        }
-
-        let mut mdk = [0u8; 32];
-        mdk.copy_from_slice(&mdk_bytes);
+        let mdk: [u8; 32] = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password)?
+            .try_into()
+            .map_err(|_| "Error de integridad de clave".to_string())?;
 
         self.open_db(mdk)?;
         Ok(())
@@ -103,36 +100,11 @@ impl DbState {
             .map_err(|e| e.to_string())?;
         let key_r = derive_key(&clean_recovery_key, &salt_r)?;
 
-        let mdk_bytes = decrypt_aes_gcm(&key_r, &vault.encrypted_mdk_recovery)?;
-        if mdk_bytes.len() != 32 {
-            return Err("Clave de recuperación incorrecta".to_string());
-        }
+        let mdk: [u8; 32] = decrypt_aes_gcm(&key_r, &vault.encrypted_mdk_recovery)?
+            .try_into()
+            .map_err(|_| "Clave de recuperación incorrecta".to_string())?;
 
-        let mut mdk = [0u8; 32];
-        mdk.copy_from_slice(&mdk_bytes);
-
-        // Generar nuevos salts y NUEVA clave de recuperación (invalidando la anterior)
-        let mut new_salt_p = [0u8; 32];
-        let mut new_salt_r = [0u8; 32];
-        rng().fill_bytes(&mut new_salt_p);
-        rng().fill_bytes(&mut new_salt_r);
-
-        let new_recovery_key = generate_unambiguous_recovery_key();
-        let new_key_p = derive_key(new_password, &new_salt_p)?;
-        let new_key_r = derive_key(&new_recovery_key, &new_salt_r)?;
-
-        let encrypted_mdk_password = encrypt_aes_gcm(&new_key_p, &mdk)?;
-        let encrypted_mdk_recovery = encrypt_aes_gcm(&new_key_r, &mdk)?;
-
-        let new_config = VaultConfig {
-            is_initialized: true,
-            salt_password: general_purpose::STANDARD.encode(new_salt_p),
-            salt_recovery: general_purpose::STANDARD.encode(new_salt_r),
-            encrypted_mdk_password,
-            encrypted_mdk_recovery,
-        };
-
-        self.save_vault(&new_config)?;
+        let new_recovery_key = self.save_new_credentials(new_password, &mdk)?;
         self.open_db(mdk)?;
 
         Ok(new_recovery_key)
@@ -162,28 +134,6 @@ impl DbState {
         // Verificar contraseña actual
         let _ = decrypt_aes_gcm(&key_p, &vault.encrypted_mdk_password)?;
 
-        // Generar nuevos salts y NUEVA clave de recuperación (invalidando la anterior)
-        let mut new_salt_p = [0u8; 32];
-        let mut new_salt_r = [0u8; 32];
-        rng().fill_bytes(&mut new_salt_p);
-        rng().fill_bytes(&mut new_salt_r);
-
-        let new_recovery_key = generate_unambiguous_recovery_key();
-        let new_key_p = derive_key(new_password, &new_salt_p)?;
-        let new_key_r = derive_key(&new_recovery_key, &new_salt_r)?;
-
-        let encrypted_mdk_password = encrypt_aes_gcm(&new_key_p, &mdk)?;
-        let encrypted_mdk_recovery = encrypt_aes_gcm(&new_key_r, &mdk)?;
-
-        let new_config = VaultConfig {
-            is_initialized: true,
-            salt_password: general_purpose::STANDARD.encode(new_salt_p),
-            salt_recovery: general_purpose::STANDARD.encode(new_salt_r),
-            encrypted_mdk_password,
-            encrypted_mdk_recovery,
-        };
-
-        self.save_vault(&new_config)?;
-        Ok(new_recovery_key)
+        self.save_new_credentials(new_password, &mdk)
     }
 }

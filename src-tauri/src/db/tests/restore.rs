@@ -27,7 +27,7 @@ fn test_restore_rejects_wrong_password_without_changing_active_data() {
     let target_dir = setup_test_dir("restore_target_wrong_password");
 
     let mut source = DbState::new(source_dir.clone());
-    source.setup_master_password("SourcePassword123").unwrap();
+    source.setup_master_password(&test_password()).unwrap();
     source
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
@@ -38,7 +38,7 @@ fn test_restore_rejects_wrong_password_without_changing_active_data() {
     let backup_vault = fs::read(source.vault_path()).unwrap();
 
     let mut target = DbState::new(target_dir.clone());
-    target.setup_master_password("TargetPassword123").unwrap();
+    target.setup_master_password(&test_password()).unwrap();
     target
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
@@ -48,7 +48,7 @@ fn test_restore_rejects_wrong_password_without_changing_active_data() {
     let original_db = fs::read(target.enc_db_path()).unwrap();
     let original_vault = fs::read(target.vault_path()).unwrap();
 
-    let result = target.restore_encrypted_backup(&backup_db, &backup_vault, "WrongPassword123");
+    let result = target.restore_encrypted_backup(&backup_db, &backup_vault, &test_password());
     assert!(result.is_err());
     assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
     assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
@@ -69,18 +69,19 @@ fn test_restore_rejects_corrupted_ciphertext_without_changing_active_data() {
     let target_dir = setup_test_dir("restore_target_corrupt");
 
     let mut source = DbState::new(source_dir.clone());
-    source.setup_master_password("SourcePassword123").unwrap();
+    let source_password = test_password();
+    source.setup_master_password(&source_password).unwrap();
     let mut backup_db = fs::read(source.enc_db_path()).unwrap();
     let backup_vault = fs::read(source.vault_path()).unwrap();
     let last = backup_db.len() - 1;
     backup_db[last] ^= 0x01;
 
     let mut target = DbState::new(target_dir.clone());
-    target.setup_master_password("TargetPassword123").unwrap();
+    target.setup_master_password(&test_password()).unwrap();
     let original_db = fs::read(target.enc_db_path()).unwrap();
     let original_vault = fs::read(target.vault_path()).unwrap();
 
-    let result = target.restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123");
+    let result = target.restore_encrypted_backup(&backup_db, &backup_vault, &source_password);
     assert!(result.is_err());
     assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
     assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
@@ -97,7 +98,8 @@ fn test_restore_rejects_invalid_recovery_metadata() {
     let target_dir = setup_test_dir("restore_target_bad_recovery");
 
     let mut source = DbState::new(source_dir.clone());
-    source.setup_master_password("SourcePassword123").unwrap();
+    let source_password = test_password();
+    source.setup_master_password(&source_password).unwrap();
     let backup_db = fs::read(source.enc_db_path()).unwrap();
     let mut vault: serde_json::Value =
         serde_json::from_slice(&fs::read(source.vault_path()).unwrap()).unwrap();
@@ -105,12 +107,12 @@ fn test_restore_rejects_invalid_recovery_metadata() {
     let backup_vault = serde_json::to_vec(&vault).unwrap();
 
     let mut target = DbState::new(target_dir.clone());
-    target.setup_master_password("TargetPassword123").unwrap();
+    target.setup_master_password(&test_password()).unwrap();
     let original_db = fs::read(target.enc_db_path()).unwrap();
     let original_vault = fs::read(target.vault_path()).unwrap();
 
     assert!(target
-        .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+        .restore_encrypted_backup(&backup_db, &backup_vault, &source_password)
         .is_err());
     assert_eq!(fs::read(target.enc_db_path()).unwrap(), original_db);
     assert_eq!(fs::read(target.vault_path()).unwrap(), original_vault);
@@ -127,7 +129,8 @@ fn test_restore_valid_backup_replaces_data_and_can_be_unlocked() {
     let target_dir = setup_test_dir("restore_target_valid");
 
     let mut source = DbState::new(source_dir.clone());
-    source.setup_master_password("SourcePassword123").unwrap();
+    let source_password = test_password();
+    source.setup_master_password(&source_password).unwrap();
     source
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
@@ -138,7 +141,8 @@ fn test_restore_valid_backup_replaces_data_and_can_be_unlocked() {
     let backup_vault = fs::read(source.vault_path()).unwrap();
 
     let mut target = DbState::new(target_dir.clone());
-    target.setup_master_password("TargetPassword123").unwrap();
+    let target_password = test_password();
+    target.setup_master_password(&target_password).unwrap();
     target
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
@@ -147,14 +151,14 @@ fn test_restore_valid_backup_replaces_data_and_can_be_unlocked() {
         .unwrap();
 
     target
-        .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+        .restore_encrypted_backup(&backup_db, &backup_vault, &source_password)
         .unwrap();
     assert!(!target.get_status().unwrap().is_unlocked);
     drop(target);
 
     let mut reopened = DbState::new(target_dir.clone());
-    assert!(reopened.login("TargetPassword123").is_err());
-    reopened.login("SourcePassword123").unwrap();
+    assert!(reopened.login(&target_password).is_err());
+    reopened.login(&source_password).unwrap();
     let rows = reopened
         .select("SELECT nombre FROM comercializadoras;", vec![])
         .unwrap();
@@ -172,7 +176,8 @@ fn test_restore_valid_backup_into_new_installation() {
     let source_dir = setup_test_dir("restore_source_first_run");
     let target_dir = setup_test_dir("restore_target_first_run");
     let mut source = DbState::new(source_dir.clone());
-    source.setup_master_password("SourcePassword123").unwrap();
+    let source_password = test_password();
+    source.setup_master_password(&source_password).unwrap();
     source
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Source');",
@@ -184,13 +189,13 @@ fn test_restore_valid_backup_into_new_installation() {
 
     let mut target = DbState::new(target_dir.clone());
     target
-        .restore_encrypted_backup(&backup_db, &backup_vault, "SourcePassword123")
+        .restore_encrypted_backup(&backup_db, &backup_vault, &source_password)
         .unwrap();
     assert!(!target_dir.join("restore-in-progress.json").exists());
     drop(target);
 
     let mut reopened = DbState::new(target_dir.clone());
-    reopened.login("SourcePassword123").unwrap();
+    reopened.login(&source_password).unwrap();
     let rows = reopened
         .select("SELECT nombre FROM comercializadoras;", vec![])
         .unwrap();
@@ -206,7 +211,8 @@ fn test_restore_valid_backup_into_new_installation() {
 fn test_restore_recovers_original_pair_after_interrupted_swap() {
     let target_dir = setup_test_dir("restore_interrupted");
     let mut target = DbState::new(target_dir.clone());
-    target.setup_master_password("TargetPassword123").unwrap();
+    let target_password = test_password();
+    target.setup_master_password(&target_password).unwrap();
     target
         .execute(
             "INSERT INTO comercializadoras (nombre) VALUES ('Target');",
@@ -235,7 +241,7 @@ fn test_restore_recovers_original_pair_after_interrupted_swap() {
     assert_eq!(fs::read(recovered.enc_db_path()).unwrap(), original_db);
     assert_eq!(fs::read(recovered.vault_path()).unwrap(), original_vault);
     assert!(!target_dir.join("restore-in-progress.json").exists());
-    recovered.login("TargetPassword123").unwrap();
+    recovered.login(&target_password).unwrap();
     let rows = recovered
         .select("SELECT nombre FROM comercializadoras;", vec![])
         .unwrap();
@@ -249,7 +255,7 @@ fn test_restore_recovers_original_pair_after_interrupted_swap() {
 fn test_factory_reset_discards_interrupted_restore_without_resurrecting_data() {
     let dir = setup_test_dir("restore_factory_reset");
     let mut state = DbState::new(dir.clone());
-    state.setup_master_password("Password123").unwrap();
+    state.setup_master_password(&test_password()).unwrap();
     let original_db = fs::read(state.enc_db_path()).unwrap();
     let original_vault = fs::read(state.vault_path()).unwrap();
     drop(state);
