@@ -23,8 +23,9 @@ pub(crate) fn export_backup(state: tauri::State<'_, db::SharedDbState>) -> Resul
 }
 
 #[tauri::command]
-pub(crate) fn import_backup(
+pub(crate) async fn import_backup(
     app_handle: tauri::AppHandle,
+    window: tauri::Window,
     state: tauri::State<'_, db::SharedDbState>,
     password: Option<String>,
 ) -> Result<String, String> {
@@ -33,58 +34,74 @@ pub(crate) fn import_backup(
         .path()
         .app_data_dir()
         .map_err(|e| e.to_string())?;
-
-    let open_path = rfd::FileDialog::new()
+    let file = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
         .add_filter(
             "Copia de seguridad (*.bak, *.db, *.zip)",
             &["bak", "db", "zip"],
         )
-        .pick_file();
+        .pick_file()
+        .await
+        .ok_or_else(|| "Cancelado por el usuario".to_string())?;
 
-    if let Some(open_path) = open_path {
-        if !app_data_dir.exists() {
-            std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
-        }
+    // El selector no retiene la base. El trabajo de disco y Argon2 se hace fuera de la ventana.
+    let state = state.inner().clone();
+    let restored = tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
+        restore_selected_backup(&state, file.path(), password.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
-        let bytes = std::fs::read(&open_path)
-            .map_err(|e| format!("No se pudo leer el archivo de copia de seguridad: {}", e))?;
+    Ok(match restored {
+        RestoredBackup::Encrypted => super::application::schedule_restart(
+            app_handle,
+            "Copia de seguridad cifrada restaurada con éxito. Reiniciando la aplicación...",
+        ),
+        RestoredBackup::Plaintext(message) => message,
+    })
+}
 
-        // 1. Intentar interpretar como paquete JSON cifrado (.bak)
-        if let Ok(content_str) = std::str::from_utf8(&bytes) {
-            if let Ok(bundle) = serde_json::from_str::<serde_json::Value>(content_str) {
-                if let (Some(db_b64), Some(vault_val)) = (
-                    bundle.get("db_enc").and_then(|v| v.as_str()),
-                    bundle.get("vault"),
-                ) {
-                    let db_bytes =
-                        base64::Engine::decode(&base64::engine::general_purpose::STANDARD, db_b64)
-                            .map_err(|e| e.to_string())?;
-                    let vault_bytes = serde_json::to_vec(vault_val).map_err(|e| e.to_string())?;
-                    let backup_password = password
-                        .as_deref()
-                        .filter(|value| !value.is_empty())
-                        .ok_or_else(|| {
-                            "La copia cifrada requiere su contraseña maestra".to_string()
-                        })?;
-                    let mut db_state = state.lock().map_err(|e| e.to_string())?;
-                    db_state.restore_encrypted_backup(&db_bytes, &vault_bytes, backup_password)?;
-                    drop(db_state);
+enum RestoredBackup {
+    Encrypted,
+    Plaintext(String),
+}
 
-                    return Ok(super::application::schedule_restart(app_handle,"Copia de seguridad cifrada restaurada con éxito. Reiniciando la aplicación..."));
-                }
-            }
-        }
+#[derive(serde::Deserialize)]
+struct EncryptedBundle {
+    db_enc: String,
+    vault: serde_json::Value,
+}
 
-        // 2. Intentar interpretar como base de datos SQLite legacy sin cifrar (cabecera "SQLite format 3\0")
-        if bytes.len() >= 16 && &bytes[0..16] == b"SQLite format 3\0" {
-            let mut db_state = state.lock().map_err(|e| e.to_string())?;
-            return db_state.import_legacy_sqlite(&bytes);
-        }
+fn restore_selected_backup(
+    state: &db::SharedDbState,
+    path: &std::path::Path,
+    password: Option<&str>,
+) -> Result<RestoredBackup, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
 
-        Err("Formato de copia de seguridad no válido o no reconocido.".to_string())
-    } else {
-        Err("Cancelado por el usuario".to_string())
+    let bytes = std::fs::read(path)
+        .map_err(|e| format!("No se pudo leer el archivo de copia de seguridad: {e}"))?;
+    if bytes.starts_with(b"SQLite format 3\0") {
+        return state
+            .lock()
+            .map_err(|e| e.to_string())?
+            .import_legacy_sqlite(&bytes)
+            .map(RestoredBackup::Plaintext);
     }
+
+    let bundle: EncryptedBundle = serde_json::from_slice(&bytes)
+        .map_err(|_| "Formato de copia de seguridad no válido o no reconocido.".to_string())?;
+    let db_bytes = STANDARD.decode(bundle.db_enc).map_err(|e| e.to_string())?;
+    let vault_bytes = serde_json::to_vec(&bundle.vault).map_err(|e| e.to_string())?;
+    let password = password
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "La copia cifrada requiere su contraseña maestra".to_string())?;
+    state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .restore_encrypted_backup(&db_bytes, &vault_bytes, password)?;
+    Ok(RestoredBackup::Encrypted)
 }
 
 pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
@@ -175,7 +192,8 @@ fn save_auto_backup(
 
 #[cfg(test)]
 mod tests {
-    use super::{db, save_auto_backup};
+    use super::{db, restore_selected_backup, save_auto_backup, RestoredBackup};
+    use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
     use std::{
         fs,
         path::PathBuf,
@@ -190,22 +208,66 @@ mod tests {
         }
     }
 
+    fn temporary_profile() -> Profile {
+        let path = std::env::temp_dir().join(format!("cmp-backup-{}", rand::random::<u64>()));
+        fs::create_dir(&path).unwrap();
+        Profile(path)
+    }
+
+    #[test]
+    fn encrypted_file_requires_its_password_before_restoring_and_reopening() {
+        let dir = temporary_profile();
+        let db = db::DbState::new(dir.0.clone());
+        fs::write(db.vault_path(), SQLITE_032_VAULT).unwrap();
+        fs::write(db.enc_db_path(), SQLITE_032_DATABASE).unwrap();
+        let path = dir.0.join("copy.bak");
+        fs::write(&path, db.backup_bundle().unwrap()).unwrap();
+
+        let target = temporary_profile();
+        let state = Arc::new(Mutex::new(db::DbState::new(target.0.clone())));
+        assert!(restore_selected_backup(&state, &path, None).is_err());
+        assert!(restore_selected_backup(&state, &path, Some(&test_password())).is_err());
+        assert!(fs::read_dir(&target.0).unwrap().next().is_none());
+
+        assert!(matches!(
+            restore_selected_backup(&state, &path, Some(SQLITE_032.password)),
+            Ok(RestoredBackup::Encrypted)
+        ));
+        let mut reopened = db::DbState::new(target.0.clone());
+        reopened.login(SQLITE_032.password).unwrap();
+        assert_eq!(
+            reopened
+                .select("SELECT nombre_empresa FROM clientes", vec![])
+                .unwrap(),
+            vec![serde_json::json!({ "nombre_empresa": "Cliente Compatibilidad SL" })]
+        );
+    }
+
+    #[test]
+    fn plaintext_file_still_imports_without_credentials_after_invalid_selection() {
+        let dir = temporary_profile();
+        let state = Arc::new(Mutex::new(db::DbState::new(dir.0.clone())));
+        let path = dir.0.join("copy.db");
+        fs::write(&path, b"incomplete").unwrap();
+        assert!(restore_selected_backup(&state, &path, None).is_err());
+        let installed = state.lock().unwrap().legacy_db_path();
+        assert!(!installed.exists());
+
+        let bytes = include_bytes!("../../tests/fixtures/rusqlite-0.32.1/legacy.sqlite");
+        fs::write(&path, bytes).unwrap();
+        assert!(matches!(
+            restore_selected_backup(&state, &path, None),
+            Ok(RestoredBackup::Plaintext(_))
+        ));
+        assert_eq!(fs::read(installed).unwrap(), bytes);
+    }
+
     #[test]
     fn auto_backup_keeps_old_files_until_retention_is_readable() {
-        let path = std::env::temp_dir().join(format!("cmp-auto-backup-{}", rand::random::<u64>()));
-        fs::create_dir(&path).unwrap();
-        let dir = Profile(path);
+        let dir = temporary_profile();
         let state = db::DbState::new(dir.0.clone());
-        fs::write(
-            state.vault_path(),
-            include_bytes!("../../tests/fixtures/rusqlite-0.32.1/vault.json"),
-        )
-        .unwrap();
-        fs::write(
-            state.enc_db_path(),
-            include_bytes!("../../tests/fixtures/rusqlite-0.32.1/database.enc"),
-        )
-        .unwrap();
+        fs::write(state.vault_path(), SQLITE_032_VAULT).unwrap();
+        fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
         let state = Arc::new(Mutex::new(state));
         let folder = dir.0.join("copies");
         fs::create_dir(&folder).unwrap();

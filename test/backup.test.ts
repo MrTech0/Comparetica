@@ -2,6 +2,8 @@ import { mockGlobals, testCore } from '../test-support/environment.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initBackupView, loadBackupConfig } from '../src/js/views/backup.ts';
+import { element } from '../src/js/utils/forms.ts';
+import { bindRestore } from '../src/js/views/backup/restore.ts';
 
 type BackupArgs = { days?: number; parentPath?: string | null; password?: string };
 function setup(t: import('node:test').TestContext, store: (command: string, args: BackupArgs) => Promise<unknown>) {
@@ -110,6 +112,8 @@ test('una restauración cancelada o rechazada permite reintentar sin reiniciar',
   });
   await initBackupView();
   const button = get('import-backup-btn');
+  get('app-container').inert = false;
+  get('auth-overlay').inert = true;
   let action = button.click();
   get('dialog-confirm-cancel').click();
   await action;
@@ -123,8 +127,34 @@ test('una restauración cancelada o rechazada permite reintentar sin reiniciar',
   await action;
   assert.deepEqual(writes, ['import_backup']);
   assert.equal(button.disabled, false);
+  assert.equal(get('app-container').inert, false);
+  assert.equal(get('auth-overlay').inert, true);
   assert.equal(get('dialog-backup-password-input').value, '');
   assert.equal(get('toast-container').children.at(-1)?.className, 'm3-toast error');
+});
+
+test('la restauración impide editar hasta que termine y recupera el estado previo al cancelar el selector', async t => {
+  const wait = Promise.withResolvers<string>();
+  const { get, writes } = setup(t, () => wait.promise);
+  const app = get('app-container');
+  const auth = get('auth-overlay');
+  app.inert = true;
+  auth.inert = false;
+  const button = get('btn-onboarding-restore-backup');
+  const notify = t.mock.fn();
+  bindRestore(element<HTMLButtonElement>(button.id), 'welcome', notify);
+  const action = button.click();
+  get('dialog-backup-password-accept').click();
+  await Promise.resolve();
+  const during = [app.inert, auth.inert, button.disabled];
+  await button.click();
+  wait.reject('Cancelado por el usuario');
+  await action;
+  assert.deepEqual(during, [true, true, true]);
+  assert.deepEqual(writes, ['import_backup']);
+  assert.deepEqual([app.inert, auth.inert, button.disabled], [true, false, false]);
+  assert.equal(button.focused, true);
+  assert.equal(notify.mock.callCount(), 0);
 });
 
 test('una restauración correcta bloquea la edición hasta recargar y no permite otra importación', async t => {

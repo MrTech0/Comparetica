@@ -3,6 +3,18 @@ import { showBackupPasswordPrompt, showConfirm } from '../../ui.ts';
 
 type Notify = (message: string, type: 'error' | 'success') => void;
 
+function pauseInteraction() {
+  const paused: HTMLElement[] = [];
+  for (const id of ['app-container', 'auth-overlay']) {
+    const container = document.getElementById(id);
+    if (container && !container.inert) {
+      container.inert = true;
+      paused.push(container);
+    }
+  }
+  return paused;
+}
+
 export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 'backup', notify: Notify) {
   if (!button) return;
   button.addEventListener('click', async () => {
@@ -14,6 +26,7 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
     const label = button.innerHTML;
     button.disabled = true;
     let restored = false;
+    let paused: HTMLElement[] = [];
     try {
       if (
         mode === 'backup' &&
@@ -27,6 +40,7 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
       const password = await showBackupPasswordPrompt();
       if (password === null) return;
       button.innerText = 'Restaurando...';
+      paused = pauseInteraction();
       const result = await invoke('import_backup', { password });
       restored = true;
       localStorage.setItem('first_run_completed', 'true');
@@ -40,6 +54,8 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
         notify('Error al importar la copia de seguridad: ' + error, 'error');
     } finally {
       if (!restored) {
+        // No reactivar la aplicación si ya estaba bloqueada en la bienvenida.
+        for (const container of paused) container.inert = false;
         button.disabled = false;
         button.innerHTML = label;
         // Estaba deshabilitado al cerrar el diálogo y el navegador no pudo devolverle el foco.
@@ -53,10 +69,7 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
 // Las copias SQLite antiguas necesitan recargar la interfaz también en desarrollo.
 export function scheduleRestart(result: string) {
   // Los datos que se ven en pantalla ya no corresponden a la base restaurada.
-  for (const id of ['app-container', 'auth-overlay']) {
-    const container = document.getElementById(id);
-    if (container) container.inert = true;
-  }
+  pauseInteraction();
   setTimeout(async () => {
     if (result === 'DEV_MODE' || !getTauri()?.core) {
       window.location.reload();

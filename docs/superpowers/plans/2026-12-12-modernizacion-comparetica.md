@@ -13,7 +13,7 @@
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 14.9 · Revisadas las 83 ubicaciones de CodeQL y superadas las verificaciones locales. |
 | Paso en curso | 14.10 · Revisar los tres avisos restantes en la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
-| Siguiente paso | Verificar la subida de 14.10 y los informes del nuevo commit en la PR. |
+| Siguiente paso | Comprobar CI y CodeQL del commit de restauración asíncrona de 14.10. |
 | Autorización | 14.10 y subida a la rama de trabajo si pasan las pruebas locales. Comprobar CodeQL y CI. Sin fusión ni publicación de versión. |
 | Pendiente de verificar | CI y CodeQL del nuevo commit. Antes de distribuir, verificar una actualización firmada a una versión superior. |
 
@@ -1219,7 +1219,15 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 
 - [x] Pasaron las 101 pruebas de Rust con `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` y la compilación Windows con `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. Se conservan el contrato de TypeScript, la configuración de CodeQL y las reglas de exportación del PDF.
 
-**Reanudación** — Localizar `fix: keep vault setup and recovery responsive and validate PDF credentials (step 14.10)`. Si sigue pendiente, subirlo a la rama de modernización. Contrastar el identificador de la PR con los análisis de Rust, JavaScript/TypeScript y Actions antes de cerrar 14.10. Comprobar tanto la CI de la subida como la de la solicitud.
+- [x] Se subió [`ed341af`](https://github.com/MrTech0/Comparetica/commit/ed341afecaa3149a6406419d9736196c9e5086eb) y pasaron las ocho comprobaciones. En [la rama](https://github.com/MrTech0/Comparetica/actions/runs/52151247034) y [la PR](https://github.com/MrTech0/Comparetica/actions/runs/52151252349) pasaron 657 pruebas de Node y 101 de Rust. El [control de la PR](https://github.com/MrTech0/Comparetica/runs/161262748049) no notificó alertas nuevas. El informe completo de Rust `2495505967` mantuvo una ubicación de #111. Solo quedaba el recorrido de `true` a un `match` de la macro de Tauri. Ese booleano indica que se ha gestionado el mensaje cuando falla la extracción de un argumento. No se encontró una contraseña constante.
+
+- [x] La [importación de copias](../../../src-tauri/src/commands/backups.rs) era el último comando síncrono con argumento de contraseña. El selector asíncrono se asocia a la ventana. La lectura, validación y restauración se ejecutan fuera del hilo de la interfaz y la base no queda retenida mientras se elige el archivo. Se mantienen los argumentos de TypeScript y la distinción entre copias cifradas y SQLite sin cifrar.
+- [x] Una prueba nueva falló antes del cambio porque la bienvenida admitía interacción con el selector pendiente. La [interfaz de restauración](../../../src/js/views/backup/restore.ts) impide editar durante la operación, mantiene el bloqueo tras el éxito y, al cancelar o fallar, reactiva solo lo que antes estaba habilitado. Pasaron 23 [pruebas de copias](../../../test/backup.test.ts) y acceso. Se simuló la respuesta del selector, sin abrir la aplicación con datos reales.
+- [x] Pasaron las 11 pruebas dirigidas de restauración de Rust. Se importaron archivos sintéticos en directorios temporales. Se verificaron los intentos sin contraseña o con contraseña errónea, la reapertura de la copia válida y el reintento con SQLite antiguo tras un archivo inválido. Oxlint detectó un acceso directo a `document` en la prueba de Node. Tras usar el auxiliar tipado pasaron formato, tipos, lint, las 658 pruebas de Node, Vite, rustfmt y Clippy.
+
+- [x] Se repitieron los controles locales tras la interrupción. Pasaron 658 pruebas de Node, 103 de Rust, formato, tipos, lint, Clippy y la compilación de Windows en depuración sin instaladores. Las pruebas nativas emplean archivos ficticios. El diálogo de selección de la copia no se probó manualmente en esta iteración.
+
+**Reanudación** — Identificar el commit `fix: restore backups asynchronously and guard pending edits (step 14.10)`. Comprobar que la PR apunta a ese commit y verificar la CI y los tres informes de CodeQL antes de dar por resuelto el aviso #111.
 
 ### Plantilla para la siguiente entrada
 
