@@ -12,10 +12,10 @@
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 14.7 · Casilla de actualización de duplicados del CSV visible y verificada |
-| Paso en curso | 14.6 · Validación de escritorio parcial. Ver el [informe del 22](../../verificacion-modernizacion-2026-12-22.md) |
-| Siguiente paso | Pedir autorización para subir 14.7 y retomar los ensayos pendientes de 14.6 |
-| Autorización | 14.6 subido hasta `f15b309`. 14.7 local. Sin fusión ni publicación de versión |
-| Pendiente de verificar | Instalación, transición desde la versión anterior, dos arranques, desinstalación y borrador editable en Outlook. Actualización firmada antes de distribuir. |
+| Paso en curso | 14.6 · Instalación comprobada. Pendiente el resultado de Outlook. Ver el [informe actualizado](../../verificacion-modernizacion-2026-12-22.md) |
+| Siguiente paso | Registrar la prueba del usuario en Outlook y decidir si se autoriza corregir la firma del alias `windows-x86_64-msvc` |
+| Autorización | 14.7 subido como `d3ab44a`. Autorizada la continuación de 14.6. Sin fusión ni publicación de versión |
+| Pendiente de verificar | Borrador editable y adjunto en Outlook. Antes de distribuir, actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1127,9 +1127,9 @@ En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la p
 - [x] Se creó un MSI temporal 0.3.0 con nombre e identificador de prueba. La extracción administrativa devolvió 0 y coincidió con la de WiX. Se consultó el diálogo final en las tablas del MSI. Se retiraron la compilación, el MSI, los datos ficticios y los perfiles temporales del ensayo.
 - [x] El [informe del 22](../../verificacion-modernizacion-2026-12-22.md) recoge los resultados, las adaptaciones del ensayo, la advertencia del descompilador de WiX y las comprobaciones pendientes. Se añadió un enlace desde el diagnóstico histórico. Sin cambios en el código de aplicación, las dependencias, la versión o `main`.
 
-**Para retomar 14.6** — Los commits `64039f4` y `f15b309` están en GitHub. Quedan pendientes los ensayos sin marcar. La corrección del formulario de importación se verificó en 14.7.
+**Estado al finalizar los ensayos del 22** — Los commits `64039f4` y `f15b309` están en GitHub. Quedan pendientes los ensayos sin marcar. La corrección del formulario de importación se verificó en 14.7.
 
-- [ ] Instalación registrada, transición desde la instalación anterior, dos arranques y desinstalación.
+- [x] El 27 de diciembre se comprobó la instalación registrada, la transición desatendida desde el MSI publicado, dos arranques y la desinstalación. El asistente interactivo se evalúa por separado en la continuación de 14.6.
 - [x] Repetido el ensayo tras recuperar el acceso a la ventana. El [selector nativo](../../verificacion-modernizacion-2026-12-22.md) conservó el archivo y la configuración al cancelar. Al aceptar, el archivo quedó en la ruta anunciada. Repetir con la carpeta ya activa conservó el contenido y la configuración sin pedir otra confirmación.
 - [x] Con ayuda del usuario se comprobó el arrastre físico de CSV y SVG a la copia aislada. Tras reabrir la ventana se seleccionaron los mismos archivos desde el diálogo nativo y se autorizó el guardado de prueba. El CSV omitió el duplicado. Después de reiniciar se conservaron la única ficha original, el nombre de la consultora y el logotipo verde. Ver el [alcance del ensayo](../../verificacion-modernizacion-2026-12-22.md). Se retiró el entorno temporal.
 - [x] **Importación CSV.** En 14.7 se comprobó la casilla de actualización de duplicados con ratón y teclado. La actualización requiere una selección explícita en cada archivo.
@@ -1155,6 +1155,20 @@ El usuario autorizó corregir el [hallazgo del ensayo de escritorio](../../verif
 Pasaron las 16 pruebas de `node --test test/ui_structure.test.ts test/csv_import_lifecycle.test.ts`, `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (650 pruebas) y `pnpm build:frontend`. También pasaron Rustfmt, Clippy con `-D warnings`, las 94 pruebas de Rust y la compilación Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
 
 **Reanudación** — Commit local `fix: show the CSV duplicate update checkbox and keyboard focus (step 14.7)`. Pedir autorización para subirlo y retomar las comprobaciones pendientes de 14.6. Sin cambios en dependencias, versión ni `main`.
+
+### 2026-12-27 · Paso 14.6 retomado tras 14.7
+
+- [x] Con autorización del usuario se subió [`d3ab44a`](https://github.com/MrTech0/Comparetica/commit/d3ab44a1dc0f284e4e629f1e99dca7c7f1fc2587) a `codex/modernizacion-comparetica`. La [CI de Windows](https://github.com/MrTech0/Comparetica/actions/runs/52095935231) pasó con 650 pruebas de Node y 94 de Rust. El destino remoto de `main` seguía en `395a608`.
+- [x] Se compararon el MSI publicado de 0.3.0 y el MSI local de diagnóstico de la misma versión. La extracción administrativa de ambos terminó con código 0. Se comprobó el contenido, la identidad de actualización y la acción del botón final. Se mantuvo el estado de registro de ambos productos.
+- [x] Con los módulos reales de datos de la etiqueta `v0.3.0` y de `d3ab44a` se probaron dos aperturas, la carpeta y el plazo de copias, la restauración de ambas generaciones y la protección de dos fichas homónimas. La ausencia de energía acreditada en la ficha antigua impidió asignar un titular. Se comprobó también el caso con energía explícita.
+- [x] En el historial, una coincidencia inequívoca produjo un borrador local con el PDF de la aplicación. Una comparativa sin CUPS con dos posibles titulares no ofreció destinatario. Se verificaron los campos del EML y se abrió el adjunto con PDFium. No se envió ningún mensaje.
+- [x] La firma publicada de 0.3.0 se verificó con la clave de la aplicación para `windows-x86_64` y `win64`. Se reprodujo un error en la entrada `windows-x86_64-msvc` del catálogo de `main`. Ver [evidencias del 27](../../verificacion-modernizacion-2026-12-22.md). Se mantiene el catálogo publicado.
+- [x] **Instalación registrada.** En Windows Server 2025 de GitHub se comprobó la instalación inicial, el reemplazo desatendido, dos arranques de la candidata, la configuración, la restauración de tres copias y la desinstalación. Ver el [ensayo final con Windows Installer](https://github.com/MrTech0/Comparetica/actions/runs/52101143640).
+- [x] **Asistente.** Al usar `msiexec`, «Finalizar» abrió la ventana tanto en 0.3.0 como en la candidata. El retorno 1631 de un ensayo anterior mediante la interfaz COM no se reprodujo. Se retiró la rama temporal de GitHub y del equipo. No se publicaron artefactos.
+- [ ] **Outlook.** El usuario comprobará el archivo local `src-tauri/target/qa-14.6/comparativa-qa.eml` en otro equipo o perfil de prueba. Verificar edición, un único destinatario (`prueba@example.invalid`) y PDF con 80 € de ahorro anual. Cerrar sin enviar. El EML queda fuera de Git y se elimina al limpiar `target`.
+- [ ] **Antes de distribuir.** Verificar la actualización firmada a una versión posterior. La validación de la firma del instalador existente no cubre esa transición.
+
+**Reanudación** — Commit local `docs: record Windows installer and backup verification and Outlook handoff (step 14.6)`. Pedir autorización para subir el informe y la checklist. Anotar el resultado de Outlook cuando llegue. Valorar por separado la corrección del alias de actualización. Sin cambios en `main` ni publicación de versión.
 
 ### Plantilla para la siguiente entrada
 
