@@ -20,12 +20,17 @@
   display: inline-block;
   width: 20px;
   height: 20px;
-  border: 2px solid var(--color-outline);
+  border: 2px solid var(--color-on-surface-variant);
   border-radius: 4px;
   position: relative;
   transition: all var(--transition-fast);
   background-color: transparent;
   flex-shrink: 0;
+}
+
+.m3-checkbox-container input[type="checkbox"]:focus-visible + .m3-checkbox-control {
+  outline: 2px solid var(--color-on-surface);
+  outline-offset: 3px;
 }
 
 /* Estado seleccionado */
@@ -42,7 +47,7 @@
   top: 2px;
   width: 5px;
   height: 10px;
-  border: solid white;
+  border: solid var(--color-on-primary);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) scale(0);
   transition: transform var(--transition-fast);

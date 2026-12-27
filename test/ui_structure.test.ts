@@ -55,6 +55,17 @@ test('las vistas y diálogos comparten identificadores únicos y referencias de 
   }
 });
 
+test('la casilla de duplicados del CSV tiene un indicador pulsable y empieza desmarcada', () => {
+  const label = html.match(/<label\b[^>]*\bfor="csv-duplicate-update"[^>]*>([\s\S]*?)<\/label>/)?.[1];
+  assert.ok(label, 'Falta la etiqueta de la regla de duplicados');
+  const input = label.match(/<input\b[^>]*\bid="csv-duplicate-update"[^>]*>/)?.[0];
+  assert.ok(input, 'La etiqueta debe incluir la casilla y el indicador que la activa');
+  assert.match(input, /\btype="checkbox"/);
+  assert.doesNotMatch(input, /\s(?:checked|disabled|hidden)\b/);
+  // El componente muestra el estado del input en su hermano inmediato.
+  assert.match(label.slice(label.indexOf(input) + input.length), /^\s*<span\b[^>]*\bclass="m3-checkbox-control"/);
+});
+
 test('los diálogos cerrados no reciben el foco y los dos diálogos compartidos se abren como modales nativos', () => {
   const css = read('src/styles/components/dialogs.css');
   assert.match(css, /\.m3-dialog-overlay\s*\{[^}]*visibility:\s*hidden\b/);

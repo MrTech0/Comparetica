@@ -42,12 +42,14 @@
       </div>
 
       <h4 style="margin-bottom: 12px; color: var(--color-on-surface);">3. Regla de Duplicados</h4>
-      <div class="m3-checkbox-container" style="margin-bottom: 24px;">
-        <input type="checkbox" id="csv-duplicate-update" />
-        <label for="csv-duplicate-update" class="m3-checkbox-text">
-          <strong>Actualizar clientes existentes si coincide el CIF/DNI</strong> (si no se marca, se omitirán también los suministros y contratos de las filas duplicadas). Las fichas bloqueadas se omiten.
-        </label>
-      </div>
+      <label class="m3-checkbox-container" for="csv-duplicate-update">
+        <input type="checkbox" id="csv-duplicate-update" aria-describedby="csv-duplicate-help" />
+        <span class="m3-checkbox-control" aria-hidden="true"></span>
+        <strong class="m3-checkbox-text">Actualizar clientes existentes si coincide el CIF/DNI</strong>
+      </label>
+      <p class="text-muted" id="csv-duplicate-help" style="margin: 8px 0 24px; font-size: 13px;">
+        Si dejas la casilla desmarcada, se omite la fila duplicada completa, incluidos sus suministros y contratos. Las fichas bloqueadas se omiten siempre.
+      </p>
 
       <div style="text-align: right;">
         <button type="button" id="btn-csv-process-import" class="m3-btn" style="min-width: 200px;">

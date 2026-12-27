@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.5 · Reducir el coste de las consultas de selección de clientes |
-| Paso en curso | 14.6 · Verificación global realizada. Validación de escritorio parcial. Ver el [informe del 22](../../verificacion-modernizacion-2026-12-22.md) |
-| Siguiente paso | Pedir autorización para subir los dos commits de documentación y corregir la casilla invisible de actualización de duplicados del CSV |
-| Autorización | 14.5 subido. Informe de 14.6 local. Sin autorización para integrar en `main` ni publicar una versión |
-| Cambios de aplicación pendientes de verificar | Casilla de actualización del CSV, instalación y desinstalación registradas y borrador editable en Outlook. Actualización firmada antes de distribuir. |
+| Último paso completado | 14.7 · Casilla de actualización de duplicados del CSV visible y verificada |
+| Paso en curso | 14.6 · Validación de escritorio parcial. Ver el [informe del 22](../../verificacion-modernizacion-2026-12-22.md) |
+| Siguiente paso | Pedir autorización para subir 14.7 y retomar los ensayos pendientes de 14.6 |
+| Autorización | 14.6 subido hasta `f15b309`. 14.7 local. Sin fusión ni publicación de versión |
+| Pendiente de verificar | Instalación, transición desde la versión anterior, dos arranques, desinstalación y borrador editable en Outlook. Actualización firmada antes de distribuir. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1015,6 +1015,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.4** Aplazar la copia del logotipo cuando falle la lectura.
 - [x] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
 - [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
+- [x] **14.7** Mostrar la selección y el foco de la casilla de actualización de duplicados del CSV.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1126,14 +1127,34 @@ En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la p
 - [x] Se creó un MSI temporal 0.3.0 con nombre e identificador de prueba. La extracción administrativa devolvió 0 y coincidió con la de WiX. Se consultó el diálogo final en las tablas del MSI. Se retiraron la compilación, el MSI, los datos ficticios y los perfiles temporales del ensayo.
 - [x] El [informe del 22](../../verificacion-modernizacion-2026-12-22.md) recoge los resultados, las adaptaciones del ensayo, la advertencia del descompilador de WiX y las comprobaciones pendientes. Se añadió un enlace desde el diagnóstico histórico. Sin cambios en el código de aplicación, las dependencias, la versión o `main`.
 
-**Para retomar 14.6** — El commit local `64039f4` contiene la primera verificación. El commit `docs: record Windows folder selection, CSV and logo checks (step 14.6)` recoge la continuación tras la interrupción. Los dos están pendientes de envío a la rama de modernización. Solicitar autorización para subirlos y para corregir la casilla de duplicados antes de reconsiderar la fusión.
+**Para retomar 14.6** — Los commits `64039f4` y `f15b309` están en GitHub. Quedan pendientes los ensayos sin marcar. La corrección del formulario de importación se verificó en 14.7.
 
 - [ ] Instalación registrada, transición desde la instalación anterior, dos arranques y desinstalación.
 - [x] Repetido el ensayo tras recuperar el acceso a la ventana. El [selector nativo](../../verificacion-modernizacion-2026-12-22.md) conservó el archivo y la configuración al cancelar. Al aceptar, el archivo quedó en la ruta anunciada. Repetir con la carpeta ya activa conservó el contenido y la configuración sin pedir otra confirmación.
 - [x] Con ayuda del usuario se comprobó el arrastre físico de CSV y SVG a la copia aislada. Tras reabrir la ventana se seleccionaron los mismos archivos desde el diálogo nativo y se autorizó el guardado de prueba. El CSV omitió el duplicado. Después de reiniciar se conservaron la única ficha original, el nombre de la consultora y el logotipo verde. Ver el [alcance del ensayo](../../verificacion-modernizacion-2026-12-22.md). Se retiró el entorno temporal.
-- [ ] **Corrección propuesta, pendiente de autorización.** La opción de actualizar duplicados por CIF/DNI carece de indicador visible. Reproducir el fallo, mantener la omisión por defecto y verificar activación con ratón y teclado, foco visible y ambas decisiones de importación.
+- [x] **Importación CSV.** En 14.7 se comprobó la casilla de actualización de duplicados con ratón y teclado. La actualización requiere una selección explícita en cada archivo.
 - [ ] En un perfil de prueba de Outlook, comprobar que el borrador es editable y que destinatario y adjunto son correctos. Cerrar sin enviar.
 - [ ] Antes de distribuir, verificar por separado una actualización firmada posterior. Requiere una versión de prueba y queda fuera de la decisión sobre la fusión.
+
+### 2026-12-27 · Paso 14.7 · Casilla de actualización de duplicados del CSV
+
+El usuario autorizó corregir el [hallazgo del ensayo de escritorio](../../verificacion-modernizacion-2026-12-22.md) sobre `f15b309`. Cada archivo empieza con la casilla desmarcada. Se mantiene la omisión de la fila duplicada completa, incluidos sus suministros y contratos. Las fichas bloqueadas se omiten siempre.
+
+- [x] Se reprodujo el fallo. La nueva [prueba del formulario](../../../test/ui_structure.test.ts) falló al faltar el indicador. Edge midió 0 × 0 píxeles y ningún foco visible en ambos temas. La [prueba del importador](../../../test/csv_import_lifecycle.test.ts) confirmó que ya enviaba `false`, `true` y `false` al seleccionar la actualización solo en la segunda de tres cargas.
+- [x] En el [formulario](../../../src/html/views/settings/import.html) la etiqueta agrupa la casilla nativa, el indicador y el texto de la opción. La explicación está asociada mediante `aria-describedby` y pulsarla conserva la decisión. Los [estilos compartidos](../../../src/styles/components/checkbox.css) resaltan el foco de teclado y usan los colores del tema para el borde y la marca. Se mantuvo la lógica del importador.
+- [x] En Edge, con las etiquetas y estilos compilados, los indicadores de importación, licencia y consentimiento midieron 20 × 20 píxeles en los temas claro y oscuro. Se comprobó el foco visible y el cambio de estado en las seis combinaciones.
+- [x] En WebView2 se probó la casilla del CSV con el ratón sobre el indicador, la etiqueta y la ayuda. Se recorrió el formulario en ambos sentidos con Tab y Mayús + Tab, se marcó con Espacio y se confirmó desde el botón con Intro.
+- [x] En la copia temporal de Tauri se aislaron el perfil y la base de ejemplo. Un script de prueba cargó tres archivos ficticios en el campo CSV con el mismo CIF y distintos nombres y correos. El JavaScript y el CSS compilados coincidieron por SHA-256 con los de la rama. Se retiraron los datos, los perfiles y el paquete de prueba al terminar.
+
+| CSV | Decisión | Resultado en la base de prueba |
+|---|---|---|
+| Primero | Desmarcada por defecto | Una fila omitida. Se conservó la ficha original. |
+| Segundo | Marcada con Espacio | Una ficha actualizada. Cambiaron el nombre y el correo. |
+| Tercero | Volvió a aparecer desmarcada | Una fila omitida. Se conservó la única ficha con los datos del segundo archivo. |
+
+Pasaron las 16 pruebas de `node --test test/ui_structure.test.ts test/csv_import_lifecycle.test.ts`, `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (650 pruebas) y `pnpm build:frontend`. También pasaron Rustfmt, Clippy con `-D warnings`, las 94 pruebas de Rust y la compilación Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
+
+**Reanudación** — Commit local `fix: show the CSV duplicate update checkbox and keyboard focus (step 14.7)`. Pedir autorización para subirlo y retomar las comprobaciones pendientes de 14.6. Sin cambios en dependencias, versión ni `main`.
 
 ### Plantilla para la siguiente entrada
 

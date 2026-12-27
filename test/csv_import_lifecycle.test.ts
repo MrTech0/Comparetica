@@ -68,6 +68,23 @@ for (const source of ['selection', 'drop'] as const) {
   });
 }
 
+test('actualizar duplicados requiere una selección explícita en cada importación', async t => {
+  const decisions: boolean[] = [];
+  const { get, load, process } = await importerFixture(t, ({ updateExisting }) => {
+    decisions.push(updateExisting);
+    return [0, 0, 1];
+  });
+  const update = get('csv-duplicate-update');
+  await load();
+  await process();
+  await load();
+  update.checked = true;
+  await process();
+  await load('drop');
+  await process();
+  assert.deepEqual(decisions, [false, true, false]);
+});
+
 test('failed CSV import keeps the selected file and mappings so it can be retried', async t => {
   t.mock.method(console, 'error', () => {});
   let attempts = 0;

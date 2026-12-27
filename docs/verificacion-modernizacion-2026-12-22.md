@@ -2,7 +2,9 @@
 
 **22 de diciembre de 2026 · Paso 14.6 · Windows x64 · 0.3.0**
 
-**Recomendación** — La rama está lista para una revisión de código. Aplazaría la fusión hasta hacer visible la opción de actualizar duplicados y cerrar las comprobaciones de escritorio pendientes. No se ha modificado la versión, enviado correo ni registrado un producto en Windows.
+**Seguimiento del 27 de diciembre** — Se corrigió y comprobó la casilla de actualización de duplicados en el [paso 14.7](superpowers/plans/2026-12-12-modernizacion-comparetica.md). Siguen pendientes los ensayos de instalación y Outlook.
+
+**Recomendación del 22 de diciembre** — La rama está lista para una revisión de código. Aplazaría la fusión hasta hacer visible la opción de actualizar duplicados y cerrar las comprobaciones de escritorio pendientes. No se ha modificado la versión, enviado correo ni registrado un producto en Windows.
 
 Se ha evaluado [`a2bf460`](https://github.com/MrTech0/Comparetica/commit/a2bf46007d4576b35d21183d579e2191dfb71085) de `codex/modernizacion-comparetica`. A esa altura, la rama contenía 55 commits sobre `main` (`395a608`), sin commits por detrás, y 339 archivos cambiados. Esta entrada de documentación queda fuera de esa cuenta. Véanse la [revisión del 21](revision-final-modernizacion-2026-12-21.md) y la [checklist de implementación](superpowers/plans/2026-12-12-modernizacion-comparetica.md).
 
@@ -77,7 +79,7 @@ La ventana se cerró antes de guardar. Para completar el ensayo, se volvieron a 
 - WebView2 informó de la conversión del SVG a PNG. Tras guardar y reiniciar, se veían el rectángulo verde y el nombre de la consultora de ejemplo, sin volver a elegir el archivo.
 - Se mantuvo la ruta de copias elegida. Al cerrar se generaron copias automáticas y se conservaron los dos archivos de control. Se retiraron los datos de prueba, las compilaciones de diagnóstico y sus perfiles de WebView2.
 
-### Hallazgo pendiente · Regla de duplicados sin indicador visible
+### Hallazgo del 22 de diciembre · Regla de duplicados sin indicador visible
 
 En la vista previa, «Actualizar clientes existentes si coincide el CIF/DNI» aparece como texto sin casilla visible. El [formulario](../src/html/views/settings/import.html) enlaza el texto con el campo `csv-duplicate-update`, pero no incluye el elemento `m3-checkbox-control` que esperan los [estilos](../src/styles/components/checkbox.css). El diseño oculta el control nativo. El [importador](../src/js/csv_importer.ts) sí lee su estado al procesar el archivo. Pulsar el texto puede cambiar la decisión de actualizar fichas sin que se vea el cambio.
 
@@ -95,7 +97,7 @@ Sobre la exportación limpia se ejecutó `pnpm exec tauri build --config <config
 
 Usar una máquina Windows desechable o una instantánea recuperable sin bases ni carpetas personales, con la misma identidad de producto entre la instalación anterior y la candidata. Guardar la copia ficticia fuera del perfil que se restablecerá. En este equipo no estaba disponible el ejecutable de Windows Sandbox.
 
-- [ ] **Importación CSV.** Verificar que se ve la casilla de actualización y su estado. Con el mismo CIF, confirmar que se omite la ficha por defecto y que solo se modifica tras una selección explícita.
+- [x] **Importación CSV.** El 27 de diciembre se comprobó la casilla con ratón y teclado en WebView2. Con tres archivos para el mismo CIF, solo se actualizó la ficha al marcar la opción en el segundo. El tercero volvió a omitir el duplicado por defecto.
 - [ ] **Instalación registrada.** Instalar la versión anterior en el entorno de prueba, cargar datos ficticios y comprobar que la copia se puede restaurar. Ensayar el cambio a la candidata con una ruta de actualización compatible con la versión instalada. Comprobar dos arranques, cliente, tarifa, historial y opciones de copia, el botón final del instalador y la desinstalación. Anotar la versión y el resultado. No ejecutar el instalador sobre una instalación personal de 0.3.0.
 - [ ] **Outlook.** Usar un perfil de correo de prueba. Abrir la comparativa de un cliente ficticio, comprobar que el borrador es editable, verificar el único destinatario y abrir el adjunto. Cerrar sin enviar. Repetir con titular dudoso y comprobar que no se ofrece el correo de un homónimo. No se usó la cuenta personal.
 
