@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.7 · Casilla de actualización de duplicados del CSV visible y verificada |
-| Paso en curso | 14.6 · Instalación comprobada. Pendiente el resultado de Outlook. Ver el [informe actualizado](../../verificacion-modernizacion-2026-12-22.md) |
-| Siguiente paso | Registrar la prueba del usuario en Outlook y decidir si se autoriza corregir la firma del alias `windows-x86_64-msvc` |
-| Autorización | 14.7 subido como `d3ab44a`. Autorizada la continuación de 14.6. Sin fusión ni publicación de versión |
+| Último paso completado | 14.8 · Firma de MSVC corregida en la rama y verificación de los tres destinos de Windows |
+| Paso en curso | 14.6 · Instalación comprobada. Pendiente el resultado de Outlook. Ver el [informe](../../verificacion-modernizacion-2026-12-22.md) |
+| Siguiente paso | Pedir autorización para subir 14.8. Anotar la comprobación de Outlook cuando llegue. |
+| Autorización | Informe de 14.6 subido como `682017d`. 14.8 local. Sin fusión ni publicación de versión |
 | Pendiente de verificar | Borrador editable y adjunto en Outlook. Antes de distribuir, actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1016,6 +1016,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.5** Evitar el cálculo de aceptadas en los selectores y medir de nuevo las consultas.
 - [ ] **14.6** Repetir la verificación y los ensayos de escritorio para reconsiderar la integración.
 - [x] **14.7** Mostrar la selección y el foco de la casilla de actualización de duplicados del CSV.
+- [x] **14.8** Corregir la firma de la entrada MSVC y verificar la coherencia de las entradas de Windows antes de publicar.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1168,7 +1169,20 @@ Pasaron las 16 pruebas de `node --test test/ui_structure.test.ts test/csv_import
 - [ ] **Outlook.** El usuario comprobará el archivo local `src-tauri/target/qa-14.6/comparativa-qa.eml` en otro equipo o perfil de prueba. Verificar edición, un único destinatario (`prueba@example.invalid`) y PDF con 80 € de ahorro anual. Cerrar sin enviar. El EML queda fuera de Git y se elimina al limpiar `target`.
 - [ ] **Antes de distribuir.** Verificar la actualización firmada a una versión posterior. La validación de la firma del instalador existente no cubre esa transición.
 
-**Reanudación** — Commit local `docs: record Windows installer and backup verification and Outlook handoff (step 14.6)`. Pedir autorización para subir el informe y la checklist. Anotar el resultado de Outlook cuando llegue. Valorar por separado la corrección del alias de actualización. Sin cambios en `main` ni publicación de versión.
+**Seguimiento** — El informe se subió como `682017d`. El usuario comprobará el EML de prueba. La discrepancia de la firma se aborda en 14.8.
+
+### 2026-12-27 · Paso 14.8 · Firmas del actualizador de Windows
+
+- [x] Con autorización del usuario se subió [`682017d`](https://github.com/MrTech0/Comparetica/commit/682017db69873f509ab42e6c481697bab3314b6d) con el informe de 14.6 a la rama de modernización. Pasó [su CI](https://github.com/MrTech0/Comparetica/actions/runs/52131688157). El resultado de Outlook sigue pendiente.
+- [x] Se descargaron el MSI y su `.sig` de la [publicación 0.3.0](https://github.com/MrTech0/Comparetica/releases/tag/v0.3.0) en una carpeta temporal. Se cotejaron los SHA-256 con los publicados por GitHub. El verificador `minisign-verify` aceptó el MSI con la firma original y la clave pública de la aplicación. La firma de MSVC ocupaba 396 bytes frente a los 424 del archivo oficial y devolvió `InvalidEncoding`.
+- [x] Antes de corregir el problema fallaron las siete [pruebas de regresión](../../../test/release_update.test.ts) nuevas. Se comprobó el catálogo de la rama y se simularon borradores con la misma huella de JSON que la propuesta revisada, pero con entradas ausentes o adicionales, firmas distintas, base64 inválido o URL incorrectas.
+- [x] En [`updates/latest.json`](../../../updates/latest.json) se sustituyó únicamente la firma de `windows-x86_64-msvc` por el contenido del archivo oficial. Las tres firmas coincidieron byte a byte con ese archivo y verificaron el MSI de 0.3.0. No se modificaron las URL, el instalador, la fecha, la clave pública ni la versión.
+- [x] El [script de publicación](../../../scripts/update-latest-json.ts) comprueba las tres entradas, la URL exacta del MSI de la versión y la igualdad de las firmas antes de proponer los metadatos y de publicar el borrador. Mantiene el cotejo de las huellas SHA-256 del MSI, la firma y el JSON. Se actualizó la [guía de publicación](../../../RELEASE_CHECKLIST.md).
+- [x] En una simulación local con los archivos oficiales y la API de GitHub simulada se reprodujo el cambio de nombre del MSI con sufijo de idioma. Se conservaron los bytes del instalador y su firma. El generador produjo las mismas tres entradas que el catálogo corregido y un reintento no duplicó la publicación simulada.
+
+Pasaron `node --test test/release_update.test.ts` (20 pruebas), `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (657 pruebas en total), `pnpm build:frontend` y `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` (94 pruebas). Se retiraron los archivos de ensayo. No se ejecutó el instalador ni se crearon etiquetas, borradores o versiones.
+
+**Reanudación** — Commit local `fix: verify Windows updater aliases against the signed MSI metadata (step 14.8)`. Solicitar autorización para subirlo. La aplicación instalada consulta el catálogo de `main`, que sigue en `395a608`. Aplicar la corrección allí requiere una integración revisada por separado. Quedan la prueba de Outlook de 14.6 y, antes de distribuir, la actualización firmada a una versión superior.
 
 ### Plantilla para la siguiente entrada
 

@@ -67,13 +67,37 @@ function installerName(version: string) {
   return `Comparetica_${version}_x64.msi`;
 }
 
+function installerUrl(version: string) {
+  return `https://github.com/${repo}/releases/download/v${version}/${installerName(version)}`;
+}
+
+function signatureText(value: unknown) {
+  const signature = requiredText(value, 'firma');
+  check(Buffer.from(signature, 'base64').toString('base64') === signature, 'Firma en base64 no válida.');
+  return signature;
+}
+
+function windowsSignature(value: unknown, version: string) {
+  const platforms = record(value);
+  // Un destino adicional, como windows-x86_64-msi, podría tener prioridad sobre el que se ha comprobado.
+  check(Object.keys(platforms).length === targets.length, 'Destinos de actualización inesperados.');
+  const signature = signatureText(record(platforms['windows-x86_64']).signature);
+  const url = installerUrl(version);
+  for (const target of targets) {
+    const entry = platforms[target];
+    check(isRecord(entry), 'Falta el destino ' + target + '.');
+    check(entry.url === url, 'URL del instalador incorrecta para ' + target + '.');
+    check(entry.signature === signature, 'La firma de ' + target + ' difiere de windows-x86_64.');
+  }
+  return signature;
+}
+
 function verifyAssets(gh: GitHub, text: string) {
   const manifest = parseObject(text);
   const version = stableVersion(manifest.version);
   const source = requiredText(manifest.source_commit, 'source_commit');
   const installerHash = requiredText(manifest.msi_sha256, 'msi_sha256');
-  const windows = record(record(manifest.platforms)['windows-x86_64']);
-  const signature = requiredText(windows.signature, 'signature');
+  const signature = windowsSignature(manifest.platforms, version);
   const tag = 'v' + version;
   const installer = installerName(version);
   check(api(gh, 'commits/refs/tags/' + tag).sha === source, 'La etiqueta ha cambiado desde la compilación.');
@@ -137,15 +161,14 @@ export function prepareUpdate(root: string, tag: string, commit: string, gh: Git
   }
   const bytes = readFileSync(msi);
   check(bytes.length > 0, 'El MSI está vacío.');
-  const signature = read(msi + '.sig').trim();
-  check(signature && Buffer.from(signature, 'base64').toString('base64') === signature, 'Firma ausente o inválida.');
+  const signature = signatureText(read(msi + '.sig').trim());
   const notes = read(join(root, 'RELEASE_NOTES.md'))
     .split('\n')
     .map(line => line.trim())
     .filter(line => line && !line.startsWith('#'))
     .join(' ');
   check(notes, 'Faltan las notas de la versión.');
-  const url = `https://github.com/${repo}/releases/download/${tag}/${installer}`;
+  const url = installerUrl(version);
   const manifest = {
     version,
     notes: notes.length > 200 ? notes.slice(0, 197) + '...' : notes,

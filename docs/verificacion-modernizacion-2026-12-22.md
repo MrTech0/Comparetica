@@ -151,7 +151,7 @@ Se cotejó el [catálogo de la rama principal](https://github.com/MrTech0/Compar
 
 La discrepancia ya existía en `main`. El [cliente de actualizaciones](../src/js/views/updates.ts) llama a `check()` sin destino personalizado. En el código de `tauri-plugin-updater` 2.14.1 se comprobó que busca primero el destino con instalador y luego el de sistema y arquitectura. Al faltar `windows-x86_64-msi`, el MSI x64 usa `windows-x86_64`. Un consumidor que pidiera explícitamente la entrada dañada no podría validar esa firma.
 
-Queda por decidir si se corrige la entrada publicada en un paso separado. El [generador de la rama](../scripts/update-latest-json.ts) reutiliza una única firma para las tres entradas en futuras publicaciones. La comprobación de 0.3.0 no cubre la instalación y el reinicio de una versión posterior firmada.
+**Seguimiento en 14.8** — Se sustituyó únicamente la firma de MSVC en el [catálogo de la rama](../updates/latest.json) por los 424 bytes del archivo `.msi.sig` oficial (SHA-256 `cecc33163a77e5df3041740c39cb0f8216370ce07e38b32cc7c1954bc7095bca`). Al repetir la verificación, las tres entradas coincidieron con el archivo y validaron el MSI con la clave pública de Comparetica. El [script de publicación](../scripts/update-latest-json.ts) ya verifica la coherencia de los tres destinos. Las [pruebas](../test/release_update.test.ts) comprueban también el catálogo incluido en el repositorio. La tabla anterior refleja el estado de `main` en `395a608`. La aplicación recibirá la corrección cuando se integre en `main`. Sigue pendiente el ensayo de instalación y reinicio con una versión posterior firmada.
 
 ## Qué falta para decidir la integración
 

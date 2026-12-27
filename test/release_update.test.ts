@@ -126,6 +126,16 @@ function fixture(t: TestContext) {
   return state;
 }
 
+test('el catálogo del repositorio ofrece el mismo MSI y la misma firma a los tres destinos de Windows', () => {
+  const { version, platforms } = JSON.parse(readFileSync('updates/latest.json', 'utf8'));
+  const { signature: published } = platforms['windows-x86_64'];
+  assert.ok(published);
+  assert.equal(Buffer.from(published, 'base64').toString('base64'), published);
+  const url = `https://github.com/MrTech0/Comparetica/releases/download/v${version}/Comparetica_${version}_x64.msi`;
+  const target = { url, signature: published };
+  assert.deepEqual(platforms, { 'windows-x86_64': target, 'windows-x86_64-msvc': target, win64: target });
+});
+
 test('la etiqueta solo prepara un borrador y una rama de revisión para el actualizador', t => {
   const s = fixture(t);
   const review = s.prepare();
@@ -189,6 +199,66 @@ test('no se prepara nada sin instalador o firma válidos', t => {
   writeFileSync(join(s.bundle, installer), '');
   assert.throws(s.prepare, /MSI/);
   assert.deepEqual(s.writes, []);
+});
+
+// El JSON ha pasado la revisión y su huella en el borrador coincide. El contenido debe ser coherente por sí mismo.
+for (const [problem, key, change] of [
+  ['firma distinta en MSVC', 'windows-x86_64-msvc', { signature: Buffer.from('otra firma').toString('base64') }],
+  ['URL distinta en win64', 'win64', { url: 'https://example.invalid/otro.msi' }],
+  ['ausencia de MSVC', 'windows-x86_64-msvc', undefined],
+  [
+    'destino MSI preferente sin verificar',
+    'windows-x86_64-msi',
+    { url: 'https://example.invalid/otro.msi', signature },
+  ],
+] as const) {
+  test('rechaza un catálogo revisado con ' + problem, t => {
+    const s = fixture(t);
+    s.prepare();
+    const manifest = JSON.parse(s.proposed);
+    manifest.platforms[key] = change && { ...manifest.platforms[key], ...change };
+    approveDraft(s, manifest);
+    assert.throws(s.publish, /firma|destino|URL/i);
+    assert.ok(!s.writes.includes('edit'));
+  });
+}
+
+function approveDraft(s: Fixture, manifest: unknown) {
+  s.approved = JSON.stringify(manifest, null, 2) + '\n';
+  writeFileSync(s.feed, s.approved);
+  const metadata = s.release.assets.find(a => a.name === 'latest.json');
+  assert.ok(metadata);
+  metadata.digest = digest(s.approved);
+  metadata.size = Buffer.byteLength(s.approved);
+}
+
+test('rechaza una URL de otra versión aunque sea idéntica en los tres destinos', t => {
+  const s = fixture(t);
+  s.prepare();
+  const manifest = JSON.parse(s.proposed);
+  for (const target of Object.values<{ url: string }>(manifest.platforms)) {
+    target.url = 'https://github.com/MrTech0/Comparetica/releases/download/v0.9.9/Comparetica_0.9.9_x64.msi';
+  }
+  approveDraft(s, manifest);
+  assert.throws(s.publish, /URL/i);
+  assert.ok(!s.writes.includes('edit'));
+});
+
+test('impide publicar una firma sin base64 válido aunque coincidan los destinos y las huellas', t => {
+  const s = fixture(t);
+  s.prepare();
+  const manifest = JSON.parse(s.proposed);
+  const invalid = 'no es base64';
+  for (const target of Object.values<{ signature: string }>(manifest.platforms)) {
+    target.signature = invalid;
+  }
+  approveDraft(s, manifest);
+  const asset = s.release.assets.find(a => a.name === installer + '.sig');
+  assert.ok(asset);
+  asset.digest = digest(invalid);
+  asset.size = Buffer.byteLength(invalid);
+  assert.throws(s.publish, /firma/i);
+  assert.ok(!s.writes.includes('edit'));
 });
 
 test('si cambia el MSI, la firma o el JSON del borrador, se detiene la publicación', t => {
