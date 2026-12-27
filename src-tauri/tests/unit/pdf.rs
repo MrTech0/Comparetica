@@ -1,4 +1,4 @@
-use super::{protect, validate_password, PASSWORD_ERROR};
+use super::{protect, PdfPassword, PASSWORD_ERROR};
 use crate::commands::files::compose_draft;
 use crate::test_support::test_password;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -90,8 +90,18 @@ fn report_requires_user_password_and_preserves_print_and_copy() {
 #[test]
 fn rejects_empty_ambiguous_or_truncated_passwords() {
     for invalid in ["", "\u{00ad}", "a\u{0007}", &"á".repeat(64)] {
-        assert_eq!(validate_password(invalid).unwrap_err(), PASSWORD_ERROR);
+        assert_eq!(PdfPassword::try_from(invalid).err(), Some(PASSWORD_ERROR));
     }
+}
+
+#[test]
+fn preserves_valid_spaces_and_non_ascii_characters_in_the_pdf_password() {
+    let original = format!("  Contraseña {}  ", test_password());
+    let encrypted = protect(&report(), &original).unwrap();
+    let bytes = STANDARD.decode(encrypted).unwrap();
+    let pdf = Document::load_mem(&bytes).unwrap();
+    assert!(pdf.authenticate_password(&original).is_ok());
+    assert!(pdf.authenticate_password(original.trim()).is_err());
 }
 
 #[test]

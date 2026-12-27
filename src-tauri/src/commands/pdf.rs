@@ -14,19 +14,25 @@ pub(crate) async fn encrypt_pdf(base64_data: String, password: String) -> Result
         .map_err(|_| PDF_ERROR.to_owned())?
 }
 
-fn validate_password(password: &str) -> Result<(), String> {
-    // R6 aplica SASLprep y recorta a 127 bytes. Evitar claves vacías o modificadas sin aviso.
-    if password.is_empty()
-        || password.len() > 127
-        || !stringprep::saslprep(password).is_ok_and(|prepared| prepared == password)
-    {
-        return Err(PASSWORD_ERROR.to_owned());
+struct PdfPassword<'a>(&'a str);
+
+impl<'a> TryFrom<&'a str> for PdfPassword<'a> {
+    type Error = &'static str;
+
+    fn try_from(value: &'a str) -> Result<Self, Self::Error> {
+        // R6 aplica SASLprep y recorta a 127 bytes. Rechazar cualquier cambio silencioso.
+        if value.is_empty()
+            || value.len() > 127
+            || !stringprep::saslprep(value).is_ok_and(|prepared| prepared == value)
+        {
+            return Err(PASSWORD_ERROR);
+        }
+        Ok(Self(value))
     }
-    Ok(())
 }
 
 fn protect(base64_data: &str, password: &str) -> Result<String, String> {
-    validate_password(password)?;
+    let password = PdfPassword::try_from(password)?;
     let input = STANDARD.decode(base64_data).map_err(|_| PDF_ERROR)?;
     let options = LoadOptions {
         strict: true,
@@ -49,7 +55,7 @@ fn protect(base64_data: &str, password: &str) -> Result<String, String> {
         stream_filter: b"StdCF".to_vec(),
         string_filter: b"StdCF".to_vec(),
         owner_password: &owner,
-        user_password: password,
+        user_password: password.0,
         permissions: Permissions::PRINTABLE
             | Permissions::PRINTABLE_IN_HIGH_QUALITY
             | Permissions::COPYABLE

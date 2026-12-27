@@ -12,10 +12,10 @@
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
 | Último paso completado | 14.9 · Revisadas las 83 ubicaciones de CodeQL y superadas las verificaciones locales. |
-| Paso en curso | Ninguno. La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) está abierta. |
-| Siguiente paso | Pedir autorización para subir 14.9 a la misma rama y comprobar CodeQL y la CI de ese commit. |
-| Autorización | Revisión y commit local de 14.9. Sin fusión ni publicación de versión. |
-| Pendiente de verificar | Repetir CodeQL tras subir los cambios. Antes de distribuir, verificar una actualización firmada a una versión superior. |
+| Paso en curso | 14.10 · Revisar los tres avisos restantes en la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
+| Siguiente paso | Verificar la subida de 14.10 y los informes del nuevo commit en la PR. |
+| Autorización | 14.10 y subida a la rama de trabajo si pasan las pruebas locales. Comprobar CodeQL y CI. Sin fusión ni publicación de versión. |
+| Pendiente de verificar | CI y CodeQL del nuevo commit. Antes de distribuir, verificar una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1018,6 +1018,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.7** Mostrar la selección y el foco de la casilla de actualización de duplicados del CSV.
 - [x] **14.8** Corregir la firma de la entrada MSVC y verificar la coherencia de las entradas de Windows antes de publicar.
 - [x] **14.9** Revisar las 83 alertas de CodeQL de la PR #1 y verificar localmente los cambios y la compatibilidad con los datos guardados.
+- [ ] **14.10** Revisar y corregir los tres avisos restantes con pruebas del acceso y del PDF. Conservar las reglas de CodeQL y verificar el resultado en GitHub.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1203,6 +1204,22 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 **Comprobación de cobertura** — Se contrastaron las 83 ubicaciones del informe original con el diff. En [la prueba del PDF](../../../src-tauri/tests/unit/pdf.rs) se conserva deliberadamente la tabla de entradas inválidas de la antigua línea 91. Se pasa solo al validador. También se comprueba que la exportación rechace entradas inválidas y admita el límite de 127 bytes. No se han silenciado reglas ni descartado avisos en GitHub.
 
 **Reanudación** — Localizar el commit `refactor: clarify vault key handling and isolate test credentials (step 14.9)` en la rama de modernización. Con autorización, subirlo a la misma rama y revisar CodeQL y la CI de la PR #1 para su nuevo identificador. El análisis de `e16e404` no permite confirmar cuántas alertas quedan en el nuevo código. La revisión de la PR y la autorización para integrar en `main` siguen pendientes.
+
+### 2026-12-27 · Paso 14.10 · Alertas de sesión y PDF
+
+- [x] Se subió [14.9](https://github.com/MrTech0/Comparetica/commit/f8f6ca6b816e6f759577aa713450576a299aaf4a). Tanto en [la rama](https://github.com/MrTech0/Comparetica/actions/runs/52147422816) como en [la PR](https://github.com/MrTech0/Comparetica/actions/runs/52147431069) pasaron 657 pruebas de Node y 98 de Rust. El [control de CodeQL](https://github.com/MrTech0/Comparetica/runs/161250418294) pasó de 83 a 2 anotaciones. Dado el aviso por tamaño de la PR se comprobó también el informe completo de su commit, con 3 resultados de Rust y ninguno de TypeScript o de Actions.
+- [x] El informe de Rust `2495406861` señala el registro de comandos de Tauri ([#111](https://github.com/MrTech0/Comparetica/security/code-scanning/111)), entradas que deben rechazarse al proteger un PDF ([#152](https://github.com/MrTech0/Comparetica/security/code-scanning/152)) y una contraseña vacía provisional en una prueba de cambio de contraseña, ya presente en `main` ([#4](https://github.com/MrTech0/Comparetica/security/code-scanning/4)).
+
+- [x] Se añadieron dos pruebas de los comandos reales de Tauri con una ventana simulada y la base ocupada. Antes del cambio fallaron ambas porque `db_setup_master_password` y `db_recover_access` retenían el hilo que atiende la ventana. Pasaron los ocho controles de acceso, cambio de contraseña y PDF ya existentes.
+
+- [x] Los [comandos de sesión](../../../src-tauri/src/commands/session.rs) conservan los nombres y los argumentos de Tauri. La macro genera los nombres de los campos, mientras que los valores provienen de la solicitud. El alta, la recuperación, el inicio de sesión y el cambio de contraseña comparten una tarea de bloqueo de Tauri. La espera del mutex y el trabajo de Argon2 ocurren fuera del hilo de la ventana.
+- [x] Las [pruebas de sesión](../../../src-tauri/tests/unit/auth_commands.rs) construyen cada petición con su comando y su cuerpo definitivo, sin preparar un inicio de sesión con contraseña vacía. Comprueban que la ventana responde mientras espera, que se usa la contraseña recibida y que un intento fallido de recuperación conserva la bóveda de prueba.
+- [x] El [protector de PDF](../../../src-tauri/src/commands/pdf.rs) convierte la entrada a `PdfPassword` solo si respeta las mismas reglas de longitud y compatibilidad. Las [pruebas](../../../src-tauri/tests/unit/pdf.rs) conservan las entradas inválidas y verifican también que un PDF protegido admite la contraseña con espacios y caracteres acentuados y rechaza su versión recortada.
+- [x] Tras el cambio pasaron las 11 pruebas dirigidas de sesión y PDF. Pasaron `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (657 pruebas), `pnpm build:frontend`, rustfmt y Clippy con las advertencias como errores.
+
+- [x] Pasaron las 101 pruebas de Rust con `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` y la compilación Windows con `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. Se conservan el contrato de TypeScript, la configuración de CodeQL y las reglas de exportación del PDF.
+
+**Reanudación** — Localizar `fix: keep vault setup and recovery responsive and validate PDF credentials (step 14.10)`. Si sigue pendiente, subirlo a la rama de modernización. Contrastar el identificador de la PR con los análisis de Rust, JavaScript/TypeScript y Actions antes de cerrar 14.10. Comprobar tanto la CI de la subida como la de la solicitud.
 
 ### Plantilla para la siguiente entrada
 
