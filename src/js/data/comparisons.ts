@@ -1,4 +1,5 @@
 import { comparisonEpoch } from './comparison_dates.ts';
+import { pendingProposal, removableProposal } from './comparison_states.ts';
 import { tryReadComparison, type SavedComparison } from '../domain/comparisons.ts';
 import { comparisonOwner } from './comparison_owner.ts';
 import { CompanySettingsError } from '../domain/company.ts';
@@ -12,6 +13,7 @@ import {
   type EstadoContrato,
   isComparisonStatus,
   isContractStatus,
+  readComparisonStatus,
 } from '../comparison_status.ts';
 
 /**
@@ -99,7 +101,7 @@ export async function getComparativas(): Promise<Comparativa[]> {
       cliente_nombre: String(row.cliente_nombre ?? ''),
       tipo_energia,
       datos_cliente_json: String(row.datos_cliente_json ?? '{}'),
-      estado: isComparisonStatus(estado) ? estado : 'Pendiente de aceptación',
+      estado: readComparisonStatus(estado),
       estado_contrato: isContractStatus(estado_contrato) ? estado_contrato : 'Pendiente',
       estado_cobro: estado_cobro === 'Cobrado' ? 'Cobrado' : 'Pendiente',
       cliente_cups: text(row.cliente_cups),
@@ -143,7 +145,7 @@ export async function getComparisonRecipient(record: Comparativa): Promise<strin
 export async function deleteComparativa(id: number) {
   const db = await getDb();
   const result = await db.execute(
-    `DELETE FROM comparativas WHERE id = $1 AND COALESCE(estado, 'Pendiente de aceptación') <> 'Aceptada'
+    `DELETE FROM comparativas WHERE id = $1 AND ${removableProposal}
        AND ${comparisonEpoch} IS NOT NULL AND ${comparisonOwner} IS NOT NULL;`,
     [id],
   );
@@ -163,8 +165,8 @@ export async function updateComparativaEstado(id: number, nuevoEstado: EstadoCom
   const result = await db.execute(
     `UPDATE comparativas SET estado = $1, estado_cambiado_en = $2
      WHERE id = $3
-       AND (COALESCE(estado, 'Pendiente de aceptación') NOT IN ('Aceptada', 'Rechazada')
-         OR julianday(estado_cambiado_en) > julianday($4))
+       AND (${pendingProposal}
+         OR (estado IN ('Aceptada', 'Rechazada') AND julianday(estado_cambiado_en) > julianday($4)))
        AND COALESCE(estado_contrato, 'Pendiente') NOT IN ($5, $6, $7);`,
     [
       nuevoEstado,

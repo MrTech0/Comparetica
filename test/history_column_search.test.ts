@@ -1,5 +1,6 @@
 import { mockGlobals, type Invocation } from '../test-support/environment.ts';
 import test from 'node:test';
+import { html } from '../test-support/page.ts';
 import assert from 'node:assert/strict';
 
 const comparisons = [
@@ -117,6 +118,7 @@ type Row = {
   id: number;
   fecha: string | null;
   cliente_nombre: string | null;
+  estado?: string | null;
   cliente_cups: string | null;
   tipo_energia: string;
   comision_total: number | null;
@@ -136,7 +138,7 @@ async function mount(
   const tbody = element();
   const container = element();
   const filters = {
-    'dropdown-history-estado-filter': ['ALL', 'Aceptada', 'Pendiente de aceptación', 'Rechazada'].map(value =>
+    'dropdown-history-estado-filter': Array.from(html.matchAll(/data-estado="([^"]+)"/g), ([, value]) =>
       Object.assign(element(), { 'data-estado': value }),
     ),
     'dropdown-history-contract-filter': ['ALL', 'En trámite'].map(value =>
@@ -186,6 +188,24 @@ async function mount(
   };
   return { get, tbody, ids, search, supply, view, filters };
 }
+
+test('el filtro Por revisar separa los estados desconocidos de las pendientes y los nulos antiguos', async t => {
+  const f = await mount(t, [
+    { ...comparisons[0], estado: 'Aceptada ' },
+    comparisons[1],
+    { ...comparisons[2], estado: null },
+  ]);
+  const items = f.filters['dropdown-history-estado-filter'];
+  const pending = items.find(item => item.getAttribute('data-estado') === 'Pendiente de aceptación');
+  assert.ok(pending);
+  pending.fire('click');
+  assert.deepEqual(f.ids(), [3, 2]);
+  const review = items.find(item => item.getAttribute('data-estado') === 'Por revisar');
+  assert.ok(review);
+  review.fire('click');
+  assert.deepEqual(f.ids(), [1]);
+  assert.match(f.get('th-history-estado-label').textContent, /por revisar/i);
+});
 
 test('el historial normaliza tipos antiguos sin asignar a gas o luz un suministro desconocido', async t => {
   const f = await mount(t, [

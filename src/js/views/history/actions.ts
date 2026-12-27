@@ -1,5 +1,10 @@
 import { tryReadComparison } from '../../domain/comparisons.ts';
-import type { Comparativa, EstadoComparativa, EstadoContrato } from '../../comparison_status.ts';
+import {
+  isComparisonStatus,
+  type Comparativa,
+  type EstadoComparativa,
+  type EstadoContrato,
+} from '../../comparison_status.ts';
 import type { HistoryServices } from '../history.ts';
 import { message } from '../../utils/forms.ts';
 import { createHistoryDialogs } from './dialogs.ts';
@@ -30,7 +35,7 @@ export function createHistoryActions(
   });
 
   async function remove(c: Comparativa) {
-    if (pending.has(c.id)) return;
+    if (pending.has(c.id) || !isComparisonStatus(c.estado)) return;
     if (c.estado === 'Aceptada') return dialogs.showLegalRetentionCompWarning();
     if (
       !(await services.showConfirm(

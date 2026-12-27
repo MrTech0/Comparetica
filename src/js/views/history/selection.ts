@@ -29,7 +29,7 @@ export function selectHistory(rows: readonly Comparativa[], filters: HistoryFilt
     if (client && !normalize(c.cliente_nombre).includes(client)) return false;
     if (cups && !normalize(c.cliente_cups).includes(cups)) return false;
     if (filters.type !== 'ALL' && c.tipo_energia?.toUpperCase() !== filters.type) return false;
-    if (filters.estado !== 'ALL' && (c.estado || 'Pendiente de aceptación') !== filters.estado) return false;
+    if (filters.estado !== 'ALL' && c.estado !== filters.estado) return false;
     if (filters.contract !== 'ALL' && (c.estado_contrato || 'Pendiente') !== filters.contract) return false;
     return filters.cobro === 'ALL' || (filters.cobro === 'COBRADO') === (c.estado_cobro === 'Cobrado');
   });

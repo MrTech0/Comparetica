@@ -1,6 +1,7 @@
 import { comparisonOwner } from './comparison_owner.ts';
 import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
-import { blockAbsentOrExpired, contractsExpired, removableProposal } from './client_deletion.ts';
+import { removableProposal } from './comparison_states.ts';
+import { blockAbsentOrExpired, contractsExpired } from './client_deletion.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 

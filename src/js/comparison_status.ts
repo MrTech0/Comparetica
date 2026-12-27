@@ -1,5 +1,7 @@
 export const COMPARISON_STATUS_GRACE_MS = 5000;
 
+// Solo para la lectura del historial. Nunca se ofrece ni se guarda como estado de negocio.
+export const UNKNOWN_COMPARISON_STATUS = 'Por revisar';
 const COMPARISON_STATUSES = ['Pendiente de aceptación', 'Aceptada', 'Rechazada'] as const;
 export const CONTRACT_STATUSES_LOCKING_COMPARISON = Object.freeze([
   'En trámite',
@@ -26,7 +28,7 @@ export interface Comparativa {
   tarifa_gas_propuesta_id: number | null;
   ahorro_gas_anual: number | null;
   comision_total: number | null;
-  estado: EstadoComparativa;
+  estado: EstadoComparativa | typeof UNKNOWN_COMPARISON_STATUS;
   estado_cambiado_en: string | null;
   estado_contrato: EstadoContrato;
   motivo_rechazo_scoring: string | null;
@@ -40,11 +42,17 @@ export interface Comparativa {
 }
 
 export type BloqueoComparativa =
-  | { locked: true; reason: 'contract' | 'elapsed'; remainingMs: 0 }
+  | { locked: true; reason: 'unknown' | 'contract' | 'elapsed'; remainingMs: 0 }
   | { locked: false; reason: null; remainingMs: number | null };
 
 export function isComparisonStatus(value: unknown): value is EstadoComparativa {
   return COMPARISON_STATUSES.some(status => status === value);
+}
+
+export function readComparisonStatus(value: unknown): Comparativa['estado'] {
+  // En las bases antiguas NULL equivale a una propuesta pendiente. El texto dudoso se conserva tal cual en SQLite.
+  if (value === null) return 'Pendiente de aceptación';
+  return isComparisonStatus(value) ? value : UNKNOWN_COMPARISON_STATUS;
 }
 
 function locksComparison(value: unknown): boolean {
@@ -69,10 +77,13 @@ export function getComparisonStatusLock(
   comparison: Pick<Comparativa, 'estado' | 'estado_contrato' | 'estado_cambiado_en'>,
   now = Date.now(),
 ): BloqueoComparativa {
+  if (!isComparisonStatus(comparison.estado)) {
+    return { locked: true, reason: 'unknown', remainingMs: 0 };
+  }
   if (locksComparison(comparison.estado_contrato)) {
     return { locked: true, reason: 'contract', remainingMs: 0 };
   }
-  if (comparison.estado !== 'Aceptada' && comparison.estado !== 'Rechazada') {
+  if (comparison.estado === 'Pendiente de aceptación') {
     return { locked: false, reason: null, remainingMs: null };
   }
   // Una fecha ausente o inválida en una fila antigua no abre un plazo nuevo.

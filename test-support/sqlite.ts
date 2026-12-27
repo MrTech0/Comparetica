@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
@@ -51,5 +52,19 @@ export function connectSqlite(t: TestContext) {
   }
 
   mockGlobals(t, { window: { __TAURI__: { core: { invoke } } } });
+  return sql;
+}
+
+// Compartir las tablas e índices del esquema nativo con las pruebas de integración y las mediciones.
+export function connectWithSchema(t: TestContext) {
+  const schema = readFileSync(new URL('../src-tauri/src/db/schema.rs', import.meta.url), 'utf8');
+  const tables = schema.match(/CREATE TABLE IF NOT EXISTS \w+\s*\([\s\S]*?\n\s*\);/g);
+  const indexes = schema.match(/CREATE INDEX IF NOT EXISTS idx_\w+ ON \w+\(cliente_id\);/g);
+  assert.ok(tables && tables.length === 9);
+  assert.ok(indexes && indexes.length === 2);
+  const sql = connectSqlite(t);
+  sql.exec('PRAGMA foreign_keys = ON;');
+  sql.exec(tables.join('\n') + indexes.join('\n'));
+  sql.exec(readFileSync(new URL('../src-tauri/src/db/comparison_links.sql', import.meta.url), 'utf8'));
   return sql;
 }

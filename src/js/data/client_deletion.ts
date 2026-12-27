@@ -1,5 +1,6 @@
 import { comparisonOwner } from './comparison_owner.ts';
 import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
+import { removableProposal, unknownComparisonStatus } from './comparison_states.ts';
 import { getDb } from './connection.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
@@ -24,8 +25,6 @@ export const contractsExpired = `NOT EXISTS (
   WHERE r.cliente_id = clientes.id AND NOT (${contractPastMargin})
 )`;
 
-export const removableProposal = "(estado IN ('Pendiente de aceptación','Rechazada') OR estado IS NULL)";
-
 // rowid es el id entero de cada tabla. Comparar las listas ordenadas detecta sustituciones
 // aunque no cambie el total. La consulta se repite en el DELETE tras cerrar el diálogo.
 const review = `WITH historial AS MATERIALIZED (
@@ -40,7 +39,7 @@ SELECT id, nombre_empresa, cif,
     WHEN EXISTS (SELECT 1 FROM resguardos_comparativas WHERE cliente_id=clientes.id) THEN 'titular'
     WHEN EXISTS (SELECT 1 FROM historial WHERE instante IS NULL) THEN 'fecha'
     WHEN EXISTS (SELECT 1 FROM historial WHERE estado='Aceptada' AND instante >= ${acceptedCutoff}) THEN 'aceptada'
-    WHEN EXISTS (SELECT 1 FROM historial WHERE estado <> 'Aceptada' AND NOT ${removableProposal}) THEN 'estado'
+    WHEN EXISTS (SELECT 1 FROM historial WHERE ${unknownComparisonStatus}) THEN 'estado'
     WHEN NOT (${blockAbsentOrExpired}) THEN 'bloqueo'
     WHEN NOT (${contractsExpired}) THEN 'contrato'
     WHEN NOT (${inactivityUnchanged}) THEN 'plazos'

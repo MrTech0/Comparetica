@@ -56,22 +56,23 @@ export type Contratos = [
   Check<Equal<Extract<keyof Gas, 'potencia_p1' | 'energia_p1'>, never>>,
 ];
 
-// El historial y las escrituras deben emplear los mismos estados y distinguir un cobro definitivo.
+// «Por revisar» es de solo lectura y nunca debe entrar en las escrituras.
+type EstadoEditable = 'Pendiente de aceptación' | 'Aceptada' | 'Rechazada';
 type Comparativa = Awaited<ReturnType<typeof getComparativas>>[number];
 type Bloqueo = ReturnType<typeof getComparisonStatusLock>;
 
 export type EstadosHistorial = [
-  Check<Equal<Comparativa['estado'], 'Pendiente de aceptación' | 'Aceptada' | 'Rechazada'>>,
+  Check<Equal<Comparativa['estado'], EstadoEditable | 'Por revisar'>>,
   Check<
     Equal<Comparativa['estado_contrato'], 'Pendiente' | 'En trámite' | 'Firmado y Activado' | 'Rechazado por Scoring'>
   >,
   Check<Equal<Comparativa['estado_cobro'], 'Pendiente' | 'Cobrado'>>,
   Check<Equal<Comparativa['estado_cambiado_en'], string | null>>,
   Check<Equal<Comparativa['fecha_cobro'], string | null>>,
-  Check<Equal<Parameters<typeof updateComparativaEstado>[1], Comparativa['estado']>>,
+  Check<Equal<Parameters<typeof updateComparativaEstado>[1], EstadoEditable>>,
   Check<Equal<Parameters<typeof updateComparativaContrato>[1], Comparativa['estado_contrato']>>,
   Check<Equal<Parameters<typeof updateComparativaCobro>[1], 'Cobrado'>>,
-  Check<Equal<Extract<Bloqueo, { locked: true }>['reason'], 'contract' | 'elapsed'>>,
+  Check<Equal<Extract<Bloqueo, { locked: true }>['reason'], 'unknown' | 'contract' | 'elapsed'>>,
   Check<Equal<Extract<Bloqueo, { locked: true }>['remainingMs'], 0>>,
   Check<Equal<Extract<Bloqueo, { locked: false }>['reason'], null>>,
   Check<Equal<Extract<Bloqueo, { locked: false }>['remainingMs'], number | null>>,

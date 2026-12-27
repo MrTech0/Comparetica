@@ -1,5 +1,6 @@
 import { comparisonOwner } from './comparison_owner.ts';
 import { comparisonEpoch } from './comparison_dates.ts';
+import { unknownComparisonStatus } from './comparison_states.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 import { contractPastMargin } from './contract_dates.ts';
@@ -172,7 +173,7 @@ const inactiveClients = `
   ), historial AS (
     SELECT cliente_id,
            MAX(comp.instante) AS ultima,
-           MAX(comp.instante IS NULL) AS fecha_dudosa,
+           MAX(comp.instante IS NULL OR ${unknownComparisonStatus}) AS historial_dudoso,
            MAX(comp.instante) FILTER (WHERE comp.estado = 'Aceptada') AS ultima_aceptada
     FROM fechas comp
     WHERE cliente_id IS NOT NULL
@@ -182,7 +183,7 @@ const inactiveClients = `
   LEFT JOIN contratos ON contratos.cliente_id = c.id
   LEFT JOIN historial h ON h.cliente_id = c.id
   WHERE ${active} AND c.id NOT IN (SELECT cliente_id FROM resguardos_comparativas) AND CASE
-    WHEN h.fecha_dudosa THEN 0
+    WHEN h.historial_dudoso THEN 0
     WHEN contratos.cliente_id IS NOT NULL THEN
       contratos.todos_vencidos AND (h.ultima IS NULL OR h.ultima < unixepoch('now', ?))
     WHEN h.ultima_aceptada IS NOT NULL THEN (unixepoch('now') - h.ultima_aceptada) / 86400 > 365 + ?

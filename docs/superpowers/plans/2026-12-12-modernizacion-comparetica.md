@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.11 · [Revisión de integración](../../revision-integracion-2026-12-27.md). Se recomienda aplazar la fusión por el tratamiento de los estados desconocidos en Historial. |
-| Paso en curso | Ninguno. El informe y esta checklist se guardan en la rama local. |
-| Siguiente paso | Esperar autorización para 14.12. Proteger los estados desconocidos en Historial y en la revisión de inactividad. |
-| Autorización | Revisión e informe local de 14.11. Quedan fuera la subida, la fusión y la publicación de versiones. |
-| Pendiente de verificar | Tras la corrección, repetir las pruebas y verificar el commit que se suba. Antes de distribuir, probar el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Último paso completado | 14.12 · Protección de comparativas con estado desconocido. Pasaron 669 pruebas de Node y 103 de Rust. |
+| Paso en curso | Ninguno. El informe de 14.11 y la corrección de 14.12 están en la rama local. |
+| Siguiente paso | Esperar autorización para subir ambos commits a la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) y verificar CI y CodeQL antes de reconsiderar la integración. |
+| Autorización | 14.12 y su commit local en la rama de modernización. Sin subida, fusión ni publicación. |
+| Pendiente de verificar | Controles de GitHub del nuevo commit y aprobación de la PR. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1020,7 +1020,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.9** Revisar las 83 alertas de CodeQL de la PR #1 y verificar localmente los cambios y la compatibilidad con los datos guardados.
 - [x] **14.10** Revisar y corregir los tres avisos restantes con pruebas del acceso y del PDF. Conservar las reglas de CodeQL y verificar el resultado en GitHub.
 - [x] **14.11** Valorar la integración en `main` mediante una revisión global de la rama y de la PR, sin fusionar ni publicar.
-- [ ] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión. Pendiente de autorización.
+- [x] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1238,6 +1238,20 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] El [informe de integración](../../revision-integracion-2026-12-27.md) recoge los comandos, la reproducción, las evidencias de GitHub y las comprobaciones de escritorio pendientes antes de distribuir.
 
 **Cierre de 14.11** — Se recomienda aplazar la integración. Solo se modifican el informe y esta checklist en el commit local `docs: assess integration readiness and history retention (step 14.11)`. La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) sigue en `4af847e` y requiere una aprobación. Esperar autorización antes de iniciar 14.12 o subir cambios.
+
+### 2026-12-27 · Paso 14.12 completado · Estados desconocidos en Historial e inactividad
+
+- [x] Autorizado el paso 14.12. La rama parte de `8ea26f9`, con el informe de 14.11 en local y sin cambios pendientes en la carpeta de modernización.
+- [x] Antes del cambio, 8 de las 159 pruebas dirigidas fallaron como se esperaba. Historial agrupaba estados desconocidos con los pendientes y permitía borrar o rechazar desde una vista antigua. La revisión de inactividad excluía del selector de activos a los clientes de los casos de 120 y 400 días. Las otras 151 pasaron, incluidas las comprobaciones del estado nulo antiguo.
+- [x] Tras proteger las consultas y la interfaz pasaron las 159 pruebas dirigidas. TypeScript detectó cuatro comprobaciones que igualaban los estados de lectura y escritura o los motivos de bloqueo anteriores. Las pruebas de tipos ahora exigen que «Por revisar» sea exclusivo de la lectura. Pasaron `pnpm format:check`, `pnpm typecheck` y `pnpm lint`.
+- [x] Pasaron las 668 pruebas de Node de la primera ejecución completa, Vite, rustfmt, Clippy con `-D warnings` y las 103 pruebas de Rust. Se añadió además un ensayo con dos clientes homónimos con contratos vencidos y varias comparativas. Solo se protegió al titular de la dudosa. Se atenuó el botón de borrado deshabilitado. Pasaron los controles de TypeScript y las 160 pruebas dirigidas.
+- [x] [Historial](../../../src/js/views/history/table.ts) muestra «Por revisar» con un [filtro propio](../../../src/html/views/history.html), explica el bloqueo y desactiva el cambio de estado y el borrado. Se conserva el valor original. [La lectura](../../../src/js/comparison_status.ts) distingue el `NULL` antiguo de cualquier texto desconocido. Los importes y plazos de los estados reconocidos conservan sus reglas.
+- [x] Las [condiciones de conservación](../../../src/js/data/comparison_states.ts) se comparten entre el [borrado de la ficha](../../../src/js/data/client_deletion.ts), la [purga](../../../src/js/data/maintenance.ts), la [inactividad](../../../src/js/data/clients.ts) y las [operaciones de Historial](../../../src/js/data/comparisons.ts). El borrado y el cambio de estado comprueban la fila en el momento de escribir. Una fecha reciente tampoco habilita el cambio de un estado desconocido.
+- [x] Las [pruebas de Historial](../../../test/history_retention.test.ts) comparten el [esquema de SQLite](../../../test-support/sqlite.ts) con la medición de consultas. Las de [persistencia](../../../test/comparison_status_persistence.test.ts) y [filtros](../../../test/history_column_search.test.ts) comprueban también los nulos antiguos, los estados admitidos y el filtro de revisión. Se repitieron los nueve escenarios de [14.11](../../revision-integracion-2026-12-27.md) con datos ficticios y controles simulados, sin perder comparativas, fichas ni suministros.
+- [x] Verificación final con `pnpm test` (669 pruebas en 35 suites), `pnpm build:frontend` (197 módulos), `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` (103 pruebas) y `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. Sin fallos ni omisiones. `node test-support/client_queries.ts --logo-16k` completó las 12 combinaciones de tamaño y composición de la cartera.
+- [x] Se verificó el filtro con el HTML de la aplicación y eventos simulados. No se abrió la ventana nativa con datos de usuario. La corrección evita que una comparativa de estado desconocido provoque la inactividad automática de una ficha activa, mantiene los bloqueos y deja intactas las fichas que ya estaban inactivas. No se modificaron el esquema ni la versión.
+
+**Cierre de 14.12** — Commit local `fix: protect comparisons with unrecognized statuses (step 14.12)`. La corrección y el informe de 14.11 están pendientes de subida. Las comprobaciones de GitHub de `4af847e` corresponden al código anterior. Esperar autorización para subir ambos commits, revisar CI y CodeQL y volver a valorar la integración.
 
 ### Plantilla para la siguiente entrada
 

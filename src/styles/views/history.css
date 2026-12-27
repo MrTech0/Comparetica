@@ -122,6 +122,21 @@
 }
 
 /* Colores para las opciones y los disparadores */
+.estado-revision {
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface);
+}
+
+.estado-revision .status-select-arrow {
+  display: none;
+}
+
+#table-history .btn-delete-history:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: transparent;
+}
+
 .estado-pendiente,
 .status-select-option.estado-pendiente {
   background-color: #fef08a !important; /* Soft yellow */

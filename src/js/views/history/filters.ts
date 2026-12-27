@@ -1,4 +1,9 @@
-import { isComparisonStatus, isContractStatus, type Comparativa } from '../../comparison_status.ts';
+import {
+  UNKNOWN_COMPARISON_STATUS,
+  isComparisonStatus,
+  isContractStatus,
+  type Comparativa,
+} from '../../comparison_status.ts';
 import { selectHistory, type HistoryFilters, type HistorySort } from './selection.ts';
 
 const searches = ['client', 'cups'] as const;
@@ -15,6 +20,7 @@ const labels: Record<Menu, Record<string, string>> = {
     Aceptada: 'Estado: Aceptadas',
     Rechazada: 'Estado: Rechazadas',
     'Pendiente de aceptación': 'Estado: Pendientes',
+    [UNKNOWN_COMPARISON_STATUS]: 'Por revisar',
   },
   contract: { ALL: 'Contrato' },
   cobro: { ALL: 'Cobro Comisión', PENDIENTE: 'Cobro: 🟡 Pendientes', COBRADO: 'Cobro: ✅ Cobrados' },
@@ -73,7 +79,8 @@ export function createHistoryFilters(document: Document, window: Window, render:
       item.addEventListener('click', e => {
         e.stopPropagation();
         const value = item.getAttribute(`data-${key}`) || 'ALL';
-        if (key === 'estado' && (value === 'ALL' || isComparisonStatus(value))) filters.estado = value;
+        if (key === 'estado' && (value === 'ALL' || value === UNKNOWN_COMPARISON_STATUS || isComparisonStatus(value)))
+          filters.estado = value;
         else if (key === 'contract' && (value === 'ALL' || isContractStatus(value))) filters.contract = value;
         else if (key === 'cobro' && (value === 'ALL' || value === 'PENDIENTE' || value === 'COBRADO'))
           filters.cobro = value;

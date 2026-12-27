@@ -13,6 +13,8 @@ import {
 type LockReason = NonNullable<BloqueoComparativa['reason']> | 'pending';
 
 export function getStatusLockTitle(reason: LockReason) {
+  if (reason === 'unknown')
+    return 'Estado desconocido. La comparativa se conserva y no se puede modificar ni eliminar.';
   if (reason === 'contract') return 'El estado está bloqueado por el estado del contrato.';
   if (reason === 'pending') return 'Guardando el cambio. Espera un momento.';
   return 'El estado ya no se puede modificar al haber transcurrido los 5 segundos de margen.';

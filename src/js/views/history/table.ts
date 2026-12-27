@@ -66,20 +66,24 @@ export function createHistoryTable(
             minute: '2-digit',
           });
     const totalAhorro = annualSavings(c);
-    const currentEstado = c.estado || 'Pendiente de aceptación';
+    const currentEstado = c.estado;
+    const statusLock = getComparisonStatusLock(c);
 
     let estadoClass = 'estado-pendiente';
     if (currentEstado === 'Aceptada') estadoClass = 'estado-aceptada';
     else if (currentEstado === 'Rechazada') estadoClass = 'estado-rechazada';
+    else if (statusLock.reason === 'unknown') estadoClass = 'estado-revision';
 
-    const statusLock = getComparisonStatusLock(c);
     const isLocked = statusLock.locked || pendingHistoryChanges.has(c.id);
     const lockTitle = getStatusLockTitle(statusLock.reason || 'pending');
 
     const isAceptada = currentEstado === 'Aceptada';
-    const deleteAttr = isAceptada
-      ? 'style="opacity: 0.5;" title="Ver restricción legal de eliminación"'
-      : 'title="Eliminar del historial"';
+    const deleteAttr =
+      statusLock.reason === 'unknown'
+        ? `disabled title="${lockTitle}"`
+        : isAceptada
+          ? 'style="opacity: 0.5;" title="Ver restricción legal de eliminación"'
+          : 'title="Eliminar del historial"';
 
     const isCobrado = c.estado_cobro === 'Cobrado';
     let cobroCellHtml;

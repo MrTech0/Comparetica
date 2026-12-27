@@ -2,7 +2,9 @@
 
 **27 de diciembre de 2026 · Paso 14.11 · Windows x64 · 0.3.0**
 
-**Recomendación — aplazar la integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1).** Historial permite eliminar o reclasificar una comparativa cuyo estado no se reconoce. En un ensayo con datos ficticios se perdió también la ficha y su suministro en la purga siguiente. Propongo corregir esta incoherencia en 14.12 y repetir las comprobaciones antes de pedir la aprobación que exige GitHub.
+**Seguimiento de 14.12** — El hallazgo se ha corregido en la rama de modernización. Historial distingue los registros «Por revisar» y los protege frente al borrado o la reclasificación. Se repitieron los nueve escenarios con SQLite en memoria y la vista simulada. Pasaron las [pruebas de regresión](../test/history_retention.test.ts) y las 772 pruebas locales en total. Antes de integrar, verificar el nuevo commit en GitHub y obtener la aprobación de la PR. La [checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) recoge los resultados y límites de la verificación.
+
+**Recomendación en `4af847e` — aplazar la integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1).** Historial permite eliminar o reclasificar una comparativa cuyo estado no se reconoce. En un ensayo con datos ficticios se perdió también la ficha y su suministro en la purga siguiente. Propongo corregir esta incoherencia en 14.12 y repetir las comprobaciones antes de pedir la aprobación que exige GitHub.
 
 ## Alcance y estado de la rama
 

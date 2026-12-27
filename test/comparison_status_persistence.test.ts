@@ -43,6 +43,24 @@ test('una comparativa aceptada mientras se confirmaba su borrado se conserva en 
   assert.equal(f.record().estado, 'Aceptada');
 });
 
+for (const state of [null, 'Pendiente de aceptación']) {
+  test(`el estado ${state} sigue permitiendo aceptar o eliminar una propuesta`, async t => {
+    const sql = connectSqlite(t);
+    sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, estado_cambiado_en TEXT,
+      estado_contrato TEXT, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP, datos_cliente_json TEXT DEFAULT '{"clientId":1}');`);
+    sql.prepare('INSERT INTO comparativas(id,estado) VALUES (1,?),(2,?)').run(state, state);
+    await deleteComparativa(1);
+    await updateComparativaEstado(2, 'Aceptada');
+    assert.deepEqual(
+      sql
+        .prepare('SELECT id,estado FROM comparativas')
+        .all()
+        .map(row => [row.id, row.estado]),
+      [[2, 'Aceptada']],
+    );
+  });
+}
+
 test('una comparativa rechazada sí se puede eliminar del historial', async t => {
   const f = setup(t, 'Rechazada');
   await deleteComparativa(1);
@@ -220,6 +238,7 @@ test('unrecognized status values cannot enter the history through JavaScript', a
     state: string,
   ) => ReturnType<typeof updateComparativaContrato>;
   await assert.rejects(() => changeState(1, 'Pendiente'), /INVALID_COMPARISON_STATUS/);
+  await assert.rejects(() => changeState(1, 'Por revisar'), /INVALID_COMPARISON_STATUS/);
   await assert.rejects(() => changeContract(1, 'Aceptada'), /INVALID_CONTRACT_STATUS/);
   assert.deepEqual(f.record(), before);
 });

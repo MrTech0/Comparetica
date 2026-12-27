@@ -22,7 +22,7 @@ export type ViewContracts = [
   Check<Equal<Parameters<typeof addComparativa>[2], 'LUZ' | 'GAS' | 'DUAL'>>,
   Check<Equal<Comparison['tipo_energia'], 'LUZ' | 'GAS' | 'DUAL' | null>>,
   Check<Equal<Parameters<HistoryActions['changeContract']>[1], Comparison['estado_contrato']>>,
-  Check<Equal<Parameters<HistoryActions['changeStatus']>[1], Comparison['estado']>>,
+  Check<Equal<Parameters<HistoryActions['changeStatus']>[1], Exclude<Comparison['estado'], 'Por revisar'>>>,
   Check<Equal<Parameters<typeof relaunchComparisonForScoring>[0], Comparison>>,
   Check<Equal<Parameters<typeof openNewRenewalDialogFromHistory>[0], Comparison>>,
   Check<Equal<Parameters<typeof addRenovacion>[0]['tipo_energia'], 'Luz' | 'Gas'>>,

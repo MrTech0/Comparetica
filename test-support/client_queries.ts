@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { connectSqlite } from './sqlite.ts';
+import { connectWithSchema } from './sqlite.ts';
 import type { Cliente, ClienteResumen } from '../src/js/domain/clients.ts';
 import {
   getClienteResumenPorId,
@@ -12,12 +11,6 @@ import {
 } from '../src/js/db.ts';
 
 // Medición manual. Comprobar resultados fuera del cronómetro, sin fijar umbrales de tiempo en CI.
-const schema = readFileSync(new URL('../src-tauri/src/db/schema.rs', import.meta.url), 'utf8');
-const tables = schema.match(/CREATE TABLE IF NOT EXISTS \w+\s*\([\s\S]*?\n\s*\);/g);
-const indexes = schema.match(/CREATE INDEX IF NOT EXISTS idx_\w+ ON \w+\(cliente_id\);/g);
-assert.ok(tables && tables.length === 9);
-assert.ok(indexes && indexes.length === 2);
-
 async function median<T>(query: () => Promise<T>, check: (value: T) => void) {
   check(await query());
   const samples: number[] = [];
@@ -31,9 +24,7 @@ async function median<T>(query: () => Promise<T>, check: (value: T) => void) {
 }
 
 test('Consultas de clientes con SQLite en memoria', async t => {
-  const sql = connectSqlite(t);
-  sql.exec(tables.join('\n') + indexes.join('\n'));
-  sql.exec(readFileSync(new URL('../src-tauri/src/db/comparison_links.sql', import.meta.url), 'utf8'));
+  const sql = connectWithSchema(t);
   const client = sql.prepare(
     "INSERT INTO clientes (id,nombre_empresa,cif,creado_en) VALUES (?,?,?,datetime('now','-60 days'))",
   );
