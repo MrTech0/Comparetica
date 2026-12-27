@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.12 · Protección de comparativas con estado desconocido. Pasaron 669 pruebas de Node y 103 de Rust. |
-| Paso en curso | Ninguno. El informe de 14.11 y la corrección de 14.12 están en la rama local. |
-| Siguiente paso | Esperar autorización para subir ambos commits a la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) y verificar CI y CodeQL antes de reconsiderar la integración. |
-| Autorización | 14.12 y su commit local en la rama de modernización. Sin subida, fusión ni publicación. |
-| Pendiente de verificar | Controles de GitHub del nuevo commit y aprobación de la PR. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Último paso completado | 14.12 y su verificación en GitHub. Ocho controles superados y cero alertas abiertas de CodeQL en la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) en `eb808b8`. |
+| Paso en curso | Ninguno. Están subidos los dos commits autorizados. El cierre documental de la verificación queda en local. |
+| Siguiente paso | Esperar autorización para subir el cierre documental y comprobar los controles del último commit antes de la revisión aprobatoria. |
+| Autorización | Subir los dos commits de 14.11 y 14.12, comprobar CI y CodeQL y valorar la integración. Sin fusión ni publicación. |
+| Pendiente de verificar | GitHub requiere una aprobación para integrar. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1252,6 +1252,18 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se verificó el filtro con el HTML de la aplicación y eventos simulados. No se abrió la ventana nativa con datos de usuario. La corrección evita que una comparativa de estado desconocido provoque la inactividad automática de una ficha activa, mantiene los bloqueos y deja intactas las fichas que ya estaban inactivas. No se modificaron el esquema ni la versión.
 
 **Cierre de 14.12** — Commit local `fix: protect comparisons with unrecognized statuses (step 14.12)`. La corrección y el informe de 14.11 están pendientes de subida. Las comprobaciones de GitHub de `4af847e` corresponden al código anterior. Esperar autorización para subir ambos commits, revisar CI y CodeQL y volver a valorar la integración.
+
+### 2026-12-27 · Comprobaciones de GitHub tras 14.12
+
+- [x] Con autorización del usuario se subieron [el informe de 14.11](https://github.com/MrTech0/Comparetica/commit/8ea26f98451365748140acae0bd7535f556b3a39) y [la corrección de 14.12](https://github.com/MrTech0/Comparetica/commit/eb808b8217db3171f2a86198240a72fa45deecc8) a `codex/modernizacion-comparetica`. La PR sigue abierta sobre `395a608` de `main`, sin conflictos ni fusión automática.
+- [x] Se iniciaron la [CI de la rama](https://github.com/MrTech0/Comparetica/actions/runs/52174103512), la [CI de la PR](https://github.com/MrTech0/Comparetica/actions/runs/52174108705) y [CodeQL](https://github.com/MrTech0/Comparetica/actions/runs/52174104245) para `eb808b8`.
+- [x] Los trabajos de Windows para [la rama](https://github.com/MrTech0/Comparetica/actions/runs/52174103512/job/161335865302) y [la integración de prueba](https://github.com/MrTech0/Comparetica/actions/runs/52174108705/job/161335882335) superaron formato, lint, tipos y 669 pruebas de Node, incluidas las regresiones de Historial, sin fallos ni omisiones. El commit de prueba `2152862` combina `eb808b8` con `395a608`. Se comprobó que tiene el mismo contenido que la rama. La PR reúne 67 commits propios y 345 archivos cambiados, sin cambios de la base pendientes.
+- [x] Los trabajos de Rust de [la rama](https://github.com/MrTech0/Comparetica/actions/runs/52174103512/job/161335865637) y de [la PR](https://github.com/MrTech0/Comparetica/actions/runs/52174108705/job/161335882709) superaron rustfmt, Clippy y 103 pruebas, sin fallos ni omisiones. Ambas ejecuciones de CI finalizaron correctamente, con 772 pruebas en cada una.
+- [x] El [control de CodeQL](https://github.com/MrTech0/Comparetica/runs/161336151196) terminó correctamente. Los tres trabajos avisaron de que no se podía recuperar toda la diferencia al superar 300 archivos. En la referencia `refs/pull/1/head` se verificaron los informes completos del mismo commit. Rust (`2496118896`, 27 reglas), JavaScript/TypeScript (`2496099072`, 87) y Actions (`2496097511`, 17) registraron cero resultados. La PR tenía cero alertas abiertas.
+- [x] Los ocho controles pasaron y los dos hilos de revisión están resueltos. GitHub requiere una aprobación. Las tres revisiones existentes contienen comentarios y ninguna aprueba la PR. Comprobar de nuevo el estado del último commit antes de integrar, ya que las aprobaciones obsoletas se descartan.
+- [x] Se actualizó el [informe de integración](../../revision-integracion-2026-12-27.md). Se verificó que `main` sigue en `395a608` y que la versión continúa en `0.3.0`. Quedan separados los ensayos de escritorio previos a una futura distribución.
+
+**Resultado** — La rama en `eb808b8` está técnicamente preparada para integrarse una vez aprobada la PR. La decisión de fusionar corresponde al usuario. El registro de esta verificación se guarda en el commit local `docs: record GitHub verification and integration decision after 14.12`. Si se autoriza subirlo, comprobar la nueva referencia de GitHub antes de solicitar la aprobación.
 
 ### Plantilla para la siguiente entrada
 

@@ -2,7 +2,19 @@
 
 **27 de diciembre de 2026 · Paso 14.11 · Windows x64 · 0.3.0**
 
-**Seguimiento de 14.12** — El hallazgo se ha corregido en la rama de modernización. Historial distingue los registros «Por revisar» y los protege frente al borrado o la reclasificación. Se repitieron los nueve escenarios con SQLite en memoria y la vista simulada. Pasaron las [pruebas de regresión](../test/history_retention.test.ts) y las 772 pruebas locales en total. Antes de integrar, verificar el nuevo commit en GitHub y obtener la aprobación de la PR. La [checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) recoge los resultados y límites de la verificación.
+**Recomendación actual para [`eb808b8`](https://github.com/MrTech0/Comparetica/commit/eb808b8217db3171f2a86198240a72fa45deecc8) — integrar una vez aprobada la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) y autorizada la fusión.** Se ha corregido el problema de conservación que motivó el aplazamiento. GitHub no detecta conflictos con `395a608` de `main`. Los dos hilos están resueltos y falta una aprobación válida. La fusión automática está desactivada.
+
+| Verificación tras 14.12 | Resultado |
+|---|---|
+| [Rama](https://github.com/MrTech0/Comparetica/actions/runs/52174103512) e [integración de prueba](https://github.com/MrTech0/Comparetica/actions/runs/52174108705) | En cada ejecución pasaron 669 pruebas de Node y 103 de Rust, sin fallos ni omisiones. La integración de prueba `2152862` tiene el mismo contenido que `eb808b8`. |
+| [CodeQL](https://github.com/MrTech0/Comparetica/actions/runs/52174104245) y [control de la PR](https://github.com/MrTech0/Comparetica/runs/161336151196) | Cero resultados en los tres informes y cero alertas abiertas en la PR. Las advertencias de los trabajos se refieren al límite de 300 archivos para recuperar las diferencias. Se contrastaron directamente los informes del commit. |
+| Decisión | Ocho controles superados. Si cambia la revisión de la PR, comprobar de nuevo los resultados y la aprobación antes de integrar. |
+
+La verificación corresponde a 67 commits propios y 345 archivos cambiados. La integración haría visible la corrección del catálogo del actualizador de `0.3.0`. Antes de distribuir otra versión quedan las pruebas en Windows del selector nativo de copias y de una actualización firmada a una versión superior.
+
+**Corrección de 14.12** — El hallazgo se ha corregido en la rama de modernización. Historial distingue los registros «Por revisar» y los protege frente al borrado o la reclasificación. Se repitieron los nueve escenarios con SQLite en memoria y la vista simulada. Pasaron las [pruebas de regresión](../test/history_retention.test.ts) y las 772 pruebas locales en total. La [checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) recoge los resultados y límites de la verificación.
+
+## Revisión inicial de 14.11 antes de la corrección
 
 **Recomendación en `4af847e` — aplazar la integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1).** Historial permite eliminar o reclasificar una comparativa cuyo estado no se reconoce. En un ensayo con datos ficticios se perdió también la ficha y su suministro en la purga siguiente. Propongo corregir esta incoherencia en 14.12 y repetir las comprobaciones antes de pedir la aprobación que exige GitHub.
 
@@ -66,7 +78,7 @@ Los ocho controles de GitHub pasaron, incluidas la [CI de la rama](https://githu
 - La [configuración del actualizador](../src-tauri/tauri.conf.json#L38) apunta a `main`. Integrar la PR haría visible esa corrección a los equipos que consulten el catálogo. En el [flujo de publicación](../.github/workflows/publish.yml#L59), la preparación requiere una etiqueta `v*` y la publicación al fusionar requiere una rama `updates/v…` del mismo repositorio. La rama de modernización no cumple esa condición.
 - Los [ensayos de escritorio previos](verificacion-modernizacion-2026-12-22.md) cubrieron CSV, instalación y sustitución de la misma versión en Windows, restauración de tres copias y el borrador de Outlook confirmado por el usuario. En 14.10 cambió el selector de copias. Su cancelación se ha simulado. Antes de distribuir, repetir la selección, cancelación y restauración en Windows con datos ficticios y ensayar la descarga, instalación y reinicio con una versión superior firmada. Estos controles quedan separados de la decisión de integrar.
 
-## Condiciones para reconsiderar la integración
+## Condiciones planteadas en la revisión inicial
 
 1. **14.12, propuesto.** Mostrar los estados desconocidos como pendientes de revisión y protegerlos en Historial. Comprobar el estado almacenado dentro de cada sentencia de modificación, incluso si la vista lleva tiempo abierta. Evitar que la duda por sí sola inactive una ficha. Conservar el texto original sin deducir una aceptación ni cambiar los plazos de los estados válidos.
 2. Añadir regresiones permanentes con los casos anteriores, las tres opciones válidas, los nulos de bases antiguas, el margen de cinco segundos, los contratos bloqueados y una modificación entre la lectura y la escritura. Comprobar dos arranques y que las operaciones legítimas siguen disponibles.
