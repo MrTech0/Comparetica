@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.10 · Ocho comprobaciones superadas y cero alertas abiertas en la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
-| Paso en curso | Ninguno. Los cambios de código de 14.10 están en GitHub. |
-| Siguiente paso | Esperar autorización para el siguiente paso. La PR sigue pendiente de revisión. |
-| Autorización | 14.10, documentación, subida y verificaciones en la rama de modernización. Sin fusión ni publicación de versión. |
-| Pendiente de verificar | En esta iteración se simuló la cancelación del selector de copias. Antes de distribuir, verificar una actualización firmada a una versión superior. |
+| Último paso completado | 14.11 · [Revisión de integración](../../revision-integracion-2026-12-27.md). Se recomienda aplazar la fusión por el tratamiento de los estados desconocidos en Historial. |
+| Paso en curso | Ninguno. El informe y esta checklist se guardan en la rama local. |
+| Siguiente paso | Esperar autorización para 14.12. Proteger los estados desconocidos en Historial y en la revisión de inactividad. |
+| Autorización | Revisión e informe local de 14.11. Quedan fuera la subida, la fusión y la publicación de versiones. |
+| Pendiente de verificar | Tras la corrección, repetir las pruebas y verificar el commit que se suba. Antes de distribuir, probar el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1019,6 +1019,8 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.8** Corregir la firma de la entrada MSVC y verificar la coherencia de las entradas de Windows antes de publicar.
 - [x] **14.9** Revisar las 83 alertas de CodeQL de la PR #1 y verificar localmente los cambios y la compatibilidad con los datos guardados.
 - [x] **14.10** Revisar y corregir los tres avisos restantes con pruebas del acceso y del PDF. Conservar las reglas de CodeQL y verificar el resultado en GitHub.
+- [x] **14.11** Valorar la integración en `main` mediante una revisión global de la rama y de la PR, sin fusionar ni publicar.
+- [ ] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión. Pendiente de autorización.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1224,6 +1226,18 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] El [control de CodeQL](https://github.com/MrTech0/Comparetica/runs/161318851044) pasó. Por el tamaño de la PR se contrastó también el [análisis completo](https://github.com/MrTech0/Comparetica/actions/runs/52168765726) de ese mismo commit con el listado de alertas abiertas de `refs/pull/1/head`. Rust (27 reglas), JavaScript/TypeScript (87) y Actions (17) devolvieron cero resultados. No quedan alertas abiertas en la PR. No se suprimieron reglas, no se excluyeron archivos y no se descartó ningún aviso.
 
 **Cierre de 14.10** — El resultado corresponde a la rama de modernización. El cierre documental se identifica por `docs: record passing CI and zero open CodeQL alerts (step 14.10)`. La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) sigue abierta. No se ha modificado `main`, generado un instalador ni publicado una versión. Antes de continuar, consultar las comprobaciones del último commit y esperar autorización para el siguiente paso.
+
+### 2026-12-27 · Paso 14.11 · Revisión previa a la integración
+
+- [x] La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) se revisa en `4af847e` frente a `395a608`. Se parte de una rama limpia con 65 commits propios, 342 archivos cambiados y ningún commit de la base pendiente.
+- [x] Los ocho controles de GitHub son satisfactorios. CodeQL no devuelve resultados para el commit y faltan una revisión aprobatoria y la decisión de integración.
+- [x] Las 658 pruebas de TypeScript y las 103 de Rust han pasado. También se han comprobado el formato, los tipos, el análisis estático, la compilación web y el ejecutable de depuración de Windows.
+- [x] Se reprodujeron nueve casos en SQLite en memoria con el esquema completo y controles de Historial simulados. Si el estado es desconocido, Historial permite eliminar o rechazar la comparativa. En una ficha de 400 días sin otras comparativas ni contratos, la siguiente purga eliminó también el suministro y la ficha. En el caso de 120 días la ficha pasó a inactiva sin intervención manual. No se usaron datos personales.
+- [x] Se repitió `node test-support/client_queries.ts --logo-16k`. Con 2.000 fichas de nombre único, las páginas inicial y final se consultaron en unos 25 ms. La lectura completa del historial tardó 404 ms. Se deja la paginación del historial como mejora posterior.
+- [x] Se comprobó que la versión sigue siendo `0.3.0`. Integrar esta rama haría visible la corrección de la firma MSVC en el catálogo, sin publicar una versión.
+- [x] El [informe de integración](../../revision-integracion-2026-12-27.md) recoge los comandos, la reproducción, las evidencias de GitHub y las comprobaciones de escritorio pendientes antes de distribuir.
+
+**Cierre de 14.11** — Se recomienda aplazar la integración. Solo se modifican el informe y esta checklist en el commit local `docs: assess integration readiness and history retention (step 14.11)`. La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) sigue en `4af847e` y requiere una aprobación. Esperar autorización antes de iniciar 14.12 o subir cambios.
 
 ### Plantilla para la siguiente entrada
 
