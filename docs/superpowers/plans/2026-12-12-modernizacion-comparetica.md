@@ -10,12 +10,12 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/corregir-asistente-inicial` sobre `342a7da`, integración de la [PR #2](https://github.com/MrTech0/Comparetica/pull/2). |
-| Último paso completado | 14.14 integrado y corrección local del asistente de inicio. 800 pruebas locales superadas. |
-| Paso en curso | Ninguno. La corrección del asistente está en su propia rama. |
-| Siguiente paso | Comprobar el desbloqueo en el entorno de desarrollo habitual y decidir si se sube la corrección. El paso 14.15 sigue aplazado. |
-| Autorización | Diagnóstico y corrección local del asistente antes de retomar el paso 14.15. |
-| Pendiente de verificar | Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Rama de trabajo | `codex/verificar-selector-copias` sobre `926df18`, tras la corrección del asistente. |
+| Último paso completado | 14.15 · Selector nativo de copias verificado en Windows. Pasaron 53 pruebas específicas y el ensayo de escritorio. |
+| Paso en curso | Ninguno. La corrección del asistente y el informe del selector están guardados en local. |
+| Siguiente paso | Esperar autorización para 14.16, el ensayo de actualización firmada en un entorno de prueba. |
+| Autorización | Se autorizó el ensayo local de 14.15. La subida a GitHub, la integración y la publicación de versiones quedan pendientes de decisión. |
+| Pendiente de verificar | Antes de distribuir, comprobar una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1023,6 +1023,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión.
 - [x] **14.13** Revisar los paquetes de la aplicación, las herramientas y las acciones de GitHub. Actualizar a las versiones estables compatibles y verificar la aplicación.
 - [x] **14.14** Recuperar la configuración de Windows, comprobar la gestión de permisos y reinicios, y migrar las pruebas a TypeScript.
+- [x] **14.15** Verificar en Windows el selector nativo de copias tras la actualización de dependencias.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1306,6 +1307,18 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [ ] Comprobación opcional en el perfil habitual. Reiniciar `pnpm tauri dev` desde esta rama, desbloquear y comprobar que la consultora, los comerciales y la carpeta de copias se mantienen. Si el asistente reaparece, cerrar sin finalizarlo.
 
 **Referencia local** — `fix(setup): check the unlocked database before opening the welcome wizard`. La subida, la integración y la publicación quedan fuera de esta intervención.
+
+### 28 de diciembre de 2026 · Paso 14.15 · Selector nativo de copias en Windows
+
+- [x] Se inició la verificación en `codex/verificar-selector-copias` sobre `926df18`, con autorización para probar el selector actualizado. Se reservó una carpeta temporal con una configuración de 17 días y dos archivos de control, uno en las copias activas y otro en la ubicación de destino.
+- [x] Las 26 pruebas de `node --test test/backup.test.ts test/settings_flow.test.ts test/initial_setup.test.ts` y los 27 casos de `cargo +stable test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- backup` pasaron. Entre ellos están la conservación de archivos, los errores de escritura y los cambios concurrentes de configuración.
+- [x] Se preparó una ventana temporal de Tauri con la vista de Copias del proyecto. Se comprobó que `backup_directory.rs` y `backup_config.rs` eran idénticos a los originales. Se conservaron las versiones de `Cargo.lock`, incluidas Tauri 2.13.1, RFD 0.18.0 y Jiff 1.1.1. Para proteger el perfil habitual, la prueba dirige las rutas al directorio temporal y limita la selección a la carpeta de ensayo y su subcarpeta de copias.
+- [x] Se abrió el selector nativo desde **Seleccionar Carpeta**. La ruta de prueba contenía espacios y una tilde. Tanto al cancelar el selector como al elegir **No** en el aviso de cambio de nombre, la pantalla conservó la ubicación anterior. Se compararon las huellas SHA-256 de la configuración y los dos archivos. Ninguna cambió.
+- [x] Al elegir **Sí**, el archivo anterior quedó intacto en `old_2026_12_28_17_23_14_Comparetica_backups`, el nombre exacto anunciado en el aviso. La nueva carpeta `Comparetica_backups` estaba vacía. La pantalla y `config.json` indicaban el mismo destino. El contenido de la ubicación de origen y el plazo de 17 días se conservaron.
+- [x] Se añadió un archivo de control al nuevo destino. Se eligió primero la carpeta superior y luego directamente `Comparetica_backups`. En ambos casos se mantuvo la ruta sin otra confirmación, sin nuevos archivos históricos y sin subcarpetas anidadas. Las huellas de los tres archivos y de la configuración siguieron intactas.
+- [x] Se cerró y volvió a abrir la ventana de prueba. La vista recuperó la misma carpeta y los 17 días de retención. Se verificaron otra vez las huellas y se retiraron el ejecutable, la compilación, los archivos ficticios y el perfil temporal de WebView2.
+
+**Cierre de 14.15** — Commit `docs: verify the native Windows backup picker (step 14.15)`. La prueba usó el selector y los diálogos de Windows en una ventana aislada de Copias. No se abrió la bóveda habitual. El único cambio versionado de este paso es la checklist. El ensayo de actualización firmada de 14.16 queda pendiente de autorización.
 
 ### Plantilla para la siguiente entrada
 
