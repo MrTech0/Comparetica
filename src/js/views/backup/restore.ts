@@ -43,7 +43,6 @@ export function bindRestore(button: HTMLButtonElement | null, mode: 'welcome' | 
       paused = pauseInteraction();
       const result = await invoke('import_backup', { password });
       restored = true;
-      localStorage.setItem('first_run_completed', 'true');
       notify(result === 'DEV_MODE' ? 'Copia de seguridad restaurada. Recargando aplicación...' : result, 'success');
       scheduleRestart(result);
     } catch (error) {

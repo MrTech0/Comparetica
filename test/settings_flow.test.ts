@@ -6,7 +6,7 @@ import { initWizard } from '../src/js/views/wizard.ts';
 
 test('un envío duplicado del asistente solo guarda una vez y un fallo permite reintentar', async t => {
   let writes = 0;
-  const { get, local } = await setup(t, {
+  const { get } = await setup(t, {
     includeWizard: true,
     saveConfig: async () => {
       writes++;
@@ -17,7 +17,7 @@ test('un envío duplicado del asistente solo guarda una vez y un fallo permite r
   const submit = () => get('wizard-form').submit();
   await Promise.all([submit(), submit()]);
   assert.equal(writes, 1);
-  assert.equal(local.has('first_run_completed'), false);
+  assert.ok(get('dialog-welcome-wizard').classList.contains('active'));
   assert.equal(get('wizard-submit-btn').disabled, false);
   await submit();
   assert.equal(writes, 2);
@@ -98,7 +98,7 @@ test('un fallo del restablecimiento nativo no vacía primero la base ni anuncia 
 
 test('el asistente muestra la ruta nativa y cancelar vuelve al paso 2 sin guardar', async t => {
   let writes = 0;
-  const { get, local } = await setup(t, {
+  const { get } = await setup(t, {
     includeWizard: true,
     extraControls: ['wizard-step-2', 'wizard-backup-path-input', 'wizard-backup-browse-btn'],
     saveConfig: () => {
@@ -142,6 +142,6 @@ test('el asistente muestra la ruta nativa y cancelar vuelve al paso 2 sin guarda
   assert.equal(step.style.display, 'block');
   assert.equal(get('wizard-submit-btn').disabled, false);
   assert.equal(browse.disabled, false);
-  assert.equal(local.has('first_run_completed'), false);
+  assert.ok(get('dialog-welcome-wizard').classList.contains('active'));
   assert.equal(get('toast-container').children.length, 0);
 });

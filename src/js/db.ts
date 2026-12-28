@@ -1,5 +1,6 @@
 // API de datos para las vistas. Las consultas y las dependencias entre entidades quedan en data/.
 export { getDb } from './data/connection.ts';
+export { needsInitialSetup } from './data/setup.ts';
 export {
   checkDbStatus,
   setupMasterPassword,

@@ -1,11 +1,23 @@
 import { loadBackupConfig, selectBackupDirectory } from './backup.ts';
-import { loadAgentsTable } from './agents.ts';
-import { saveCompanyConfig, crearAgentePrincipal } from '../db.ts';
+import { ensureInitialAgentFlow, loadAgentsTable } from './agents.ts';
+import { needsInitialSetup, saveCompanyConfig, crearAgentePrincipal } from '../db.ts';
 import { createLogoSelection } from '../utils/logo.ts';
 import { showToast } from '../ui.ts';
 import { getTauri, invoke } from '../ipc.ts';
 import { optionalInput, persistLogo, readCompany, validContact } from './settings/contact.ts';
 import { input, element } from '../utils/forms.ts';
+
+export async function initInitialSetup() {
+  let firstRun: boolean;
+  try {
+    firstRun = await needsInitialSetup();
+  } catch {
+    showToast('No se pudo comprobar la configuración inicial. Vuelve a abrir la aplicación.', 'error');
+    return;
+  }
+  if (firstRun) await initWizard();
+  else await ensureInitialAgentFlow();
+}
 
 const initialized = new WeakSet<HTMLElement>();
 export async function initWizard() {
@@ -69,7 +81,7 @@ export async function initWizard() {
   document.getElementById('wizard-back-step-btn')?.addEventListener('click', () => show(1));
   document.getElementById('wizard-step-2-next-btn')?.addEventListener('click', () => show(3));
   document.getElementById('wizard-step-3-back-btn')?.addEventListener('click', () => show(2));
-  if (!localStorage.getItem('first_run_completed')) overlay.classList.add('active');
+  overlay.classList.add('active');
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -115,7 +127,6 @@ export async function initWizard() {
       if (logo) await persistLogo(logo);
       await crearAgentePrincipal(name, phone, email);
       await loadAgentsTable();
-      localStorage.setItem('first_run_completed', 'true');
       overlay.classList.remove('active');
       showToast('Configuración inicial completada correctamente.', 'success');
     } catch (error) {

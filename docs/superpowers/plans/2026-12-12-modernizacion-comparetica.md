@@ -10,11 +10,11 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/setup-windows` sobre `7c5d41d`, integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
-| Último paso completado | 14.14 · Preparación de Windows recuperada y pruebas migradas a TypeScript. 791 pruebas locales superadas. |
-| Paso en curso | Ninguno. La revisión de Windows se tramita en la [PR #2](https://github.com/MrTech0/Comparetica/pull/2). |
-| Siguiente paso | Revisar los controles del último commit de la PR de Windows antes de decidir la integración. |
-| Autorización | Conservar el trabajo previo, sincronizar `main`, adaptar y probar los cambios, subir la rama y abrir una PR. La fusión y la publicación requieren una decisión aparte. |
+| Rama de trabajo | `codex/corregir-asistente-inicial` sobre `342a7da`, integración de la [PR #2](https://github.com/MrTech0/Comparetica/pull/2). |
+| Último paso completado | 14.14 integrado y corrección local del asistente de inicio. 800 pruebas locales superadas. |
+| Paso en curso | Ninguno. La corrección del asistente está en su propia rama. |
+| Siguiente paso | Comprobar el desbloqueo en el entorno de desarrollo habitual y decidir si se sube la corrección. El paso 14.15 sigue aplazado. |
+| Autorización | Diagnóstico y corrección local del asistente antes de retomar el paso 14.15. |
 | Pendiente de verificar | Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1295,6 +1295,17 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] En la [primera ejecución de la PR #2](https://github.com/MrTech0/Comparetica/actions/runs/52283677231) fallaron tres pruebas de activación de MSVC. Se reprodujeron al incluir también el `link.exe` de Git en el PATH. Se corrigió la comprobación para respetar el orden de búsqueda. Un caso adicional rechaza un enlazador ajeno cuando tiene prioridad. Con ambos ejecutables presentes se repitió la compilación real y pasaron los cuatro casos de activación, los controles de formato, tipos y análisis, la compilación web y las 688 pruebas de Node, incluidas 19 de Windows.
 
 **Cierre de 14.14** — Tras `a7ea497`, la corrección se identifica por el asunto `fix(windows): respect MSVC tool precedence on PATH`. Consultar los [controles de la PR #2](https://github.com/MrTech0/Comparetica/pull/2/checks) para comprobar el resultado remoto. Se mantiene la versión `0.3.0`.
+
+### 28 de diciembre de 2026 · Incidencia tras 14.14 · El asistente reaparece al desbloquear
+
+- [x] Se confirmó la integración de la [PR #2](https://github.com/MrTech0/Comparetica/pull/2) en `342a7da` y la [CI de main](https://github.com/MrTech0/Comparetica/actions/runs/52286238537). Se abrió una rama independiente para la incidencia.
+- [x] Se reprodujo el fallo con una consultora y un comercial guardados, pero sin la marca web `first_run_completed`. El caso inverso ocultaba el asistente en una base vacía. La introducción de Vite cambió el origen de desarrollo a `http://127.0.0.1:1420`, por lo que la interfaz puede tener un almacenamiento web distinto aunque abra la misma base.
+- [x] Al desbloquear, [la comprobación inicial](../../../src/js/data/setup.ts) consulta la base y contempla la migración de configuraciones anteriores. [El arranque](../../../src/js/app.ts) elige un único flujo. Si hay datos previos, se conserva la comprobación habitual del comercial activo. Ante un fallo de lectura se avisa y se evita abrir los formularios de alta. Finalizar el asistente o restaurar una copia ya no requiere guardar la marca web.
+- [x] Las [pruebas de inicio](../../../test/initial_setup.test.ts) usan SQLite en memoria con el esquema nativo. Cubren una base configurada en modo de solo lectura, otra vacía, configuraciones anteriores, comerciales inactivos, clientes sin asignar, errores de lectura y almacenamiento web lleno. Se ajustaron las pruebas de restauración y envío fallido.
+- [x] Superados formato, Oxlint, los tres proyectos de TypeScript, 697 pruebas de Node, compilación web, formato de Rust, Clippy y 103 pruebas de Rust. Dos ensayos adicionales cargaron los módulos con Vite y simularon la contraseña, la interfaz y el puente nativo con bases temporales. No se abrió la bóveda del usuario.
+- [ ] Comprobación opcional en el perfil habitual. Reiniciar `pnpm tauri dev` desde esta rama, desbloquear y comprobar que la consultora, los comerciales y la carpeta de copias se mantienen. Si el asistente reaparece, cerrar sin finalizarlo.
+
+**Referencia local** — `fix(setup): check the unlocked database before opening the welcome wizard`. La subida, la integración y la publicación quedan fuera de esta intervención.
 
 ### Plantilla para la siguiente entrada
 

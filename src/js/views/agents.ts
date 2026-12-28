@@ -163,11 +163,6 @@ export async function initAgentsView() {
 }
 
 export async function ensureInitialAgentFlow() {
-  if (
-    document.getElementById('dialog-welcome-wizard')?.classList.contains('active') ||
-    !localStorage.getItem('first_run_completed')
-  )
-    return;
   try {
     const status = await checkAgenteSetupStatus();
     if (status.hasAgents) {
