@@ -11,9 +11,9 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/setup-windows` sobre `7c5d41d`, integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
-| Último paso completado | 14.14 · Preparación de Windows recuperada y pruebas migradas a TypeScript. 790 pruebas locales superadas. |
-| Paso en curso | Ninguno. La revisión de Windows se tramita en una PR independiente. |
-| Siguiente paso | Revisar los controles de la PR de Windows en GitHub antes de decidir la integración. |
+| Último paso completado | 14.14 · Preparación de Windows recuperada y pruebas migradas a TypeScript. 791 pruebas locales superadas. |
+| Paso en curso | Ninguno. La revisión de Windows se tramita en la [PR #2](https://github.com/MrTech0/Comparetica/pull/2). |
+| Siguiente paso | Revisar los controles del último commit de la PR de Windows antes de decidir la integración. |
 | Autorización | Conservar el trabajo previo, sincronizar `main`, adaptar y probar los cambios, subir la rama y abrir una PR. La fusión y la publicación requieren una decisión aparte. |
 | Pendiente de verificar | Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
@@ -1292,7 +1292,9 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Con pnpm 12.31.0 pasaron la instalación con bloqueo y sin scripts, el formato, el análisis estático, los tres proyectos de TypeScript, `pnpm test` (687 casos) y `pnpm build:frontend` (197 módulos).
 - [x] En Rust pasaron `cargo +stable fmt` con `--check`, Clippy con `--locked --all-targets -- -D warnings` y los 103 casos de `cargo +stable test --locked`.
 
-**Cierre de 14.14** — Commit `fix(windows): verify setup and migrate tests to TypeScript (step 14.14)`. Consultar la [PR de esta rama](https://github.com/MrTech0/Comparetica/pulls?q=is%3Apr+head%3Acodex%2Fsetup-windows) para conocer el resultado de los controles remotos. Se mantiene la versión `0.3.0`.
+- [x] En la [primera ejecución de la PR #2](https://github.com/MrTech0/Comparetica/actions/runs/52283677231) fallaron tres pruebas de activación de MSVC. Se reprodujeron al incluir también el `link.exe` de Git en el PATH. Se corrigió la comprobación para respetar el orden de búsqueda. Un caso adicional rechaza un enlazador ajeno cuando tiene prioridad. Con ambos ejecutables presentes se repitió la compilación real y pasaron los cuatro casos de activación, los controles de formato, tipos y análisis, la compilación web y las 688 pruebas de Node, incluidas 19 de Windows.
+
+**Cierre de 14.14** — Tras `a7ea497`, la corrección se identifica por el asunto `fix(windows): respect MSVC tool precedence on PATH`. Consultar los [controles de la PR #2](https://github.com/MrTech0/Comparetica/pull/2/checks) para comprobar el resultado remoto. Se mantiene la versión `0.3.0`.
 
 ### Plantilla para la siguiente entrada
 

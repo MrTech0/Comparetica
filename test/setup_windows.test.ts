@@ -16,6 +16,7 @@ const scenarios = {
   'reboot-pending': 'aplaza la comprobación si el SDK solo estará disponible después de reiniciar',
   'elevation': 'espera a que termine el proceso administrador y conserva su resultado',
   'dev-shell': 'activa las herramientas x64 sin cambiar de directorio',
+  'dev-shell-shadowed': 'rechaza otro enlazador cuando tiene prioridad sobre el de MSVC',
   'dev-shell-legacy': 'admite las versiones anteriores de la consola de desarrollo',
   'dev-shell-batch': 'activa el entorno cuando solo está disponible VsDevCmd',
   'repo': 'respeta las versiones fijadas y configura los hooks locales',

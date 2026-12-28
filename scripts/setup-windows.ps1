@@ -276,7 +276,8 @@ function Initialize-VsCppEnvironment {
 
     $binPath = Get-VsMsvcBinPath -InstallationPath $installation.installationPath
     foreach ($tool in @('cl.exe', 'link.exe')) {
-        $command = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue
+        # Git también puede aportar link.exe. Comprobar el primer ejecutable en el PATH.
+        $command = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $command -or $command.Source -ne (Join-Path $binPath $tool)) {
             throw "No se pudo activar $tool de MSVC en esta sesión. Abre Developer PowerShell y vuelve a ejecutar este script."
         }

@@ -60,6 +60,9 @@ if (-not $SkipAutomaticLocation -or $Arch -ne 'amd64' -or $HostArch -ne 'amd64')
     throw 'The developer shell must preserve the directory and target x64.'
 }
 $env:Path = "$env:COMPARETICA_TEST_MSVC_BIN;$env:Path"
+if ($env:COMPARETICA_TEST_FIRST_LINKER) {
+    $env:Path = "$env:COMPARETICA_TEST_FIRST_LINKER;$env:Path"
+}
 '@
     Set-Content -LiteralPath (Join-Path $shellRoot 'Launch-VsDevShell.ps1') -Value $devShell -Encoding ASCII
     $devCmd = @'
@@ -159,7 +162,7 @@ try {
         $productId = if ($Scenario -eq 'ide') { 'Microsoft.VisualStudio.Product.Community' } else { 'Microsoft.VisualStudio.Product.BuildTools' }
         $script:instance = [pscustomobject]@{ installationPath = $vsRoot; productId = $productId; displayName = 'Visual Studio'; channelId = 'VisualStudio.18.Release' }
     }
-    if ($Scenario -in @('installed', 'missing-linker', 'dev-shell', 'dev-shell-legacy', 'dev-shell-batch')) { Add-CppFixture }
+    if ($Scenario -in @('installed', 'missing-linker') -or $Scenario -like 'dev-shell*') { Add-CppFixture }
     if ($Scenario -eq 'dev-shell-legacy') {
         Set-Content -LiteralPath (Join-Path $shellRoot 'Launch-VsDevShell.ps1') -Encoding ASCII -Value 'param([switch]$SkipAutomaticLocation) throw "Use VsDevCmd for the legacy x64 environment."'
     }
@@ -174,6 +177,19 @@ try {
     if ($Scenario -eq 'reboot-pending') { $script:leaveIncomplete = $true }
 
     if ($Scenario -like 'dev-shell*') {
+        # Git for Windows can also expose link.exe. Only the first match should win.
+        $otherBin = Join-Path $fixtureRoot 'Git\usr\bin'
+        New-Item -ItemType Directory -Path $otherBin -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $otherBin 'link.exe') -Value '' -Encoding ASCII
+        $env:Path = "$otherBin;$env:Path"
+        $env:COMPARETICA_TEST_FIRST_LINKER = $null
+        if ($Scenario -eq 'dev-shell-shadowed') {
+            $env:COMPARETICA_TEST_FIRST_LINKER = $otherBin
+            $caught = $null
+            try { Initialize-VsCppEnvironment } catch { $caught = $_ }
+            Assert-True ($caught.Exception.Message -match 'link\.exe') 'Reject a different linker before MSVC on PATH.'
+            return
+        }
         $before = (Get-Location).Path
         Initialize-VsCppEnvironment
         Assert-True ((Get-Location).Path -eq $before) 'Initializing MSVC must preserve the working directory.'
