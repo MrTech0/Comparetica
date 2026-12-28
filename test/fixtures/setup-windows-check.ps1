@@ -10,16 +10,19 @@ $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($SetupPath, [ref]$tokens, [ref]$parseErrors)
 Assert-True ($parseErrors.Count -eq 0) 'The setup must parse in Windows PowerShell 5.1.'
 
+# Execute only the encoding assignments and function declarations, never the setup entry point.
+foreach ($statement in $ast.EndBlock.Statements) {
+    if ($statement -is [System.Management.Automation.Language.FunctionDefinitionAst]) { break }
+    if ($statement -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+        . ([scriptblock]::Create($statement.Extent.Text))
+    }
+}
 if ($Scenario -eq 'encoding') {
     $bytes = [IO.File]::ReadAllBytes($SetupPath)
     Assert-True ([BitConverter]::ToString($bytes[0..2]) -eq 'EF-BB-BF') 'UTF-8 BOM is required for Windows PowerShell 5.1.'
     $expected = ([string][char]0xA1) + 'Configuraci' + [char]0xF3 + 'n del entorno completada!'
     $messages = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true)
     Assert-True ($messages.Value -contains $expected) 'Windows PowerShell must read accented messages correctly.'
-    foreach ($statement in $ast.EndBlock.Statements) {
-        if ($statement -is [System.Management.Automation.Language.FunctionDefinitionAst]) { break }
-        . ([scriptblock]::Create($statement.Extent.Text))
-    }
     Assert-True ([Console]::InputEncoding.CodePage -eq 65001) 'Console input must use UTF-8.'
     Assert-True ([Console]::OutputEncoding.CodePage -eq 65001) 'Console output must use UTF-8.'
     Assert-True ($OutputEncoding.CodePage -eq 65001) 'Native program input must use UTF-8.'
@@ -43,6 +46,7 @@ $script:instance = $null
 $script:cppRegistered = $false
 $script:operations = @()
 $script:exitCode = 0
+$script:VsRestartRequired = $false
 $script:leaveIncomplete = $false
 
 function Add-CppFixture {
@@ -75,8 +79,16 @@ function Get-VsInstallation {
 }
 
 function Start-Process {
-    param($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru, $WindowStyle)
+    param($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru, $WindowStyle, $Verb, $WorkingDirectory)
     Assert-True ($Wait -and $PassThru) 'Setup must wait for the installer exit code.'
+    if ($Scenario -eq 'elevation') {
+        Assert-True ($Verb -eq 'RunAs') 'Request elevated privileges for the system tools.'
+        Assert-True ($WorkingDirectory -eq (Get-Location).Path) 'Keep the original working directory.'
+        Assert-True ($ArgumentList -match '-SkipRepoInstall') 'Keep pnpm and Git out of the elevated subprocess.'
+        Assert-True ($ArgumentList -match '-NonInteractive') 'Preserve non-interactive mode.'
+        Assert-True ($ArgumentList.Contains('"' + $SetupPath + '"')) 'Quote the script path.'
+        return [pscustomobject]@{ ExitCode = 3010 }
+    }
     Assert-True ($FilePath -eq (Join-Path $installerRoot 'setup.exe')) 'Existing installations must use Visual Studio Installer.'
     $script:operations += 'modify'
     $arguments = $ArgumentList -join ' '
@@ -100,8 +112,46 @@ function winget {
     $global:LASTEXITCODE = 0
 }
 
+function pnpm {
+    $script:operations += 'pnpm'
+    Assert-True (($args[0] -eq 'install') -and ($args -contains '--frozen-lockfile')) 'Install only locked dependencies.'
+    Assert-True ($args -contains '--ignore-scripts') 'Do not run package scripts during Windows setup.'
+    $global:LASTEXITCODE = if ($Scenario -eq 'repo-pnpm-failed') { 42 } else { 0 }
+}
+
+function git {
+    $script:operations += 'git'
+    Assert-True (($args -join ' ') -eq 'config --local core.hooksPath .githooks') 'Configure only local hooks.'
+    $global:LASTEXITCODE = if ($Scenario -eq 'repo-git-failed') { 43 } else { 0 }
+}
+
 try {
     New-Item -ItemType Directory -Path $installerRoot -Force | Out-Null
+    if ($Scenario -eq 'elevation') {
+        $code = Invoke-ElevatedSetup -ScriptPath $SetupPath -NonInteractive
+        Assert-True ($code -eq 3010) 'Preserve restart requests from the elevated process.'
+        return
+    }
+    if ($Scenario -like 'repo*') {
+        Set-Content -LiteralPath (Join-Path $fixtureRoot 'package.json') -Value '{"name":"comparetica"}' -Encoding ASCII
+        if ($Scenario -ne 'repo-no-git') {
+            New-Item -ItemType Directory -Path (Join-Path $fixtureRoot '.git') | Out-Null
+        }
+        $before = (Get-Location).Path
+        $caught = $null
+        try { Install-RepoDependencies -RepoRoot $fixtureRoot } catch { $caught = $_ }
+        Assert-True ((Get-Location).Path -eq $before) 'Always restore the original directory.'
+        if ($Scenario -eq 'repo-pnpm-failed') {
+            Assert-True ($caught.Exception.Message -match 'pnpm.*42') 'Report the pnpm error code.'
+        } elseif ($Scenario -eq 'repo-git-failed') {
+            Assert-True ($caught.Exception.Message -match 'git.*43') 'Report the Git error code.'
+        } elseif ($caught) {
+            throw $caught
+        }
+        $expected = if ($Scenario -in @('repo-pnpm-failed', 'repo-no-git')) { 'pnpm' } else { 'pnpm,git' }
+        Assert-True (($script:operations -join ',') -eq $expected) 'Do not configure Git after failure or in a parent repo.'
+        return
+    }
     Set-Content -LiteralPath (Join-Path $installerRoot 'setup.exe') -Value '' -Encoding ASCII
     ${env:ProgramFiles(x86)} = $fixtureRoot
     $env:COMPARETICA_TEST_MSVC_BIN = $binRoot
@@ -120,7 +170,8 @@ try {
     if ($Scenario -eq 'missing-linker') { Remove-Item -LiteralPath (Join-Path $binRoot 'link.exe') }
     if ($Scenario -eq 'failed') { $script:exitCode = 1603 }
     if ($Scenario -eq 'incomplete') { $script:leaveIncomplete = $true }
-    if ($Scenario -eq 'reboot') { $script:exitCode = 3010 }
+    if ($Scenario -like 'reboot*') { $script:exitCode = 3010 }
+    if ($Scenario -eq 'reboot-pending') { $script:leaveIncomplete = $true }
 
     if ($Scenario -like 'dev-shell*') {
         $before = (Get-Location).Path
@@ -134,10 +185,16 @@ try {
     } else {
         $caught = $null
         try { Ensure-VsCppInstalled } catch { $caught = $_ }
-        if ($Scenario -in @('failed', 'incomplete')) {
-            Assert-True ($null -ne $caught) 'Setup must stop if installation fails or leaves MSVC missing.'
+        if ($Scenario -eq 'failed') {
+            Assert-True ($caught.Exception.Message -match '1603') 'Setup must report the original error code.'
+        } elseif ($Scenario -eq 'incomplete') {
+            Assert-True ($caught.Exception.Message -match 'cl\.exe.*link\.exe') 'Setup must identify the missing tools.'
+        } elseif ($Scenario -like 'reboot*') {
+            if ($caught) { throw $caught }
+            Assert-True $script:VsRestartRequired 'A pending restart must be propagated to the caller.'
         } else {
             if ($caught) { throw $caught }
+            Assert-True (-not $script:VsRestartRequired) 'Do not request a restart after a successful install.'
             Assert-True (Test-VsCppInstalled) 'MSVC must actually exist after successful setup.'
             if ($Scenario -eq 'installed') {
                 Assert-True ($script:operations.Count -eq 0) 'Complete installations must be reused.'

@@ -12,7 +12,7 @@
       - Instala o completa Visual Studio Build Tools con C++ (MSVC / VCTools) y el SDK de Windows.
       - Instala y configura Rustup con la toolchain stable-x86_64-pc-windows-msvc de forma desatendida.
       - Refresca el PATH en memoria expandiendo variables de entorno (%USERPROFILE%).
-      - Configura las dependencias del proyecto (pnpm install) y los hooks de Git (.githooks).
+      - Instala las dependencias fijadas sin ejecutar scripts de paquetes y configura los hooks locales de Git.
       - Muestra el diagnóstico de herramientas instaladas e instrucciones para arrancar en modo DEV.
 
 .EXAMPLE
@@ -240,11 +240,12 @@ function Ensure-VsCppInstalled {
     }
     if ($exitCode -eq 3010) {
         $script:VsRestartRequired = $true
-        Write-Warn "Visual Studio solicita reiniciar Windows para completar la instalación."
+        Write-Warn "Reinicia Windows y vuelve a ejecutar este script para terminar la configuración."
+        return
     }
 
     if (-not (Test-VsCppInstalled)) {
-        throw "Faltan cl.exe, link.exe o el SDK de Windows. Revisa Desarrollo para el escritorio con C++ en Visual Studio Installer; si se solicitó un reinicio, reinicia y vuelve a ejecutar este script."
+        throw "Faltan cl.exe, link.exe o el SDK de Windows. Revisa Desarrollo para el escritorio con C++ en Visual Studio Installer."
     }
 
     Write-Success "Herramientas de C++ (MSVC) y SDK de Windows comprobados correctamente."
@@ -290,6 +291,62 @@ function Get-VsDisplayName {
     return "Visual Studio"
 }
 
+function Invoke-ElevatedSetup {
+    param([Parameter(Mandatory = $true)][string]$ScriptPath, [switch]$NonInteractive)
+
+    # La instalación del repositorio se hace en la consola original y con sus permisos.
+    $arguments = '-ExecutionPolicy Bypass -NoProfile -File "{0}" -SkipRepoInstall' -f $ScriptPath
+    if ($NonInteractive) { $arguments += ' -NonInteractive' }
+    $process = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
+        -ArgumentList $arguments -WorkingDirectory (Get-Location).Path -Verb RunAs -Wait -PassThru
+    return $process.ExitCode
+}
+
+function Install-RepoDependencies {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+    $manifest = Join-Path $RepoRoot 'package.json'
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf) -or
+        (Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne 'comparetica') {
+        Write-Info "No se ha detectado el repositorio de Comparetica. Se omite la instalación de dependencias."
+        return
+    }
+
+    Push-Location -LiteralPath $RepoRoot
+    try {
+        if (-not (Test-Command 'pnpm')) { throw "No se ha encontrado pnpm para instalar las dependencias." }
+        Write-Info "Instalando las dependencias de pnpm-lock.yaml en $RepoRoot"
+        & pnpm install --frozen-lockfile --ignore-scripts
+        if ($LASTEXITCODE -ne 0) { throw "pnpm install finalizó con código $LASTEXITCODE." }
+        Write-Success "Dependencias de Node.js instaladas correctamente."
+
+        # Con --ignore-scripts se omite prepare. Configurar solo el repositorio actual,
+        # nunca el de un directorio superior cuando se trabaja con una copia sin .git.
+        if (Test-Path -LiteralPath '.git') {
+            & git config --local core.hooksPath .githooks
+            if ($LASTEXITCODE -ne 0) { throw "git config finalizó con código $LASTEXITCODE." }
+            Write-Success "Hooks locales de Git configurados."
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+function Initialize-DevelopmentEnvironment {
+    # Activar MSVC tras el último refresco del PATH para conservar INCLUDE y LIB.
+    Refresh-Path
+    Initialize-VsCppEnvironment
+    if (-not $SkipRepoInstall) {
+        Write-Step "Inicialización del repositorio Comparetica"
+        $repoRoot = if (Test-Path -LiteralPath "$PSScriptRoot\..\package.json") {
+            Split-Path -Parent $PSScriptRoot
+        } else {
+            $PSScriptRoot
+        }
+        Install-RepoDependencies -RepoRoot $repoRoot
+    }
+}
+
 # --------------------------------------------------
 # 1. Comprobación y auto-elevación de privilegios
 # --------------------------------------------------
@@ -304,18 +361,17 @@ if (-not $isAdmin) {
     Write-Warn "Se requieren privilegios de administrador para instalar paquetes del sistema."
     Write-Warn "Relanzando el script con elevación (UAC) conservando la carpeta actual..."
 
-    $currentDir = (Get-Location).Path
-    $arguments = "-ExecutionPolicy Bypass -NoProfile -File `"$PSCommandPath`""
-    if ($SkipRepoInstall) { $arguments += " -SkipRepoInstall" }
-    if ($NonInteractive) { $arguments += " -NonInteractive" }
+    $exitCode = Invoke-ElevatedSetup -ScriptPath $PSCommandPath -NonInteractive:$NonInteractive
+    if ($exitCode -eq 3010) {
+        Write-Warn "Reinicia Windows y vuelve a ejecutar este script para terminar la configuración."
+    } elseif ($exitCode -ne 0) {
+        Write-Err "La preparación del sistema finalizó con código $exitCode."
+    }
+    if ($exitCode -ne 0 -or $SkipRepoInstall) { exit $exitCode }
 
-    Start-Process `
-        -FilePath "powershell.exe" `
-        -ArgumentList $arguments `
-        -WorkingDirectory $currentDir `
-        -Verb RunAs
-
-    exit
+    Initialize-DevelopmentEnvironment
+    Write-Success "Configuración completada. Ejecuta 'pnpm tauri dev' desde la carpeta de Comparetica."
+    exit 0
 }
 
 Write-Success "Ejecutando con privilegios de Administrador."
@@ -380,6 +436,7 @@ Install-WithWinget `
 Write-Step "Visual Studio Build Tools + C++ (MSVC)"
 
 Ensure-VsCppInstalled
+if ($script:VsRestartRequired) { exit 3010 }
 
 # --------------------------------------------------
 # 6. Rustup + Toolchain MSVC
@@ -424,55 +481,11 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Success "Toolchain stable-msvc configurada correctamente."
 
-Refresh-Path
-
-# Activar MSVC después del último refresco de PATH para conservar cl.exe, link.exe,
-# INCLUDE y LIB durante la instalación y la compilación del proyecto.
-Initialize-VsCppEnvironment
-
 # --------------------------------------------------
 # 7. Inicialización del repositorio Comparetica
 # --------------------------------------------------
 
-Write-Step "Inicialización del repositorio Comparetica"
-
-$repoRoot = $PSScriptRoot
-if (Test-Path "$repoRoot\..\package.json") {
-    $repoRoot = (Resolve-Path "$repoRoot\..").Path
-}
-
-$isComparetica = (Test-Path "$repoRoot\package.json") -and `
-    ((Get-Content "$repoRoot\package.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '"name":\s*"comparetica"')
-
-if ($isComparetica -and -not $SkipRepoInstall) {
-    Write-Info "Repositorio Comparetica detectado en: $repoRoot"
-
-    Push-Location $repoRoot
-    try {
-        if (Test-Command "pnpm") {
-            Write-Host "Instalando dependencias npm con pnpm..." -ForegroundColor Yellow
-            & pnpm install
-            if ($LASTEXITCODE -eq 0) {
-                Write-Success "Dependencias de Node.js instaladas correctamente."
-            } else {
-                throw "pnpm install finalizó con código: $LASTEXITCODE. Revisa el error anterior y vuelve a ejecutar este script."
-            }
-
-            Write-Host "Configurando Git hooks locales (.githooks)..." -ForegroundColor Yellow
-            & git config core.hooksPath .githooks
-            Write-Success "Git hooks (.githooks) configurados."
-        }
-        else {
-            throw "pnpm no estuvo disponible para instalar dependencias del repositorio."
-        }
-    }
-    finally {
-        Pop-Location
-    }
-}
-else {
-    Write-Info "Omitiendo instalación de dependencias del repositorio."
-}
+Initialize-DevelopmentEnvironment
 
 # --------------------------------------------------
 # 8. Diagnóstico del entorno
@@ -527,6 +540,11 @@ if ($link) {
 # 9. Instrucciones finales
 # --------------------------------------------------
 
+if ($SkipRepoInstall) {
+    Write-Success "Herramientas del sistema preparadas. Esta sesión ha omitido la instalación del repositorio."
+    exit 0
+}
+
 $vsDisplayName = Get-VsDisplayName
 
 Write-Step "¡Configuración del entorno completada!"
@@ -547,7 +565,3 @@ NOTA PARA VISUAL STUDIO:
     'Developer PowerShell for $vsDisplayName'
 
 "@ -ForegroundColor Green
-
-if ($script:VsRestartRequired) {
-    Write-Warn "Reinicia Windows antes de compilar Comparetica para completar la instalación de Visual Studio."
-}

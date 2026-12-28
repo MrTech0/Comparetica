@@ -10,18 +10,18 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.13 · Dependencias y GitHub Actions revisadas. 772 pruebas locales superadas y auditorías sin avisos. |
-| Paso en curso | Ninguno. La actualización está guardada en la rama local. |
-| Siguiente paso | Esperar autorización para subir 14.13 a la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) y verificar CI y CodeQL del nuevo commit. |
-| Autorización | Revisión y actualización local de dependencias y acciones de GitHub. Sin subida, fusión ni publicación. |
-| Pendiente de verificar | Comprobar el último commit en GitHub y obtener una aprobación válida antes de integrar. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Rama de trabajo | `codex/setup-windows` sobre `7c5d41d`, integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
+| Último paso completado | 14.14 · Preparación de Windows recuperada y pruebas migradas a TypeScript. 790 pruebas locales superadas. |
+| Paso en curso | Ninguno. La revisión de Windows se tramita en una PR independiente. |
+| Siguiente paso | Revisar los controles de la PR de Windows en GitHub antes de decidir la integración. |
+| Autorización | Conservar el trabajo previo, sincronizar `main`, adaptar y probar los cambios, subir la rama y abrir una PR. La fusión y la publicación requieren una decisión aparte. |
+| Pendiente de verificar | Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
 ### Cómo continuar tras una interrupción
 
-1. Ejecutar `git worktree list` y abrir la carpeta asignada a `codex/modernizacion-comparetica`. La carpeta original de `main` contiene cambios locales previos de preparación de Windows que deben quedar intactos.
+1. Ejecutar `git worktree list` y localizar la rama de trabajo indicada en la tabla. Si la carpeta está en `main`, comprobar que esté limpia y cambiar a la rama de trabajo antes de editar. Los cambios originales de Windows están guardados en `4807908`.
 2. En la carpeta de la rama, revisar el estado real antes de editar.
 
    ```powershell
@@ -1022,6 +1022,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.11** Valorar la integración en `main` mediante una revisión global de la rama y de la PR, sin fusionar ni publicar.
 - [x] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión.
 - [x] **14.13** Revisar los paquetes de la aplicación, las herramientas y las acciones de GitHub. Actualizar a las versiones estables compatibles y verificar la aplicación.
+- [x] **14.14** Recuperar la configuración de Windows, comprobar la gestión de permisos y reinicios, y migrar las pruebas a TypeScript.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1281,6 +1282,17 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Con el [manifiesto de Rust](../../../src-tauri/Cargo.toml) y el bloqueo definitivos pasaron rustfmt, Clippy para todos los destinos del paquete con `-D warnings`, `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` (103 pruebas) y `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. Se generó el ejecutable de depuración de Windows. No se generaron instaladores ni se cambió la versión 0.3.0, el catálogo ni los flujos de GitHub.
 
 **Cierre de 14.13** — Commit local `chore: update stable dependencies and verify GitHub Actions (step 14.13)`. Antes de integrar, subir este commit cuando se autorice, comprobar CI y CodeQL para la nueva revisión y obtener la aprobación exigida por GitHub. Los controles de `e5ddbb4` corresponden a las dependencias anteriores.
+
+### 28 de diciembre de 2026 · Paso 14.14 · Preparación del entorno de Windows
+
+- [x] La [PR #1](https://github.com/MrTech0/Comparetica/pull/1) integró `f91a167` en `main`. Se guardaron los cinco archivos previos en una rama separada, se avanzó `main` a `7c5d41d` y se verificó con `git range-diff` que el cambio original se conservó íntegro en `4807908`.
+- [x] `scripts/setup-windows.ps1` detecta instalaciones parciales, selecciona las herramientas de C++ y comprueba el entorno x64. Si Visual Studio devuelve 3010, se detiene hasta que el usuario reinicie y repita el comando. Al iniciar desde una consola normal, el proceso elevado omite el repositorio. La consola original instala las versiones fijadas sin scripts de paquetes y configura Git solo en un repositorio propio.
+- [x] El [README](../../../README.md) explica el flujo. `.editorconfig` conserva la codificación de PowerShell 5.1. Las doce pruebas originales pasaron antes de migrar. El inventario detectó el archivo JavaScript pendiente y volvió a pasar después de migrarlo a `test/setup_windows.test.ts`.
+- [x] Con `test/fixtures/setup-windows-check.ps1` se reprodujo el fallo al comprobar las herramientas antes de reiniciar. Se añadieron seis casos para el reinicio pendiente, los permisos, pnpm y Git. Pasaron los 18 casos en Windows PowerShell 5.1. La instalación, la elevación y el reinicio se simularon. Con las herramientas reales del equipo se compiló y enlazó un programa temporal con MSVC x64 y el SDK de Windows.
+- [x] Con pnpm 12.31.0 pasaron la instalación con bloqueo y sin scripts, el formato, el análisis estático, los tres proyectos de TypeScript, `pnpm test` (687 casos) y `pnpm build:frontend` (197 módulos).
+- [x] En Rust pasaron `cargo +stable fmt` con `--check`, Clippy con `--locked --all-targets -- -D warnings` y los 103 casos de `cargo +stable test --locked`.
+
+**Cierre de 14.14** — Commit `fix(windows): verify setup and migrate tests to TypeScript (step 14.14)`. Consultar la [PR de esta rama](https://github.com/MrTech0/Comparetica/pulls?q=is%3Apr+head%3Acodex%2Fsetup-windows) para conocer el resultado de los controles remotos. Se mantiene la versión `0.3.0`.
 
 ### Plantilla para la siguiente entrada
 
