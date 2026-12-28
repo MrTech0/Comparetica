@@ -58,7 +58,7 @@ Si prefieres configurar tu entorno manualmente o trabajas en otro sistema operat
 
 #### Requisitos del Sistema
 Para compilar y ejecutar el proyecto desde el código fuente, necesitas:
-- **Node.js LTS** (probado con 26.15.0) y **pnpm**. El proyecto fija **pnpm 12.29.0** mediante `packageManager` en `package.json` para usar la misma versión en desarrollo y en GitHub Actions.
+- **Node.js LTS** (probado con 26.15.1) y **pnpm**. El proyecto fija **pnpm 12.31.0** mediante `packageManager` en `package.json` para usar la misma versión en desarrollo y en GitHub Actions.
 - **Rust estable 1.92 o superior** con Cargo y herramientas de compilación de C++. Tauri 2.13 y RFD 0.18 requieren este mínimo.
 - **Microsoft Edge WebView2 Runtime** (en Windows).
 

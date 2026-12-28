@@ -11,11 +11,11 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/modernizacion-comparetica` |
-| Último paso completado | 14.12 y su verificación en GitHub. Ocho controles superados y cero alertas abiertas de CodeQL en la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) en `eb808b8`. |
-| Paso en curso | Ninguno. Están subidos los dos commits autorizados. El cierre documental de la verificación queda en local. |
-| Siguiente paso | Esperar autorización para subir el cierre documental y comprobar los controles del último commit antes de la revisión aprobatoria. |
-| Autorización | Subir los dos commits de 14.11 y 14.12, comprobar CI y CodeQL y valorar la integración. Sin fusión ni publicación. |
-| Pendiente de verificar | GitHub requiere una aprobación para integrar. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Último paso completado | 14.13 · Dependencias y GitHub Actions revisadas. 772 pruebas locales superadas y auditorías sin avisos. |
+| Paso en curso | Ninguno. La actualización está guardada en la rama local. |
+| Siguiente paso | Esperar autorización para subir 14.13 a la [PR #1](https://github.com/MrTech0/Comparetica/pull/1) y verificar CI y CodeQL del nuevo commit. |
+| Autorización | Revisión y actualización local de dependencias y acciones de GitHub. Sin subida, fusión ni publicación. |
+| Pendiente de verificar | Comprobar el último commit en GitHub y obtener una aprobación válida antes de integrar. Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -1021,6 +1021,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.10** Revisar y corregir los tres avisos restantes con pruebas del acceso y del PDF. Conservar las reglas de CodeQL y verificar el resultado en GitHub.
 - [x] **14.11** Valorar la integración en `main` mediante una revisión global de la rama y de la PR, sin fusionar ni publicar.
 - [x] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión.
+- [x] **14.13** Revisar los paquetes de la aplicación, las herramientas y las acciones de GitHub. Actualizar a las versiones estables compatibles y verificar la aplicación.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1264,6 +1265,22 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se actualizó el [informe de integración](../../revision-integracion-2026-12-27.md). Se verificó que `main` sigue en `395a608` y que la versión continúa en `0.3.0`. Quedan separados los ensayos de escritorio previos a una futura distribución.
 
 **Resultado** — La rama en `eb808b8` está técnicamente preparada para integrarse una vez aprobada la PR. La decisión de fusionar corresponde al usuario. El registro de esta verificación se guarda en el commit local `docs: record GitHub verification and integration decision after 14.12`. Si se autoriza subirlo, comprobar la nueva referencia de GitHub antes de solicitar la aprobación.
+
+### 27 y 28 de diciembre de 2026 · Paso 14.13 completado · Dependencias y acciones de GitHub
+
+- [x] Se subió el cierre documental de 14.12 en [`e5ddbb4`](https://github.com/MrTech0/Comparetica/commit/e5ddbb4574b6d26cf8698777381a87ffa80cedf6) con autorización del usuario. Pasaron los ocho controles, las 772 pruebas en [la rama](https://github.com/MrTech0/Comparetica/actions/runs/52175384306) y en [la PR](https://github.com/MrTech0/Comparetica/actions/runs/52175389741). Los tres informes de [CodeQL](https://github.com/MrTech0/Comparetica/actions/runs/52175384891) registraron cero resultados. Estos controles corresponden al código anterior a la actualización de dependencias.
+- [x] Autorizado el paso 14.13. La rama de modernización estaba limpia y sincronizada. Se comprobaron los siete usos de acciones en los dos flujos y se consultaron los paquetes directos de npm.
+- [x] Se consultaron las últimas versiones estables de npm y crates.io. Antes del cambio, `pnpm audit` no encontró avisos y `cargo-audit 0.23.0` examinó 523 paquetes. Indicó que Chrono 0.4.46 carece de mantenimiento y que field-offset 0.3.6 fue retirado. Se simuló la resolución de Cargo antes de actualizar.
+- [x] Se actualizaron los manifiestos y los dos archivos de bloqueo. Se mantuvo `cargo-platform 0.3.3` porque la versión 0.3.5 exige Rust 1.97. El proyecto admite Rust 1.92. Al actualizar Tauri, Cargo retiró Chrono y actualizó field-offset a 0.3.8.
+- [x] El 28 de diciembre se retomó el trabajo en `e5ddbb4` con los seis archivos modificados presentes. En Node 26.15.1 y pnpm 12.31.0 pasaron formato, tipos, lint, las 669 pruebas de Node y la compilación web. Se comprobaron los permisos mediante `pnpm permissions list`. Pasaron `cargo +1.92.0 check --locked --offline --all-targets` y los 103 casos de Rust estable. En una nueva consulta del índice aparecieron versiones más recientes de syn, thiserror y thiserror-impl y se incorporaron al bloqueo.
+- [x] Los 15 paquetes directos de Rust coinciden con las versiones estables del índice. Tauri y su CLI pasaron de 2.13.0 a [2.13.1](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.1) y tauri-build de 2.8.0 a 2.8.1. [Cargo.lock](../../../src-tauri/Cargo.lock) pasó de 523 a 509 paquetes. La nueva versión de tauri-utils utiliza las macros de serde_with sin activar sus características predeterminadas. Cargo ya no incluye Chrono. La aplicación sigue utilizando Jiff para las fechas.
+- [x] En el [manifiesto de la interfaz](../../../package.json) y el [bloqueo de pnpm](../../../pnpm-lock.yaml) se actualizaron [pnpm](https://github.com/pnpm/pnpm/releases/tag/v12.31.0) de 12.29.0 a 12.31.0, [Vite](https://github.com/vitejs/vite/releases/tag/v8.4.6) de 8.4.2 a 8.4.6, Oxfmt de 0.82.0 a 0.84.0 y Oxlint de 1.97.0 a 1.99.0. TypeScript 7.1.2, @types/node 26.6.12, jsPDF 4.2.1 y Zod 4.6.7 se mantienen al día. Se actualizaron también dependencias indirectas dentro de los rangos admitidos.
+- [x] Se contrastaron los identificadores completos de [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) y [pnpm/setup v3.2.0](https://github.com/pnpm/setup/releases/tag/v3.2.0) con GitHub. Las cuatro referencias de checkout y las tres de setup de [CI](../../../.github/workflows/ci.yml) y [publicación](../../../.github/workflows/publish.yml) ya apuntan a las últimas versiones estables. `pnpm outdated --include-github-actions --format json` devolvió `{}`.
+- [x] Con el bloqueo definitivo, `pnpm audit` y `cargo-audit 0.23.0` no comunicaron vulnerabilidades ni avisos. El índice de RustSec consultado contenía 1.695 avisos. La simulación de Cargo mostró solo dos versiones más recientes que requerirían modificar la compatibilidad. Además del mínimo de Rust de cargo-platform, cfg-expr 0.20.11 exige exactamente target-lexicon 0.13.5. Se repitió la verificación correcta de los destinos del paquete en Rust 1.92.0 para Windows.
+- [x] En la revisión definitiva se usaron Node LTS 26.15.1 y Rust estable 1.101.0 en un entorno temporal, retirado tras las pruebas. Se verificaron `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` (669 pruebas) y `pnpm build:frontend` (197 módulos). Se comprobó que las versiones instaladas coinciden con el bloqueo. Se actualizó el [README](../../../README.md) con las versiones probadas.
+- [x] Con el [manifiesto de Rust](../../../src-tauri/Cargo.toml) y el bloqueo definitivos pasaron rustfmt, Clippy para todos los destinos del paquete con `-D warnings`, `cargo +stable test --quiet --locked --offline --manifest-path src-tauri/Cargo.toml` (103 pruebas) y `pnpm exec tauri build --debug --no-bundle -- --locked --offline`. Se generó el ejecutable de depuración de Windows. No se generaron instaladores ni se cambió la versión 0.3.0, el catálogo ni los flujos de GitHub.
+
+**Cierre de 14.13** — Commit local `chore: update stable dependencies and verify GitHub Actions (step 14.13)`. Antes de integrar, subir este commit cuando se autorice, comprobar CI y CodeQL para la nueva revisión y obtener la aprobación exigida por GitHub. Los controles de `e5ddbb4` corresponden a las dependencias anteriores.
 
 ### Plantilla para la siguiente entrada
 
