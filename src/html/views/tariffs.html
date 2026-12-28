@@ -1,0 +1,137 @@
+<!-- ==========================================
+     SECTION: TARIFFS (CRUD)
+     ========================================== -->
+<section id="section-tariffs" class="view-section">
+  <div class="tabs-header">
+    <button class="m3-tab-btn active" id="tab-btn-comercializadoras">Comercializadoras</button>
+    <button class="m3-tab-btn" id="tab-btn-luz">Tarifas Luz</button>
+    <button class="m3-tab-btn" id="tab-btn-gas">Tarifas Gas</button>
+  </div>
+
+  <!-- PANEL: COMERCIALIZADORAS -->
+  <div id="panel-comercializadoras" class="tab-panel active">
+    <div class="m3-field-row" style="align-items: flex-end; max-width: 600px;">
+      <div class="m3-field" style="margin-bottom: 0;">
+        <label class="m3-label" for="new-comercializadora-name">Nueva Comercializadora</label>
+        <input type="text" id="new-comercializadora-name" class="m3-input" placeholder="Nombre comercializadora..." />
+      </div>
+      <button id="add-comercializadora-btn" class="m3-btn" style="height: 48px;">Añadir</button>
+    </div>
+
+    <div class="table-container">
+      <table class="m3-table" id="table-comercializadoras">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre Comercializadora</th>
+            <th>Fecha Registro</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PANEL: TARIFAS LUZ -->
+  <div id="panel-luz" class="tab-panel" style="display:none;">
+    <div class="flex-row-center-between">
+      <h3 class="text-muted" style="font-size: 16px;">Lista de Tarifas de Luz registradas</h3>
+      <button id="open-light-dialog-btn" class="m3-btn">
+        <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        Nueva Tarifa Luz
+      </button>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-item">
+        <span class="filter-label">Tipo Tarifa:</span>
+        <select id="filter-light-type" class="m3-input m3-select m3-select-sm" style="width: 140px;">
+          <option value="ALL">Todos</option>
+          <option value="2.0TD">2.0TD</option>
+          <option value="3.0TD">3.0TD</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <span class="filter-label">Creado en rango:</span>
+        <div class="m3-date-range-picker-container" id="filter-light-date-range-container">
+          <input type="text" id="filter-light-date-range" class="m3-input m3-input-sm" placeholder="Todas las fechas" readonly style="width: 195px; cursor: pointer;" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="m3-table" id="table-luz">
+        <thead>
+          <tr>
+            <th>Comercializadora</th>
+            <th>Nombre Tarifa</th>
+            <th>Tipo Tarifa</th>
+            <th>Precios Potencia (&euro;/kW/a&ntilde;o)</th>
+            <th>Precios Energ&iacute;a (&euro;/kWh)</th>
+            <th class="private-value">Comisión</th>
+            <th>Notas</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PANEL: TARIFAS GAS -->
+  <div id="panel-gas" class="tab-panel" style="display:none;">
+    <div class="flex-row-center-between">
+      <h3 class="text-muted" style="font-size: 16px;">Lista de Tarifas Gas registradas</h3>
+      <button id="open-gas-dialog-btn" class="m3-btn">
+        <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        Nueva Tarifa Gas
+      </button>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-item">
+        <span class="filter-label">Tipo Tarifa:</span>
+        <select id="filter-gas-type" class="m3-input m3-select m3-select-sm" style="width: 140px;">
+          <option value="ALL">Todos</option>
+          <option value="RL.1">RL.1</option>
+          <option value="RL.2">RL.2</option>
+          <option value="RL.3">RL.3</option>
+          <option value="RL.4">RL.4</option>
+          <option value="RL.5">RL.5</option>
+          <option value="RL.6">RL.6</option>
+        </select>
+      </div>
+      <div class="filter-item">
+        <span class="filter-label">Creado en rango:</span>
+        <div class="m3-date-range-picker-container" id="filter-gas-date-range-container">
+          <input type="text" id="filter-gas-date-range" class="m3-input m3-input-sm" placeholder="Todas las fechas" readonly style="width: 195px; cursor: pointer;" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="m3-table" id="table-gas">
+        <thead>
+          <tr>
+            <th>Comercializadora</th>
+            <th>Nombre Tarifa</th>
+            <th>Tipo Tarifa</th>
+            <th>Tér. Fijo (€/mes)</th>
+            <th>Tér. Variable (€/kWh)</th>
+            <th class="private-value">Comisión</th>
+            <th>Notas</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

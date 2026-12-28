@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-undef": "error",
+    "no-duplicate-imports": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/js/**"],
+      "env": { "browser": true },
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "regex": "^zod(?:/|$)", "message": "Importa z desde src/js/validation.ts para respetar la CSP de Tauri." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/js/validation.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      "files": ["src/js/**", "scripts/**/*.ts", "vite.config.ts", "test-support/**/*.ts", "test/**/*.ts"],
+      "plugins": ["typescript"],
+      "rules": { "typescript/no-explicit-any": "error" }
+    },
+    {
+      "files": ["vite.config.ts", "scripts/**", "test/**", "test-support/**"],
+      "env": { "node": true }
+    }
+  ],
+  "ignorePatterns": ["src/assets/lib/**", "dist/**", "src-tauri/target/**"]
+}

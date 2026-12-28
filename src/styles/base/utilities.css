@@ -1,0 +1,52 @@
+/* ==========================================================================
+   UTILITIES & DECORATION
+   ========================================================================== */
+.flex-row-center-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.margin-top-md {
+  margin-top: 16px;
+}
+
+.margin-top-lg {
+  margin-top: 24px;
+}
+
+.text-success {
+  color: var(--color-tertiary);
+  font-weight: 600;
+}
+
+.text-muted {
+  color: var(--color-on-surface-variant);
+  opacity: 0.7;
+}
+
+.tabs-header {
+  display: flex;
+  border-bottom: 1px solid var(--color-outline-variant);
+  margin-bottom: 20px;
+}
+
+.m3-tab-btn {
+  padding: 12px 24px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--color-on-surface-variant);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.m3-tab-btn:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.m3-tab-btn.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}

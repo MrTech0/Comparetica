@@ -1,0 +1,244 @@
+<!-- Bloque de Luz -->
+<div id="calc-light-block" class="margin-top-md">
+  <h3 class="text-muted" style="font-size: 14px; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 6px; margin-bottom: 16px;">Detalle Factura Luz</h3>
+
+  <!-- 1. Datos Generales y Periodo -->
+  <div class="m3-subcard">
+    <div class="m3-subcard-header">
+      <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+      Periodo y Modalidad de Tarifa
+    </div>
+    <div class="m3-field-row">
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-tariff-type">Tipo de Tarifa Luz *</label>
+        <select id="calc-light-tariff-type" class="m3-input m3-select" required>
+          <option value="2.0TD">Tarifa 2.0TD (&le; 15 kW)</option>
+          <option value="3.0TD">Tarifa 3.0TD (&gt; 15 kW)</option>
+        </select>
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-days">Días de Periodo (días) *</label>
+        <input type="number" id="calc-light-days" class="m3-input" value="30" min="1" required />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-meter">Alquiler Contador (&euro;/periodo)</label>
+        <input type="number" id="calc-light-meter" class="m3-input" value="0.81" step="0.01" min="0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Término de Potencia -->
+  <div class="m3-subcard">
+    <div class="m3-subcard-header">
+      <svg viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg>
+      Término de Potencia
+    </div>
+
+    <!-- Potencias Contratadas (kW) -->
+    <div style="margin-bottom: 14px;">
+      <span class="m3-subcard-subtitle">Potencias Contratadas (kW)</span>
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p1-pot">Potencia P1 (kW) *</label>
+          <input type="number" id="calc-light-p1-pot" class="m3-input" placeholder="Ej. 4.6" step="0.01" min="0" required />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p2-pot">Potencia P2 (kW) *</label>
+          <input type="number" id="calc-light-p2-pot" class="m3-input" placeholder="Ej. 4.6" step="0.01" min="0" required />
+        </div>
+      </div>
+      <!-- Filas P3-P6 3.0TD -->
+      <div id="calc-light-30td-pot-row" class="m3-field-row" style="display: none; margin-top: 12px;">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p3-pot">Potencia P3 (kW) *</label>
+          <input type="number" id="calc-light-p3-pot" class="m3-input" placeholder="Ej. 17.5" step="0.01" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p4-pot">Potencia P4 (kW) *</label>
+          <input type="number" id="calc-light-p4-pot" class="m3-input" placeholder="Ej. 17.5" step="0.01" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p5-pot">Potencia P5 (kW) *</label>
+          <input type="number" id="calc-light-p5-pot" class="m3-input" placeholder="Ej. 17.5" step="0.01" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p6-pot">Potencia P6 (kW) *</label>
+          <input type="number" id="calc-light-p6-pot" class="m3-input" placeholder="Ej. 17.5" step="0.01" min="0" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Precios Actuales Potencia (€/kW/día) -->
+    <div class="m3-subcard-divider">
+      <span class="m3-subcard-subtitle">Precios Actuales de Potencia del Cliente (&euro;/kW/d&iacute;a)</span>
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p1-pot-price">Precio Pot. P1 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p1-pot-price" class="m3-input" placeholder="Ej. 0.0780822" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p2-pot-price">Precio Pot. P2 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p2-pot-price" class="m3-input" placeholder="Ej. 0.0331507" step="0.0000000001" min="0" />
+        </div>
+      </div>
+      <!-- Precios P3-P6 3.0TD -->
+      <div id="calc-light-30td-pot-price-row" class="m3-field-row" style="display: none; margin-top: 12px;">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p3-pot-price">Precio Pot. P3 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p3-pot-price" class="m3-input" placeholder="Ej. 0.0287671" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p4-pot-price">Precio Pot. P4 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p4-pot-price" class="m3-input" placeholder="Ej. 0.0287671" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p5-pot-price">Precio Pot. P5 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p5-pot-price" class="m3-input" placeholder="Ej. 0.0287671" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p6-pot-price">Precio Pot. P6 (&euro;/kW/d&iacute;a)</label>
+          <input type="number" id="calc-light-p6-pot-price" class="m3-input" placeholder="Ej. 0.0232877" step="0.0000000001" min="0" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Término de Energía (Consumo) -->
+  <div class="m3-subcard">
+    <div class="m3-subcard-header">
+      <svg viewBox="0 0 24 24"><path d="M12 3C7.03 3 3 7.03 3 12c0 3.31 1.8 6.21 4.5 7.76V21c0 .55.45 1 1 1h7c.55 0 1-.45 1-1v-1.24c2.7-1.55 4.5-4.45 4.5-7.76 0-4.97-4.03-9-9-9zm-1 16h2v1h-2v-1zm1-14c3.31 0 6 2.69 6 6 0 2.22-1.21 4.15-3 5.19V17h-6v-2.81c-1.79-1.04-3-2.97-3-5.19 0-3.31 2.69-6 6-6z"/></svg>
+      Término de Energía (Consumo)
+    </div>
+
+    <!-- Consumos Facturados (kWh) -->
+    <div style="margin-bottom: 14px;">
+      <span class="m3-subcard-subtitle">Consumo Facturado en el Periodo (kWh)</span>
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p1-cons">Consumo P1 (kWh) *</label>
+          <input type="number" id="calc-light-p1-cons" class="m3-input" placeholder="Ej. 120" min="0" required />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p2-cons">Consumo P2 (kWh) *</label>
+          <input type="number" id="calc-light-p2-cons" class="m3-input" placeholder="Ej. 100" min="0" required />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p3-cons">Consumo P3 (kWh) *</label>
+          <input type="number" id="calc-light-p3-cons" class="m3-input" placeholder="Ej. 180" min="0" required />
+        </div>
+      </div>
+      <!-- Consumos P4-P6 3.0TD -->
+      <div id="calc-light-30td-cons-row" class="m3-field-row" style="display: none; margin-top: 12px;">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p4-cons">Consumo P4 (kWh) *</label>
+          <input type="number" id="calc-light-p4-cons" class="m3-input" placeholder="Ej. 150" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p5-cons">Consumo P5 (kWh) *</label>
+          <input type="number" id="calc-light-p5-cons" class="m3-input" placeholder="Ej. 130" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p6-cons">Consumo P6 (kWh) *</label>
+          <input type="number" id="calc-light-p6-cons" class="m3-input" placeholder="Ej. 200" min="0" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Precios Actuales Energía (€/kWh) -->
+    <div class="m3-subcard-divider">
+      <span class="m3-subcard-subtitle">Precios Actuales de Energía del Cliente (&euro;/kWh)</span>
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p1-ene-price">Precio Energ. P1 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p1-ene-price" class="m3-input" placeholder="Ej. 0.1800000" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p2-ene-price">Precio Energ. P2 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p2-ene-price" class="m3-input" placeholder="Ej. 0.1400000" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p3-ene-price">Precio Energ. P3 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p3-ene-price" class="m3-input" placeholder="Ej. 0.0900000" step="0.0000000001" min="0" />
+        </div>
+      </div>
+      <!-- Precios P4-P6 3.0TD -->
+      <div id="calc-light-30td-ene-price-row" class="m3-field-row" style="display: none; margin-top: 12px;">
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p4-ene-price">Precio Energ. P4 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p4-ene-price" class="m3-input" placeholder="Ej. 0.0800000" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p5-ene-price">Precio Energ. P5 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p5-ene-price" class="m3-input" placeholder="Ej. 0.0800000" step="0.0000000001" min="0" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="calc-light-p6-ene-price">Precio Energ. P6 (&euro;/kWh)</label>
+          <input type="number" id="calc-light-p6-ene-price" class="m3-input" placeholder="Ej. 0.0700000" step="0.0000000001" min="0" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Autoconsumo / Excedentes -->
+  <div class="m3-subcard-dashed">
+    <label for="calc-light-has-excedente" style="display: flex; align-items: center; gap: 8px; font-weight: 500; margin-bottom: 0; color: var(--color-on-surface); cursor: pointer;">
+      <input type="checkbox" id="calc-light-has-excedente" style="width: 18px; height: 18px; cursor: pointer;" />
+      <span>Tiene Autoconsumo (Compensación de Excedentes)</span>
+    </label>
+    <div id="calc-light-excedente-group" class="m3-field-row" style="display: none; margin-top: 12px;">
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-excedente-cons">Excedente periodo (kWh) *</label>
+        <input type="number" id="calc-light-excedente-cons" class="m3-input" placeholder="Ej. 100" min="0" step="0.1" />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-excedente-price">Precio Excedente Actual (&euro;/kWh) *</label>
+        <input type="number" id="calc-light-excedente-price" class="m3-input" placeholder="Ej. 0.0800000" step="0.0000000001" min="0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Impuestos y Tasas Reguladas -->
+  <div class="m3-subcard">
+    <div class="m3-subcard-header">
+      <svg viewBox="0 0 24 24"><path d="M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-9-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z"/></svg>
+      Impuestos y Cargos Regulados
+    </div>
+    <div class="m3-field-row">
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-tax">Impuesto Eléctrico (%) *</label>
+        <input type="number" id="calc-light-tax" class="m3-input" value="5.11269632" step="0.0000000001" min="0" required />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-bono-social-financiacion">Tasa Bono Social (€/día) *</label>
+        <input type="number" id="calc-light-bono-social-financiacion" class="m3-input" placeholder="Ej. 0.038455" min="0" step="0.0000000001" required />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-vat">IVA / IGIC *</label>
+        <select id="calc-light-vat" class="m3-input m3-select" required>
+          <option value="21">IVA 21%</option>
+          <option value="10">IVA 10% (Reducido)</option>
+          <option value="5">IVA 5%</option>
+          <option value="7">IGIC Canario 7%</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Conceptos Opcionales Luz -->
+  <div class="m3-subcard">
+    <div class="m3-subcard-header m3-subcard-header-muted">
+      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      Otros Conceptos y Penalizaciones (Opcional)
+    </div>
+    <div class="m3-field-row">
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-other-concepts">Mantenimientos / Otros conceptos (&euro;/periodo)</label>
+        <input type="number" id="calc-light-other-concepts" class="m3-input" placeholder="Ej. 5.95 (opcional)" min="0" step="0.01" />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="calc-light-reactive-penalties">Recargo Reactiva / Penalizaciones (&euro;/periodo)</label>
+        <input type="number" id="calc-light-reactive-penalties" class="m3-input" placeholder="Ej. 12.45 (opcional)" min="0" step="0.01" />
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,82 @@
+<!-- DIÁLOGO: FORMULARIO DE RENOVACIÓN MANUAL (CREAR / EDITAR) -->
+<div id="dialog-renewal-form" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 540px;">
+    <h3 id="dialog-renewal-form-title" class="m3-dialog-title" style="color: var(--color-primary);">Nueva Renovación de Contrato</h3>
+
+    <form id="form-renewal-manual" style="margin-top: 16px;">
+      <div class="dialog-form-content">
+        <input type="hidden" id="manual-ren-id" value="" />
+
+        <div class="m3-field" style="position: relative;">
+          <label class="m3-label" for="manual-ren-client-search">Buscar Cliente Existente *</label>
+          <input type="text" id="manual-ren-client-search" class="m3-input" placeholder="🔍 Escribe nombre de empresa, particular o CIF..." autocomplete="off" required />
+          <input type="hidden" id="manual-ren-client-id" value="" />
+          <div id="manual-ren-client-suggestions" class="m3-autocomplete-suggestions" style="display:none; position: absolute; top: 100%; left: 0; right: 0; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); max-height: 180px; overflow-y: auto; z-index: var(--z-dropdown); box-shadow: var(--shadow-2);"></div>
+        </div>
+
+        <div>
+          <div class="m3-field">
+            <label class="m3-label" for="manual-ren-tipo">Tipo Suministro</label>
+            <select id="manual-ren-tipo" class="m3-input m3-select" aria-describedby="manual-ren-supply-help" disabled>
+              <option value="Luz">Luz</option>
+              <option value="Gas">Gas</option>
+            </select>
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="manual-ren-cups">Punto de suministro / CUPS *</label>
+            <select id="manual-ren-cups" class="m3-input m3-native-select" aria-describedby="manual-ren-supply-help" required disabled>
+              <option value="">Selecciona primero un cliente</option>
+            </select>
+          </div>
+        </div>
+
+        <p id="manual-ren-supply-help" class="text-muted" style="font-size: 12px; margin-bottom: 16px;" aria-live="polite">Selecciona un cliente para ver sus puntos de suministro registrados.</p>
+
+        <div class="m3-field-row">
+          <div class="m3-field" style="position: relative;">
+            <label class="m3-label" for="manual-ren-comercializadora">Comercializadora Actual</label>
+            <input type="text" id="manual-ren-comercializadora" class="m3-input" placeholder="🔍 Buscar comercializadora..." autocomplete="off" />
+            <div id="manual-ren-comercializadora-suggestions" class="m3-autocomplete-suggestions" style="display:none; position: absolute; top: 100%; left: 0; right: 0; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); max-height: 180px; overflow-y: auto; z-index: var(--z-dropdown); box-shadow: var(--shadow-2);"></div>
+          </div>
+          <div class="m3-field" style="position: relative;">
+            <label class="m3-label" for="manual-ren-tarifa">Tarifa Actual</label>
+            <input type="text" id="manual-ren-tarifa" class="m3-input" placeholder="🔍 Buscar tarifa..." autocomplete="off" />
+            <div id="manual-ren-tarifa-suggestions" class="m3-autocomplete-suggestions" style="display:none; position: absolute; top: 100%; left: 0; right: 0; background: var(--color-surface); border: 1px solid var(--color-outline-variant); border-radius: var(--radius-md); max-height: 180px; overflow-y: auto; z-index: var(--z-dropdown); box-shadow: var(--shadow-2);"></div>
+          </div>
+        </div>
+
+        <div class="m3-field-row">
+          <div class="m3-field">
+            <label class="m3-label" for="manual-ren-date-start">Fecha Inicio Contrato / Firma *</label>
+            <input type="date" id="manual-ren-date-start" class="m3-input" required />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="manual-ren-duration">Duración del Contrato (meses) *</label>
+            <input type="number" id="manual-ren-duration" class="m3-input" value="12" min="1" max="99" step="1" placeholder="12" required />
+          </div>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="manual-ren-date-end">Fecha Vencimiento Contrato *</label>
+          <input type="date" id="manual-ren-date-end" class="m3-input" required />
+        </div>
+
+        <div style="background-color: var(--color-surface-variant); padding: 12px 14px; border-radius: var(--radius-md); margin-bottom: 16px; border-left: 4px solid var(--color-primary);">
+          <p style="margin: 0; font-size: 12px; line-height: 1.4; color: var(--color-on-surface-variant);">
+            <strong>🔔 Recordatorios Programados Automáticamente:</strong> Cada renovación activa los 3 niveles globales (🔵 Antelación, 🟡 Recomendado y 🔴 Urgente). Puedes modificar los días por defecto de estos avisos en <em>Configuración ➔ Parámetros</em>.
+          </p>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="manual-ren-notes">Notas / Observaciones de la Renovación</label>
+          <input type="text" id="manual-ren-notes" class="m3-input" placeholder="Ej. Avisar al cliente para enviarle propuesta..." />
+        </div>
+      </div>
+
+      <div class="m3-dialog-actions" style="margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" id="btn-cancel-renewal-manual" class="m3-btn m3-btn-text">Cancelar</button>
+        <button type="submit" id="btn-save-renewal-manual" class="m3-btn">Guardar Renovación</button>
+      </div>
+    </form>
+  </div>
+</div>

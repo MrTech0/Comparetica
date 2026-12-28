@@ -1,0 +1,137 @@
+<!-- DIÁLOGO: WIZARD DE CONFIGURACIÓN INICIAL (3 PASOS) -->
+<div id="dialog-welcome-wizard" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 640px;">
+    <!-- Encabezado con Indicador de Pasos -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--color-outline-variant);">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span class="m3-chip" id="wizard-step-chip" style="font-weight: 700; background-color: var(--color-primary-container); color: var(--color-on-primary-container);">Paso 1 de 3</span>
+        <span style="font-size: 14px; font-weight: 600;" id="wizard-step-title">Datos de tu Consultora Energética</span>
+      </div>
+    </div>
+
+    <form id="wizard-form" novalidate>
+      <!-- PASO 1: DATOS CORPORATIVOS DE LA CONSULTORA -->
+      <div id="wizard-step-1" class="wizard-step-container">
+        <p class="text-muted" style="font-size: 13px; margin-bottom: 16px; line-height: 1.4;">
+          Introduce la información corporativa. Estos datos e imagen se utilizarán para personalizar la cabecera y el pie de página de los informes PDF que entregues a tus clientes.
+        </p>
+
+        <div class="m3-field">
+          <label class="m3-label" for="wizard-company-name">Nombre de la Consultora *</label>
+          <input type="text" id="wizard-company-name" class="m3-input" placeholder="Ej. Ahorro Energético S.L." required />
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="wizard-company-logo">Logotipo de la Empresa (Opcional)</label>
+          <input type="file" id="wizard-company-logo" class="m3-input" accept=".svg" aria-describedby="wizard-company-logo-size-hint" style="padding-top: 10px; cursor: pointer;" />
+          <p id="wizard-company-logo-size-hint" class="text-muted" style="font-size: 12px; margin: 6px 0 0;">Solo se admiten archivos .svg. Al adjuntarlo, se convierte una sola vez a PNG, con transparencia y un máximo de 512 px en su lado mayor. Al guardar, solo se conserva el PNG optimizado para mantener ligeros los PDF.</p>
+          <span class="text-muted" style="font-size: 11px; margin-top: 4px;">Formato admitido: SVG (.svg).</span>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="wizard-company-street">Calle / Dirección</label>
+          <input type="text" id="wizard-company-street" class="m3-input" placeholder="Ej. Calle Mayor" />
+        </div>
+
+        <div class="m3-field-row" style="display: flex; gap: 12px;">
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-number">Número</label>
+            <input type="text" id="wizard-company-number" class="m3-input" placeholder="Ej. 12" />
+          </div>
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-cp">Código Postal</label>
+            <input type="text" id="wizard-company-cp" class="m3-input" placeholder="Ej. 28001" />
+          </div>
+        </div>
+
+        <div class="m3-field-row" style="display: flex; gap: 12px;">
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-city">Ciudad</label>
+            <input type="text" id="wizard-company-city" class="m3-input" placeholder="Ej. Madrid" />
+          </div>
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-province">Provincia</label>
+            <input type="text" id="wizard-company-province" class="m3-input" placeholder="Ej. Madrid" />
+          </div>
+        </div>
+
+        <div class="m3-field-row" style="display: flex; gap: 12px;">
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-web">Página Web</label>
+            <input type="url" id="wizard-company-web" class="m3-input" placeholder="Ej. https://misitio.com" />
+          </div>
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-company-email">Email de Contacto</label>
+            <input type="email" id="wizard-company-email" class="m3-input" placeholder="Ej. info@misitio.com" />
+          </div>
+        </div>
+
+        <div class="m3-field" style="max-width: 50%;">
+          <label class="m3-label" for="wizard-company-phone">Teléfono de Contacto</label>
+          <input type="tel" id="wizard-company-phone" class="m3-input" placeholder="Ej. +34 600 000 000" />
+        </div>
+
+        <div class="m3-dialog-actions" style="margin-top: 24px;">
+          <button type="button" id="wizard-next-step-btn" class="m3-btn" style="width: 100%;">Siguiente: Copias de Seguridad ➔</button>
+        </div>
+      </div>
+
+      <!-- PASO 2: CONFIGURACIÓN DE UBICACIÓN DE COPIAS DE SEGURIDAD -->
+      <div id="wizard-step-2" class="wizard-step-container" style="display: none;">
+        <p class="text-muted" style="font-size: 13px; margin-bottom: 16px; line-height: 1.4;">
+          Por defecto, las copias de seguridad automáticas se guardarán en la carpeta mostrada a continuación. Si deseas utilizar una ubicación diferente (como un disco externo), haz clic en <strong>Examinar...</strong> para elegir la carpeta contenedora donde crear <code>Comparetica_backups</code>.
+        </p>
+
+        <div class="m3-field" style="margin-bottom: 20px;">
+          <label class="m3-label" for="wizard-backup-path-input">Ruta Destino de Copias de Seguridad</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="wizard-backup-path-input" class="m3-input" readonly style="flex: 1; background-color: var(--color-surface-variant); font-family: monospace; font-size: 12px;" />
+            <button type="button" id="wizard-backup-browse-btn" class="m3-btn m3-btn-outlined" style="height: 48px; flex-shrink: 0; padding: 0 16px; white-space: nowrap;">
+              <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+              Examinar...
+            </button>
+          </div>
+        </div>
+
+        <div class="m3-dialog-actions" style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" id="wizard-back-step-btn" class="m3-btn m3-btn-outlined">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            Atrás
+          </button>
+          <button type="button" id="wizard-step-2-next-btn" class="m3-btn">Siguiente: Comercial Principal ➔</button>
+        </div>
+      </div>
+
+      <!-- PASO 3: CONFIGURACIÓN DE COMERCIAL PRINCIPAL -->
+      <div id="wizard-step-3" class="wizard-step-container" style="display: none;">
+        <p class="text-muted" style="font-size: 13px; margin-bottom: 16px; line-height: 1.4;">
+          Introduce los datos de tu <strong>Comercial Principal</strong>. Este agente será el responsable de la cartera y todos los clientes que gestiones se vincularán inicialmente a su perfil para garantizar la trazabilidad comercial.
+        </p>
+
+        <div class="m3-field">
+          <label class="m3-label" for="wizard-agent-name">Nombre y Apellidos del Comercial Principal *</label>
+          <input type="text" id="wizard-agent-name" class="m3-input" placeholder="Ej. Juan Pérez García" required />
+        </div>
+
+        <div class="m3-field-row" style="display: flex; gap: 12px;">
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-agent-phone">Teléfono de Contacto</label>
+            <input type="tel" id="wizard-agent-phone" class="m3-input" placeholder="Ej. 612345678" />
+          </div>
+          <div class="m3-field" style="flex: 1;">
+            <label class="m3-label" for="wizard-agent-email">Email de Contacto</label>
+            <input type="email" id="wizard-agent-email" class="m3-input" placeholder="Ej. comercial@empresa.com" />
+          </div>
+        </div>
+
+        <div class="m3-dialog-actions" style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" id="wizard-step-3-back-btn" class="m3-btn m3-btn-outlined">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            Atrás
+          </button>
+          <button type="submit" id="wizard-submit-btn" class="m3-btn">Finalizar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

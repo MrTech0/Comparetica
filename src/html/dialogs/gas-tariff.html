@@ -1,0 +1,67 @@
+<!-- DIÁLOGO: NUEVA TARIFA GAS -->
+<div id="dialog-gas" class="m3-dialog-overlay">
+  <div class="m3-dialog">
+    <h3 class="m3-dialog-title" id="dialog-gas-title">Registrar Tarifa Gas</h3>
+
+    <form id="dialog-gas-form">
+      <input type="hidden" id="dialog-gas-id" value="" />
+
+      <div class="dialog-form-content">
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-gas-com">Comercializadora *</label>
+          <select id="dialog-gas-com" class="m3-input m3-select" required></select>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-gas-name">Nombre de Tarifa *</label>
+          <input type="text" id="dialog-gas-name" class="m3-input" placeholder="Ej. Tarifa Gas Estable" required />
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-gas-tariff-type">Tipo de Tarifa Gas *</label>
+          <select id="dialog-gas-tariff-type" class="m3-input m3-select" required>
+            <option value="RL.1">Tarifa RL.1 (≤ 5.000 kWh/año)</option>
+            <option value="RL.2">Tarifa RL.2 (5.001 - 15.000 kWh/año)</option>
+            <option value="RL.3">Tarifa RL.3 (15.001 - 50.000 kWh/año)</option>
+            <option value="RL.4">Tarifa RL.4 (50.001 - 300.000 kWh/año)</option>
+            <option value="RL.5">Tarifa RL.5 (300.001 - 1.500.000 kWh/año)</option>
+            <option value="RL.6">Tarifa RL.6 (1.500.001 - 5.000.000 kWh/año)</option>
+          </select>
+        </div>
+
+        <div class="m3-field-row">
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-gas-fixed">Término Fijo (€/mes) *</label>
+            <input type="number" id="dialog-gas-fixed" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+          <div class="m3-field">
+            <label class="m3-label" for="dialog-gas-var">Término Variable (€/kWh) *</label>
+            <input type="number" id="dialog-gas-var" class="m3-input" placeholder="0.0000000000" step="0.0000000001" min="0" required />
+          </div>
+        </div>
+
+        <div style="font-family: var(--font-title); font-weight: 500; font-size: 14px; color: var(--color-primary); margin: 16px 0 8px 0; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 4px;">Comisiones de la Tarifa</div>
+
+        <div id="dialog-gas-comision-tramos-consumo-group" style="margin-top: 12px;">
+          <label class="m3-label">Comisiones por Tramos de Consumo Anual (kWh)</label>
+          <div id="dialog-gas-tramos-consumo-container" class="comision-tramos-container">
+            <!-- Filas dinámicas aquí -->
+          </div>
+          <button type="button" id="dialog-gas-add-tramo-consumo-btn" class="m3-btn m3-btn-text comision-tramo-add-btn">
+            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor; margin-right: 6px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Añadir Tramo de Consumo
+          </button>
+        </div>
+
+        <div class="m3-field">
+          <label class="m3-label" for="dialog-gas-notes">Notas / Condiciones</label>
+          <input type="text" id="dialog-gas-notes" class="m3-input" placeholder="Detalles de la tarifa..." />
+        </div>
+      </div>
+
+      <div class="m3-dialog-actions">
+        <button type="button" id="dialog-gas-close" class="m3-btn m3-btn-text">Cancelar</button>
+        <button type="submit" class="m3-btn">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,27 @@
+<!-- PANEL: SEGURIDAD Y CIFRADO -->
+<div id="panel-settings-security" class="tab-panel" style="display:none;">
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Seguridad y Bóveda Cifrada (RGPD / LOPDGDD)</h3>
+    <p class="text-muted" style="margin-bottom: 20px; font-size: 13px;">
+      Tu base de datos y copias de seguridad están protegidas mediante cifrado <strong>AES-256-GCM</strong> y derivación de clave <strong>Argon2id</strong>. Puedes cambiar tu Contraseña Maestra aquí.
+    </p>
+
+    <form id="settings-security-form" style="max-width: 480px;">
+      <div class="m3-field">
+        <label class="m3-label" for="settings-current-password">Contraseña Maestra Actual *</label>
+        <input type="password" id="settings-current-password" class="m3-input" required />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="settings-new-password">Nueva Contraseña Maestra *</label>
+        <input type="password" id="settings-new-password" class="m3-input" required minlength="6" placeholder="Mínimo 6 caracteres" />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="settings-new-password-confirm">Confirmar Nueva Contraseña *</label>
+        <input type="password" id="settings-new-password-confirm" class="m3-input" required minlength="6" placeholder="Repite la nueva contraseña" />
+      </div>
+      <button type="submit" id="btn-save-security" class="m3-btn">
+        <span>Cambiar Contraseña Maestra</span>
+      </button>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,39 @@
+<!-- DIÁLOGO: RECHAZO POR SCORING Y RE-COMPARACIÓN -->
+<div id="dialog-scoring-rejection" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 520px; width: 100%;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+      <div>
+        <h3 class="m3-dialog-title" style="margin: 0; color: #991b1b; display: flex; align-items: center; gap: 8px;">
+          <span>🚫</span> Rechazo por Scoring (Impago / Riesgo)
+        </h3>
+        <p id="dialog-scoring-subtitle" class="text-muted" style="font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+          Cliente: <strong id="dialog-scoring-client" style="color: var(--color-on-surface);"></strong>
+        </p>
+      </div>
+      <button type="button" id="btn-close-scoring-dialog-x" class="m3-btn m3-btn-text m3-btn-sm" style="font-size: 18px; line-height: 1; padding: 4px 8px; color: var(--color-on-surface-variant);">✕</button>
+    </div>
+
+    <div style="background-color: #fef2f2; border: 1px solid #fca5a5; padding: 12px 14px; border-radius: var(--radius-md); margin-bottom: 16px;">
+      <p style="font-size: 12.5px; color: #991b1b; margin: 0; line-height: 1.4;">
+        El contrato ha sido rechazado por la comercializadora por scoring crediticio o deudas pendientes. Puedes registrar el motivo y abrir el listado completo de tarifas para seleccionar otra comercializadora alternativa.
+      </p>
+    </div>
+
+    <form id="form-scoring-rejection">
+      <input type="hidden" id="dialog-scoring-id" value="" />
+      <div class="m3-field" style="margin-bottom: 20px;">
+        <label class="m3-label" for="dialog-scoring-reason">Motivo / Notas del Rechazo (Opcional)</label>
+        <textarea id="dialog-scoring-reason" class="m3-input" rows="3" placeholder="Ej. Deuda previa en distribuidora, scoring negativo en ASNEF, o falta de aval."></textarea>
+      </div>
+
+      <div class="m3-dialog-actions" style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+        <button type="button" id="btn-scoring-save-only" class="m3-btn m3-btn-outlined">
+          Guardar Rechazo
+        </button>
+        <button type="button" id="btn-scoring-recompare" class="m3-btn" style="background-color: var(--color-primary); color: white;">
+          ⚡ Ver Listado Completo de Ofertas
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

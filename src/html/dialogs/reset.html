@@ -1,0 +1,33 @@
+<!-- DIÁLOGO: DOBLE CONFIRMACIÓN RESTABLECIMIENTO -->
+<div id="dialog-reset-confirm" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="border-left: 6px solid var(--color-error);">
+    <h3 class="m3-dialog-title" style="color: var(--color-error);" id="reset-confirm-title">¿Restablecer Aplicación?</h3>
+    <div class="m3-dialog-body">
+      <p style="margin-bottom: 12px;"><strong>Paso 1 de 2:</strong> Esta acción borrará todas las tarifas, comercializadoras, historial de clientes y configuración.</p>
+      <p>Escribe <code style="background-color: var(--color-error-container); color: var(--color-on-error-container); padding: 2px 6px; border-radius: 4px; font-weight: 600;">BORRAR</code> en el campo inferior para habilitar el botón de continuación.</p>
+
+      <div class="m3-field" style="margin-top: 16px; margin-bottom: 0;">
+        <input type="text" id="reset-confirm-input" class="m3-input" placeholder="Escribe BORRAR..." autocomplete="off" />
+      </div>
+    </div>
+    <div class="m3-dialog-actions">
+      <button type="button" id="dialog-reset-close" class="m3-btn m3-btn-text">Cancelar</button>
+      <button type="button" id="dialog-reset-next" class="m3-btn" style="background-color: var(--color-error); color: var(--color-on-error); border-color: transparent;" disabled>Continuar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DIÁLOGO: DOBLE CONFIRMACIÓN PASO 2 -->
+<div id="dialog-reset-confirm-2" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="border-left: 6px solid var(--color-error);">
+    <h3 class="m3-dialog-title" style="color: var(--color-error);">⚠️ Confirmación Final</h3>
+    <div class="m3-dialog-body">
+      <p style="margin-bottom: 12px; font-weight: bold;">Paso 2 de 2: Esta es la última advertencia.</p>
+      <p>¿Seguro que deseas proceder con la inicialización total? Esta operación es definitiva y no se puede deshacer de ninguna manera.</p>
+    </div>
+    <div class="m3-dialog-actions">
+      <button type="button" id="dialog-reset-close-2" class="m3-btn m3-btn-text">Cancelar</button>
+      <button type="button" id="dialog-reset-submit" class="m3-btn" style="background-color: var(--color-error); color: var(--color-on-error); border-color: transparent;">Sí, borrar todo</button>
+    </div>
+  </div>
+</div>

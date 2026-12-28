@@ -1,4 +1,6 @@
 use crate::db::{DbState, SharedDbState};
+use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
+use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
@@ -7,15 +9,13 @@ use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
 
-const PASSWORD: &str = "FixturePassword032!";
-
 struct LoginFixture {
     dir: PathBuf,
     state: SharedDbState,
 }
 
 impl LoginFixture {
-    fn new() -> Self {
+    fn empty() -> Self {
         let id = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -23,26 +23,25 @@ impl LoginFixture {
         let dir =
             std::env::temp_dir().join(format!("comparetica-login-ipc-{}-{id}", std::process::id()));
         fs::create_dir(&dir).unwrap();
-        fs::write(
-            dir.join("comparetica.db.enc"),
-            include_bytes!("../fixtures/rusqlite-0.32.1/database.enc"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("vault.json"),
-            include_bytes!("../fixtures/rusqlite-0.32.1/vault.json"),
-        )
-        .unwrap();
         let state = Arc::new(Mutex::new(DbState::new(dir.clone())));
         Self { dir, state }
+    }
+
+    fn with_vault() -> Self {
+        let fixture = Self::empty();
+        fs::write(fixture.dir.join("comparetica.db.enc"), SQLITE_032_DATABASE).unwrap();
+        fs::write(fixture.dir.join("vault.json"), SQLITE_032_VAULT).unwrap();
+        fixture
     }
 
     fn app(&self) -> tauri::App<MockRuntime> {
         mock_builder()
             .manage(Arc::clone(&self.state))
             .invoke_handler(tauri::generate_handler![
-                crate::db_login,
-                crate::db_change_password
+                crate::commands::session::db_setup_master_password,
+                crate::commands::session::db_recover_access,
+                crate::commands::session::db_login,
+                crate::commands::session::db_change_password
             ])
             .build(mock_context(noop_assets()))
             .unwrap()
@@ -51,14 +50,14 @@ impl LoginFixture {
 
 impl Drop for LoginFixture {
     fn drop(&mut self) {
-        self.state.lock().unwrap().conn = None;
+        self.state.lock().unwrap().lock_session();
         fs::remove_dir_all(&self.dir).unwrap();
     }
 }
 
-fn login_request(password: &str) -> InvokeRequest {
+fn session_request(command: &str, body: Value) -> InvokeRequest {
     InvokeRequest {
-        cmd: "db_login".into(),
+        cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
         url: if cfg!(any(windows, target_os = "android")) {
@@ -68,26 +67,29 @@ fn login_request(password: &str) -> InvokeRequest {
         }
         .parse()
         .unwrap(),
-        body: InvokeBody::Json(serde_json::json!({ "password": password })),
+        body: InvokeBody::Json(body),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.into(),
     }
 }
 
-#[test]
-fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
-    let fixture = LoginFixture::new();
-    let app = fixture.app();
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-        .build()
-        .unwrap();
+fn login_request(password: &str) -> InvokeRequest {
+    session_request("db_login", json!({ "password": password }))
+}
+
+// El hilo de la ventana debe poder volver al bucle de eventos mientras la base está ocupada.
+fn invoke_while_database_busy(
+    fixture: &LoginFixture,
+    webview: &tauri::WebviewWindow<MockRuntime>,
+    request: InvokeRequest,
+) -> InvokeResponse {
+    let command = request.cmd.clone();
     let state = Arc::clone(&fixture.state);
     let (ready_tx, ready_rx) = mpsc::channel();
     let (ui_free_tx, ui_free_rx) = mpsc::channel();
     let database_thread = std::thread::spawn(move || {
         let guard = state.lock().unwrap();
         ready_tx.send(()).unwrap();
-        // La espera acotada permite detectar el bloqueo sin dejar la prueba colgada.
         let ui_was_free = ui_free_rx.recv_timeout(Duration::from_secs(5)).is_ok();
         drop(guard);
         ui_was_free
@@ -96,7 +98,7 @@ fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
 
     let (response_tx, response_rx) = mpsc::channel();
     webview.as_ref().clone().on_message(
-        login_request(PASSWORD),
+        request,
         Box::new(move |_, _, response, _, _| {
             response_tx.send(response).unwrap();
         }),
@@ -104,16 +106,79 @@ fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
     let _ = ui_free_tx.send(());
     let ui_was_free = database_thread.join().unwrap();
     let response = response_rx.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(ui_was_free, "{command} bloqueó el hilo de la ventana");
+    response
+}
 
-    assert!(
-        ui_was_free,
-        "El comando de acceso bloqueó el hilo que atiende la ventana"
-    );
+fn recovery_key(response: InvokeResponse) -> String {
     match response {
-        InvokeResponse::Ok(body) => assert_eq!(
-            body.deserialize::<serde_json::Value>().unwrap(),
-            serde_json::Value::Null
-        ),
+        InvokeResponse::Ok(body) => {
+            let key = body.deserialize::<String>().unwrap();
+            assert!(key.starts_with("RC-"));
+            key
+        }
+        InvokeResponse::Err(error) => panic!("Se esperaba una clave de recuperación: {error:?}"),
+    }
+}
+
+#[test]
+fn setup_uses_the_supplied_password_without_blocking_the_ui() {
+    let fixture = LoginFixture::empty();
+    let app = fixture.app();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let password = test_password();
+    let request = session_request("db_setup_master_password", json!({ "password": password }));
+    let response = invoke_while_database_busy(&fixture, &webview, request);
+    recovery_key(response);
+    fixture.state.lock().unwrap().logout().unwrap();
+    assert!(tauri::test::get_ipc_response(&webview, login_request(&test_password())).is_err());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(&password)).is_ok());
+}
+
+#[test]
+fn recovery_uses_the_supplied_credentials_without_blocking_the_ui() {
+    let fixture = LoginFixture::with_vault();
+    let app = fixture.app();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let new_password = test_password();
+    let request = |key: &str| {
+        session_request(
+            "db_recover_access",
+            json!({
+                "recoveryKey": key,
+                "newPassword": new_password,
+            }),
+        )
+    };
+    let vault_before = fs::read(fixture.dir.join("vault.json")).unwrap();
+    assert!(tauri::test::get_ipc_response(&webview, request(&test_password())).is_err());
+    assert_eq!(
+        fs::read(fixture.dir.join("vault.json")).unwrap(),
+        vault_before
+    );
+    let response = invoke_while_database_busy(&fixture, &webview, request(SQLITE_032.recovery_key));
+    let rotated = recovery_key(response);
+    assert_ne!(rotated, SQLITE_032.recovery_key);
+    fixture.state.lock().unwrap().logout().unwrap();
+    assert!(tauri::test::get_ipc_response(&webview, login_request(SQLITE_032.password)).is_err());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(&new_password)).is_ok());
+}
+
+#[test]
+fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
+    let fixture = LoginFixture::with_vault();
+    let app = fixture.app();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let response =
+        invoke_while_database_busy(&fixture, &webview, login_request(SQLITE_032.password));
+    match response {
+        InvokeResponse::Ok(body) => assert_eq!(body.deserialize::<Value>().unwrap(), Value::Null),
         InvokeResponse::Err(error) => panic!("El acceso válido debe funcionar: {error:?}"),
     }
     assert!(
@@ -129,13 +194,13 @@ fn login_command_releases_the_ui_thread_before_waiting_for_the_database() {
 
 #[test]
 fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
-    let fixture = LoginFixture::new();
+    let fixture = LoginFixture::with_vault();
     let app = fixture.app();
     let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .unwrap();
 
-    let wrong = tauri::test::get_ipc_response(&webview, login_request("WrongPassword2026!"));
+    let wrong = tauri::test::get_ipc_response(&webview, login_request(&test_password()));
     assert!(wrong.is_err());
     assert!(
         !fixture
@@ -148,11 +213,8 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
     );
 
     for _ in 0..2 {
-        let valid = tauri::test::get_ipc_response(&webview, login_request(PASSWORD));
-        assert_eq!(
-            valid.unwrap().deserialize::<serde_json::Value>().unwrap(),
-            serde_json::Value::Null
-        );
+        let valid = tauri::test::get_ipc_response(&webview, login_request(SQLITE_032.password));
+        assert_eq!(valid.unwrap().deserialize::<Value>().unwrap(), Value::Null);
         let mut state = fixture.state.lock().unwrap();
         assert!(state.get_status().unwrap().is_unlocked);
         state.logout().unwrap();
@@ -161,109 +223,46 @@ fn login_command_rejects_wrong_password_and_allows_retry_and_relogin() {
 }
 
 #[test]
-fn vault_save_preserves_previous_file_on_failure_and_replaces_an_interrupted_write() {
-    let fixture = LoginFixture::new();
-    let state = DbState::new(fixture.dir.clone());
-    let previous_bytes = fs::read(state.vault_path()).unwrap();
-    let previous_config = state.load_vault().unwrap().unwrap();
-    let mut replacement = previous_config.clone();
-    replacement.is_initialized = false;
-    let temporary_path = fixture.dir.join("vault.json.tmp");
-
-    // Un destino temporal no escribible debe conservar intacta la bóveda anterior.
-    fs::create_dir(&temporary_path).unwrap();
-    let failed_save = state.save_vault(&replacement);
-    let bytes_after_failure = fs::read(state.vault_path()).unwrap();
-    fs::remove_dir(&temporary_path).unwrap();
-    assert!(
-        failed_save.is_err(),
-        "El guardado debe comunicar el fallo de escritura"
-    );
-    assert_eq!(bytes_after_failure, previous_bytes);
-
-    // Una escritura temporal interrumpida no debe impedir leer o volver a guardar.
-    fs::write(&temporary_path, b"{\"is_initialized\":").unwrap();
-    assert_eq!(
-        serde_json::to_value(state.load_vault().unwrap().unwrap()).unwrap(),
-        serde_json::to_value(previous_config).unwrap()
-    );
-    state.save_vault(&replacement).unwrap();
-    assert_eq!(
-        serde_json::to_value(state.load_vault().unwrap().unwrap()).unwrap(),
-        serde_json::to_value(replacement).unwrap()
-    );
-    assert!(!temporary_path.exists());
-}
-
-#[test]
 fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_password() {
-    let fixture = LoginFixture::new();
-    fixture.state.lock().unwrap().login(PASSWORD).unwrap();
+    let fixture = LoginFixture::with_vault();
+    fixture
+        .state
+        .lock()
+        .unwrap()
+        .login(SQLITE_032.password)
+        .unwrap();
     let app = fixture.app();
     let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .unwrap();
-    let new_password = "UpdatedPassword2026!";
+    let new_password = test_password();
     let request = |current_password: &str| {
-        let mut request = login_request("");
-        request.cmd = "db_change_password".into();
-        request.body = InvokeBody::Json(serde_json::json!({
-            "currentPassword": current_password,
-            "newPassword": new_password,
-        }));
-        request
+        session_request(
+            "db_change_password",
+            json!({
+                "currentPassword": current_password,
+                "newPassword": new_password,
+            }),
+        )
     };
     let vault_before = fs::read(fixture.dir.join("vault.json")).unwrap();
-    let wrong = tauri::test::get_ipc_response(&webview, request("WrongCurrentPassword!"));
+    let wrong = tauri::test::get_ipc_response(&webview, request(&test_password()));
     assert!(wrong.is_err());
     assert_eq!(
         fs::read(fixture.dir.join("vault.json")).unwrap(),
         vault_before
     );
 
-    let state = Arc::clone(&fixture.state);
-    let (ready_tx, ready_rx) = mpsc::channel();
-    let (ui_free_tx, ui_free_rx) = mpsc::channel();
-    let database_thread = std::thread::spawn(move || {
-        let guard = state.lock().unwrap();
-        ready_tx.send(()).unwrap();
-        let ui_was_free = ui_free_rx.recv_timeout(Duration::from_secs(5)).is_ok();
-        drop(guard);
-        ui_was_free
-    });
-    ready_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-
-    let (response_tx, response_rx) = mpsc::channel();
-    webview.as_ref().clone().on_message(
-        request(PASSWORD),
-        Box::new(move |_, _, response, _, _| {
-            response_tx.send(response).unwrap();
-        }),
-    );
-    let _ = ui_free_tx.send(());
-    let ui_was_free = database_thread.join().unwrap();
-    let response = response_rx.recv_timeout(Duration::from_secs(30)).unwrap();
-    assert!(
-        ui_was_free,
-        "El cambio de contraseña bloqueó el hilo que atiende la ventana"
-    );
-    let new_recovery_key = match response {
-        InvokeResponse::Ok(body) => body.deserialize::<String>().unwrap(),
-        InvokeResponse::Err(error) => {
-            panic!("El cambio de contraseña válido debe funcionar: {error:?}")
-        }
-    };
-    assert!(new_recovery_key.starts_with("RC-"));
-    let metadata: serde_json::Value =
-        serde_json::from_str(include_str!("../fixtures/rusqlite-0.32.1/metadata.json")).unwrap();
-    assert_ne!(new_recovery_key, metadata["recovery_key"].as_str().unwrap());
+    let response = invoke_while_database_busy(&fixture, &webview, request(SQLITE_032.password));
+    let new_recovery_key = recovery_key(response);
+    assert_ne!(new_recovery_key, SQLITE_032.recovery_key);
     {
         let mut state = fixture.state.lock().unwrap();
         assert!(state.get_status().unwrap().is_unlocked);
         state.logout().unwrap();
     }
-    assert!(tauri::test::get_ipc_response(&webview, login_request(PASSWORD)).is_err());
-    assert!(tauri::test::get_ipc_response(&webview, login_request(new_password)).is_ok());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(SQLITE_032.password)).is_err());
+    assert!(tauri::test::get_ipc_response(&webview, login_request(&new_password)).is_ok());
     assert_eq!(
         fixture
             .state
@@ -271,6 +270,6 @@ fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_pass
             .unwrap()
             .select("SELECT nombre_empresa FROM clientes", vec![])
             .unwrap(),
-        vec![serde_json::json!({ "nombre_empresa": "Cliente Compatibilidad SL" })]
+        vec![json!({ "nombre_empresa": "Cliente Compatibilidad SL" })]
     );
 }

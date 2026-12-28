@@ -1,0 +1,39 @@
+<!-- DIÁLOGO: GESTIÓN DE COBRO DE COMISIÓN -->
+<div id="dialog-mark-cobro" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 480px; width: 100%;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+      <div>
+        <h3 class="m3-dialog-title" style="margin: 0;">Gestión de Cobro de Comisión</h3>
+        <p id="dialog-cobro-subtitle" class="text-muted" style="font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+          Cliente: <strong id="dialog-cobro-client" style="color: var(--color-on-surface);"></strong>
+        </p>
+      </div>
+      <button type="button" id="btn-close-cobro-dialog-x" class="m3-btn m3-btn-text m3-btn-sm" style="font-size: 18px; line-height: 1; padding: 4px 8px; color: var(--color-on-surface-variant);">✕</button>
+    </div>
+
+    <div style="background-color: var(--color-surface-variant); padding: 14px 16px; border-radius: var(--radius-md); margin-bottom: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <span class="text-muted" style="font-size: 12.5px;">Importe Comisión Aprobada:</span>
+        <strong id="dialog-cobro-amount" class="private-value" style="font-size: 16px; color: var(--color-primary);">0,00 €</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="text-muted" style="font-size: 12.5px;">Estado Actual de Cobro:</span>
+        <span id="dialog-cobro-status-badge" class="status-select-trigger estado-pendiente" style="padding: 4px 10px; cursor: default;"><span>🟡 Pendiente</span></span>
+      </div>
+    </div>
+
+    <form id="form-mark-cobro">
+      <input type="hidden" id="dialog-cobro-id" value="" />
+      <div class="m3-field" style="margin-bottom: 20px;">
+        <label class="m3-label" for="dialog-cobro-date">Fecha de Liquidación / Cobro *</label>
+        <input type="date" id="dialog-cobro-date" class="m3-input" required />
+      </div>
+
+      <div class="m3-dialog-actions" style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+        <button type="submit" id="btn-cobro-confirm" class="m3-btn" style="background-color: #10b981; color: white;">
+          ✅ Confirmar Cobro
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

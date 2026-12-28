@@ -1,0 +1,167 @@
+<!-- Auth / Encryption Lock Screen Overlay -->
+<div id="auth-overlay" class="auth-overlay-backdrop hidden">
+  <div class="auth-card m3-card">
+    <!-- Header -->
+    <div class="auth-header">
+      <img src="assets/light-bulb.svg" alt="Logo" class="auth-logo" />
+      <h2 id="auth-title">Desbloquear Comparetica</h2>
+      <p id="auth-subtitle" class="auth-subtitle">Introduce tu contraseña maestra para acceder a tus datos cifrados conforme al RGPD/LOPDGDD.</p>
+    </div>
+
+    <!-- Error / Success Alert Message -->
+    <div id="auth-alert" class="auth-alert hidden"></div>
+
+    <!-- Mode 0: Onboarding Choice Welcome Screen -->
+    <div id="auth-onboarding-welcome" class="auth-form hidden">
+      <div class="m3-card m3-card-outlined" style="background-color: var(--color-surface-variant); padding: 14px 16px; margin-bottom: 16px; border: none; text-align: left;">
+        <h4 style="font-weight: 600; margin-bottom: 6px; font-size: 13px; color: var(--color-primary);">Lo que puedes hacer:</h4>
+        <ul style="margin-left: 20px; font-size: 12.5px; line-height: 1.5; color: var(--color-on-surface-variant); margin-bottom: 0;">
+          <li>Calcular estudios de ahorro energético combinados de luz y gas.</li>
+          <li>Gestionar comisiones de forma discreta (Modo Privado).</li>
+          <li>Generar y previsualizar reportes ejecutivos en PDF al instante.</li>
+          <li>Almacenar toda la información de forma local y 100% segura cifrada con AES-256-GCM.</li>
+        </ul>
+      </div>
+
+      <div class="m3-card m3-card-outlined" style="background-color: var(--color-surface-container-low); padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--color-outline-variant); border-radius: var(--radius-sm); text-align: left;">
+        <h4 style="font-weight: 600; margin-bottom: 4px; font-size: 12px; color: var(--color-error);">Aviso Legal y Exención de Responsabilidad:</h4>
+        <p style="font-size: 11px; line-height: 1.45; color: var(--color-on-surface-variant); margin: 0; text-align: justify;">
+          Este software se proporciona "tal cual", sin garantías de ningún tipo respecto a la exactitud, actualización o ausencia de errores en sus cálculos o tarifas. El autor (MrTech0) no será responsable de reclamaciones, pérdidas financieras, perjuicios comerciales o cualquier otro daño directo o indirecto derivado del uso del programa. El usuario es responsable exclusivo de verificar la veracidad de los precios y condiciones directamente con las comercializadoras antes de emitir cualquier propuesta o firma de contratos.
+        </p>
+      </div>
+
+      <div style="margin-bottom: 16px; text-align: left; padding: 0 4px;">
+        <label class="m3-checkbox-container" for="auth-accept-eula" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="auth-accept-eula" />
+          <span class="m3-checkbox-control" style="margin-top: 2px;"></span>
+          <span class="m3-checkbox-text" style="font-size: 12px; line-height: 1.4; color: var(--color-on-surface);">
+            He leído y acepto los Términos de Uso, el Descargo de Responsabilidad y confirmo que utilizaré esta herramienta conforme a la normativa de protección de datos (RGPD/LOPDGDD).
+          </span>
+        </label>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px;">
+
+        <!-- Card 1: New Setup -->
+        <div style="background-color: var(--color-surface-variant); padding: 16px 14px; border-radius: var(--radius-md); border: 2px solid var(--color-outline-variant); display: flex; flex-direction: column; justify-content: space-between; text-align: center;">
+          <div>
+            <div style="font-size: 28px; margin-bottom: 6px;">🚀</div>
+            <h4 style="margin: 0 0 4px 0; color: var(--color-on-surface); font-size: 14.5px;">Configuración de Cero</h4>
+            <p style="font-size: 11.5px; color: var(--color-on-surface-variant); margin: 0 0 12px 0; line-height: 1.35;">
+              Configura Comparetica por primera vez creando tu nueva Contraseña Maestra.
+            </p>
+          </div>
+          <button type="button" id="btn-onboarding-new-setup" class="m3-btn" style="width: 100%;" disabled>
+            <span>Comenzar Configuración</span>
+          </button>
+        </div>
+
+        <!-- Card 2: Restore Backup -->
+        <div style="background-color: var(--color-surface-variant); padding: 16px 14px; border-radius: var(--radius-md); border: 2px solid var(--color-outline-variant); display: flex; flex-direction: column; justify-content: space-between; text-align: center;">
+          <div>
+            <div style="font-size: 28px; margin-bottom: 6px;">📂</div>
+            <h4 style="margin: 0 0 4px 0; color: var(--color-on-surface); font-size: 14.5px;">Restaurar Copia</h4>
+            <p style="font-size: 11.5px; color: var(--color-on-surface-variant); margin: 0 0 12px 0; line-height: 1.35;">
+              Importa una copia de seguridad cifrada (.bak) o una base SQLite antigua (.db) de otra instalación.
+            </p>
+          </div>
+          <button type="button" id="btn-onboarding-restore-backup" class="m3-btn m3-btn-outlined" style="width: 100%;">
+            <span>Restaurar Copia</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Mode 1: Setup Master Password -->
+    <form id="auth-form-setup" class="auth-form hidden">
+      <div class="m3-field">
+        <label class="m3-label" for="setup-password">Nueva Contraseña Maestra *</label>
+        <input type="password" id="setup-password" class="m3-input" placeholder="Mínimo 6 caracteres" required minlength="6" autocomplete="new-password" />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="setup-password-confirm">Confirmar Contraseña Maestra *</label>
+        <input type="password" id="setup-password-confirm" class="m3-input" placeholder="Repite la contraseña" required minlength="6" autocomplete="new-password" />
+      </div>
+      <button type="submit" id="btn-setup-submit" class="m3-btn" style="width: 100%; margin-top: 8px;">
+        <span>Crear Bóveda y Encriptar Datos</span>
+      </button>
+      <div style="text-align: center; margin-top: 14px;">
+        <button type="button" id="btn-onboarding-back" class="auth-link-btn hidden">
+          ← Volver a la selección inicial
+        </button>
+      </div>
+    </form>
+
+    <!-- Mode 1.5: Recovery Key Onboarding Display -->
+    <div id="auth-recovery-display" class="auth-form hidden">
+      <div style="background-color: var(--color-surface-variant); padding: 16px; border-radius: var(--radius-md); border-left: 4px solid #e65100; margin-bottom: 16px;">
+        <strong style="color: #e65100; display: block; margin-bottom: 4px;">⚠️ IMPORTANTE: Clave de Recuperación de Emergencia</strong>
+        <p style="font-size: 13px; color: var(--color-on-surface); margin: 0;">
+          Si en el futuro olvidas tu Contraseña Maestra, esta clave es el <strong>único medio</strong> para desbloquear tus datos. Guárdala en papel o en un lugar seguro.
+        </p>
+      </div>
+
+      <div class="m3-field">
+        <label class="m3-label">Tu Clave de Recuperación (Caracteres No Ambiguos)</label>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input type="text" id="display-recovery-key" class="m3-input" readonly style="font-family: monospace; font-size: 18px; font-weight: 700; letter-spacing: 2px; text-align: center; color: var(--color-primary);" />
+          <button type="button" id="btn-copy-recovery-key" class="m3-btn m3-btn-outlined" title="Copiar al portapapeles">
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <button type="button" id="btn-download-recovery-pdf" class="m3-btn m3-btn-tonal" style="flex: 1;">
+          <span>📄 Descargar PDF</span>
+        </button>
+        <button type="button" id="btn-confirm-recovery-done" class="m3-btn" style="flex: 1;">
+          <span>Entendido, Continuar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mode 2: Login -->
+    <form id="auth-form-login" class="auth-form hidden">
+      <div class="m3-field">
+        <label class="m3-label" for="login-password">Contraseña Maestra *</label>
+        <div style="position: relative;">
+          <input type="password" id="login-password" class="m3-input" placeholder="Introduce tu contraseña" required autocomplete="current-password" style="padding-right: 48px;" />
+          <button type="button" id="toggle-login-password-visibility" class="m3-btn-icon" style="position: absolute; right: 4px; top: 4px;" title="Mostrar/Ocultar">
+            <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+          </button>
+        </div>
+      </div>
+      <button type="submit" id="btn-login-submit" class="m3-btn" style="width: 100%; margin-top: 8px;">
+        <span>Desbloquear</span>
+      </button>
+      <div style="text-align: center; margin-top: 16px;">
+        <button type="button" id="btn-goto-recover" class="auth-link-btn">
+          ¿Has olvidado tu contraseña? Usar clave de emergencia
+        </button>
+      </div>
+    </form>
+
+    <!-- Mode 3: Recover Access -->
+    <form id="auth-form-recover" class="auth-form hidden">
+      <div class="m3-field">
+        <label class="m3-label" for="recover-key">Clave de Recuperación de Emergencia *</label>
+        <input type="text" id="recover-key" class="m3-input" placeholder="Ej: RC-XXXX-XXXX-XXXX" required style="font-family: monospace; letter-spacing: 1px;" />
+      </div>
+      <div class="m3-field">
+        <label class="m3-label" for="recover-password">Nueva Contraseña Maestra *</label>
+        <input type="password" id="recover-password" class="m3-input" placeholder="Mínimo 6 caracteres" required minlength="6" />
+      </div>
+      <button type="submit" id="btn-recover-submit" class="m3-btn" style="width: 100%; margin-top: 8px;">
+        <span>Restablecer Acceso</span>
+      </button>
+      <div style="text-align: center; margin-top: 16px;">
+        <button type="button" id="btn-goto-login" class="auth-link-btn">
+          Volver al inicio de sesión
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>

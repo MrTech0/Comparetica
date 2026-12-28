@@ -1,0 +1,34 @@
+<!-- DIÁLOGO: RENOVACIONES DEL DÍA (CALENDARIO) -->
+<div id="dialog-calendar-day-renewals" class="m3-dialog-overlay">
+  <div class="m3-dialog" style="max-width: 680px; width: 100%;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+      <div>
+        <h3 id="dialog-calendar-day-title" class="m3-dialog-title" style="margin: 0;">Renovaciones del Día</h3>
+        <p id="dialog-calendar-day-subtitle" class="text-muted" style="font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+          Lista de vencimientos programados para esta fecha.
+        </p>
+      </div>
+      <button type="button" id="btn-close-calendar-day-dialog-x" class="m3-btn m3-btn-text m3-btn-sm" style="font-size: 18px; line-height: 1; padding: 4px 8px; color: var(--color-on-surface-variant);">✕</button>
+    </div>
+
+    <div class="table-container" style="max-height: 380px; overflow-y: auto; margin-top: 12px; margin-bottom: 16px;">
+      <table class="m3-table" style="font-size: 13px;">
+        <thead>
+          <tr>
+            <th>Cliente / CIF</th>
+            <th>Suministro / CUPS</th>
+            <th>Estado</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="calendar-day-renewals-tbody">
+          <!-- Inyectado dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="m3-dialog-actions">
+      <button type="button" id="btn-close-calendar-day-dialog" class="m3-btn m3-btn-outlined">Cerrar</button>
+    </div>
+  </div>
+</div>

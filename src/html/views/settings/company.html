@@ -1,0 +1,79 @@
+<!-- PANEL: CONSULTORA -->
+<div id="panel-settings-company" class="tab-panel" style="display:none;">
+  <div class="m3-card margin-top-md">
+    <h3 class="m3-card-title">Datos de tu Consultora</h3>
+    <p class="text-muted" style="margin-bottom: 20px; font-size: 13px;">
+      Modifica los datos de tu empresa. Estos cambios se aplicarán automáticamente a la cabecera y el pie de página de los nuevos reportes PDF generados.
+    </p>
+
+    <form id="settings-company-form">
+      <div class="m3-field">
+        <label class="m3-label" for="settings-company-name">Nombre de la Consultora *</label>
+        <input type="text" id="settings-company-name" class="m3-input" placeholder="Ej. Ahorro Energético S.L." required />
+      </div>
+
+      <div class="m3-field">
+        <label class="m3-label" for="settings-company-logo">Logotipo de la Empresa (Subir nueva imagen para cambiar)</label>
+        <div id="settings-company-logo-dropzone" class="logo-dropzone">
+          <div style="display: flex; gap: 16px; align-items: center;">
+            <input type="file" id="settings-company-logo" class="m3-input" accept=".svg" aria-describedby="settings-company-logo-drop-hint settings-company-logo-size-hint" style="padding-top: 10px; cursor: pointer; flex: 1;" />
+            <div id="settings-company-logo-preview" style="width: 50px; height: 50px; border: 1px dashed var(--color-outline); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; overflow: hidden; background-color: var(--color-surface-variant);">
+              <span class="text-muted" style="font-size: 9px;">Sin Logo</span>
+            </div>
+          </div>
+          <p id="settings-company-logo-drop-hint" class="text-muted" style="font-size: 12px; margin: 10px 0 0;">Arrastra un archivo .svg aquí o selecciónalo con el botón. Se aplicará al guardar.</p>
+        </div>
+        <p id="settings-company-logo-size-hint" class="text-muted" style="font-size: 12px; margin: 6px 0 0;">Solo se admiten archivos .svg. Al adjuntarlo, se convierte una sola vez a PNG, con transparencia y un máximo de 512 px en su lado mayor. Al guardar, solo se conserva el PNG optimizado para mantener ligeros los PDF.</p>
+        <span class="text-muted" style="font-size: 11px; margin-top: 4px;">Formato admitido: SVG (.svg). Si deseas borrar tu logo y usar la bombilla por defecto, usa el botón de abajo.</span>
+      </div>
+
+      <div class="m3-field">
+        <label class="m3-label" for="settings-company-street">Calle</label>
+        <input type="text" id="settings-company-street" class="m3-input" placeholder="Ej. Calle Mayor" />
+      </div>
+
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-number">Número</label>
+          <input type="text" id="settings-company-number" class="m3-input" placeholder="Ej. 12" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-cp">Código Postal</label>
+          <input type="text" id="settings-company-cp" class="m3-input" placeholder="Ej. 28001" />
+        </div>
+      </div>
+
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-city">Ciudad</label>
+          <input type="text" id="settings-company-city" class="m3-input" placeholder="Ej. Madrid" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-province">Provincia</label>
+          <input type="text" id="settings-company-province" class="m3-input" placeholder="Ej. Madrid" />
+        </div>
+      </div>
+
+      <div class="m3-field-row">
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-web">Página Web</label>
+          <input type="url" id="settings-company-web" class="m3-input" placeholder="Ej. https://misitio.com" />
+        </div>
+        <div class="m3-field">
+          <label class="m3-label" for="settings-company-email">Email de Contacto</label>
+          <input type="email" id="settings-company-email" class="m3-input" placeholder="Ej. info@misitio.com" />
+        </div>
+      </div>
+
+      <div class="m3-field" style="max-width: 50%;">
+        <label class="m3-label" for="settings-company-phone">Teléfono de Contacto</label>
+        <input type="tel" id="settings-company-phone" class="m3-input" placeholder="Ej. +34 600 000 000" />
+      </div>
+
+      <div style="display: flex; gap: 16px; margin-top: 24px;">
+        <button type="submit" class="m3-btn">Guardar Datos de Consultora</button>
+        <button type="button" id="settings-company-logo-clear-btn" class="m3-btn m3-btn-text" style="color: var(--color-error); border-color: transparent;">Borrar Logotipo Personalizado</button>
+      </div>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,45 @@
+<!-- ==========================================
+     SECTION: HOME (DASHBOARD)
+     ========================================== -->
+<section id="section-home" class="view-section active">
+  <div class="flex-row-center-between margin-top-md">
+    <h2 id="home-date-label" style="font-family: var(--font-title); font-size: 18px; font-weight: 500; color: var(--color-on-background);">Cargando fecha...</h2>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span id="market-sync-time" class="text-muted" style="font-size: 12px; font-weight: 500;"></span>
+      <button id="refresh-market-btn" class="m3-btn m3-btn-icon" title="Actualizar Datos">
+        <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="m3-field-row margin-top-md">
+    <div class="m3-card m3-card-elevated" style="border-left: 5px solid var(--color-primary);">
+      <h4 style="font-weight: 600; color: var(--color-primary); margin-bottom: 8px;">Precio Medio PVPC (Luz)</h4>
+      <div id="market-avg-kwh" style="font-size: 24px; font-weight: 700; color: var(--color-on-surface);">Cargando...</div>
+      <p class="text-muted" style="font-size: 12px; margin-top: 4px;">Precio medio diario regulado de la energía para consumidores particulares.</p>
+    </div>
+    <div class="m3-card m3-card-elevated" style="border-left: 5px solid var(--color-secondary);">
+      <h4 style="font-weight: 600; color: var(--color-secondary); margin-bottom: 8px;">Precio Mercado Mayorista (MWh)</h4>
+      <div id="market-avg-mwh" style="font-size: 24px; font-weight: 700; color: var(--color-on-surface);">Cargando...</div>
+      <p class="text-muted" style="font-size: 12px; margin-top: 4px;">Precio medio diario del mercado pool (OMIE) en España.</p>
+    </div>
+  </div>
+
+  <!-- Loader and Error -->
+  <div id="market-loader" role="status" class="margin-top-lg" style="display:none; text-align: center; padding: 40px;">
+    <p class="text-muted">Obteniendo datos de Red Eléctrica de España...</p>
+  </div>
+  <div id="market-error" role="alert" class="margin-top-lg" style="display:none; text-align: center; padding: 40px; border: 1px dashed var(--color-error); border-radius: var(--radius-md);">
+    <p style="color: var(--color-error); font-weight: 600;">Error al obtener los precios de fuentes oficiales (REE).</p>
+    <p class="text-muted" style="font-size: 12px; margin-top: 4px;">Por favor, comprueba tu conexión a internet o inténtalo más tarde.</p>
+  </div>
+
+  <!-- Hourly grid container -->
+  <div id="market-hourly-breakdown" class="margin-top-lg" hidden>
+    <h3 class="m3-card-title">Desglose de Precios Regulados por Horas (PVPC)</h3>
+    <div id="market-hourly-grid" class="hourly-grid">
+      <!-- Tarjetas horarias generadas por home.ts -->
+    </div>
+  </div>
+</section>

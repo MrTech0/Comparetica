@@ -5,7 +5,8 @@ use std::sync::Mutex;
 const CSV_EXTENSIONS: &[&str] = &["csv", "txt"];
 const LOGO_EXTENSIONS: &[&str] = &["svg"];
 const SUPPORTED_EXTENSIONS: &[&str] = &["csv", "txt", "svg"];
-const ACCESS_DENIED: &str = "Solo se pueden leer archivos del tipo solicitado arrastrados a esta ventana.";
+const ACCESS_DENIED: &str =
+    "Solo se pueden leer archivos del tipo solicitado arrastrados a esta ventana.";
 
 #[derive(Default)]
 pub struct DroppedFiles {
@@ -18,7 +19,10 @@ impl DroppedFiles {
     pub fn register_drop(&mut self, window_label: &str, paths: &[PathBuf]) {
         let allowed = paths
             .iter()
-            .filter_map(|path| canonical_file_path(path, SUPPORTED_EXTENSIONS).map(|canonical| (path.clone(), canonical)))
+            .filter_map(|path| {
+                canonical_file_path(path, SUPPORTED_EXTENSIONS)
+                    .map(|canonical| (path.clone(), canonical))
+            })
             .collect();
         self.paths_by_window
             .insert(window_label.to_string(), allowed);
@@ -36,14 +40,20 @@ impl DroppedFiles {
         self.read(window_label, path, LOGO_EXTENSIONS)
     }
 
-    fn read(&self, window_label: &str, path: &Path, extensions: &[&str]) -> Result<Vec<u8>, String> {
+    fn read(
+        &self,
+        window_label: &str,
+        path: &Path,
+        extensions: &[&str],
+    ) -> Result<Vec<u8>, String> {
         // Comprobar la ruta registrada antes de consultar el sistema de archivos.
         let expected = self
             .paths_by_window
             .get(window_label)
             .and_then(|paths| paths.get(path))
             .ok_or_else(|| ACCESS_DENIED.to_string())?;
-        let canonical = canonical_file_path(path, extensions).ok_or_else(|| ACCESS_DENIED.to_string())?;
+        let canonical =
+            canonical_file_path(path, extensions).ok_or_else(|| ACCESS_DENIED.to_string())?;
         if &canonical != expected {
             return Err(ACCESS_DENIED.to_string());
         }
@@ -56,7 +66,11 @@ fn canonical_file_path(path: &Path, extensions: &[&str]) -> Option<PathBuf> {
     let supported = |path: &Path| {
         path.extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extensions.iter().any(|allowed| extension.eq_ignore_ascii_case(allowed)))
+            .is_some_and(|extension| {
+                extensions
+                    .iter()
+                    .any(|allowed| extension.eq_ignore_ascii_case(allowed))
+            })
     };
     if !supported(path) {
         return None;
@@ -78,7 +92,9 @@ mod tests {
     #[test]
     fn native_reader_rejects_files_not_dropped_by_user() {
         let files = DroppedFiles::default();
-        assert!(files.read_csv("main", &fixture("clientes-utf8.csv")).is_err());
+        assert!(files
+            .read_csv("main", &fixture("clientes-utf8.csv"))
+            .is_err());
     }
 
     #[test]
@@ -170,7 +186,11 @@ mod tests {
     #[test]
     fn dropped_svg_logos_preserve_original_bytes() {
         for extension in ["SVG", "svg"] {
-            let path = std::env::temp_dir().join(format!("comparetica_dropped_logo_{}.{}", rand::random::<u64>(), extension));
+            let path = std::env::temp_dir().join(format!(
+                "comparetica_dropped_logo_{}.{}",
+                rand::random::<u64>(),
+                extension
+            ));
             let bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
             std::fs::write(&path, bytes).unwrap();
             let mut files = DroppedFiles::default();
@@ -184,13 +204,21 @@ mod tests {
     #[test]
     fn dropped_raster_logos_are_rejected() {
         for extension in ["png", "jpg", "jpeg", "webp", "avif"] {
-            let path = std::env::temp_dir().join(format!("comparetica_rejected_logo_{}.{}", rand::random::<u64>(), extension));
+            let path = std::env::temp_dir().join(format!(
+                "comparetica_rejected_logo_{}.{}",
+                rand::random::<u64>(),
+                extension
+            ));
             std::fs::write(&path, b"raster logo").unwrap();
             let mut files = DroppedFiles::default();
             files.register_drop("main", std::slice::from_ref(&path));
             let result = files.read_logo("main", &path);
             std::fs::remove_file(&path).unwrap();
-            assert!(result.is_err(), "{} must not be readable as a new logo", extension);
+            assert!(
+                result.is_err(),
+                "{} must not be readable as a new logo",
+                extension
+            );
         }
     }
 
