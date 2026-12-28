@@ -37,19 +37,22 @@
 
 ## 🛠️ Requisitos e Instalación
 
-### Configuración Automática en Windows (Recomendado)
-Si estás preparando un equipo nuevo o formateado con Windows 10/11, puedes instalar y configurar automáticamente todas las herramientas necesarias ejecutando el script desatendido incluido en el repositorio desde una consola de PowerShell:
+### Configuración automática en Windows
+
+En Windows 10 u 11, abre una consola normal de PowerShell en la raíz del proyecto y ejecuta el siguiente comando.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-windows.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-windows.ps1
 ```
 
-Este script se encarga de:
-1. Comprobar y solicitar permisos de Administrador automáticamente si es necesario (conservando la ruta de trabajo actual).
-2. Instalar o verificar **Git**, **Node.js LTS**, **pnpm** y **Microsoft Edge WebView2 Runtime** mediante `winget`.
-3. Detectar e instalar **Visual Studio Build Tools con C++ (MSVC)** si aún no están presentes en el sistema.
-4. Instalar y configurar **Rustup** con la toolchain `stable-x86_64-pc-windows-msvc` de forma desatendida.
-5. Refrescar el `PATH` de la sesión e inicializar las dependencias del proyecto (`pnpm install`) y hooks locales de Git (`.githooks`).
+1. El script solicita permisos de administrador para instalar las herramientas del sistema. Comprueba **Git**, **Node.js LTS**, **pnpm** y **Microsoft Edge WebView2 Runtime** mediante `winget`.
+2. Reutiliza una instalación completa de **Visual Studio** o **Build Tools**. Si faltan las herramientas de C++ (MSVC) o el SDK de Windows, intenta añadirlas con Visual Studio Installer. En un equipo nuevo instala Build Tools.
+3. Configura **Rustup** con la cadena de herramientas estable de MSVC, activa el entorno x64 y comprueba que `cl.exe` y `link.exe` pertenecen a la instalación seleccionada.
+4. En la consola original ejecuta `pnpm install --frozen-lockfile --ignore-scripts` y configura los hooks locales de Git en `.githooks` si la carpeta tiene su propio repositorio. Usa `-SkipRepoInstall` para omitir este paso.
+
+**Si Visual Studio solicita reiniciar**, el script se detiene con el código 3010. Reinicia Windows y vuelve a ejecutar el mismo comando para completar la preparación. El script conserva las herramientas ya instaladas.
+
+Para comprobar la configuración en Windows, ejecuta `node --test test/setup_windows.test.ts`. Las pruebas usan directorios temporales y simulan los instaladores, la solicitud de permisos, pnpm y Git. Mantén `scripts/setup-windows.ps1` en UTF-8 con BOM para que Windows PowerShell 5.1 interprete los acentos correctamente.
 
 ---
 
