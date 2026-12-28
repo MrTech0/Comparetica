@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 
 <#
 .SYNOPSIS
@@ -9,7 +9,7 @@
       - Eleva privilegios automáticamente conservando el directorio de trabajo actual.
       - Comprueba la disponibilidad de Windows Package Manager (winget).
       - Instala o asegura Git, Node.js LTS, pnpm y Microsoft Edge WebView2 Runtime mediante winget.
-      - Comprueba e instala Visual Studio Build Tools con soporte de C++ (MSVC / NativeDesktop).
+      - Instala o completa Visual Studio Build Tools con C++ (MSVC / VCTools) y el SDK de Windows.
       - Instala y configura Rustup con la toolchain stable-x86_64-pc-windows-msvc de forma desatendida.
       - Refresca el PATH en memoria expandiendo variables de entorno (%USERPROFILE%).
       - Configura las dependencias del proyecto (pnpm install) y los hooks de Git (.githooks).
@@ -26,6 +26,14 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# El archivo se guarda en UTF-8 con BOM para que Windows PowerShell 5.1 lea los acentos.
+# La consola y la comunicación con programas externos también deben usar UTF-8.
+$utf8Encoding = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8Encoding
+[Console]::OutputEncoding = $utf8Encoding
+$OutputEncoding = $utf8Encoding
+$script:VsRestartRequired = $false
 
 # --------------------------------------------------
 # Funciones auxiliares de formato y salida
@@ -144,30 +152,141 @@ function Install-WithWinget {
     Write-Success "$Name instalado correctamente."
 }
 
-function Test-VsCppInstalled {
+function Get-VsInstallation {
+    param([switch]$RequireCpp)
+
     $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path $vswherePath) {
-        $vcInstall = & $vswherePath -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
-        if ($vcInstall -and (Test-Path $vcInstall)) {
-            return $true
+    if (-not (Test-Path -LiteralPath $vswherePath)) { return $null }
+
+    $vswhereArgs = @('-latest', '-products', '*', '-format', 'json', '-utf8')
+    if ($RequireCpp) {
+        # vswhere 3.1.1+ admite comodines para detectar cualquier SDK de Windows 10/11.
+        $vswhereArgs += @(
+            '-requires',
+            'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+            'Microsoft.VisualStudio.Component.Windows*SDK.*'
+        )
+    }
+
+    $result = & $vswherePath @vswhereArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "No se pudo consultar la instalación de Visual Studio (Código de salida: $LASTEXITCODE)."
+    }
+
+    return (($result -join "`n") | ConvertFrom-Json | Select-Object -First 1)
+}
+
+function Get-VsMsvcBinPath {
+    param([Parameter(Mandatory = $true)][string]$InstallationPath)
+
+    $versionFile = Join-Path $InstallationPath 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
+    if (-not (Test-Path -LiteralPath $versionFile)) { return $null }
+
+    $version = (Get-Content -LiteralPath $versionFile -Raw -Encoding UTF8).Trim()
+    if (-not $version) { return $null }
+    return (Join-Path $InstallationPath "VC\Tools\MSVC\$version\bin\Hostx64\x64")
+}
+
+function Test-VsCppInstalled {
+    $installation = Get-VsInstallation -RequireCpp
+    if (-not $installation) { return $false }
+
+    $binPath = Get-VsMsvcBinPath -InstallationPath $installation.installationPath
+    if (-not $binPath) { return $false }
+
+    return ((Test-Path -LiteralPath (Join-Path $binPath 'cl.exe')) -and
+        (Test-Path -LiteralPath (Join-Path $binPath 'link.exe')) -and
+        ((Test-Path -LiteralPath (Join-Path $installation.installationPath 'Common7\Tools\Launch-VsDevShell.ps1')) -or
+            (Test-Path -LiteralPath (Join-Path $installation.installationPath 'Common7\Tools\VsDevCmd.bat'))))
+}
+
+function Ensure-VsCppInstalled {
+    if (Test-VsCppInstalled) {
+        Write-Success "$(Get-VsDisplayName) con C++ (MSVC) y SDK de Windows ya está disponible."
+        return
+    }
+
+    $installation = Get-VsInstallation
+    Write-Info "La descarga de las herramientas de C++ y el SDK de Windows puede tardar unos minutos."
+
+    if ($installation) {
+        # winget install no añade componentes a un producto que ya está instalado.
+        $installerPath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+        if (-not (Test-Path -LiteralPath $installerPath)) {
+            throw "No se encontró Visual Studio Installer. Instálalo y vuelve a ejecutar este script."
+        }
+
+        $workload = if ($installation.productId -eq 'Microsoft.VisualStudio.Product.BuildTools') {
+            'Microsoft.VisualStudio.Workload.VCTools'
+        } else {
+            'Microsoft.VisualStudio.Workload.NativeDesktop'
+        }
+        Write-Info "Añadiendo Desarrollo para el escritorio con C++ a $($installation.displayName)..."
+        $installerArgs = 'modify --installPath "{0}" --channelId "{1}" --add {2} --includeRecommended --passive --norestart' -f `
+            $installation.installationPath, $installation.channelId, $workload
+        $process = Start-Process -FilePath $installerPath -ArgumentList $installerArgs `
+            -Wait -PassThru -WindowStyle Hidden
+        $exitCode = $process.ExitCode
+    } else {
+        Write-Info "Instalando Visual Studio Build Tools con Desarrollo para el escritorio con C++..."
+        $overrideArgs = '--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
+        & winget install --id Microsoft.VisualStudio.BuildTools --exact --source winget `
+            --accept-source-agreements --accept-package-agreements --override $overrideArgs
+        $exitCode = $LASTEXITCODE
+    }
+
+    if ($exitCode -notin @(0, 3010)) {
+        throw "No se pudo instalar/configurar C++ en Visual Studio (Código de salida: $exitCode)."
+    }
+    if ($exitCode -eq 3010) {
+        $script:VsRestartRequired = $true
+        Write-Warn "Visual Studio solicita reiniciar Windows para completar la instalación."
+    }
+
+    if (-not (Test-VsCppInstalled)) {
+        throw "Faltan cl.exe, link.exe o el SDK de Windows. Revisa Desarrollo para el escritorio con C++ en Visual Studio Installer; si se solicitó un reinicio, reinicia y vuelve a ejecutar este script."
+    }
+
+    Write-Success "Herramientas de C++ (MSVC) y SDK de Windows comprobados correctamente."
+}
+
+function Initialize-VsCppEnvironment {
+    $installation = Get-VsInstallation -RequireCpp
+    if (-not $installation) { throw "No se encontró una instalación de Visual Studio con MSVC y SDK de Windows." }
+
+    $devShell = Join-Path $installation.installationPath 'Common7\Tools\Launch-VsDevShell.ps1'
+    $launcher = if (Test-Path -LiteralPath $devShell) { Get-Command $devShell } else { $null }
+    if ($launcher -and $launcher.Parameters.ContainsKey('Arch') -and $launcher.Parameters.ContainsKey('HostArch')) {
+        & $devShell -SkipAutomaticLocation -Arch amd64 -HostArch amd64 | Out-Null
+    } else {
+        # Visual Studio anterior a 2022 17.1 no admite -Arch/-HostArch en PowerShell.
+        # Importar el entorno de VsDevCmd conserva también INCLUDE y LIB para Rust.
+        $devCmd = Join-Path $installation.installationPath 'Common7\Tools\VsDevCmd.bat'
+        if (-not (Test-Path -LiteralPath $devCmd)) { throw "No se encontró el inicializador del entorno de MSVC." }
+        $cmdLine = 'call "{0}" -no_logo -arch=amd64 -host_arch=amd64 >nul && set' -f $devCmd
+        $environment = & $env:ComSpec /d /s /c $cmdLine
+        if ($LASTEXITCODE -ne 0) { throw "No se pudo activar el entorno de MSVC (Código de salida: $LASTEXITCODE)." }
+        foreach ($line in $environment) {
+            if ($line -match '^([^=]+)=(.*)$') {
+                [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+            }
         }
     }
 
-    if (Test-Command "cl.exe") {
-        return $true
+    $binPath = Get-VsMsvcBinPath -InstallationPath $installation.installationPath
+    foreach ($tool in @('cl.exe', 'link.exe')) {
+        $command = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue
+        if (-not $command -or $command.Source -ne (Join-Path $binPath $tool)) {
+            throw "No se pudo activar $tool de MSVC en esta sesión. Abre Developer PowerShell y vuelve a ejecutar este script."
+        }
+        Write-Success "$tool disponible: $($command.Source)"
     }
-
-    return $false
 }
 
 function Get-VsDisplayName {
-    $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path $vswherePath) {
-        $name = & $vswherePath -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property displayName 2>$null | Select-Object -First 1
-        if ($name) { return $name }
-        $anyName = & $vswherePath -products * -property displayName 2>$null | Select-Object -First 1
-        if ($anyName) { return $anyName }
-    }
+    $installation = Get-VsInstallation -RequireCpp
+    if (-not $installation) { $installation = Get-VsInstallation }
+    if ($installation) { return $installation.displayName }
     return "Visual Studio"
 }
 
@@ -260,31 +379,7 @@ Install-WithWinget `
 
 Write-Step "Visual Studio Build Tools + C++ (MSVC)"
 
-if (Test-VsCppInstalled) {
-    $vsName = Get-VsDisplayName
-    Write-Success "$vsName con herramientas de compilación C++ (MSVC) ya está disponible."
-}
-else {
-    Write-Host "Instalando Visual Studio Build Tools con soporte C++ (Workload NativeDesktop)..." -ForegroundColor Yellow
-    Write-Info "Esta descarga de Microsoft puede tardar unos minutos en completarse."
-
-    $vsBuildToolsId = "Microsoft.VisualStudio.BuildTools"
-    $overrideArgs = "--wait --passive --add Microsoft.VisualStudio.Workload.NativeDesktop --includeRecommended"
-
-    winget install `
-        --id $vsBuildToolsId `
-        --exact `
-        --source winget `
-        --accept-source-agreements `
-        --accept-package-agreements `
-        --override $overrideArgs
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "No se pudo instalar/configurar Visual Studio Build Tools (Código de salida: $LASTEXITCODE)."
-    }
-
-    Write-Success "Visual Studio Build Tools con C++ configurado correctamente."
-}
+Ensure-VsCppInstalled
 
 # --------------------------------------------------
 # 6. Rustup + Toolchain MSVC
@@ -331,6 +426,10 @@ Write-Success "Toolchain stable-msvc configurada correctamente."
 
 Refresh-Path
 
+# Activar MSVC después del último refresco de PATH para conservar cl.exe, link.exe,
+# INCLUDE y LIB durante la instalación y la compilación del proyecto.
+Initialize-VsCppEnvironment
+
 # --------------------------------------------------
 # 7. Inicialización del repositorio Comparetica
 # --------------------------------------------------
@@ -343,7 +442,7 @@ if (Test-Path "$repoRoot\..\package.json") {
 }
 
 $isComparetica = (Test-Path "$repoRoot\package.json") -and `
-    ((Get-Content "$repoRoot\package.json" -Raw -ErrorAction SilentlyContinue) -match '"name":\s*"comparetica"')
+    ((Get-Content "$repoRoot\package.json" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '"name":\s*"comparetica"')
 
 if ($isComparetica -and -not $SkipRepoInstall) {
     Write-Info "Repositorio Comparetica detectado en: $repoRoot"
@@ -356,7 +455,7 @@ if ($isComparetica -and -not $SkipRepoInstall) {
             if ($LASTEXITCODE -eq 0) {
                 Write-Success "Dependencias de Node.js instaladas correctamente."
             } else {
-                Write-Warn "pnpm install finalizó con código: $LASTEXITCODE."
+                throw "pnpm install finalizó con código: $LASTEXITCODE. Revisa el error anterior y vuelve a ejecutar este script."
             }
 
             Write-Host "Configurando Git hooks locales (.githooks)..." -ForegroundColor Yellow
@@ -364,7 +463,7 @@ if ($isComparetica -and -not $SkipRepoInstall) {
             Write-Success "Git hooks (.githooks) configurados."
         }
         else {
-            Write-Warn "pnpm no estuvo disponible para instalar dependencias del repositorio."
+            throw "pnpm no estuvo disponible para instalar dependencias del repositorio."
         }
     }
     finally {
@@ -412,8 +511,7 @@ $cl = Get-Command "cl.exe" -ErrorAction SilentlyContinue
 if ($cl) {
     Write-Success $cl.Source
 } else {
-    Write-Info "cl.exe no está en el PATH de la sesión estándar (comportamiento normal en Windows)."
-    Write-Info "Tauri y Cargo localizan MSVC automáticamente mediante vswhere y el registro."
+    throw "cl.exe no está disponible después de activar el entorno de MSVC."
 }
 
 Write-Host ""
@@ -422,7 +520,7 @@ $link = Get-Command "link.exe" -ErrorAction SilentlyContinue
 if ($link) {
     Write-Success $link.Source
 } else {
-    Write-Info "link.exe no está en el PATH de la sesión estándar (comportamiento normal en Windows)."
+    throw "link.exe no está disponible después de activar el entorno de MSVC."
 }
 
 # --------------------------------------------------
@@ -449,3 +547,7 @@ NOTA PARA VISUAL STUDIO:
     'Developer PowerShell for $vsDisplayName'
 
 "@ -ForegroundColor Green
+
+if ($script:VsRestartRequired) {
+    Write-Warn "Reinicia Windows antes de compilar Comparetica para completar la instalación de Visual Studio."
+}

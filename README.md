@@ -47,9 +47,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup-windows.ps1
 Este script se encarga de:
 1. Comprobar y solicitar permisos de Administrador automáticamente si es necesario (conservando la ruta de trabajo actual).
 2. Instalar o verificar **Git**, **Node.js LTS**, **pnpm** y **Microsoft Edge WebView2 Runtime** mediante `winget`.
-3. Detectar e instalar **Visual Studio Build Tools con C++ (MSVC)** si aún no están presentes en el sistema.
+3. Detectar e instalar **Visual Studio Build Tools con Desarrollo para el escritorio con C++ (MSVC) y el SDK de Windows**. Si Visual Studio o Build Tools ya está instalado sin estos componentes, los añade mediante Visual Studio Installer.
 4. Instalar y configurar **Rustup** con la toolchain `stable-x86_64-pc-windows-msvc` de forma desatendida.
 5. Refrescar el `PATH` de la sesión e inicializar las dependencias del proyecto (`pnpm install`) y hooks locales de Git (`.githooks`).
+
+El script está guardado en **UTF-8 con BOM** para conservar los acentos también en Windows PowerShell 5.1 y configura la consola en UTF-8. Puedes volver a ejecutarlo después de un fallo: reutiliza las herramientas completas y añade los componentes de C++ que falten. Antes de instalar las dependencias, activa el entorno de MSVC y verifica que `cl.exe` y `link.exe` estén disponibles. Si el instalador solicita reiniciar Windows, reinicia antes de compilar.
 
 ---
 
