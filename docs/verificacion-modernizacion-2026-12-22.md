@@ -188,3 +188,41 @@ La máquina desechable de GitHub generó las claves de firma. Un servicio HTTPS 
 En una repetición intermedia, la siguiente petición del catálogo llegó antes de que el servidor de prueba registrara el final de la transferencia anterior. Windows conservó la versión inicial. Se cambió el servidor de prueba para decidir qué firma entregar según la confirmación de rechazo registrada por la aplicación. La [última ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52521692814) distinguió las dos solicitudes de 6.574.080 bytes y confirmó el recorrido completo. El proceso 3440 dio paso al 8244. Volvieron a coincidir las dos huellas, la base se desbloqueó con los datos esperados y la desinstalación terminó con código 0.
 
 El ensayo cubre la firma del actualizador de Tauri. Quedan fuera la firma Authenticode de Windows, la clave de distribución de Comparetica y el servicio público de descargas. La versión `0.3.1` solo se utilizó dentro de la prueba. La rama temporal se retiró tras comprobar [la CI final](https://github.com/MrTech0/Comparetica/actions/runs/52521692644). Para distribuir una versión real habrá que comprobar sus propios archivos y solicitar la autorización correspondiente.
+
+## Paso 14.19 · Reintentos y restauración en Windows
+
+**29 de diciembre de 2026** — Se verificó el código de [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d), tras la integración de la PR #3. Se utilizó un Windows desechable sin red ni portapapeles compartido. El perfil de la instalación personal quedó fuera del ensayo.
+
+### Alcance
+
+Se compiló el ejecutable de desarrollo sin cambios en Rust. Un servidor local en el puerto 1420 entregó a WebView2 el HTML, los estilos y los módulos de Parámetros y Copias procesados por Vite. Una entrada de prueba abrió directamente las vistas, preparó los datos ficticios y verificó los resultados. El auxiliar proporcionó la contraseña de prueba en memoria en lugar de pedirla en pantalla. El diálogo de contraseña y el reinicio de un MSI quedan fuera de esta prueba. Se utilizaron el selector nativo de archivos, los comandos de Tauri y la base cifrada de la aplicación.
+
+### Avisos y reintentos de 11.2
+
+Se provocó un error de lectura por grupo y se inspeccionó la ventana de Windows. En los tres casos se veían el aviso y **Reintentar lectura**. El auxiliar reparó el valor de origen antes del reintento.
+
+| Grupo | Resultado |
+|---|---|
+| Renovaciones | Falló la lectura de los umbrales. Se desactivó su guardado y siguió disponible el de inactividad. Al recuperar 17/45/100 se mantuvo el borrador de 21 días. Se comprobó que seguían guardados 17 hasta confirmar 21/45/100. |
+| Inactividad | El error bloqueó solo el guardado de inactividad. El borrador de 9 meses se conservó al recuperar 8 meses y 75 días. Se guardaron 9 meses y 75 días. |
+| Retención de copias | El archivo de configuración contenía un plazo ilegible. Tras recuperar 17 días se mantuvieron los 19 editados. Aparecieron «Tienes un plazo sin guardar» y **Guardar plazo**. La aplicación mantuvo 17 en disco hasta la confirmación y después guardó 19. |
+
+### Selector de archivos de 14.10
+
+Se preparó un archivo `.bak` con la base cifrada y la bóveda de prueba cuando solo existía el agente «Copia 1419». Se añadió después «Posterior 1419». La interfaz quedó bloqueada durante la elección del archivo. Estos controles completan la prueba del selector de carpetas de 14.15.
+
+1. Al cancelar, el foco volvió a **Restaurar Copia** sin aviso de error. Se conservaron los dos registros y las huellas de la base y la bóveda.
+2. Al abrir un archivo inválido apareció el aviso de formato no reconocido. Las huellas siguieron intactas, los dos registros continuaron disponibles y se pudo reintentar desde el mismo botón.
+3. Con autorización del usuario se abrió la copia válida en el selector de Windows. Tras la recarga de desarrollo y de nuevo al cerrar y abrir el ejecutable, la base se desbloqueó, solo figuraba «Copia 1419» y `PRAGMA integrity_check` devolvió `ok`. Se recuperaron los valores editados de 21 días y 9 meses y el plazo local de copias de 19 días.
+
+La comparación binaria conjunta de la base y la bóveda tras restaurar no coincidió con los archivos originales. Se comparó además la bóveda como JSON y todos los valores coincidieron. [La importación](../src-tauri/src/commands/backups.rs) guarda el JSON compacto y [la apertura de la base](../src-tauri/src/db/storage.rs) vuelve a cifrarla al iniciar sesión. La verificación del resultado se basó en el desbloqueo, la integridad y los registros recuperados. No quedaron archivos de restauración pendientes.
+
+### Comprobaciones locales
+
+| Comando desde la raíz | Resultado |
+|---|---|
+| `cargo +stable build --offline --locked --manifest-path src-tauri/Cargo.toml` | Ejecutable de desarrollo de Windows |
+| `node --test test/settings_parameters.test.ts test/backup.test.ts test/settings_flow.test.ts test/initial_setup.test.ts` | 42 pruebas superadas |
+| `cargo +stable test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- backup restore profile_tests` | 37 pruebas superadas |
+
+Se cerró la máquina temporal y se retiraron los archivos del ensayo, sin incorporar datos ni ejecutables al repositorio. Se comprobó también que la copia de trabajo temporal de 11.2 ya no contenía archivos ni enlaces y se retiraron sus directorios vacíos.

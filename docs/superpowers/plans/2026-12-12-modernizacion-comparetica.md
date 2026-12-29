@@ -10,11 +10,11 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/verificar-actualizacion-firmada`, origen de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) hacia `main`. |
-| Último paso completado | 14.18 · Carpetas independientes para las pruebas de autenticación de Rust. |
+| Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
+| Último paso completado | 14.19 · Verificados los avisos, los reintentos y la restauración en Windows. Retirada la copia temporal de 11.2. |
 | Paso en curso | Ninguno. |
-| Siguiente paso | Revisar las comprobaciones de la PR #3 y esperar la aprobación del usuario antes de integrarla en `main`. |
-| Autorización | El usuario autorizó corregir el fallo intermitente y subir la corrección a la PR #3. La fusión queda pendiente de su aprobación. |
+| Siguiente paso | Solicitar autorización para 14.20, la revisión final de la checklist y la auditoría de referencia sobre `main`. |
+| Autorización | El usuario autorizó 14.19 en una rama nueva y fijó el requisito de protección de datos para la propuesta 15.3. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -666,8 +666,8 @@ Commit local `fix: protect clients with retained contracts or active blocks duri
 
 **Límites y reanudación**
 
-- [ ] Pendiente la comprobación visual en WebView2 de los avisos y botones de reintento. El entorno bloqueó el inicio de la ventana instrumentada antes de crear el perfil. Las pruebas de interfaz se ejecutaron con controles simulados, SQLite y respuestas diferidas. Las copias se probaron directamente con Rust. La recuperación de archivos dañados requiere que vuelvan a ser legibles.
-- [ ] El entorno bloqueó la retirada de la copia temporal `%TEMP%\cmp-112-f913a040`. Cargo limpió los binarios y artefactos de compilación. La copia contiene únicamente archivos del proyecto, dependencias, registros de prueba y datos ficticios. No forma parte del repositorio.
+- [x] Comprobación visual completada en 14.19. Se verificaron en WebView2 los avisos y botones de reintento de renovación, inactividad y retención de copias tras volver a ser legibles los ajustes.
+- [x] Copia temporal `%TEMP%\cmp-112-f913a040` retirada en 14.19 tras comprobar que solo quedaban directorios vacíos.
 
 Commit local `fix: preserve parameter drafts and protect backup retention on read errors (step 11.2)`. Solicitar autorización para 11.3 antes de continuar. Sin envío a GitHub, fusión ni publicación.
 
@@ -1024,6 +1024,10 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.13** Revisar los paquetes de la aplicación, las herramientas y las acciones de GitHub. Actualizar a las versiones estables compatibles y verificar la aplicación.
 - [x] **14.14** Recuperar la configuración de Windows, comprobar la gestión de permisos y reinicios, y migrar las pruebas a TypeScript.
 - [x] **14.15** Verificar en Windows el selector nativo de copias tras la actualización de dependencias.
+- [x] **14.16** Ensayar una actualización firmada y el reinicio automático con un instalador de prueba.
+- [x] **14.17** Aislar el perfil, los datos y las copias de desarrollo del entorno instalado.
+- [x] **14.18** Aislar las carpetas temporales de las pruebas de autenticación en paralelo.
+- [x] **14.19** Cerrar los ensayos de escritorio de 11.2 y 14.10 y retirar los archivos temporales.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1356,6 +1360,22 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se ejecutó tres veces el grupo de autenticación con `cargo +stable test --locked --lib -- auth_command_tests:: --test-threads=6`. Pasaron las seis pruebas en cada ronda.
 
 **Cierre de 14.18** — Commit `test: isolate parallel Rust login fixtures with temporary directories (step 14.18)` en la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3). La fusión queda pendiente de la aprobación del usuario.
+
+### 29 de diciembre de 2026 · Paso 14.19 · Verificación de escritorio y limpieza
+
+- [x] La [PR #3](https://github.com/MrTech0/Comparetica/pull/3) se integró en `f60313a` y pasó la [CI de main](https://github.com/MrTech0/Comparetica/actions/runs/52581436586). Se creó una rama nueva desde ese commit con el árbol limpio.
+- [x] En WebView2 se comprobaron por separado los tres avisos de lectura y la conservación de los borradores. Reintentar permitió confirmar los cambios sin sustituirlos por los valores anteriores.
+- [x] En el selector de archivos de 14.10 se canceló, se probó una copia inválida y se restauró la copia cifrada ficticia con autorización del usuario. Se verificaron los datos al recargar y al abrir un segundo proceso. El selector de carpetas se probó en 14.15.
+- [x] Pasaron las 42 pruebas dirigidas de interfaz y las 37 de Rust. Se documentaron los comandos, las comprobaciones y sus límites en el [informe de verificación](../../verificacion-modernizacion-2026-12-22.md#paso-1419--reintentos-y-restauración-en-windows).
+- [x] Se verificó la ruta de 11.2 y se retiraron las 588 subcarpetas y su directorio raíz mediante borrado de directorios vacíos, sin archivos ni enlaces. Se cerró el Windows temporal y se retiraron los archivos auxiliares de 14.19. Ambas rutas quedaron ausentes.
+
+**Cierre de 14.19** — Commit local `docs: verify Windows retries and native backup restoration (step 14.19)`. Solo se modificaron la checklist y el informe. El paso 14.20 queda pendiente de autorización.
+
+### Requisito para la propuesta 15.3 · Protección de datos
+
+Antes de unificar las reglas, documentar por categoría de datos la finalidad, la base jurídica, el hecho que inicia el plazo, su justificación y las excepciones. Validar estos criterios con el responsable del tratamiento. No dar por válidos los plazos actuales por el mero hecho de estar implementados.
+
+Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqueo legal y destrucción. Verificar los accesos permitidos durante el bloqueo y qué ocurre al vencer los plazos. Incluir borrado manual, purga, copias y restauración para evitar que se reactiven datos suprimidos o bloqueados. Contrastar con los artículos 5, 6, 17 y 18 del [RGPD](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y el [artículo 32 de la LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a32). El paso 14.19 no cambia esas reglas ni certifica su cumplimiento.
 
 ### Plantilla para la siguiente entrada
 
