@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
-| Último paso completado | 14.19 · Verificados los avisos, los reintentos y la restauración en Windows. Retirada la copia temporal de 11.2. |
-| Paso en curso | Ninguno. |
-| Siguiente paso | Solicitar autorización para 14.20, la revisión final de la checklist y la auditoría de referencia sobre `main`. |
-| Autorización | El usuario autorizó 14.19 en una rama nueva y fijó el requisito de protección de datos para la propuesta 15.3. |
+| Último paso completado | 14.20 · [Auditoría final y referencia para la fase 15](../../cierre-modernizacion-2026-12-29.md) sobre `f60313a`. |
+| Paso en curso | Ninguno. Cerradas las fases 1 a 14. El uso comercial de fichas bloqueadas sigue pendiente de corrección. |
+| Siguiente paso propuesto | 15.3.1 · Definir el alcance del bloqueo, la conservación y las pruebas necesarias antes de cambiar las reglas. |
+| Autorización | Esperar confirmación para el siguiente paso. No se ha autorizado iniciar la fase 15, subir estos commits ni publicar una versión. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1028,6 +1028,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.17** Aislar el perfil, los datos y las copias de desarrollo del entorno instalado.
 - [x] **14.18** Aislar las carpetas temporales de las pruebas de autenticación en paralelo.
 - [x] **14.19** Cerrar los ensayos de escritorio de 11.2 y 14.10 y retirar los archivos temporales.
+- [x] **14.20** Cerrar la checklist de modernización y establecer una [referencia reproducible para la fase 15](../../cierre-modernizacion-2026-12-29.md).
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1371,11 +1372,37 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 
 **Cierre de 14.19** — Commit local `docs: verify Windows retries and native backup restoration (step 14.19)`. Solo se modificaron la checklist y el informe. El paso 14.20 queda pendiente de autorización.
 
+### 29 de diciembre de 2026 · Paso 14.20 · Auditoría final
+
+- [x] Confirmada la rama de trabajo y la base de `main`. Entre `f60313a` y `7d50a77` solo cambian la checklist y el informe de 14.19.
+- [x] En una exportación limpia de `f60313a` pasaron la instalación con el bloqueo, el formato, los tipos, el análisis estático, las 698 pruebas de Node y la compilación web. Sin avisos en `pnpm audit` y `cargo audit`. En GitHub pasaron dos controles de CI y tres de CodeQL.
+- [x] Con SQLite en memoria y el correo interceptado se reprodujo la preparación de un borrador de una ficha bloqueada, también si se bloquea mientras se genera el PDF. No se abrió el correo ni se usaron datos personales. Priorizar la revisión de 15.3.
+- [x] Pasaron el formato de Rust, Clippy, la compilación de desarrollo y las dos pruebas de perfiles en modo empaquetado. Una prueba de recuperación agotó el tiempo de espera en la primera ejecución. Pasó tres veces por separado y la segunda ejecución completa terminó con 109 de 109. Causa sin confirmar.
+- [x] Se midieron 24 combinaciones de tamaño, nombres e imágenes con `test-support/client_queries.ts`. Con 2.000 nombres únicos, la mediana de Historial pasó de 18,913 ms sin imágenes a 426,009 ms con 16 KiB por logotipo. Medición en memoria, sin interfaz ni disco.
+- [x] Se registraron dimensiones, dependencias entre módulos, compatibilidades, diagnósticos de las dos opciones adicionales de TypeScript y protecciones de GitHub en el [informe de cierre](../../cierre-modernizacion-2026-12-29.md). Se mantienen las verificaciones específicas de una futura versión real.
+- [x] Se comprobaron los enlaces locales del informe y las entradas de reanudación. Se retiraron las dos carpetas de ensayo, incluida la instalación temporal de cargo-audit, y se verificó que ya no existen.
+
+**Cierre de 14.20** — Commit local `docs: audit integrated main and establish the phase 15 baseline (step 14.20)`. Solo se modifican la checklist y el nuevo informe. La revisión identifica riesgos pendientes y no certifica el cumplimiento normativo.
+
+## 15 · Propuesta de mantenimiento pendiente de autorización
+
+Se conservan los números de la propuesta inicial. Adelantar 15.3 por la posibilidad de consultar y usar datos de clientes bloqueados. Cada paso requiere autorización por separado.
+
+| Orden propuesto | Objetivo | Cómo verificarlo |
+|---|---|---|
+| 15.3.1 | Documentar las reglas de conservación, inactividad, supresión y bloqueo antes de modificar la aplicación. | Relacionar cada dato y finalidad con sus accesos, plazos, excepciones y casos de prueba. Señalar qué decisiones debe validar el responsable del tratamiento. |
+| 15.3 · Implementación posterior | Unificar la aplicación de las reglas validadas. Desglosar los cambios antes de programar. | Cubrir bloqueo previo y sobrevenido, consulta, edición, informes, purga, eliminación, copias y restauración con datos ficticios. |
+| 15.1 | Reducir los datos leídos al abrir Historial. | Repetir las mediciones con y sin logotipos y comprobar la identidad de la consultora en informes antiguos. |
+| 15.2 | Paginar Historial. | Mantener filtros, orden estable, totales y acciones correctas entre páginas. |
+| 15.4 | Aplicar progresivamente `exactOptionalPropertyTypes` y `noUncheckedIndexedAccess`. | Comparar los diagnósticos por proyecto sin ocultarlos con excepciones. |
+| 15.5 | Dividir las suites extensas y revisar la espera de recuperación de Rust. | Conservar todos los casos y comprobar el comportamiento en paralelo y bajo carga. |
+| 15.6 | Revisar las protecciones de GitHub y el flujo de integración. | Identificar las comprobaciones obligatorias y probar que un fallo bloquea la integración sin duplicar controles. |
+
 ### Requisito para la propuesta 15.3 · Protección de datos
 
 Antes de unificar las reglas, documentar por categoría de datos la finalidad, la base jurídica, el hecho que inicia el plazo, su justificación y las excepciones. Validar estos criterios con el responsable del tratamiento. No dar por válidos los plazos actuales por el mero hecho de estar implementados.
 
-Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqueo legal y destrucción. Verificar los accesos permitidos durante el bloqueo y qué ocurre al vencer los plazos. Incluir borrado manual, purga, copias y restauración para evitar que se reactiven datos suprimidos o bloqueados. Contrastar con los artículos 5, 6, 17 y 18 del [RGPD](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y el [artículo 32 de la LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a32). El paso 14.19 no cambia esas reglas ni certifica su cumplimiento.
+Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqueo legal y destrucción. Verificar los accesos permitidos durante el bloqueo y qué ocurre al vencer los plazos. Incluir borrado manual, purga, copias y restauración para evitar que se reactiven datos suprimidos o bloqueados. Contrastar con los artículos 5, 6, 17 y 18 del [RGPD](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y el [artículo 32 de la LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
 
 ### Plantilla para la siguiente entrada
 
