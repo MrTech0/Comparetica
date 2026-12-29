@@ -1,4 +1,5 @@
 import { loadRetention } from './backup/retention.ts';
+import { development } from '../environment.ts';
 import { getTauri, invoke } from '../ipc.ts';
 import { showToast } from '../ui.ts';
 import { bindRestore } from './backup/restore.ts';
@@ -34,6 +35,14 @@ export async function selectBackupDirectory() {
 }
 
 function setupDirectory() {
+  if (development) {
+    for (const id of ['wizard-backup-description', 'backup-directory-description']) {
+      const description = document.getElementById(id);
+      if (description)
+        description.textContent =
+          'Las copias automáticas de desarrollo se guardan al cerrar la aplicación. Puedes elegir otra carpeta dentro del perfil de desarrollo.';
+    }
+  }
   const change = button('change-backup-dir-btn'),
     reset = button('reset-backup-dir-btn');
   const dir = directory();

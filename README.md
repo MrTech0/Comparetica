@@ -80,6 +80,20 @@ pnpm tauri dev
 
 Tauri ejecuta `pnpm dev`, espera a que Vite responda en `http://127.0.0.1:1420` y abre la ventana con acceso al backend. El puerto es fijo. Si está ocupado, cierra la instancia anterior antes de volver a arrancar. Para trabajar solo con el servidor web se puede ejecutar `pnpm dev`. Las operaciones nativas, como el desbloqueo de la base de datos, requieren Tauri.
 
+#### Datos de desarrollo en Windows
+
+La ventana **Comparetica · Desarrollo** tiene un perfil persistente propio. Al arrancar por primera vez, crea una contraseña de prueba y usa datos ficticios en el asistente. Los siguientes arranques recuperan ese perfil aunque instales o desinstales el MSI.
+
+| Datos | `pnpm tauri dev` | Aplicación instalada |
+|---|---|---|
+| Base cifrada, bóveda, ajustes y logotipo | `%APPDATA%\com.mrtech0.comparetica.dev` | `%APPDATA%\com.mrtech0.comparetica` |
+| WebView2 y preferencias del navegador | `%LOCALAPPDATA%\com.mrtech0.comparetica.dev` | `%LOCALAPPDATA%\com.mrtech0.comparetica` |
+| Copias automáticas predeterminadas | `%APPDATA%\com.mrtech0.comparetica.dev\Comparetica_backups` | `%USERPROFILE%\Comparetica_backups` |
+
+En desarrollo puedes elegir otra carpeta de copias dentro del perfil de desarrollo. Se omiten la migración de copias personales y las actualizaciones del MSI. Las importaciones y exportaciones manuales usan los archivos que selecciones expresamente.
+
+Si antes utilizabas ambos modos, los datos compartidos permanecen en la ubicación de la aplicación instalada. No se copian al nuevo perfil. Tras actualizar el código, cierra el proceso de desarrollo anterior y vuelve a ejecutar `pnpm tauri dev` para cargar el nuevo ejecutable.
+
 ### Análisis estático
 
 Ejecuta `pnpm lint` desde la raíz para analizar con Oxlint el frontend TypeScript, los scripts y las pruebas. El comando falla si encuentra errores o advertencias. La configuración de `.oxlintrc.json` distingue entre navegador y Node.js y excluye las bibliotecas distribuidas y los archivos de compilación.

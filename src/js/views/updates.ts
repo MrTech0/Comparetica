@@ -1,4 +1,5 @@
 import { getTauri, invoke } from '../ipc.ts';
+import { development } from '../environment.ts';
 import { showToast } from '../ui.ts';
 import { element, message } from '../utils/forms.ts';
 
@@ -20,6 +21,7 @@ function restart() {
 }
 
 export async function initStartupUpdateCheck() {
+  if (development) return;
   const updater = getTauri()?.updater;
   if (!updater || localStorage.getItem('auto_update_enabled') === 'false') return;
   if (Date.now() < Number(localStorage.getItem('update_postponed_until'))) return;
@@ -74,11 +76,22 @@ export function setupUpdates() {
         .catch(console.error);
   }
   const auto = document.getElementById('settings-auto-update-checkbox') as HTMLInputElement | null;
+  const check = document.getElementById('settings-check-update-btn') as HTMLButtonElement | null;
+  if (development) {
+    if (auto) {
+      auto.checked = false;
+      auto.disabled = true;
+    }
+    if (check) check.disabled = true;
+    const description = document.getElementById('settings-updates-description');
+    if (description)
+      description.textContent = 'Las actualizaciones de la aplicación instalada están desactivadas en desarrollo.';
+    return;
+  }
   if (auto) {
     auto.checked = localStorage.getItem('auto_update_enabled') !== 'false';
     auto.addEventListener('change', () => localStorage.setItem('auto_update_enabled', String(auto.checked)));
   }
-  const check = document.getElementById('settings-check-update-btn') as HTMLButtonElement | null;
   check?.addEventListener('click', async () => {
     if (check.disabled) return;
     const updater = getTauri()?.updater;

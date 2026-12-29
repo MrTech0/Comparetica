@@ -1,4 +1,4 @@
-use super::backup_config;
+use super::{backup_config, backup_directory::BackupPaths};
 use crate::db;
 
 #[tauri::command]
@@ -106,23 +106,13 @@ fn restore_selected_backup(
 
 pub(crate) fn perform_auto_backup(app_handle: &tauri::AppHandle) {
     use tauri::Manager;
-    let app_data_dir = match app_handle.path().app_data_dir() {
-        Ok(dir) => dir,
-        Err(_) => return,
-    };
-    let backup_dir = match app_handle.path().home_dir() {
-        Ok(dir) => dir.join("Comparetica_backups"),
-        Err(_) => return,
-    };
+    let paths = app_handle.state::<BackupPaths>();
     let state = app_handle.state::<db::SharedDbState>();
-    save_auto_backup(&app_data_dir, backup_dir, &state);
+    save_auto_backup(&paths, &state);
 }
 
-fn save_auto_backup(
-    app_data_dir: &std::path::Path,
-    mut backup_dir: std::path::PathBuf,
-    state: &db::SharedDbState,
-) {
+fn save_auto_backup(paths: &BackupPaths, state: &db::SharedDbState) {
+    let app_data_dir = paths.data();
     let enc_db_path = app_data_dir.join("comparetica.db.enc");
     let vault_path = app_data_dir.join("vault.json");
 
@@ -131,11 +121,13 @@ fn save_auto_backup(
     }
 
     let config = backup_config::read(app_data_dir);
-    if let Ok(settings) = &config {
-        if let Some(path) = settings.get("backup_dir").and_then(|v| v.as_str()) {
-            backup_dir = std::path::PathBuf::from(path);
+    let backup_dir = match paths.active(config.as_ref().ok()) {
+        Ok(dir) => dir,
+        Err(error) => {
+            eprintln!("No se ha podido determinar la carpeta de copias. {error}");
+            return;
         }
-    }
+    };
 
     if !backup_dir.exists() {
         let _ = std::fs::create_dir_all(&backup_dir);
@@ -192,7 +184,7 @@ fn save_auto_backup(
 
 #[cfg(test)]
 mod tests {
-    use super::{db, restore_selected_backup, save_auto_backup, RestoredBackup};
+    use super::{db, restore_selected_backup, save_auto_backup, BackupPaths, RestoredBackup};
     use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
     use std::{
         fs,
@@ -263,13 +255,49 @@ mod tests {
     }
 
     #[test]
+    fn development_ignores_external_destinations_for_backup_and_retention() {
+        let dir = temporary_profile();
+        let home = temporary_profile();
+        let old = home.0.join("comparetica_auto_backup_anterior.bak");
+        let sample = fs::File::create_new(&old).unwrap();
+        sample
+            .set_modified(SystemTime::now() - Duration::from_secs(30 * 86_400))
+            .unwrap();
+        drop(sample);
+        let db = db::DbState::new(dir.0.clone());
+        fs::write(db.vault_path(), SQLITE_032_VAULT).unwrap();
+        fs::write(db.enc_db_path(), SQLITE_032_DATABASE).unwrap();
+        fs::write(
+            dir.0.join("config.json"),
+            serde_json::json!({"backup_dir": home.0, "retention_days": 1}).to_string(),
+        )
+        .unwrap();
+        let paths = BackupPaths::Development {
+            data: dir.0.clone(),
+        };
+        save_auto_backup(&paths, &Arc::new(Mutex::new(db)));
+        assert!(old.is_file());
+        assert_eq!(fs::read_dir(&home.0).unwrap().count(), 1);
+        assert_eq!(
+            fs::read_dir(dir.0.join("Comparetica_backups"))
+                .unwrap()
+                .count(),
+            1
+        );
+    }
+
+    #[test]
     fn auto_backup_keeps_old_files_until_retention_is_readable() {
         let dir = temporary_profile();
         let state = db::DbState::new(dir.0.clone());
         fs::write(state.vault_path(), SQLITE_032_VAULT).unwrap();
         fs::write(state.enc_db_path(), SQLITE_032_DATABASE).unwrap();
         let state = Arc::new(Mutex::new(state));
-        let folder = dir.0.join("copies");
+        let paths = BackupPaths::Installed {
+            data: dir.0.clone(),
+            home: dir.0.clone(),
+        };
+        let folder = dir.0.join("Comparetica_backups");
         fs::create_dir(&folder).unwrap();
         let config = dir.0.join("config.json");
         let old = folder.join("comparetica_auto_backup_old.bak");
@@ -283,7 +311,7 @@ mod tests {
         }
         for raw in ["{", r#"{"retention_days":0}"#] {
             fs::write(&config, raw).unwrap();
-            save_auto_backup(&dir.0, folder.clone(), &state);
+            save_auto_backup(&paths, &state);
             assert!(old.exists() && recent.exists() && manual.exists());
             assert_eq!(fs::read_to_string(&config).unwrap(), raw);
             assert!(fs::read_dir(&folder).unwrap().flatten().any(|entry| entry
@@ -294,7 +322,7 @@ mod tests {
         }
 
         fs::write(&config, r#"{"retention_days":19}"#).unwrap();
-        save_auto_backup(&dir.0, folder, &state);
+        save_auto_backup(&paths, &state);
         assert!(!old.exists());
         assert!(recent.exists() && manual.exists());
     }

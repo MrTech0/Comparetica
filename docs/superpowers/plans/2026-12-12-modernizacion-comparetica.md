@@ -10,11 +10,11 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/verificar-actualizacion-firmada` sobre `99b73fb`, tras la comprobación del selector de copias. |
-| Último paso completado | 14.16 · Actualización firmada de prueba en Windows. Se verificaron el rechazo de la firma incorrecta, la instalación, el reinicio y la conservación de los datos. |
-| Paso en curso | Ninguno. El informe y la checklist de 14.16 se guardaron en local. |
-| Siguiente paso | Pedir autorización para subir la documentación y abrir una solicitud de integración con la corrección del asistente y los resultados de 14.15 y 14.16. |
-| Autorización | Se subieron los dos commits anteriores y se retiró la rama temporal del ensayo según lo acordado. La integración y la publicación de versiones requieren decisiones independientes. |
+| Rama de trabajo | `codex/aislar-entorno-desarrollo` sobre `876ead2`, sin modificar la [PR #3](https://github.com/MrTech0/Comparetica/pull/3). |
+| Último paso completado | 14.17 · Perfil de desarrollo independiente de la instalación, probado con datos ficticios en Windows. |
+| Paso en curso | Ninguno. |
+| Siguiente paso | Pedir autorización para subir el cambio y añadirlo a la PR #3. Mantener la fusión pendiente de aprobación. |
+| Autorización | El usuario pidió aislar el servidor de desarrollo. Mantener la integración en `main` pendiente de aprobación. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1304,7 +1304,7 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Al desbloquear, [la comprobación inicial](../../../src/js/data/setup.ts) consulta la base y contempla la migración de configuraciones anteriores. [El arranque](../../../src/js/app.ts) elige un único flujo. Si hay datos previos, se conserva la comprobación habitual del comercial activo. Ante un fallo de lectura se avisa y se evita abrir los formularios de alta. Finalizar el asistente o restaurar una copia ya no requiere guardar la marca web.
 - [x] Las [pruebas de inicio](../../../test/initial_setup.test.ts) usan SQLite en memoria con el esquema nativo. Cubren una base configurada en modo de solo lectura, otra vacía, configuraciones anteriores, comerciales inactivos, clientes sin asignar, errores de lectura y almacenamiento web lleno. Se ajustaron las pruebas de restauración y envío fallido.
 - [x] Superados formato, Oxlint, los tres proyectos de TypeScript, 697 pruebas de Node, compilación web, formato de Rust, Clippy y 103 pruebas de Rust. Dos ensayos adicionales cargaron los módulos con Vite y simularon la contraseña, la interfaz y el puente nativo con bases temporales. No se abrió la bóveda del usuario.
-- [ ] Comprobación opcional en el perfil habitual. Reiniciar `pnpm tauri dev` desde esta rama, desbloquear y comprobar que la consultora, los comerciales y la carpeta de copias se mantienen. Si el asistente reaparece, cerrar sin finalizarlo.
+- [x] Comprobación opcional sustituida en 14.17. El perfil habitual se abre desde la aplicación instalada. Desde este paso, `pnpm tauri dev` usa otro perfil y muestra el asistente en su primer inicio.
 
 **Referencia local** — `fix(setup): check the unlocked database before opening the welcome wizard`. La subida, la integración y la publicación quedan fuera de esta intervención.
 
@@ -1333,6 +1333,19 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se retiraron la rama temporal `qa/actualizacion-firmada-1416-99b73fb` y la copia de trabajo independiente. Se comprobó que las dos ramas subidas conservaban sus commits y que `main` seguía en `342a7da`. El diagnóstico local de Windows se cerró y se retiraron sus archivos. Ningún MSI del ensayo se instaló en el equipo personal.
 
 **Cierre de 14.16** — Commit local `docs: verify signed Windows updates and automatic restart (step 14.16)`. Solo se modificaron esta checklist y el informe de verificación. La aplicación y el catálogo público conservan la versión `0.3.0`. No se crearon etiquetas ni se publicaron versiones.
+
+### 29 de diciembre de 2026 · Paso 14.17 · Aislamiento del entorno de desarrollo
+
+- [x] Se confirmó que el MSI y `pnpm tauri dev` usaban el mismo identificador de Tauri. La migración de copias también podía mover archivos del directorio personal al iniciar un perfil nuevo.
+- [x] En `src-tauri/src/lib.rs`, Tauri elige el perfil antes de preparar la base y abrir la ventana. El MSI mantiene `com.mrtech0.comparetica`. Desarrollo usa `com.mrtech0.comparetica.dev` para la base, la contraseña, los ajustes, el logotipo y WebView2. Su ventana se identifica como «Comparetica · Desarrollo».
+- [x] En `commands/backup_directory.rs`, `backup_settings.rs` y `backups.rs`, las copias automáticas y su limpieza en desarrollo quedan dentro del perfil de prueba. Se omite la migración personal y se rechazan carpetas externas y enlaces. El selector y el asistente explican la restricción. Las importaciones y exportaciones manuales siguen usando el archivo elegido.
+- [x] Se desactivaron el actualizador nativo y las consultas de actualizaciones en desarrollo. Se documentaron las rutas y el [primer inicio en Windows](../../../README.md#datos-de-desarrollo-en-windows). Los datos compartidos por versiones anteriores permanecen en la ubicación del MSI.
+- [x] Las pruebas de regresión detectaron antes de la corrección el identificador compartido, la limpieza de una copia ficticia externa y la consulta de actualizaciones. Tras corregirlo, pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (698 pruebas).
+- [x] Con Cargo estable pasaron `fmt --all --check`, `clippy --all-targets -- -D warnings`, `test` (108 pruebas) y `build`. Se repitieron las dos pruebas de perfil aplicables al modo empaquetado con `--features tauri/custom-protocol --lib -- profile_tests`.
+- [x] En un Windows temporal sin red se ejecutó dos veces el binario de desarrollo con una página de prueba local. Sin instalación arrancó vacío y creó su propia copia cifrada al cerrar. Con un perfil de instalación simulado recuperó los datos de desarrollo y las preferencias, rechazó una carpeta enlazada al exterior y se restableció sin cambiar los cinco archivos del otro perfil ni las copias personales ficticias. Se cerró el entorno y se retiraron los archivos de prueba. Se usaron exclusivamente datos ficticios.
+- [x] GitHub confirmó que la PR #3 sigue abierta en `876ead2`. El cambio se conserva en una rama local independiente.
+
+**Cierre de 14.17** — Commit local `fix: isolate Tauri development data and backups from installed profiles (step 14.17)`. Queda pendiente decidir si se añade a la PR #3. La versión sigue siendo `0.3.0`.
 
 ### Plantilla para la siguiente entrada
 

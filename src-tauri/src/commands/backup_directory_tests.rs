@@ -1,4 +1,4 @@
-use super::configure_directory;
+use super::{configure_directory, BackupPaths};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -23,10 +23,16 @@ impl Profile {
         path
     }
 
+    fn installed(&self, home: &Path) -> BackupPaths {
+        BackupPaths::Installed {
+            data: self.data(),
+            home: home.to_owned(),
+        }
+    }
+
     fn select(&self, selected: &Path) -> Result<PathBuf, String> {
         configure_directory(
-            &self.data(),
-            &self.0.join("personal"),
+            &self.installed(&self.0.join("personal")),
             Some(selected),
             |_, _| panic!("confirmación inesperada"),
         )
@@ -38,6 +44,37 @@ impl Drop for Profile {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+#[test]
+fn development_never_migrates_or_reconfigures_installed_backups() {
+    let profile = Profile::new();
+    let data = profile.folder("desarrollo");
+    let paths = BackupPaths::Development { data: data.clone() };
+    let home = profile.folder("personal");
+    let installed = profile.folder("personal/Comparetica_backups");
+    fs::write(installed.join("anterior.bak"), b"original").unwrap();
+    fs::write(home.join("comparetica_backup_antigua.db"), b"anterior").unwrap();
+    super::super::backup_settings::migrate_existing_backups_if_needed(&paths);
+    assert_eq!(fs::read_dir(&data).unwrap().count(), 0);
+    for outside in [&home, &installed, &data.join("../personal")] {
+        assert!(super::preview_directory(&paths, Some(outside)).is_err());
+        assert!(configure_directory(&paths, Some(outside), |_, _| true).is_err());
+    }
+    let initial = configure_directory(&paths, None, |_, _| panic!("carpeta nueva")).unwrap();
+    assert_eq!(Path::new(&initial), data.join("Comparetica_backups"));
+    let custom = profile.folder("desarrollo/pruebas");
+    let saved = configure_directory(&paths, Some(&custom), |_, _| true).unwrap();
+    assert_eq!(Path::new(&saved), custom.join("Comparetica_backups"));
+    assert_eq!(
+        fs::read(installed.join("anterior.bak")).unwrap(),
+        b"original"
+    );
+    assert_eq!(
+        fs::read(home.join("comparetica_backup_antigua.db")).unwrap(),
+        b"anterior"
+    );
+    assert_eq!(fs::read_dir(home).unwrap().count(), 2);
 }
 
 #[test]
@@ -95,10 +132,14 @@ fn cancel_then_confirm_only_archives_the_other_destination_once() {
     let parent = profile.folder("otra");
     let other = profile.folder("otra/Comparetica_backups");
     fs::write(other.join("externa.bak"), b"externa").unwrap();
-    let result = configure_directory(&profile.data(), &profile.0, Some(&parent), |target, _| {
-        assert_eq!(target, other);
-        false
-    });
+    let result = configure_directory(
+        &profile.installed(&profile.0),
+        Some(&parent),
+        |target, _| {
+            assert_eq!(target, other);
+            false
+        },
+    );
     assert_eq!(result.unwrap_err(), "Cancelado por el usuario");
     assert_eq!(
         fs::read(profile.data().join("config.json")).unwrap(),
@@ -109,8 +150,7 @@ fn cancel_then_confirm_only_archives_the_other_destination_once() {
 
     let mut archived = PathBuf::new();
     let saved = configure_directory(
-        &profile.data(),
-        &profile.0,
+        &profile.installed(&profile.0),
         Some(&parent),
         |target, archive| {
             assert_eq!(target, other);
@@ -163,10 +203,14 @@ fn an_archive_name_taken_while_confirming_does_not_replace_anything() {
     let parent = profile.folder("otra");
     let other = profile.folder("otra/Comparetica_backups");
     fs::write(other.join("manual.bak"), b"manual").unwrap();
-    let result = configure_directory(&profile.data(), &profile.0, Some(&parent), |_, archive| {
-        fs::create_dir(archive).unwrap();
-        true
-    });
+    let result = configure_directory(
+        &profile.installed(&profile.0),
+        Some(&parent),
+        |_, archive| {
+            fs::create_dir(archive).unwrap();
+            true
+        },
+    );
     assert!(result.is_err());
     assert_eq!(fs::read(other.join("manual.bak")).unwrap(), b"manual");
     assert!(!profile.data().join("config.json").exists());
@@ -190,7 +234,7 @@ fn failed_config_write_restores_the_original_destination() {
         .open(&config)
         .unwrap();
     let mut confirmed = false;
-    let result = configure_directory(&profile.data(), &profile.0, Some(&parent), |_, _| {
+    let result = configure_directory(&profile.installed(&profile.0), Some(&parent), |_, _| {
         confirmed = true;
         true
     });
@@ -208,7 +252,8 @@ fn preview_does_not_create_folders_or_change_settings() {
     let profile = Profile::new();
     let home = profile.folder("personal");
     let other = profile.folder("otra");
-    let preview = |selection| super::preview_directory(&profile.data(), &home, selection).unwrap();
+    let preview =
+        |selection| super::preview_directory(&profile.installed(&home), selection).unwrap();
     assert_eq!(Path::new(&preview(None)), home.join("Comparetica_backups"));
     assert_eq!(
         Path::new(&preview(Some(&other))),
@@ -234,11 +279,15 @@ fn locked_destination_can_be_retried_without_changing_the_active_folder() {
         .share_mode(0)
         .open(&file)
         .unwrap();
-    assert!(configure_directory(&profile.data(), &profile.0, Some(&parent), |_, _| true).is_err());
+    assert!(
+        configure_directory(&profile.installed(&profile.0), Some(&parent), |_, _| true).is_err()
+    );
     drop(lock);
     assert_eq!(fs::read(&file).unwrap(), b"manual");
     assert_eq!(profile.select(&active).unwrap(), active);
-    assert!(configure_directory(&profile.data(), &profile.0, Some(&parent), |_, _| true).is_ok());
+    assert!(
+        configure_directory(&profile.installed(&profile.0), Some(&parent), |_, _| true).is_ok()
+    );
 }
 
 #[test]
@@ -248,7 +297,7 @@ fn the_implicit_default_remains_active_even_without_a_config_file() {
     let default = profile.folder("personal/Comparetica_backups");
     fs::write(default.join("auto.bak"), b"anterior").unwrap();
     let selected =
-        configure_directory(&profile.data(), &home, None, |_, _| panic!("ya activa")).unwrap();
+        configure_directory(&profile.installed(&home), None, |_, _| panic!("ya activa")).unwrap();
     assert_eq!(Path::new(&selected), default);
     assert_eq!(profile.select(&home).unwrap(), default);
     assert_eq!(fs::read(default.join("auto.bak")).unwrap(), b"anterior");
@@ -262,7 +311,7 @@ fn selecting_the_parent_of_a_legacy_nested_directory_preserves_it() {
     fs::write(nested.join("manual.bak"), b"manual").unwrap();
     let config = serde_json::json!({"backup_dir": nested, "backups_migrated_v2": true});
     super::backup_config::write(&profile.data(), config.as_object().unwrap()).unwrap();
-    let preview = super::preview_directory(&profile.data(), &profile.0, Some(&parent)).unwrap();
+    let preview = super::preview_directory(&profile.installed(&profile.0), Some(&parent)).unwrap();
     assert_eq!(Path::new(&preview), nested);
     assert_eq!(profile.select(&parent).unwrap(), nested);
     assert_eq!(fs::read(nested.join("manual.bak")).unwrap(), b"manual");
@@ -274,7 +323,14 @@ fn selecting_an_ancestor_cannot_move_application_data() {
     let other = profile.folder("otra/Comparetica_backups");
     let app_data = profile.folder("otra/Comparetica_backups/datos");
     fs::write(app_data.join("base"), b"datos").unwrap();
-    let result = configure_directory(&app_data, &profile.0, Some(&other), |_, _| true);
+    let result = configure_directory(
+        &BackupPaths::Installed {
+            data: app_data.clone(),
+            home: profile.0.clone(),
+        },
+        Some(&other),
+        |_, _| true,
+    );
     assert!(result.is_err());
     assert_eq!(fs::read(app_data.join("base")).unwrap(), b"datos");
 }
@@ -285,7 +341,7 @@ fn a_concurrent_change_to_retention_is_not_overwritten_after_confirmation() {
     let parent = profile.folder("otra");
     let other = profile.folder("otra/Comparetica_backups");
     fs::write(other.join("manual.bak"), b"manual").unwrap();
-    let result = configure_directory(&profile.data(), &profile.0, Some(&parent), |_, _| {
+    let result = configure_directory(&profile.installed(&profile.0), Some(&parent), |_, _| {
         super::backup_config::set_retention(&profile.data(), 30).unwrap();
         true
     });

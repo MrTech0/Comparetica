@@ -1,6 +1,6 @@
 use super::{
     backup_config,
-    backup_directory::{configure_directory, preview_directory, CANCELLED, FOLDER},
+    backup_directory::{configure_directory, preview_directory, BackupPaths, CANCELLED, FOLDER},
 };
 
 // Solo para la migración inicial de perfiles anteriores. La selección manual requiere confirmación.
@@ -23,18 +23,17 @@ fn prepare_first_migration(parent_dir: &std::path::Path) -> Result<std::path::Pa
     Ok(target_dir)
 }
 
-pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) {
-    use tauri::Manager;
-    let app_data_dir = match app_handle.path().app_data_dir() {
-        Ok(dir) => dir,
-        Err(_) => return,
-    };
-    let home_dir = match app_handle.path().home_dir() {
-        Ok(dir) => dir,
-        Err(_) => return,
+pub(crate) fn migrate_existing_backups_if_needed(paths: &BackupPaths) {
+    // Un perfil de desarrollo nuevo nunca debe reorganizar las copias del usuario.
+    let BackupPaths::Installed {
+        data: app_data_dir,
+        home: home_dir,
+    } = paths
+    else {
+        return;
     };
 
-    let mut config = match backup_config::read(&app_data_dir) {
+    let mut config = match backup_config::read(app_data_dir) {
         Ok(config) => config,
         Err(error) => {
             eprintln!("No se ha podido leer la configuración de copias. {error}");
@@ -70,14 +69,14 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
                 }
             }
         }
-        None => match prepare_first_migration(&home_dir) {
+        None => match prepare_first_migration(home_dir) {
             Ok(dir) => dir,
             Err(_) => home_dir.join(FOLDER),
         },
     };
 
     // Mover copias de seguridad existentes en la raíz del usuario a la carpeta Comparetica_backups
-    if let Ok(entries) = std::fs::read_dir(&home_dir) {
+    if let Ok(entries) = std::fs::read_dir(home_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_file() {
@@ -101,29 +100,22 @@ pub(crate) fn migrate_existing_backups_if_needed(app_handle: &tauri::AppHandle) 
         target_dir.to_string_lossy().as_ref().into(),
     );
     config.insert("backups_migrated_v2".into(), true.into());
-    if let Err(error) = backup_config::write(&app_data_dir, &config) {
+    if let Err(error) = backup_config::write(app_data_dir, &config) {
         eprintln!("No se ha podido guardar la configuración de copias. {error}");
     }
 }
 
 #[tauri::command]
 pub(crate) fn setup_backup_directory(
-    app_handle: tauri::AppHandle,
+    paths: tauri::State<'_, BackupPaths>,
     window: tauri::Window,
     parent_path: Option<String>,
 ) -> Result<String, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-    let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-
     let selected = parent_path
         .as_deref()
         .filter(|p| !p.trim().is_empty())
         .map(std::path::Path::new);
-    configure_directory(&app_data_dir, &home_dir, selected, |target, archive| {
+    configure_directory(&paths, selected, |target, archive| {
         rfd::MessageDialog::new()
             .set_parent(&window)
             .set_level(rfd::MessageLevel::Warning)
@@ -140,47 +132,35 @@ pub(crate) fn setup_backup_directory(
 
 #[tauri::command]
 pub(crate) fn preview_backup_directory(
-    app_handle: tauri::AppHandle,
+    paths: tauri::State<'_, BackupPaths>,
     parent_path: Option<String>,
 ) -> Result<String, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-    let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-    preview_directory(
-        &app_data_dir,
-        &home_dir,
-        parent_path.as_deref().map(std::path::Path::new),
-    )
+    preview_directory(&paths, parent_path.as_deref().map(std::path::Path::new))
 }
 
 #[tauri::command]
-pub(crate) fn get_backup_directory(app_handle: tauri::AppHandle) -> Result<String, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-    let config = backup_config::read(&app_data_dir)?;
-    if let Some(path) = config.get("backup_dir").and_then(|v| v.as_str()) {
-        if std::path::Path::new(path).exists() {
-            return Ok(path.to_string());
-        }
+pub(crate) fn get_backup_directory(paths: tauri::State<'_, BackupPaths>) -> Result<String, String> {
+    let config = backup_config::read(paths.data())?;
+    let active = paths.active(Some(&config))?;
+    if active.is_dir() {
+        return Ok(active.to_string_lossy().into_owned());
     }
-
-    let home_dir = app_handle.path().home_dir().map_err(|e| e.to_string())?;
-    let default_dir = home_dir.join(FOLDER);
-    if !default_dir.exists() {
-        let _ = std::fs::create_dir_all(&default_dir);
-    }
+    let default_dir = paths.default_directory()?;
+    std::fs::create_dir_all(&default_dir).map_err(|e| e.to_string())?;
     Ok(default_dir.to_string_lossy().to_string())
 }
 
 #[tauri::command]
-pub(crate) fn select_backup_directory() -> Result<String, String> {
-    let folder_path = rfd::FileDialog::new().pick_folder();
+pub(crate) fn select_backup_directory(
+    paths: tauri::State<'_, BackupPaths>,
+) -> Result<String, String> {
+    let mut dialog = rfd::FileDialog::new();
+    if let BackupPaths::Development { data } = paths.inner() {
+        dialog = dialog
+            .set_directory(data)
+            .set_title("Elige una carpeta del perfil de desarrollo");
+    }
+    let folder_path = dialog.pick_folder();
 
     if let Some(folder_path) = folder_path {
         Ok(folder_path.to_string_lossy().to_string())
@@ -190,22 +170,14 @@ pub(crate) fn select_backup_directory() -> Result<String, String> {
 }
 
 #[tauri::command]
-pub(crate) fn get_backup_retention(app_handle: tauri::AppHandle) -> Result<u32, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-    backup_config::get_retention(&app_data_dir)
+pub(crate) fn get_backup_retention(paths: tauri::State<'_, BackupPaths>) -> Result<u32, String> {
+    backup_config::get_retention(paths.data())
 }
 
 #[tauri::command]
-pub(crate) fn set_backup_retention(app_handle: tauri::AppHandle, days: u32) -> Result<u32, String> {
-    use tauri::Manager;
-    let app_data_dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-
-    backup_config::set_retention(&app_data_dir, days)
+pub(crate) fn set_backup_retention(
+    paths: tauri::State<'_, BackupPaths>,
+    days: u32,
+) -> Result<u32, String> {
+    backup_config::set_retention(paths.data(), days)
 }

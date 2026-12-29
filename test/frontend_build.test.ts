@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { build, createLogger, createServer, resolveConfig } from 'vite';
 import { html as sourcePage } from '../test-support/page.ts';
+import { mockGlobals } from '../test-support/environment.ts';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 const { build: tauri } = JSON.parse(read('src-tauri/tauri.conf.json'));
@@ -32,6 +33,43 @@ test('Tauri espera al servidor local de Vite en un puerto fijo', async () => {
   assert.equal(server.host, '127.0.0.1');
   assert.equal(server.strictPort, true);
   assert.equal(tauri.devUrl, `http://${server.host}:${server.port}`);
+});
+
+test('el servidor de desarrollo no consulta el canal de actualizaciones del MSI', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => server.close());
+  const updates = await server.ssrLoadModule('/js/views/updates.ts');
+  let checks = 0;
+  const auto = { checked: true, disabled: false, addEventListener() {} };
+  const check = { disabled: false, addEventListener() {} };
+  mockGlobals(t, {
+    window: {
+      __TAURI__: {
+        updater: {
+          check: async () => {
+            checks++;
+            return null;
+          },
+        },
+      },
+    },
+    localStorage: { getItem: () => null },
+    document: {
+      getElementById(id: string) {
+        if (id === 'settings-auto-update-checkbox') return auto;
+        if (id === 'settings-check-update-btn') return check;
+        return null;
+      },
+    },
+  });
+  await updates.initStartupUpdateCheck();
+  updates.setupUpdates();
+  assert.equal(checks, 0);
+  assert.equal(auto.checked, false);
+  assert.ok(auto.disabled && check.disabled);
 });
 
 test('la compilación previa de Tauri solo invoca Vite y entrega los archivos a frontendDist', async () => {
