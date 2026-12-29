@@ -10,12 +10,12 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/verificar-selector-copias` sobre `926df18`, tras la corrección del asistente. |
-| Último paso completado | 14.15 · Selector nativo de copias verificado en Windows. Pasaron 53 pruebas específicas y el ensayo de escritorio. |
-| Paso en curso | Ninguno. La corrección del asistente y el informe del selector están guardados en local. |
-| Siguiente paso | Esperar autorización para 14.16, el ensayo de actualización firmada en un entorno de prueba. |
-| Autorización | Se autorizó el ensayo local de 14.15. La subida a GitHub, la integración y la publicación de versiones quedan pendientes de decisión. |
-| Pendiente de verificar | Antes de distribuir, comprobar una actualización firmada a una versión superior. |
+| Rama de trabajo | `codex/verificar-actualizacion-firmada` sobre `99b73fb`, tras la comprobación del selector de copias. |
+| Último paso completado | 14.16 · Actualización firmada de prueba en Windows. Se verificaron el rechazo de la firma incorrecta, la instalación, el reinicio y la conservación de los datos. |
+| Paso en curso | Ninguno. El informe y la checklist de 14.16 se guardaron en local. |
+| Siguiente paso | Pedir autorización para subir la documentación y abrir una solicitud de integración con la corrección del asistente y los resultados de 14.15 y 14.16. |
+| Autorización | Se subieron los dos commits anteriores y se retiró la rama temporal del ensayo según lo acordado. La integración y la publicación de versiones requieren decisiones independientes. |
+| Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -687,7 +687,7 @@ Commit local `fix: preserve parameter drafts and protect backup retention on rea
 - [x] Pasaron las 14 pruebas de `backup_directory_tests.rs` en carpetas temporales. Incluyen confirmación, cancelación, reintento, conflictos de nombres, protección de datos de la aplicación, retención modificada durante la confirmación y vista previa sin escrituras. En Windows se verificó la recuperación al bloquear una copia y al impedir el reemplazo de `config.json`.
 - [x] Pasaron los 13 casos de `node --test test/backup.test.js test/settings_flow.test.js`. Las pruebas del asistente y de Copias usan controles simulados y respuestas de Tauri simuladas.
 - [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 513 pruebas. Con Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se compiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
-- [ ] Pendiente la comprobación visual del diálogo nativo. En un perfil de prueba, crear una segunda carpeta `Comparetica_backups` con un archivo ficticio. Elegirla desde Copias, cancelar y comprobar que la ruta sigue intacta. Repetir y aceptar. Comprobar que el archivo queda en la carpeta indicada en el aviso y volver a elegir la carpeta activa para confirmar que no aparece otro aviso.
+- [x] Comprobación visual del diálogo nativo completada en 14.15. Se verificaron la cancelación, la conservación del archivo, la ruta anunciada al aceptar y la selección repetida de la carpeta activa.
 
 Commit local `fix: preserve the active backup directory on repeated selection (step 11.3)`. El paso 11.3 queda pendiente de envío. Solicitar autorización para 11.4 antes de continuar. Sin fusión ni publicación.
 
@@ -1142,7 +1142,7 @@ En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la p
 - [x] Con ayuda del usuario se comprobó el arrastre físico de CSV y SVG a la copia aislada. Tras reabrir la ventana se seleccionaron los mismos archivos desde el diálogo nativo y se autorizó el guardado de prueba. El CSV omitió el duplicado. Después de reiniciar se conservaron la única ficha original, el nombre de la consultora y el logotipo verde. Ver el [alcance del ensayo](../../verificacion-modernizacion-2026-12-22.md). Se retiró el entorno temporal.
 - [x] **Importación CSV.** En 14.7 se comprobó la casilla de actualización de duplicados con ratón y teclado. La actualización requiere una selección explícita en cada archivo.
 - [x] El usuario confirmó el 27 de diciembre que la prueba del borrador de Outlook funcionó correctamente.
-- [ ] Antes de distribuir, verificar por separado una actualización firmada posterior. Requiere una versión de prueba y queda fuera de la decisión sobre la fusión.
+- [x] En 14.16 se comprobó la actualización firmada a una versión de prueba posterior en una máquina desechable.
 
 ### 2026-12-27 · Paso 14.7 · Casilla de actualización de duplicados del CSV
 
@@ -1174,7 +1174,7 @@ Pasaron las 16 pruebas de `node --test test/ui_structure.test.ts test/csv_import
 - [x] **Instalación registrada.** En Windows Server 2025 de GitHub se comprobó la instalación inicial, el reemplazo desatendido, dos arranques de la candidata, la configuración, la restauración de tres copias y la desinstalación. Ver el [ensayo final con Windows Installer](https://github.com/MrTech0/Comparetica/actions/runs/52101143640).
 - [x] **Asistente.** Al usar `msiexec`, «Finalizar» abrió la ventana tanto en 0.3.0 como en la candidata. El retorno 1631 de un ensayo anterior mediante la interfaz COM no se reprodujo. Se retiró la rama temporal de GitHub y del equipo. No se publicaron artefactos.
 - [x] **Outlook.** El usuario confirmó que la prueba con el borrador `comparativa-qa.eml` funcionó correctamente. El archivo de prueba queda fuera de Git.
-- [ ] **Antes de distribuir.** Verificar la actualización firmada a una versión posterior. La validación de la firma del instalador existente no cubre esa transición.
+- [x] **Antes de distribuir.** El [ensayo de 14.16](../../verificacion-modernizacion-2026-12-22.md) comprobó la transición a una versión de prueba superior, incluidos el rechazo de una firma incorrecta y el reinicio automático.
 
 **Seguimiento** — El informe se subió como `682017d`. El usuario confirmó la prueba del EML. La discrepancia de la firma se aborda en 14.8.
 
@@ -1319,6 +1319,20 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se cerró y volvió a abrir la ventana de prueba. La vista recuperó la misma carpeta y los 17 días de retención. Se verificaron otra vez las huellas y se retiraron el ejecutable, la compilación, los archivos ficticios y el perfil temporal de WebView2.
 
 **Cierre de 14.15** — Commit `docs: verify the native Windows backup picker (step 14.15)`. La prueba usó el selector y los diálogos de Windows en una ventana aislada de Copias. No se abrió la bóveda habitual. El único cambio versionado de este paso es la checklist. El ensayo de actualización firmada de 14.16 queda pendiente de autorización.
+
+### 29 de diciembre de 2026 · Paso 14.16 · Actualización firmada en Windows
+
+- [x] Se subieron por separado la [corrección del asistente](https://github.com/MrTech0/Comparetica/commit/926df1843727eeffed8fcaa5a76260adaad9065f) y la [verificación del selector](https://github.com/MrTech0/Comparetica/commit/99b73fb8c9b95ce68ae26c74f4f2dbada8231d22). Se comprobó que `main` seguía en `342a7da`.
+- [x] Pasaron las comprobaciones de GitHub de [la corrección](https://github.com/MrTech0/Comparetica/actions/runs/52516083454) y [el selector](https://github.com/MrTech0/Comparetica/actions/runs/52516084897). Cada ejecución completó 697 pruebas de interfaz y herramientas, además de 103 pruebas de Rust.
+- [x] Pasaron las 22 pruebas de `node --test test/release_update.test.ts test/navigation.test.ts`. Cubren, entre otros casos, la coherencia del catálogo, el control de versiones y la recuperación ante fallos de publicación.
+- [x] En la [primera ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52518623833) se generaron y firmaron los dos MSI de ensayo. Windows Installer devolvió 1619 al abrir el primero, antes de arrancar la aplicación. La [CI de los auxiliares](https://github.com/MrTech0/Comparetica/actions/runs/52518623407) detectó referencias sin declarar. Se resolvieron las rutas de los MSI a nombres absolutos de Windows, se aislaron los auxiliares de TypeScript en módulos y se comprobó su código con Oxlint y TypeScript.
+- [x] Pasó el [segundo ensayo](https://github.com/MrTech0/Comparetica/actions/runs/52519670024). Se rechazó una firma que correspondía al otro archivo. Con la firma correcta se actualizó de `0.3.0` a `0.3.1`, se reinició la aplicación y se recuperaron los datos de prueba sin repetir el asistente. Las huellas de los ejecutables instalados coincidieron con las de los respectivos MSI extraídos. El [informe de verificación](../../verificacion-modernizacion-2026-12-22.md) recoge las condiciones, las evidencias y los límites.
+- [x] La [prueba de estructura](https://github.com/MrTech0/Comparetica/actions/runs/52519669963) señaló dos auxiliares fuera de los proyectos de TypeScript. Se trasladaron a `test-support` en la rama temporal. En esa copia pasaron el formato, Oxlint, los tres proyectos de TypeScript y las 697 pruebas de `node --test` sin modificar los controles del repositorio.
+- [x] En la [tercera ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52520593731) pasó la [CI completa](https://github.com/MrTech0/Comparetica/actions/runs/52520593732). El servidor de prueba registró la siguiente consulta del catálogo antes de registrar el fin de la descarga de control. La instalación se detuvo y Windows conservó `0.3.0`. Se corrigió el servidor temporal para entregar la firma correcta en cuanto la aplicación confirma el rechazo. Cada descarga tiene ahora su propia ruta para distinguirlas en el registro.
+- [x] Pasaron el [ensayo final](https://github.com/MrTech0/Comparetica/actions/runs/52521692814) y [la CI](https://github.com/MrTech0/Comparetica/actions/runs/52521692644) sobre `d42380c`. Se repitió el recorrido completo en otra máquina desechable. Pasaron las 697 pruebas de interfaz y herramientas y las 103 de Rust.
+- [x] Se retiraron la rama temporal `qa/actualizacion-firmada-1416-99b73fb` y la copia de trabajo independiente. Se comprobó que las dos ramas subidas conservaban sus commits y que `main` seguía en `342a7da`. El diagnóstico local de Windows se cerró y se retiraron sus archivos. Ningún MSI del ensayo se instaló en el equipo personal.
+
+**Cierre de 14.16** — Commit local `docs: verify signed Windows updates and automatic restart (step 14.16)`. Solo se modificaron esta checklist y el informe de verificación. La aplicación y el catálogo público conservan la versión `0.3.0`. No se crearon etiquetas ni se publicaron versiones.
 
 ### Plantilla para la siguiente entrada
 
