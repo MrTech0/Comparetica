@@ -10,11 +10,11 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/aislar-entorno-desarrollo` sobre `876ead2`, sin modificar la [PR #3](https://github.com/MrTech0/Comparetica/pull/3). |
+| Rama de trabajo | `codex/verificar-actualizacion-firmada`, origen de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) hacia `main`. |
 | Último paso completado | 14.17 · Perfil de desarrollo independiente de la instalación, probado con datos ficticios en Windows. |
 | Paso en curso | Ninguno. |
-| Siguiente paso | Pedir autorización para subir el cambio y añadirlo a la PR #3. Mantener la fusión pendiente de aprobación. |
-| Autorización | El usuario pidió aislar el servidor de desarrollo. Mantener la integración en `main` pendiente de aprobación. |
+| Siguiente paso | Revisar las comprobaciones de la PR #3 y esperar la aprobación del usuario antes de integrarla en `main`. |
+| Autorización | El usuario autorizó subir el aislamiento a la PR #3. La fusión queda pendiente de su aprobación. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1343,9 +1343,9 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Las pruebas de regresión detectaron antes de la corrección el identificador compartido, la limpieza de una copia ficticia externa y la consulta de actualizaciones. Tras corregirlo, pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (698 pruebas).
 - [x] Con Cargo estable pasaron `fmt --all --check`, `clippy --all-targets -- -D warnings`, `test` (108 pruebas) y `build`. Se repitieron las dos pruebas de perfil aplicables al modo empaquetado con `--features tauri/custom-protocol --lib -- profile_tests`.
 - [x] En un Windows temporal sin red se ejecutó dos veces el binario de desarrollo con una página de prueba local. Sin instalación arrancó vacío y creó su propia copia cifrada al cerrar. Con un perfil de instalación simulado recuperó los datos de desarrollo y las preferencias, rechazó una carpeta enlazada al exterior y se restableció sin cambiar los cinco archivos del otro perfil ni las copias personales ficticias. Se cerró el entorno y se retiraron los archivos de prueba. Se usaron exclusivamente datos ficticios.
-- [x] GitHub confirmó que la PR #3 sigue abierta en `876ead2`. El cambio se conserva en una rama local independiente.
+- [x] Se preparó el cambio en `codex/aislar-entorno-desarrollo` sobre `876ead2`. Con autorización del usuario, se incorporó el commit a la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) sin modificar `main`.
 
-**Cierre de 14.17** — Commit local `fix: isolate Tauri development data and backups from installed profiles (step 14.17)`. Queda pendiente decidir si se añade a la PR #3. La versión sigue siendo `0.3.0`.
+**Cierre de 14.17** — Commit [`4fd107c`](https://github.com/MrTech0/Comparetica/commit/4fd107c18ebf79811832e22f286cec822c746269). La versión sigue siendo `0.3.0`. La fusión de la PR #3 requiere aprobación del usuario.
 
 ### Plantilla para la siguiente entrada
 
