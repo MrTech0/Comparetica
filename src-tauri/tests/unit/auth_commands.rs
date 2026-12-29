@@ -2,35 +2,30 @@ use crate::db::{DbState, SharedDbState};
 use crate::test_support::{test_password, SQLITE_032, SQLITE_032_DATABASE, SQLITE_032_VAULT};
 use serde_json::{json, Value};
 use std::fs;
-use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
+use tempfile::TempDir;
 
 struct LoginFixture {
-    dir: PathBuf,
     state: SharedDbState,
+    dir: TempDir,
 }
 
 impl LoginFixture {
     fn empty() -> Self {
-        let id = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("comparetica-login-ipc-{}-{id}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
-        let state = Arc::new(Mutex::new(DbState::new(dir.clone())));
+        let dir = TempDir::with_prefix("comparetica-login-ipc-").unwrap();
+        let state = Arc::new(Mutex::new(DbState::new(dir.path().to_owned())));
         Self { dir, state }
     }
 
     fn with_vault() -> Self {
         let fixture = Self::empty();
-        fs::write(fixture.dir.join("comparetica.db.enc"), SQLITE_032_DATABASE).unwrap();
-        fs::write(fixture.dir.join("vault.json"), SQLITE_032_VAULT).unwrap();
+        let dir = fixture.dir.path();
+        fs::write(dir.join("comparetica.db.enc"), SQLITE_032_DATABASE).unwrap();
+        fs::write(dir.join("vault.json"), SQLITE_032_VAULT).unwrap();
         fixture
     }
 
@@ -50,9 +45,31 @@ impl LoginFixture {
 
 impl Drop for LoginFixture {
     fn drop(&mut self) {
+        // En Windows hay que cerrar la conexión antes de que TempDir borre los archivos.
         self.state.lock().unwrap().lock_session();
-        fs::remove_dir_all(&self.dir).unwrap();
     }
+}
+
+#[test]
+fn parallel_login_fixtures_isolate_data_and_cleanup() {
+    let start = std::sync::Barrier::new(2);
+    let (empty, populated) = std::thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            start.wait();
+            LoginFixture::with_vault()
+        });
+        start.wait();
+        (LoginFixture::empty(), worker.join().unwrap())
+    });
+
+    let empty_dir = empty.state.lock().unwrap().app_data_dir.clone();
+    let vault = populated.state.lock().unwrap().vault_path();
+    assert!(fs::read_dir(&empty_dir).unwrap().next().is_none());
+    drop(empty);
+    assert!(!empty_dir.try_exists().unwrap());
+    assert_eq!(fs::read(&vault).unwrap(), SQLITE_032_VAULT);
+    drop(populated);
+    assert!(!vault.try_exists().unwrap());
 }
 
 fn session_request(command: &str, body: Value) -> InvokeRequest {
@@ -154,10 +171,10 @@ fn recovery_uses_the_supplied_credentials_without_blocking_the_ui() {
             }),
         )
     };
-    let vault_before = fs::read(fixture.dir.join("vault.json")).unwrap();
+    let vault_before = fs::read(fixture.dir.path().join("vault.json")).unwrap();
     assert!(tauri::test::get_ipc_response(&webview, request(&test_password())).is_err());
     assert_eq!(
-        fs::read(fixture.dir.join("vault.json")).unwrap(),
+        fs::read(fixture.dir.path().join("vault.json")).unwrap(),
         vault_before
     );
     let response = invoke_while_database_busy(&fixture, &webview, request(SQLITE_032.recovery_key));
@@ -245,11 +262,11 @@ fn password_change_releases_the_ui_thread_and_preserves_access_with_the_new_pass
             }),
         )
     };
-    let vault_before = fs::read(fixture.dir.join("vault.json")).unwrap();
+    let vault_before = fs::read(fixture.dir.path().join("vault.json")).unwrap();
     let wrong = tauri::test::get_ipc_response(&webview, request(&test_password()));
     assert!(wrong.is_err());
     assert_eq!(
-        fs::read(fixture.dir.join("vault.json")).unwrap(),
+        fs::read(fixture.dir.path().join("vault.json")).unwrap(),
         vault_before
     );
 

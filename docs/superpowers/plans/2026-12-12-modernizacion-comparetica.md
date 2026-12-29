@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/verificar-actualizacion-firmada`, origen de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) hacia `main`. |
-| Último paso completado | 14.17 · Perfil de desarrollo independiente de la instalación, probado con datos ficticios en Windows. |
+| Último paso completado | 14.18 · Carpetas independientes para las pruebas de autenticación de Rust. |
 | Paso en curso | Ninguno. |
 | Siguiente paso | Revisar las comprobaciones de la PR #3 y esperar la aprobación del usuario antes de integrarla en `main`. |
-| Autorización | El usuario autorizó subir el aislamiento a la PR #3. La fusión queda pendiente de su aprobación. |
+| Autorización | El usuario autorizó corregir el fallo intermitente y subir la corrección a la PR #3. La fusión queda pendiente de su aprobación. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1346,6 +1346,16 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] Se preparó el cambio en `codex/aislar-entorno-desarrollo` sobre `876ead2`. Con autorización del usuario, se incorporó el commit a la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) sin modificar `main`.
 
 **Cierre de 14.17** — Commit [`4fd107c`](https://github.com/MrTech0/Comparetica/commit/4fd107c18ebf79811832e22f286cec822c746269). La versión sigue siendo `0.3.0`. La fusión de la PR #3 requiere aprobación del usuario.
+
+### 29 de diciembre de 2026 · Paso 14.18 · Carpetas independientes para las pruebas de autenticación
+
+- [x] En la [primera ejecución de la PR #3](https://github.com/MrTech0/Comparetica/actions/runs/52573623340/attempts/1), Windows devolvió el error 183 al crear una carpeta en `LoginFixture::empty`. Las cinco pruebas usaban el identificador de proceso y la hora para elegir el nombre.
+- [x] Se añadió `parallel_login_fixtures_isolate_data_and_cleanup` en `src-tauri/tests/unit/auth_commands.rs`. Dos hilos crean a la vez un entorno vacío y otro con datos ficticios. La prueba comprueba que al cerrar uno se elimina su carpeta y el otro conserva su archivo. Con la implementación anterior se reprodujo el error 183 al tercer intento en Windows.
+- [x] Cada entorno reserva una carpeta independiente con `tempfile::TempDir`. La conexión se cierra antes de la limpieza automática. `tempfile` 3.27.0 ya figuraba en `Cargo.lock` y se declaró como dependencia directa de pruebas en `Cargo.toml`. No cambió ninguna versión ni el código de la aplicación.
+- [x] La prueba de regresión pasó 100 veces seguidas sin esperas ni cambios en el paralelismo de la suite. Pasaron `cargo +stable fmt --all --check`, `cargo +stable clippy --locked --all-targets -- -D warnings`, `cargo +stable test --locked` (109 pruebas) y `pnpm test` (698 pruebas).
+- [x] Se ejecutó tres veces el grupo de autenticación con `cargo +stable test --locked --lib -- auth_command_tests:: --test-threads=6`. Pasaron las seis pruebas en cada ronda.
+
+**Cierre de 14.18** — Commit `test: isolate parallel Rust login fixtures with temporary directories (step 14.18)` en la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3). La fusión queda pendiente de la aprobación del usuario.
 
 ### Plantilla para la siguiente entrada
 
