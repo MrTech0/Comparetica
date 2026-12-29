@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
-| Último paso completado | 14.20 · [Auditoría final y referencia para la fase 15](../../cierre-modernizacion-2026-12-29.md) sobre `f60313a`. |
-| Paso en curso | Ninguno. Cerradas las fases 1 a 14. El uso comercial de fichas bloqueadas sigue pendiente de corrección. |
-| Siguiente paso propuesto | 15.3.1 · Definir el alcance del bloqueo, la conservación y las pruebas necesarias antes de cambiar las reglas. |
-| Autorización | Esperar confirmación para el siguiente paso. No se ha autorizado iniciar la fase 15, subir estos commits ni publicar una versión. |
+| Último paso completado | 15.3.1 · [Revisión de protección de datos, decisiones pendientes y pruebas](../../proteccion-datos-15-3-1.md). |
+| Paso en curso | Ninguno. Las incidencias detectadas siguen presentes en el código de `f60313a`. |
+| Siguiente paso propuesto | 15.3.2 · Evitar pérdidas prematuras y comparativas sin titular al purgar o eliminar. Reproducir primero los casos 01 a 03 del informe. |
+| Autorización | Se subieron 14.19 y 14.20. El análisis 15.3.1 se guarda en local. Esperar autorización para corregir. Al final se actualizarán la wiki y «Información legal». |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1384,25 +1384,42 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 
 **Cierre de 14.20** — Commit local `docs: audit integrated main and establish the phase 15 baseline (step 14.20)`. Solo se modifican la checklist y el nuevo informe. La revisión identifica riesgos pendientes y no certifica el cumplimiento normativo.
 
-## 15 · Propuesta de mantenimiento pendiente de autorización
+## 15 · Mantenimiento
 
-Se conservan los números de la propuesta inicial. Adelantar 15.3 por la posibilidad de consultar y usar datos de clientes bloqueados. Cada paso requiere autorización por separado.
+Se conservan los números de la propuesta inicial. Se adelanta 15.3 por la posibilidad de perder historial y usar datos de clientes bloqueados. Cada paso requiere autorización por separado.
 
 | Orden propuesto | Objetivo | Cómo verificarlo |
 |---|---|---|
-| 15.3.1 | Documentar las reglas de conservación, inactividad, supresión y bloqueo antes de modificar la aplicación. | Relacionar cada dato y finalidad con sus accesos, plazos, excepciones y casos de prueba. Señalar qué decisiones debe validar el responsable del tratamiento. |
-| 15.3 · Implementación posterior | Unificar la aplicación de las reglas validadas. Desglosar los cambios antes de programar. | Cubrir bloqueo previo y sobrevenido, consulta, edición, informes, purga, eliminación, copias y restauración con datos ficticios. |
+| 15.3 | Revisar y corregir el tratamiento de datos. | Seguir el desglose de 15.3.1 a 15.3.7 y la [matriz de pruebas](../../proteccion-datos-15-3-1.md#4-pruebas-necesarias-antes-de-cambiar-las-reglas). |
 | 15.1 | Reducir los datos leídos al abrir Historial. | Repetir las mediciones con y sin logotipos y comprobar la identidad de la consultora en informes antiguos. |
 | 15.2 | Paginar Historial. | Mantener filtros, orden estable, totales y acciones correctas entre páginas. |
 | 15.4 | Aplicar progresivamente `exactOptionalPropertyTypes` y `noUncheckedIndexedAccess`. | Comparar los diagnósticos por proyecto sin ocultarlos con excepciones. |
 | 15.5 | Dividir las suites extensas y revisar la espera de recuperación de Rust. | Conservar todos los casos y comprobar el comportamiento en paralelo y bajo carga. |
 | 15.6 | Revisar las protecciones de GitHub y el flujo de integración. | Identificar las comprobaciones obligatorias y probar que un fallo bloquea la integración sin duplicar controles. |
 
-### Requisito para la propuesta 15.3 · Protección de datos
+### 15.3 · Protección de datos
+
+- [x] **15.3.1** Revisar finalidades, accesos, conservación, bloqueo, inactividad y supresión. Identificar decisiones del responsable y pruebas de aceptación. [Informe](../../proteccion-datos-15-3-1.md).
+- [ ] **15.3.2** Proteger las comparativas frente a la purga y al borrado prematuros, y evitar dejar aceptadas sin titular o perder resguardos por cascada. Empezar por las pruebas que reproducen la incidencia. No fijar plazos legales por inferencia. Dar una vía de revisión a los expedientes dudosos.
+- [ ] **15.3.3** Impedir el uso ordinario de datos bloqueados en lecturas, acciones, documentos y operaciones por lotes. Comprobar cambios mientras la vista o el PDF están abiertos, sin perder los casos válidos.
+- [ ] **15.3.4** Validar con el responsable los datos y fines, las bases, los plazos, las excepciones, los procedimientos de derechos y los accesos extraordinarios. Documentar lo que quede fuera de la aplicación.
+- [ ] **15.3.5** Unificar las decisiones validadas de actividad, conservación, oposición, limitación, rectificación, supresión, bloqueo y destrucción. Verificar transacciones, migración y compatibilidad con bases anteriores.
+- [ ] **15.3.6** Verificar copias y restauración sin reactivar datos restringidos. Cubrir archivos temporales, exportaciones, cambios de carpeta y restablecimiento con perfiles ficticios.
+- [ ] **15.3.7** Al terminar las correcciones, actualizar **la wiki y la pestaña «Información legal» de la aplicación**. Revisar también diálogos, certificados y PDF. Contrastar ambos canales con los casos corregidos, verificar enlaces y registrar la versión y revisión de la wiki. [Páginas y textos identificados](../../proteccion-datos-15-3-1.md#6-documentación-al-terminar-las-correcciones).
 
 Antes de unificar las reglas, documentar por categoría de datos la finalidad, la base jurídica, el hecho que inicia el plazo, su justificación y las excepciones. Validar estos criterios con el responsable del tratamiento. No dar por válidos los plazos actuales por el mero hecho de estar implementados.
 
 Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqueo legal y destrucción. Verificar los accesos permitidos durante el bloqueo y qué ocurre al vencer los plazos. Incluir borrado manual, purga, copias y restauración para evitar que se reactiven datos suprimidos o bloqueados. Contrastar con los artículos 5, 6, 17 y 18 del [RGPD](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y el [artículo 32 de la LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
+
+### 29 de diciembre de 2026 · Paso 15.3.1 · Protección de datos
+
+- [x] Se subieron `7d50a77` y `28d360e` y se verificó la [rama en GitHub](https://github.com/MrTech0/Comparetica/tree/codex/verificar-escritorio-14-19). `main` permaneció en `f60313a`.
+- [x] Pasaron 219 pruebas dirigidas de Node. En 13 diagnósticos temporales con SQLite en memoria se comprobaron casos adicionales. La purga usa la emisión, incluso cuando la aceptación es posterior. Con la misma comparativa antigua, borrar la ficha manualmente puede dejar una aceptada sin titular existente.
+- [x] Pasaron las 25 pruebas dirigidas de Rust sobre importaciones, copias, restauración y restablecimiento. La [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/52629506628) de `28d360e` terminó correctamente en JavaScript y Rust.
+- [x] Se contrastaron el RGPD, la LOPDGDD, el Código de Comercio, la LSSI y las orientaciones de la AEPD. Se inventariaron finalidades, categorías de datos, accesos, fechas y decisiones que debe validar el responsable.
+- [x] Se especificaron once grupos de pruebas y se revisaron la wiki en `fb45a9d` y la pestaña «Información legal». Quedan pendientes de actualización en 15.3.7, después de las correcciones.
+
+**Cierre de 15.3.1** — Commit local `docs: define data protection rules and regression scenarios (step 15.3.1)`. Solo se modifican la checklist y el informe. No se cambiaron plazos, reglas, datos del usuario ni la wiki. La revisión no certifica el cumplimiento jurídico.
 
 ### Plantilla para la siguiente entrada
 
