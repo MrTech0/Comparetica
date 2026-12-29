@@ -11,9 +11,9 @@ import { initTariffsView, updateComercializadorasSelectors } from './views/tarif
 import { initHistoryView } from './views/history.ts';
 import { initBackupView, loadBackupConfig } from './views/backup.ts';
 import { initRenewalsView, refreshRenewals } from './views/renewals.ts';
-import { initWizard } from './views/wizard.ts';
+import { initInitialSetup } from './views/wizard.ts';
 import { initSettingsView, refreshCompanySettings } from './views/settings.ts';
-import { initAgentsView, loadAgentsTable, ensureInitialAgentFlow } from './views/agents.ts';
+import { initAgentsView, loadAgentsTable } from './views/agents.ts';
 import { emitAppEvent, APP_EVENTS } from './events.ts';
 
 document.addEventListener(
@@ -61,9 +61,8 @@ async function startViews() {
 
   initPdfPreviewDialog();
   await initBackupView();
-  await initWizard();
   await initSettingsView();
-  await ensureInitialAgentFlow();
+  await initInitialSetup();
 }
 
 // --- PREVISUALIZACIÓN DE PDF GLOBAL ---

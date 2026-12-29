@@ -151,7 +151,7 @@ Se cotejó el [catálogo de la rama principal](https://github.com/MrTech0/Compar
 
 La discrepancia ya existía en `main`. El [cliente de actualizaciones](../src/js/views/updates.ts) llama a `check()` sin destino personalizado. En el código de `tauri-plugin-updater` 2.14.1 se comprobó que busca primero el destino con instalador y luego el de sistema y arquitectura. Al faltar `windows-x86_64-msi`, el MSI x64 usa `windows-x86_64`. Un consumidor que pidiera explícitamente la entrada dañada no podría validar esa firma.
 
-**Seguimiento en 14.8** — Se sustituyó únicamente la firma de MSVC en el [catálogo de la rama](../updates/latest.json) por los 424 bytes del archivo `.msi.sig` oficial (SHA-256 `cecc33163a77e5df3041740c39cb0f8216370ce07e38b32cc7c1954bc7095bca`). Al repetir la verificación, las tres entradas coincidieron con el archivo y validaron el MSI con la clave pública de Comparetica. El [script de publicación](../scripts/update-latest-json.ts) ya verifica la coherencia de los tres destinos. Las [pruebas](../test/release_update.test.ts) comprueban también el catálogo incluido en el repositorio. La tabla anterior refleja el estado de `main` en `395a608`. La aplicación recibirá la corrección cuando se integre en `main`. Sigue pendiente el ensayo de instalación y reinicio con una versión posterior firmada.
+**Seguimiento en 14.8** — Se sustituyó únicamente la firma de MSVC en el [catálogo de la rama](../updates/latest.json) por los 424 bytes del archivo `.msi.sig` oficial (SHA-256 `cecc33163a77e5df3041740c39cb0f8216370ce07e38b32cc7c1954bc7095bca`). Al repetir la verificación, las tres entradas coincidieron con el archivo y validaron el MSI con la clave pública de Comparetica. El [script de publicación](../scripts/update-latest-json.ts) ya verifica la coherencia de los tres destinos. Las [pruebas](../test/release_update.test.ts) comprueban también el catálogo incluido en el repositorio. La tabla anterior refleja el estado de `main` en `395a608`. El paso 14.16 recoge el ensayo posterior de instalación y reinicio.
 
 ## Resultado de las comprobaciones previas a la integración
 
@@ -160,7 +160,31 @@ La instalación se verificó en una máquina desechable de GitHub. La confirmaci
 - [x] **Importación CSV.** El 27 de diciembre se comprobó la casilla con ratón y teclado en WebView2. Con tres archivos para el mismo CIF, solo se actualizó la ficha al marcar la opción en el segundo. El tercero volvió a omitir el duplicado por defecto.
 - [x] **Instalación registrada.** El 27 de diciembre se verificaron la instalación de 0.3.0, el reemplazo por la candidata de la misma versión, los arranques, las tres copias restauradas, la configuración, el botón final y la desinstalación.
 - [x] **Outlook.** El 27 de diciembre el usuario confirmó que la prueba del borrador `comparativa-qa.eml` funcionó correctamente. No especificó la versión de Outlook. El destinatario y el PDF se habían verificado también en el archivo local y se había comprobado que una coincidencia dudosa no generaba un borrador.
-
-Antes de distribuir, verificar además una actualización firmada con una versión de prueba posterior, incluida la descarga, la verificación de la firma, la instalación y el reinicio. Este ensayo requiere una autorización de publicación independiente si se va a distribuir el paquete.
+- [x] **Actualización firmada.** El 29 de diciembre se comprobó la actualización automática a una versión superior con un catálogo y una clave exclusivos del ensayo.
 
 Registrar cada comprobación en la [checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) junto con el commit probado. Si cambia el ejecutable, repetir los controles afectados. La subida del informe, la apertura de una solicitud de cambios y la integración en `main` son decisiones separadas.
+
+## 29 de diciembre de 2026 · Paso 14.16 · Actualización firmada
+
+En el [primer recorrido completo](https://github.com/MrTech0/Comparetica/actions/runs/52519670024) Windows sustituyó la instalación de prueba `0.3.0` por la `0.3.1` y abrió la nueva versión automáticamente. Se utilizó Windows Server 2025 Datacenter x64, compilación 26100, con WebView2 158.0.4370.61.
+
+### Alcance y método
+
+Los dos MSI se compilaron en modo de distribución sobre [la misma base](https://github.com/MrTech0/Comparetica/commit/99b73fb8c9b95ce68ae26c74f4f2dbada8231d22), con las dependencias bloqueadas. En la copia de prueba se cambiaron el nombre, el identificador, la versión, la clave pública y la dirección del catálogo. Los dos paquetes compartieron la identidad de prueba `com.mrtech0.comparetica.qa1416`. La instrumentación registró etapas, versiones e identificadores de proceso y accionó los controles de la interfaz. Se conservaron la lógica de actualización de [Comparetica](../src/js/views/updates.ts), el complemento de Tauri y Windows Installer.
+
+La máquina desechable de GitHub generó las claves de firma. Un servicio HTTPS limitado a `127.0.0.1` entregó el catálogo y el MSI dentro de esa máquina. La validación del certificado se mantuvo activa. El flujo solo tenía permisos de lectura sobre el repositorio y no exportó instaladores, claves ni bases de datos.
+
+| Comprobación | Evidencia del primer recorrido completo |
+|---|---|
+| Instalación inicial | Se extrajeron los dos MSI con Windows Installer. La huella SHA-256 del ejecutable instalado coincidió con la del ejecutable extraído del MSI de `0.3.0`. |
+| Rechazo de una firma ajena al archivo | El actualizador descargó los 6.574.080 bytes del MSI de `0.3.1` con la firma del otro paquete y devolvió el error de verificación esperado. El proceso de `0.3.0` continuó activo. |
+| Aviso y descarga válida | Tras recargar la vista y desbloquear la base ficticia apareció el aviso con la versión y las notas esperadas. Se comprobó que el botón **Actualizar Ahora** era accesible y se activó por código. El actualizador descargó el mismo MSI con su propia firma. |
+| Sustitución y reinicio | El proceso 4500 terminó con código 0. El proceso 8948 se inició automáticamente y comunicó la versión `0.3.1`. Quedó un único producto registrado y la huella del ejecutable coincidió con la de la segunda imagen extraída. El ensayo solo lanzó directamente la versión inicial. |
+| Datos y configuración | Al volver a desbloquear se recuperaron la consultora y el comercial ficticios, además de la marca de almacenamiento local. No apareció el asistente de configuración inicial ni el de alta del comercial. Se comprobaron los archivos de la bóveda y la base cifrada. |
+| Fin de la actualización | Una nueva consulta no ofreció la misma versión. Tras cerrar la aplicación, la desinstalación devolvió 0 y se confirmó la retirada del producto y el ejecutable. |
+
+### Repetición y cierre
+
+En una repetición intermedia, la siguiente petición del catálogo llegó antes de que el servidor de prueba registrara el final de la transferencia anterior. Windows conservó la versión inicial. Se cambió el servidor de prueba para decidir qué firma entregar según la confirmación de rechazo registrada por la aplicación. La [última ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52521692814) distinguió las dos solicitudes de 6.574.080 bytes y confirmó el recorrido completo. El proceso 3440 dio paso al 8244. Volvieron a coincidir las dos huellas, la base se desbloqueó con los datos esperados y la desinstalación terminó con código 0.
+
+El ensayo cubre la firma del actualizador de Tauri. Quedan fuera la firma Authenticode de Windows, la clave de distribución de Comparetica y el servicio público de descargas. La versión `0.3.1` solo se utilizó dentro de la prueba. La rama temporal se retiró tras comprobar [la CI final](https://github.com/MrTech0/Comparetica/actions/runs/52521692644). Para distribuir una versión real habrá que comprobar sus propios archivos y solicitar la autorización correspondiente.

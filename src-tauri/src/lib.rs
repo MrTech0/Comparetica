@@ -14,24 +14,50 @@ mod auth_command_tests;
 #[path = "../tests/unit/support.rs"]
 mod test_support;
 
+fn application_context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    // Tauri resuelve tanto AppData como el perfil de WebView2 a partir de este
+    // identificador. Debe estar decidido antes de construir la aplicación.
+    if tauri::is_dev() {
+        let config = context.config_mut();
+        config.identifier.push_str(".dev");
+        for window in &mut config.app.windows {
+            window.title.push_str(" · Desarrollo");
+        }
+    }
+    context
+}
+
+fn open_profile(paths: &commands::backup_directory::BackupPaths) -> std::io::Result<db::DbState> {
+    let db_state = db::DbState::new(paths.data().to_owned());
+    reset::prepare_startup(&db_state).map_err(std::io::Error::other)?;
+    commands::backup_settings::migrate_existing_backups_if_needed(paths);
+    Ok(db_state)
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/profiles.rs"]
+mod profile_tests;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if !tauri::is_dev() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .manage(dropped_files::SharedDroppedFileState::default())
         .setup(|app| {
             use tauri::Manager;
-            if let Ok(app_data_dir) = app.path().app_data_dir() {
-                let db_state = db::DbState::new(app_data_dir);
-                reset::prepare_startup(&db_state).map_err(std::io::Error::other)?;
-
-                app.manage(std::sync::Arc::new(std::sync::Mutex::new(db_state)));
-
-                // Migrar copias de seguridad de usuarios existentes a Comparetica_backups si es necesario
-                commands::backup_settings::migrate_existing_backups_if_needed(app.handle());
-            }
+            let data = app.path().app_data_dir()?;
+            let paths = commands::backup_directory::BackupPaths::for_profile(data, || {
+                app.path().home_dir()
+            })?;
+            let db_state = open_profile(&paths)?;
+            app.manage(paths);
+            app.manage(std::sync::Arc::new(std::sync::Mutex::new(db_state)));
             Ok(())
         })
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             use tauri::Manager;
             match event {
@@ -87,6 +113,6 @@ pub fn run() {
             commands::database::db_execute,
             commands::database::db_execute_batch,
         ])
-        .run(tauri::generate_context!())
+        .run(application_context())
         .expect("error while running tauri application");
 }

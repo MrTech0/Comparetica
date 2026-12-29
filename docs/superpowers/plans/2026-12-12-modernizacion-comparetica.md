@@ -10,12 +10,12 @@
 
 | Campo | Estado |
 |---|---|
-| Rama de trabajo | `codex/setup-windows` sobre `7c5d41d`, integración de la [PR #1](https://github.com/MrTech0/Comparetica/pull/1). |
-| Último paso completado | 14.14 · Preparación de Windows recuperada y pruebas migradas a TypeScript. 791 pruebas locales superadas. |
-| Paso en curso | Ninguno. La revisión de Windows se tramita en la [PR #2](https://github.com/MrTech0/Comparetica/pull/2). |
-| Siguiente paso | Revisar los controles del último commit de la PR de Windows antes de decidir la integración. |
-| Autorización | Conservar el trabajo previo, sincronizar `main`, adaptar y probar los cambios, subir la rama y abrir una PR. La fusión y la publicación requieren una decisión aparte. |
-| Pendiente de verificar | Antes de distribuir, verificar en Windows el selector nativo de copias actualizado y una actualización firmada a una versión superior. |
+| Rama de trabajo | `codex/verificar-actualizacion-firmada`, origen de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) hacia `main`. |
+| Último paso completado | 14.18 · Carpetas independientes para las pruebas de autenticación de Rust. |
+| Paso en curso | Ninguno. |
+| Siguiente paso | Revisar las comprobaciones de la PR #3 y esperar la aprobación del usuario antes de integrarla en `main`. |
+| Autorización | El usuario autorizó corregir el fallo intermitente y subir la corrección a la PR #3. La fusión queda pendiente de su aprobación. |
+| Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
 
@@ -687,7 +687,7 @@ Commit local `fix: preserve parameter drafts and protect backup retention on rea
 - [x] Pasaron las 14 pruebas de `backup_directory_tests.rs` en carpetas temporales. Incluyen confirmación, cancelación, reintento, conflictos de nombres, protección de datos de la aplicación, retención modificada durante la confirmación y vista previa sin escrituras. En Windows se verificó la recuperación al bloquear una copia y al impedir el reemplazo de `config.json`.
 - [x] Pasaron los 13 casos de `node --test test/backup.test.js test/settings_flow.test.js`. Las pruebas del asistente y de Copias usan controles simulados y respuestas de Tauri simuladas.
 - [x] Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` con 513 pruebas. Con Rust estable pasaron el formato, Clippy con `--all-targets -- -D warnings` y las 91 pruebas con dependencias bloqueadas. Se compiló el ejecutable de Windows con `pnpm tauri build --debug --no-bundle -- --locked`.
-- [ ] Pendiente la comprobación visual del diálogo nativo. En un perfil de prueba, crear una segunda carpeta `Comparetica_backups` con un archivo ficticio. Elegirla desde Copias, cancelar y comprobar que la ruta sigue intacta. Repetir y aceptar. Comprobar que el archivo queda en la carpeta indicada en el aviso y volver a elegir la carpeta activa para confirmar que no aparece otro aviso.
+- [x] Comprobación visual del diálogo nativo completada en 14.15. Se verificaron la cancelación, la conservación del archivo, la ruta anunciada al aceptar y la selección repetida de la carpeta activa.
 
 Commit local `fix: preserve the active backup directory on repeated selection (step 11.3)`. El paso 11.3 queda pendiente de envío. Solicitar autorización para 11.4 antes de continuar. Sin fusión ni publicación.
 
@@ -1023,6 +1023,7 @@ Los criterios y las reproducciones están en el [informe del 21 de diciembre](..
 - [x] **14.12** Proteger las comparativas con estado desconocido frente al borrado y la reclasificación en Historial y evitar inactivar una ficha por esa incertidumbre. Añadir pruebas de regresión.
 - [x] **14.13** Revisar los paquetes de la aplicación, las herramientas y las acciones de GitHub. Actualizar a las versiones estables compatibles y verificar la aplicación.
 - [x] **14.14** Recuperar la configuración de Windows, comprobar la gestión de permisos y reinicios, y migrar las pruebas a TypeScript.
+- [x] **14.15** Verificar en Windows el selector nativo de copias tras la actualización de dependencias.
 
 ### 2026-12-21 · Paso 14.1 completado
 
@@ -1141,7 +1142,7 @@ En un ensayo adicional con tablas reducidas y 16 KiB de texto por logotipo, la p
 - [x] Con ayuda del usuario se comprobó el arrastre físico de CSV y SVG a la copia aislada. Tras reabrir la ventana se seleccionaron los mismos archivos desde el diálogo nativo y se autorizó el guardado de prueba. El CSV omitió el duplicado. Después de reiniciar se conservaron la única ficha original, el nombre de la consultora y el logotipo verde. Ver el [alcance del ensayo](../../verificacion-modernizacion-2026-12-22.md). Se retiró el entorno temporal.
 - [x] **Importación CSV.** En 14.7 se comprobó la casilla de actualización de duplicados con ratón y teclado. La actualización requiere una selección explícita en cada archivo.
 - [x] El usuario confirmó el 27 de diciembre que la prueba del borrador de Outlook funcionó correctamente.
-- [ ] Antes de distribuir, verificar por separado una actualización firmada posterior. Requiere una versión de prueba y queda fuera de la decisión sobre la fusión.
+- [x] En 14.16 se comprobó la actualización firmada a una versión de prueba posterior en una máquina desechable.
 
 ### 2026-12-27 · Paso 14.7 · Casilla de actualización de duplicados del CSV
 
@@ -1173,7 +1174,7 @@ Pasaron las 16 pruebas de `node --test test/ui_structure.test.ts test/csv_import
 - [x] **Instalación registrada.** En Windows Server 2025 de GitHub se comprobó la instalación inicial, el reemplazo desatendido, dos arranques de la candidata, la configuración, la restauración de tres copias y la desinstalación. Ver el [ensayo final con Windows Installer](https://github.com/MrTech0/Comparetica/actions/runs/52101143640).
 - [x] **Asistente.** Al usar `msiexec`, «Finalizar» abrió la ventana tanto en 0.3.0 como en la candidata. El retorno 1631 de un ensayo anterior mediante la interfaz COM no se reprodujo. Se retiró la rama temporal de GitHub y del equipo. No se publicaron artefactos.
 - [x] **Outlook.** El usuario confirmó que la prueba con el borrador `comparativa-qa.eml` funcionó correctamente. El archivo de prueba queda fuera de Git.
-- [ ] **Antes de distribuir.** Verificar la actualización firmada a una versión posterior. La validación de la firma del instalador existente no cubre esa transición.
+- [x] **Antes de distribuir.** El [ensayo de 14.16](../../verificacion-modernizacion-2026-12-22.md) comprobó la transición a una versión de prueba superior, incluidos el rechazo de una firma incorrecta y el reinicio automático.
 
 **Seguimiento** — El informe se subió como `682017d`. El usuario confirmó la prueba del EML. La discrepancia de la firma se aborda en 14.8.
 
@@ -1295,6 +1296,66 @@ El usuario confirmó el funcionamiento del borrador y autorizó subir los cambio
 - [x] En la [primera ejecución de la PR #2](https://github.com/MrTech0/Comparetica/actions/runs/52283677231) fallaron tres pruebas de activación de MSVC. Se reprodujeron al incluir también el `link.exe` de Git en el PATH. Se corrigió la comprobación para respetar el orden de búsqueda. Un caso adicional rechaza un enlazador ajeno cuando tiene prioridad. Con ambos ejecutables presentes se repitió la compilación real y pasaron los cuatro casos de activación, los controles de formato, tipos y análisis, la compilación web y las 688 pruebas de Node, incluidas 19 de Windows.
 
 **Cierre de 14.14** — Tras `a7ea497`, la corrección se identifica por el asunto `fix(windows): respect MSVC tool precedence on PATH`. Consultar los [controles de la PR #2](https://github.com/MrTech0/Comparetica/pull/2/checks) para comprobar el resultado remoto. Se mantiene la versión `0.3.0`.
+
+### 28 de diciembre de 2026 · Incidencia tras 14.14 · El asistente reaparece al desbloquear
+
+- [x] Se confirmó la integración de la [PR #2](https://github.com/MrTech0/Comparetica/pull/2) en `342a7da` y la [CI de main](https://github.com/MrTech0/Comparetica/actions/runs/52286238537). Se abrió una rama independiente para la incidencia.
+- [x] Se reprodujo el fallo con una consultora y un comercial guardados, pero sin la marca web `first_run_completed`. El caso inverso ocultaba el asistente en una base vacía. La introducción de Vite cambió el origen de desarrollo a `http://127.0.0.1:1420`, por lo que la interfaz puede tener un almacenamiento web distinto aunque abra la misma base.
+- [x] Al desbloquear, [la comprobación inicial](../../../src/js/data/setup.ts) consulta la base y contempla la migración de configuraciones anteriores. [El arranque](../../../src/js/app.ts) elige un único flujo. Si hay datos previos, se conserva la comprobación habitual del comercial activo. Ante un fallo de lectura se avisa y se evita abrir los formularios de alta. Finalizar el asistente o restaurar una copia ya no requiere guardar la marca web.
+- [x] Las [pruebas de inicio](../../../test/initial_setup.test.ts) usan SQLite en memoria con el esquema nativo. Cubren una base configurada en modo de solo lectura, otra vacía, configuraciones anteriores, comerciales inactivos, clientes sin asignar, errores de lectura y almacenamiento web lleno. Se ajustaron las pruebas de restauración y envío fallido.
+- [x] Superados formato, Oxlint, los tres proyectos de TypeScript, 697 pruebas de Node, compilación web, formato de Rust, Clippy y 103 pruebas de Rust. Dos ensayos adicionales cargaron los módulos con Vite y simularon la contraseña, la interfaz y el puente nativo con bases temporales. No se abrió la bóveda del usuario.
+- [x] Comprobación opcional sustituida en 14.17. El perfil habitual se abre desde la aplicación instalada. Desde este paso, `pnpm tauri dev` usa otro perfil y muestra el asistente en su primer inicio.
+
+**Referencia local** — `fix(setup): check the unlocked database before opening the welcome wizard`. La subida, la integración y la publicación quedan fuera de esta intervención.
+
+### 28 de diciembre de 2026 · Paso 14.15 · Selector nativo de copias en Windows
+
+- [x] Se inició la verificación en `codex/verificar-selector-copias` sobre `926df18`, con autorización para probar el selector actualizado. Se reservó una carpeta temporal con una configuración de 17 días y dos archivos de control, uno en las copias activas y otro en la ubicación de destino.
+- [x] Las 26 pruebas de `node --test test/backup.test.ts test/settings_flow.test.ts test/initial_setup.test.ts` y los 27 casos de `cargo +stable test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- backup` pasaron. Entre ellos están la conservación de archivos, los errores de escritura y los cambios concurrentes de configuración.
+- [x] Se preparó una ventana temporal de Tauri con la vista de Copias del proyecto. Se comprobó que `backup_directory.rs` y `backup_config.rs` eran idénticos a los originales. Se conservaron las versiones de `Cargo.lock`, incluidas Tauri 2.13.1, RFD 0.18.0 y Jiff 1.1.1. Para proteger el perfil habitual, la prueba dirige las rutas al directorio temporal y limita la selección a la carpeta de ensayo y su subcarpeta de copias.
+- [x] Se abrió el selector nativo desde **Seleccionar Carpeta**. La ruta de prueba contenía espacios y una tilde. Tanto al cancelar el selector como al elegir **No** en el aviso de cambio de nombre, la pantalla conservó la ubicación anterior. Se compararon las huellas SHA-256 de la configuración y los dos archivos. Ninguna cambió.
+- [x] Al elegir **Sí**, el archivo anterior quedó intacto en `old_2026_12_28_17_23_14_Comparetica_backups`, el nombre exacto anunciado en el aviso. La nueva carpeta `Comparetica_backups` estaba vacía. La pantalla y `config.json` indicaban el mismo destino. El contenido de la ubicación de origen y el plazo de 17 días se conservaron.
+- [x] Se añadió un archivo de control al nuevo destino. Se eligió primero la carpeta superior y luego directamente `Comparetica_backups`. En ambos casos se mantuvo la ruta sin otra confirmación, sin nuevos archivos históricos y sin subcarpetas anidadas. Las huellas de los tres archivos y de la configuración siguieron intactas.
+- [x] Se cerró y volvió a abrir la ventana de prueba. La vista recuperó la misma carpeta y los 17 días de retención. Se verificaron otra vez las huellas y se retiraron el ejecutable, la compilación, los archivos ficticios y el perfil temporal de WebView2.
+
+**Cierre de 14.15** — Commit `docs: verify the native Windows backup picker (step 14.15)`. La prueba usó el selector y los diálogos de Windows en una ventana aislada de Copias. No se abrió la bóveda habitual. El único cambio versionado de este paso es la checklist. El ensayo de actualización firmada de 14.16 queda pendiente de autorización.
+
+### 29 de diciembre de 2026 · Paso 14.16 · Actualización firmada en Windows
+
+- [x] Se subieron por separado la [corrección del asistente](https://github.com/MrTech0/Comparetica/commit/926df1843727eeffed8fcaa5a76260adaad9065f) y la [verificación del selector](https://github.com/MrTech0/Comparetica/commit/99b73fb8c9b95ce68ae26c74f4f2dbada8231d22). Se comprobó que `main` seguía en `342a7da`.
+- [x] Pasaron las comprobaciones de GitHub de [la corrección](https://github.com/MrTech0/Comparetica/actions/runs/52516083454) y [el selector](https://github.com/MrTech0/Comparetica/actions/runs/52516084897). Cada ejecución completó 697 pruebas de interfaz y herramientas, además de 103 pruebas de Rust.
+- [x] Pasaron las 22 pruebas de `node --test test/release_update.test.ts test/navigation.test.ts`. Cubren, entre otros casos, la coherencia del catálogo, el control de versiones y la recuperación ante fallos de publicación.
+- [x] En la [primera ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52518623833) se generaron y firmaron los dos MSI de ensayo. Windows Installer devolvió 1619 al abrir el primero, antes de arrancar la aplicación. La [CI de los auxiliares](https://github.com/MrTech0/Comparetica/actions/runs/52518623407) detectó referencias sin declarar. Se resolvieron las rutas de los MSI a nombres absolutos de Windows, se aislaron los auxiliares de TypeScript en módulos y se comprobó su código con Oxlint y TypeScript.
+- [x] Pasó el [segundo ensayo](https://github.com/MrTech0/Comparetica/actions/runs/52519670024). Se rechazó una firma que correspondía al otro archivo. Con la firma correcta se actualizó de `0.3.0` a `0.3.1`, se reinició la aplicación y se recuperaron los datos de prueba sin repetir el asistente. Las huellas de los ejecutables instalados coincidieron con las de los respectivos MSI extraídos. El [informe de verificación](../../verificacion-modernizacion-2026-12-22.md) recoge las condiciones, las evidencias y los límites.
+- [x] La [prueba de estructura](https://github.com/MrTech0/Comparetica/actions/runs/52519669963) señaló dos auxiliares fuera de los proyectos de TypeScript. Se trasladaron a `test-support` en la rama temporal. En esa copia pasaron el formato, Oxlint, los tres proyectos de TypeScript y las 697 pruebas de `node --test` sin modificar los controles del repositorio.
+- [x] En la [tercera ejecución](https://github.com/MrTech0/Comparetica/actions/runs/52520593731) pasó la [CI completa](https://github.com/MrTech0/Comparetica/actions/runs/52520593732). El servidor de prueba registró la siguiente consulta del catálogo antes de registrar el fin de la descarga de control. La instalación se detuvo y Windows conservó `0.3.0`. Se corrigió el servidor temporal para entregar la firma correcta en cuanto la aplicación confirma el rechazo. Cada descarga tiene ahora su propia ruta para distinguirlas en el registro.
+- [x] Pasaron el [ensayo final](https://github.com/MrTech0/Comparetica/actions/runs/52521692814) y [la CI](https://github.com/MrTech0/Comparetica/actions/runs/52521692644) sobre `d42380c`. Se repitió el recorrido completo en otra máquina desechable. Pasaron las 697 pruebas de interfaz y herramientas y las 103 de Rust.
+- [x] Se retiraron la rama temporal `qa/actualizacion-firmada-1416-99b73fb` y la copia de trabajo independiente. Se comprobó que las dos ramas subidas conservaban sus commits y que `main` seguía en `342a7da`. El diagnóstico local de Windows se cerró y se retiraron sus archivos. Ningún MSI del ensayo se instaló en el equipo personal.
+
+**Cierre de 14.16** — Commit local `docs: verify signed Windows updates and automatic restart (step 14.16)`. Solo se modificaron esta checklist y el informe de verificación. La aplicación y el catálogo público conservan la versión `0.3.0`. No se crearon etiquetas ni se publicaron versiones.
+
+### 29 de diciembre de 2026 · Paso 14.17 · Aislamiento del entorno de desarrollo
+
+- [x] Se confirmó que el MSI y `pnpm tauri dev` usaban el mismo identificador de Tauri. La migración de copias también podía mover archivos del directorio personal al iniciar un perfil nuevo.
+- [x] En `src-tauri/src/lib.rs`, Tauri elige el perfil antes de preparar la base y abrir la ventana. El MSI mantiene `com.mrtech0.comparetica`. Desarrollo usa `com.mrtech0.comparetica.dev` para la base, la contraseña, los ajustes, el logotipo y WebView2. Su ventana se identifica como «Comparetica · Desarrollo».
+- [x] En `commands/backup_directory.rs`, `backup_settings.rs` y `backups.rs`, las copias automáticas y su limpieza en desarrollo quedan dentro del perfil de prueba. Se omite la migración personal y se rechazan carpetas externas y enlaces. El selector y el asistente explican la restricción. Las importaciones y exportaciones manuales siguen usando el archivo elegido.
+- [x] Se desactivaron el actualizador nativo y las consultas de actualizaciones en desarrollo. Se documentaron las rutas y el [primer inicio en Windows](../../../README.md#datos-de-desarrollo-en-windows). Los datos compartidos por versiones anteriores permanecen en la ubicación del MSI.
+- [x] Las pruebas de regresión detectaron antes de la corrección el identificador compartido, la limpieza de una copia ficticia externa y la consulta de actualizaciones. Tras corregirlo, pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend` y `pnpm test` (698 pruebas).
+- [x] Con Cargo estable pasaron `fmt --all --check`, `clippy --all-targets -- -D warnings`, `test` (108 pruebas) y `build`. Se repitieron las dos pruebas de perfil aplicables al modo empaquetado con `--features tauri/custom-protocol --lib -- profile_tests`.
+- [x] En un Windows temporal sin red se ejecutó dos veces el binario de desarrollo con una página de prueba local. Sin instalación arrancó vacío y creó su propia copia cifrada al cerrar. Con un perfil de instalación simulado recuperó los datos de desarrollo y las preferencias, rechazó una carpeta enlazada al exterior y se restableció sin cambiar los cinco archivos del otro perfil ni las copias personales ficticias. Se cerró el entorno y se retiraron los archivos de prueba. Se usaron exclusivamente datos ficticios.
+- [x] Se preparó el cambio en `codex/aislar-entorno-desarrollo` sobre `876ead2`. Con autorización del usuario, se incorporó el commit a la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3) sin modificar `main`.
+
+**Cierre de 14.17** — Commit [`4fd107c`](https://github.com/MrTech0/Comparetica/commit/4fd107c18ebf79811832e22f286cec822c746269). La versión sigue siendo `0.3.0`. La fusión de la PR #3 requiere aprobación del usuario.
+
+### 29 de diciembre de 2026 · Paso 14.18 · Carpetas independientes para las pruebas de autenticación
+
+- [x] En la [primera ejecución de la PR #3](https://github.com/MrTech0/Comparetica/actions/runs/52573623340/attempts/1), Windows devolvió el error 183 al crear una carpeta en `LoginFixture::empty`. Las cinco pruebas usaban el identificador de proceso y la hora para elegir el nombre.
+- [x] Se añadió `parallel_login_fixtures_isolate_data_and_cleanup` en `src-tauri/tests/unit/auth_commands.rs`. Dos hilos crean a la vez un entorno vacío y otro con datos ficticios. La prueba comprueba que al cerrar uno se elimina su carpeta y el otro conserva su archivo. Con la implementación anterior se reprodujo el error 183 al tercer intento en Windows.
+- [x] Cada entorno reserva una carpeta independiente con `tempfile::TempDir`. La conexión se cierra antes de la limpieza automática. `tempfile` 3.27.0 ya figuraba en `Cargo.lock` y se declaró como dependencia directa de pruebas en `Cargo.toml`. No cambió ninguna versión ni el código de la aplicación.
+- [x] La prueba de regresión pasó 100 veces seguidas sin esperas ni cambios en el paralelismo de la suite. Pasaron `cargo +stable fmt --all --check`, `cargo +stable clippy --locked --all-targets -- -D warnings`, `cargo +stable test --locked` (109 pruebas) y `pnpm test` (698 pruebas).
+- [x] Se ejecutó tres veces el grupo de autenticación con `cargo +stable test --locked --lib -- auth_command_tests:: --test-threads=6`. Pasaron las seis pruebas en cada ronda.
+
+**Cierre de 14.18** — Commit `test: isolate parallel Rust login fixtures with temporary directories (step 14.18)` en la rama de la [PR #3](https://github.com/MrTech0/Comparetica/pull/3). La fusión queda pendiente de la aprobación del usuario.
 
 ### Plantilla para la siguiente entrada
 

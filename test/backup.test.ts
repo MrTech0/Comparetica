@@ -161,7 +161,9 @@ test('una restauración correcta bloquea la edición hasta recargar y no permite
   const { get, writes } = setup(t, async () => 'DEV_MODE');
   const reload = t.mock.fn();
   Object.assign(globalThis.window, { location: { reload } });
-  const saved = t.mock.method(localStorage, 'setItem');
+  localStorage.setItem = () => {
+    throw new Error('Almacenamiento web lleno');
+  };
   await initBackupView();
   const button = get('import-backup-btn');
   const action = button.click();
@@ -174,7 +176,7 @@ test('una restauración correcta bloquea la edición hasta recargar y no permite
   assert.equal(button.disabled, true);
   await button.click();
   assert.deepEqual(writes, ['import_backup']);
-  assert.deepEqual(saved.mock.calls[0].arguments, ['first_run_completed', 'true']);
+  assert.equal(get('toast-container').children.at(-1)?.className, 'm3-toast success');
   t.mock.timers.tick(2000);
   assert.equal(reload.mock.callCount(), 1);
 });
