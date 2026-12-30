@@ -13,7 +13,7 @@
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
 | Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
-| Siguiente acción | Pregunta 17 sobre los usos de la factura completa después de preparar la comparativa. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
+| Siguiente acción | Pregunta 25 sobre dónde queda el IBAN tras tramitar el contrato. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
 | Autorización | Subido el avance de 15.3.4 en `73a61b9`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
@@ -1494,9 +1494,17 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Pregunta 14. La factura se solicita por teléfono, WhatsApp o correo electrónico y se recibe por WhatsApp o correo electrónico.
 - [x] Pregunta 15. La factura suele permanecer en el correo o WhatsApp de recepción y en una carpeta del ordenador. Se incluyeron ambas ubicaciones en la revisión de documentos externos.
 - [x] Pregunta 16. Se conservan las facturas sin plazo definido en el correo o WhatsApp y en el ordenador. Cuando falta espacio se eliminan facturas antiguas. Se propuso revisar cada copia según su finalidad al cerrar el estudio.
-- [ ] Pregunta 17. Precisar en qué situaciones se vuelve a utilizar la factura completa tras preparar la comparativa.
+- [x] Pregunta 17. La factura se utiliza para formalizar el contrato si el cliente acepta. Después se guarda por precaución y rara vez se consulta. Se propone revisar las copias al formalizar, teniendo en cuenta la activación y las incidencias pendientes.
+- [x] Pregunta 18. Al formalizar el contrato, la consultora suele enviar la factura completa a la comercializadora elegida.
+- [x] Pregunta 19. La factura suele enviarse por correo corporativo. Algunas comercializadoras pueden pedir la subida a su portal. Se propone revisar los adjuntos enviados y la custodia tras la subida, según el canal.
+- [x] Pregunta 20. Para contratar se suelen necesitar CIF de la empresa, NIF o NIE, IBAN, correo y móvil. El cambio de titular requiere además el contrato de alquiler o de compraventa según el caso.
+- [x] Pregunta 21. Según el cliente, se reciben los datos de identificación por escrito o una fotocopia o escaneo por ambas caras. Se revisaron las orientaciones de la AEPD sobre la necesidad y el envío de la copia.
+- [x] Pregunta 22. La consultora suele pedir únicamente los datos. Algunos clientes envían una copia del documento por comodidad. Se propuso un aviso para evitar envíos innecesarios.
+- [x] Pregunta 23. Tras extraer los datos, la copia de identidad suele quedar en el correo o WhatsApp y en una carpeta del ordenador. Se propone revisar ambas ubicaciones por separado de las facturas.
+- [x] Pregunta 24. Los clientes suelen facilitar el IBAN por escrito mediante WhatsApp o correo electrónico.
+- [ ] Pregunta 25. Identificar dónde queda el IBAN tras tramitar el contrato, sin registrar números de cuenta reales.
 
-**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 17. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 25. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 

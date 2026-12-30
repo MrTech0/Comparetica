@@ -68,11 +68,38 @@ El CUPS identifica el punto de suministro. Cuando los datos permiten identificar
 
 **Pregunta 15 · Copias de la factura.** Tras preparar la comparativa, la factura suele permanecer en el correo o la conversación de WhatsApp por la que llegó. La consultora también descarga una copia y la guarda en una carpeta del ordenador.
 
-**Pregunta 16 · Conservación actual.** La consultora conserva las facturas sin plazo definido, tanto en el canal de recepción como en el ordenador. Cuando falta espacio, elimina facturas antiguas. Queda por precisar para qué vuelve a necesitar el documento completo después de la comparativa.
+**Pregunta 16 · Conservación actual.** La consultora conserva las facturas sin plazo definido, tanto en el canal de recepción como en el ordenador. Cuando falta espacio, elimina facturas antiguas.
+
+**Pregunta 17 · Uso después de la comparativa.** Si el cliente acepta la oferta, la consultora utiliza la factura para formalizar el contrato. Después suele conservarla por precaución, aunque normalmente no vuelve a utilizarla.
+
+**Pregunta 18 · Entrega para la contratación.** Al formalizar el contrato, la consultora suele enviar la factura completa a la comercializadora elegida. Distinguir esta entrega de la solicitud previa de precios personalizados descrita en la pregunta 2.
+
+**Pregunta 19 · Canal de entrega.** La consultora suele enviar la factura por correo electrónico corporativo. Algunas comercializadoras pueden solicitar que se suba a su portal de contratación.
+
+**Pregunta 20 · Datos y documentos para contratar.** Además de la factura, la consultora identifica como datos habituales el identificador fiscal de la empresa (CIF), el NIF o NIE, el IBAN, el correo electrónico y el teléfono móvil. En caso de cambio de titular se solicita además el contrato de alquiler o el de compraventa, según corresponda.
+
+**Pregunta 21 · Identificación.** El formato varía según el cliente. Algunos comunican los datos de identificación por escrito y otros envían una fotocopia o un escaneo de ambas caras del documento.
+
+**Pregunta 22 · Origen de la copia.** La consultora suele pedir únicamente los datos de identificación. Algunos clientes envían por comodidad una copia del documento por iniciativa propia.
+
+**Pregunta 23 · Destino de la copia de identidad.** Tras extraer los datos, la consultora suele conservar la copia en el correo electrónico o la conversación de WhatsApp de recepción. También la descarga y guarda en una carpeta del ordenador.
+
+**Pregunta 24 · Recepción del IBAN.** Para tramitar el contrato, el cliente suele facilitar el IBAN por escrito en un mensaje de WhatsApp o en un correo electrónico. Queda por precisar dónde permanece el número tras la tramitación.
+
+**Texto propuesto para los trámites en los que bastan los datos.** «Por favor, indica únicamente los datos solicitados por escrito. Para este trámite no necesitamos una foto ni un escaneo de tu documento de identidad».
+
+**Propuesta para la identificación.** Evitar que Comparetica pida una imagen del documento por defecto. Verificar el método de identificación aplicable a cada contratación. Si se recibe una copia, revisar qué datos son necesarios antes de conservarla o reenviarla. La AEPD recomienda evitar el envío del DNI por correo electrónico. [AEPD sobre la necesidad de la copia](https://www.aepd.es/preguntas-frecuentes/1-tus-derechos/3-identificacion-con-dni/FAQ-0115-es-necesario-proporcionar-una-copia-del-dni-para-realizar-una-contratacion), [AEPD sobre su envío](https://www.aepd.es/preguntas-frecuentes/1-tus-derechos/3-identificacion-con-dni/FAQ-0116-que-puedo-hacer-si-me-solicitan-una-copia-del-dni) y [Reglamento eléctrico, art. 13.ah](https://www.boe.es/buscar/act.php?id=BOE-A-2026-3212#a1-5).
+
+**Alcance pendiente.** Distinguir la necesidad de un dato para tramitar el contrato de la necesidad de guardarlo en Comparetica. Revisar la necesidad de conservar cada copia del documento de identidad tras extraer los datos, con independencia del plazo de las facturas. Precisar dónde quedan los datos bancarios y los justificantes de cambio de titular. Mantener estos requisitos separados de la comparativa inicial.
 
 **Propuesta para revisar las copias.** Al cerrar el estudio, revisar qué datos siguen siendo necesarios y si se justifica conservar la factura completa en cada ubicación. El espacio disponible no permite determinar ese plazo. Distinguir la factura de suministro que aporta el cliente de los justificantes contables propios de la consultora. Antes de retirar documentos, comprobar las obligaciones concretas, las reclamaciones y el bloqueo aplicable. [RGPD, arts. 5.1.c, 5.1.e y 17](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y [LOPDGDD, art. 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
 
-Como ayuda, Comparetica podría recordar la revisión de ambas ubicaciones. Si se conserva alguna copia, anotar el motivo y la próxima revisión. Si se retira, registrar la actuación por ubicación sin adjuntar otra copia. Evitar que cerrar una comparativa marque automáticamente como eliminados archivos externos.
+Si se acepta la oferta, proponer una nueva revisión al formalizar el contrato. Además del mensaje recibido y la descarga local, revisar el canal de entrega utilizado.
+
+- **Correo corporativo.** Comprobar si el mensaje de la carpeta de enviados conserva el adjunto.
+- **Portal de contratación.** Identificar quién custodia el documento tras la subida y si la consultora conserva acceso o ha descargado algún justificante con datos personales.
+
+Comprobar si algún trámite de activación o incidencia pendiente requiere aún la factura. Si se conserva alguna copia, anotar el motivo y la próxima revisión. Si se retira, registrar la actuación por ubicación sin adjuntar otra copia. Evitar que el cierre de la comparativa o la formalización del contrato activen un borrado automático o marquen como eliminados archivos externos.
 
 **Propuesta para la solicitud de factura.** Permitir registrar por separado la fecha y el canal de cada paso sin adjuntar el documento. Por ejemplo, el agente podría anotar que pidió la factura por teléfono y que la recibió después por correo electrónico. Mantener el cálculo de la nueva comparativa como una acción separada.
 
@@ -198,7 +225,11 @@ Se ejecutaron cuatro ensayos de diagnóstico sobre el código de la rama. Para r
 |---|---|---|
 | Solicitud original, formularios, consentimiento, encargo y avisos | Conservar la versión informada, origen, fecha, finalidad, destinatarios e instrucciones que correspondan. Una importación no acredita la licitud de la fuente. | Verificar antes de usar la ficha y ante cambios de finalidad. |
 | Contabilidad, gestoría, comercializadora y reclamaciones | Identificar depósito del original, norma o finalidad, responsable, fecha que inicia el cómputo, incidencias y cierre. Guardar una referencia acotada en vez de copiar el expediente a notas. | Revisión al inicio, modificación y cierre de cada obligación. |
-| Facturas de suministro aportadas por el cliente | Revisar por separado el adjunto del correo o de WhatsApp y la copia descargada en el ordenador. El borrado de la comparativa en Comparetica no acredita que se hayan retirado estos archivos. | Actualmente se limpia por falta de espacio. Validar el uso posterior, el plazo o criterio de cierre y quién revisa cada copia. |
+| Facturas de suministro aportadas por el cliente | Revisar por separado el adjunto del correo o de WhatsApp y la copia descargada en el ordenador. El borrado de la comparativa en Comparetica no acredita que se hayan retirado estos archivos. | Se utilizan para formalizar el contrato si se acepta la oferta. Validar los trámites pendientes, el criterio de cierre y quién revisa cada copia. |
+| Copias de documentos de identidad | Revisar el adjunto del correo o WhatsApp y la copia descargada en el ordenador. Evitar duplicar la imagen al registrar la revisión. | Evaluar cada ubicación tras extraer los datos y comprobar si el trámite requiere conservar la copia. |
+| IBAN para la contratación | Revisar el mensaje de WhatsApp o correo recibido y las posibles copias posteriores. Documentar las ubicaciones sin reproducir el número. | Confirmar qué conserva cada entidad tras tramitar el contrato. |
+| Identificadores y datos de contacto para la contratación | Verificar qué datos recibe y conserva cada entidad. | Identificar el canal y las copias que quedan al terminar el trámite. |
+| Contrato de alquiler o compraventa en cambios de titular | Verificar qué información precisa la comercializadora y si el documento contiene datos de otras personas. | Revisar el destino de las copias al resolver el cambio de titular. |
 | [Importación](../src/js/csv_importer.ts), [informes](../src/js/views/history/reports.ts), descargas y correo | Revisar CSV originales, exportaciones, destinatarios, buzones y carpetas sincronizadas. El [borrador nativo](../src-tauri/src/commands/files.rs) genera un archivo temporal con adjunto. Comprobar su retirada sin interferir con el cliente de correo. | Inventariar responsables y ciclos. Verificar cancelación y salida en 15.3.6. |
 | [Copias automáticas](../src-tauri/src/commands/backups.rs), manuales, carpetas anteriores, soportes externos y archivos del sistema | La [rotación configurable](../src-tauri/src/commands/backup_config.rs) admite de 1 a 365 días, con 7 por defecto. Se aplica a las automáticas reconocidas tras una copia correcta en la carpeta activa. Revisar por separado las demás. | Antes de devolver acceso tras restaurar, conciliar los cambios posteriores a la copia. Si no pueden verificarse, aislar la recuperación hasta revisarla. Ensayo pendiente en 15.3.6. |
 | Servicios externos | La [consulta a REE](../src/js/views/home.ts) usa fechas. El [actualizador](../src/js/views/updates.ts) consulta el [catálogo de GitHub](../src-tauri/tauri.conf.json). Además, la [hoja de estilos](../src/styles/main.css) importa dos familias de Google Fonts. Se comprobó que la referencia remota permanece en el CSS compilado. | La revisión estática no acredita qué peticiones se realizaron en un equipo concreto ni cuánto conserva cada proveedor. Valorar servir las fuentes localmente. Si siguen siendo externas, verificar metadatos, destinatarios y condiciones antes de informar. |
