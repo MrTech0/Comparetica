@@ -20,10 +20,14 @@ export function createResults(
   document: Document,
   {
     addComparativa,
+    getClienteResumenPorId,
     generatePDFReport,
     showToast,
     notifySaved,
-  }: Pick<CalculatorServices, 'addComparativa' | 'generatePDFReport' | 'showToast' | 'notifySaved'>,
+  }: Pick<
+    CalculatorServices,
+    'addComparativa' | 'getClienteResumenPorId' | 'generatePDFReport' | 'showToast' | 'notifySaved'
+  >,
 ) {
   const get = (id: string) => element(id, document);
   const wrapper = get('calc-results-wrapper');
@@ -224,9 +228,16 @@ export function createResults(
 
   async function preview(
     item: Offer,
-    { clientName, clientCups, energyType, companySnapshot, current, input }: Comparison,
+    { clientName, clientId, clientCups, energyType, companySnapshot, current, input }: Comparison,
   ) {
     try {
+      const verify = async () => {
+        if (!(await getClienteResumenPorId(clientId))) {
+          clear();
+          throw new Error('La ficha seleccionada ya no está disponible.');
+        }
+      };
+      await verify();
       await generatePDFReport(
         {
           companySnapshot,
@@ -242,6 +253,8 @@ export function createResults(
           costDetail: item.costDetail,
         },
         true,
+        false,
+        { verify },
       );
     } catch (error) {
       console.error(error);

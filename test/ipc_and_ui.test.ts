@@ -258,6 +258,7 @@ describe('Application Event Bus Module (src/js/events.ts)', () => {
     test('contiene todos los eventos de dominio esperados con sus nombres canónicos', () => {
       assert.deepStrictEqual(APP_EVENTS, {
         COMPARISON_SAVED: 'comparison-saved',
+        CLIENT_BLOCKED: 'client-blocked',
         CLIENTS_UPDATED: 'clients-updated',
         AGENTS_UPDATED: 'agents-updated',
         TARIFFS_UPDATED: 'tariffs-updated',

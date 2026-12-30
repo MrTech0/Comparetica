@@ -1,5 +1,5 @@
 import type { Comparativa } from '../../comparison_status.ts';
-import type { getComparisonRecipient } from '../../db.ts';
+import type { getComparisonRecipient, requireComparisonAccess } from '../../db.ts';
 import { isLightType, isGasType } from '../../domain/tariffs.ts';
 import { hasPrices, type Report } from '../../pdf/model.ts';
 import type { generatePDFReport } from '../../pdf.ts';
@@ -60,6 +60,7 @@ function reportFor(record: Comparativa): Report {
 }
 
 type Services = {
+  requireComparisonAccess: typeof requireComparisonAccess;
   getComparisonRecipient: typeof getComparisonRecipient;
   generatePDFReport: typeof generatePDFReport;
   invoke: typeof invoke;
@@ -67,12 +68,16 @@ type Services = {
 };
 export function createReportActions(
   window: Window & { __TAURI__?: unknown },
-  { getComparisonRecipient, generatePDFReport, invoke, showToast }: Services,
+  { requireComparisonAccess, getComparisonRecipient, generatePDFReport, invoke, showToast }: Services,
 ) {
   const drafts = new Set<number>();
   async function reprint(record: Comparativa, preview: boolean) {
     try {
-      await generatePDFReport(reportFor(record), preview);
+      const source = await requireComparisonAccess(record);
+      await generatePDFReport(reportFor(record), preview, false, {
+        source,
+        verify: () => requireComparisonAccess(record),
+      });
     } catch (error) {
       showToast('Error al regenerar el reporte PDF.', 'error');
       console.error(error);
@@ -88,8 +93,12 @@ export function createReportActions(
     if (drafts.has(c.id)) return;
     drafts.add(c.id);
     try {
+      const { comparisonId, clientId } = await requireComparisonAccess(c);
       showToast('Generando reporte y preparando correo electrónico...', 'info');
-      const pdfBase64 = await generatePDFReport(reportFor(c), false, true);
+      const pdfBase64 = await generatePDFReport(reportFor(c), false, true, {
+        source: { comparisonId, clientId },
+        verify: () => requireComparisonAccess(c),
+      });
       if (!pdfBase64) return;
       if ((await getComparisonRecipient(c)) !== recipient) {
         showToast('El destinatario ha cambiado o ya no se puede verificar. Vuelve a abrir el historial.', 'error');
@@ -98,7 +107,7 @@ export function createReportActions(
       const safeClientName = c.cliente_nombre.toLowerCase().replace(/[^a-z0-9]/g, '_');
       const pdfFilename = `comparativa_${safeClientName}.pdf`;
       if (window.__TAURI__) {
-        await invoke('open_email_with_attachment', { recipient, pdfBase64, pdfFilename });
+        await invoke('open_email_with_attachment', { comparisonId, clientId, recipient, pdfBase64, pdfFilename });
         showToast('✅ Se ha abierto un borrador de correo con el PDF adjunto.', 'success');
       } else {
         const subject = encodeURIComponent(`Estudio Comparativo - ${c.cliente_nombre}`);

@@ -12,7 +12,7 @@ import {
   getClientesForSelect,
   searchClientes,
 } from '../src/js/db.ts';
-import { generateLopdCertificatePdf } from '../src/js/pdf.ts';
+import { generateLopdCertificatePdf } from '../src/js/pdf/certificate.ts';
 
 describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
   let sql: ReturnType<typeof connectSqlite>;
@@ -105,7 +105,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
       assert.strictEqual(client.bloqueado_hasta, bHasta);
     });
 
-    test('reactiva un cliente limpiando fechas de bloqueo', async () => {
+    test('una reactivación ordinaria no puede levantar el bloqueo ni limpiar las fechas', async () => {
       addClient({
         id: 2,
         nombre_empresa: 'Cliente Bloqueado',
@@ -114,11 +114,11 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
         bloqueado_hasta: '2032-09-20',
       });
 
-      await updateClienteEstado(2, 'activo');
+      await assert.rejects(updateClienteEstado(2, 'activo'), /disponible/);
       const client = firstClient();
-      assert.strictEqual(client.estado, 'activo');
-      assert.strictEqual(client.bloqueado_en, null);
-      assert.strictEqual(client.bloqueado_hasta, null);
+      assert.strictEqual(client.estado, 'bloqueado');
+      assert.strictEqual(client.bloqueado_en, '2026-09-20T10:00:00Z');
+      assert.strictEqual(client.bloqueado_hasta, '2032-09-20');
     });
   });
 
@@ -358,7 +358,7 @@ describe('Ciclo de Vida de Clientes y Bloqueo LOPD (src/js/db.ts)', () => {
     });
   });
 
-  describe('Certificado Oficial LOPD (src/js/pdf.ts)', () => {
+  describe('Generador de certificado aislado de las vistas ordinarias', () => {
     test('generateLopdCertificatePdf genera el documento en memoria e invoca save_pdf', async () => {
       let savedFilename: string | null = null;
       let savedBase64: string | null = null;

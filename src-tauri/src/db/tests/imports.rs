@@ -1,5 +1,115 @@
 use super::*;
 
+#[test]
+fn ordinary_imports_respect_restrictions_and_do_not_create_partial_renewals() {
+    let dir = setup_test_dir("restricted_imports");
+    let mut db = DbState::new(dir.clone());
+    let key = rand::random();
+    db.open_db(key).unwrap();
+    db.execute(
+        "INSERT INTO clientes (id,nombre_empresa,cif,estado,bloqueado_en) VALUES
+        (1,'Uno','U1','activo','?'),(2,'Dos','U2','bloqueado',NULL),(3,'Tres','U3','activo',NULL)",
+        vec![],
+    )
+    .unwrap();
+    let renewal = |cliente_id| RenovacionImportRow {
+        cliente_id,
+        tipo_energia: None,
+        cups: None,
+        comercializadora_actual: None,
+        tarifa_actual: None,
+        fecha_firma: "2026-01-01".into(),
+        duracion_meses: None,
+        fecha_vencimiento: "2027-01-01".into(),
+        notas: None,
+    };
+    for protected in [1, 2] {
+        assert!(db
+            .import_renovaciones_batch(vec![renewal(3), renewal(protected)])
+            .is_err());
+    }
+    assert!(db
+        .select("SELECT id FROM renovaciones", vec![])
+        .unwrap()
+        .is_empty());
+    assert_eq!(db.import_renovaciones_batch(vec![renewal(3)]).unwrap(), 1);
+    let counts = db
+        .import_clientes_batch(
+            vec![
+                csv_row("U1", "Reservado"),
+                csv_row("U2", "Reservado"),
+                csv_row("U3", "Ejemplo"),
+            ],
+            true,
+        )
+        .unwrap();
+    assert_eq!(counts, (0, 1, 2));
+    db.logout().unwrap();
+    db.open_db(key).unwrap();
+    assert!(db
+        .select("SELECT id FROM renovaciones WHERE cliente_id<>3", vec![])
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        db.select(
+            "SELECT id FROM clientes WHERE nombre_empresa IN ('Uno','Dos')",
+            vec![]
+        )
+        .unwrap()
+        .len(),
+        2
+    );
+    assert!(db
+        .select("SELECT id FROM agentes WHERE nombre='Reservado'", vec![])
+        .unwrap()
+        .is_empty());
+    assert!(db
+        .select(
+            "SELECT id FROM puntos_suministro WHERE cliente_id<>3",
+            vec![]
+        )
+        .unwrap()
+        .is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn report_access_checks_owner_recipient_safeguard_and_late_block() {
+    let dir = setup_test_dir("restricted_reports");
+    let mut db = DbState::new(dir.clone());
+    db.open_db(rand::random()).unwrap();
+    db.execute("INSERT INTO clientes (id,nombre_empresa,cif,email) VALUES (1,'Uno','U1','uno@example.invalid'),(2,'Dos','U2',NULL)",vec![]).unwrap();
+    db.execute(r#"INSERT INTO comparativas(id,cliente_nombre,tipo_energia,datos_cliente_json) VALUES(5,'Uno','LUZ','{"clientId":1}')"#,vec![]).unwrap();
+    assert!(db.check_report_access(5, 1, None).is_ok());
+    assert!(db
+        .check_report_access(5, 1, Some("uno@example.invalid"))
+        .is_ok());
+    assert!(db.check_report_access(5, 2, None).is_err());
+    assert!(db
+        .check_report_access(5, 1, Some("otro@example.invalid"))
+        .is_err());
+    db.execute(
+        "INSERT INTO resguardos_comparativas(comparativa_id,cliente_id) VALUES(5,2)",
+        vec![],
+    )
+    .unwrap();
+    assert!(db.check_report_access(5, 1, None).is_err());
+    db.execute("DELETE FROM resguardos_comparativas", vec![])
+        .unwrap();
+    db.execute("UPDATE clientes SET bloqueado_hasta='?' WHERE id=1", vec![])
+        .unwrap();
+    assert!(db.check_report_access(5, 1, None).is_err());
+    db.execute(
+        "UPDATE clientes SET estado='bloqueado',bloqueado_hasta=NULL WHERE id=1",
+        vec![],
+    )
+    .unwrap();
+    assert!(db
+        .check_report_access(5, 1, Some("uno@example.invalid"))
+        .is_err());
+    fs::remove_dir_all(dir).unwrap();
+}
+
 fn csv_row(cif: &str, agent: &str) -> ClienteImportRow {
     serde_json::from_value(serde_json::json!({
         "cif": cif, "nombre_empresa": "Cliente CSV", "agente_nombre": agent,

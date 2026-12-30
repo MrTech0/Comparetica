@@ -25,9 +25,16 @@ function validRows(rows: TauriCommands['db_select']['result']) {
 type Params = TauriCommands['db_execute']['args']['params'];
 
 // Una sola llamada nativa por operación. Nunca se mantiene una transacción abierta entre llamadas de Tauri.
+let readGeneration = 0;
+export function invalidateClientReads() {
+  readGeneration++;
+}
+
 const db = {
   async select(query: string, params: Params = []) {
+    const generation = readGeneration;
     const rows = await invoke('db_select', { query, params });
+    if (generation !== readGeneration) throw new Error('La consulta ha caducado. Actualiza la vista.');
     if (!validRows(rows)) throw new Error('Respuesta de lectura de SQLite inválida.');
     return rows;
   },

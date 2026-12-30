@@ -63,10 +63,12 @@ export function previewPdf(doc: jsPDF) {
     const previewDialog = document.getElementById('dialog-pdf-preview');
     const iframe = document.querySelector<HTMLIFrameElement>('#pdf-preview-iframe');
     if (previewDialog && iframe) {
+      if (iframe.src?.startsWith('blob:')) URL.revokeObjectURL(iframe.src.split('#')[0]);
       iframe.src = blobUrl + '#toolbar=0&navpanes=0';
       previewDialog.classList.add('active');
     } else {
-      window.open(blobUrl + '#toolbar=0&navpanes=0');
+      URL.revokeObjectURL(blobUrl);
+      showToast('Vista previa no disponible.', 'error');
     }
   } catch (e) {
     console.error('Error al previsualizar el PDF:', e);
@@ -90,11 +92,23 @@ export async function encryptPdf(doc: jsPDF, password: string) {
   }
 }
 
-export async function savePdf(doc: jsPDF | string, filename: string, certificate = false) {
+export async function savePdf(
+  doc: jsPDF | string,
+  filename: string,
+  certificate = false,
+  source?: { comparisonId: number; clientId: number },
+) {
   if (typeof doc === 'string' || getTauri()) {
     const base64Data = pdfBase64(doc);
     try {
-      const path = await invoke('save_pdf', { filename, base64Data });
+      const path = source
+        ? await invoke('save_comparison_pdf', {
+            filename,
+            base64Data,
+            comparisonId: source.comparisonId,
+            clientId: source.clientId,
+          })
+        : await invoke('save_pdf', { filename, base64Data });
       if (certificate) showToast('Certificado LOPD descargado con éxito.', 'success');
       return path;
     } catch (error) {

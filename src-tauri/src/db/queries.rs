@@ -6,7 +6,40 @@ use base64::{engine::general_purpose, Engine as _};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
+// El mismo criterio que client_access.ts. Una fecha vencida no reactiva una ficha.
+pub(super) const ORDINARY_CLIENT: &str = "COALESCE(estado,'activo') IN ('activo','inactivo')
+    AND bloqueado_en IS NULL AND bloqueado_hasta IS NULL";
+
 impl DbState {
+    pub(crate) fn check_report_access(
+        &self,
+        comparison_id: i64,
+        client_id: i64,
+        recipient: Option<&str>,
+    ) -> Result<(), String> {
+        let denied = "La comparativa ya no está disponible para esta operación.";
+        let conn = self.conn.as_ref().ok_or(denied)?;
+        let sql = format!("SELECT EXISTS (
+            SELECT 1 FROM comparativas h JOIN (SELECT id,email FROM clientes WHERE {ORDINARY_CLIENT}) c
+            ON c.id=?2 AND c.id BETWEEN 1 AND 9007199254740991
+            WHERE h.id=?1 AND CASE WHEN json_valid(h.datos_cliente_json) THEN
+                json_type(h.datos_cliente_json,'$.clientId')='integer'
+                AND json_extract(h.datos_cliente_json,'$.clientId')=c.id END
+            AND NOT EXISTS (SELECT 1 FROM resguardos_comparativas WHERE comparativa_id=h.id)
+            AND (?3 IS NULL OR (trim(c.email)=?3 AND ?3<>'')))");
+        let allowed: bool = conn
+            .query_row(
+                &sql,
+                rusqlite::params![comparison_id, client_id, recipient],
+                |row| row.get(0),
+            )
+            .map_err(|_| denied)?;
+        if !allowed {
+            return Err(denied.into());
+        }
+        Ok(())
+    }
+
     pub fn select(&self, query: &str, params: Vec<Value>) -> Result<Vec<Value>, String> {
         let conn = self.conn.as_ref().ok_or_else(|| {
             "La base de datos está bloqueada. Por favor, introduce tu contraseña.".to_string()
@@ -126,10 +159,10 @@ impl DbState {
             let mut count = 0;
             let mut insert_stmt = tx
                 .prepare(
-                    "INSERT INTO renovaciones (
+                    &format!("INSERT INTO renovaciones (
                     cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual,
                     fecha_firma, duracion_meses, fecha_vencimiento, notas
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                 ) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 FROM clientes WHERE id=?1 AND {ORDINARY_CLIENT}"),
                 )
                 .map_err(|e| e.to_string())?;
 
@@ -146,7 +179,7 @@ impl DbState {
                     .as_deref()
                     .unwrap_or("Importado automáticamente desde CSV");
 
-                insert_stmt
+                let inserted=insert_stmt
                     .execute(rusqlite::params![
                         row.cliente_id,
                         tipo,
@@ -160,6 +193,7 @@ impl DbState {
                     ])
                     .map_err(|e| e.to_string())?;
 
+                if inserted!=1 {return Err("No se pudo verificar una de las fichas. Se ha cancelado la importación.".into())}
                 count += 1;
             }
             Ok(count)

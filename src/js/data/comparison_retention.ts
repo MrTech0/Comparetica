@@ -2,7 +2,7 @@ import { comparisonEpoch, decisionEpoch } from './comparison_dates.ts';
 import { comparisonOwner } from './comparison_owner.ts';
 import { pendingProposal } from './comparison_states.ts';
 
-// La purga y el borrado manual comparten los límites. Una fecha ilegible no acredita el fin del bloqueo.
+// Solo para la purga. Acreditar el fin de un bloqueo no habilita la gestión manual.
 export const blockAbsentOrExpired = `(
   (estado IS NULL OR estado IN ('activo','inactivo','bloqueado')) AND (
     (estado IS NOT 'bloqueado' AND bloqueado_en IS NULL AND bloqueado_hasta IS NULL)
@@ -39,4 +39,4 @@ export const verifiedOwner = `NOT ${hasSafeguard} AND EXISTS (
 export const retentionReview = `CASE
   WHEN estado='Aceptada' THEN COALESCE(${comparisonEpoch} <= unixepoch('now','-6 years'), 1)
   ELSE COALESCE(${proposalEpoch} > unixepoch('now','subsec'), 1)
-END OR ${hasSafeguard}`;
+END`;

@@ -14,11 +14,13 @@ import { initRenewalsView, refreshRenewals } from './views/renewals.ts';
 import { initInitialSetup } from './views/wizard.ts';
 import { initSettingsView, refreshCompanySettings } from './views/settings.ts';
 import { initAgentsView, loadAgentsTable } from './views/agents.ts';
+import { initBlockProtection } from './views/clients/block.ts';
 import { emitAppEvent, APP_EVENTS } from './events.ts';
 
 document.addEventListener(
   'DOMContentLoaded',
   () => {
+    initBlockProtection();
     initThemeSystem();
     initPrivateMode();
     initSidebarCollapse();

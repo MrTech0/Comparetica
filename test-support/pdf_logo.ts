@@ -19,7 +19,8 @@ interface LogoOptions {
   pngData?: string;
 }
 
-type PdfCall = Invocation<'db_select' | 'get_company_logo' | 'save_pdf'>;
+export const reportAccess = { source: { comparisonId: 101, clientId: 1 }, verify: async () => {} };
+type PdfCall = Invocation<'db_select' | 'get_company_logo' | 'save_pdf' | 'save_comparison_pdf'>;
 
 // Se importa el código real. Se sustituyen el DOM, la codificación de píxeles y el transporte de Tauri.
 export function setupLogoConverter(
@@ -67,9 +68,11 @@ export function setupLogoConverter(
   };
   const document = {
     querySelector(selector: string) {
+      if (selector === '#pdf-preview-iframe') return { src: '' };
       return selector === '#pdf-password-input' ? passwordInput : null;
     },
     getElementById(id: string) {
+      if (id === 'dialog-pdf-preview') return { classList: { add() {} } };
       if (id === 'dialog-pdf-password') return dialog;
       if (id === 'btn-pdf-password-cancel') return cancel;
       if (id === 'btn-pdf-password-submit') return submit;
@@ -129,7 +132,7 @@ export function setupLogoConverter(
             return [{ valor: JSON.stringify(key === 'company_config' ? config : logo) }];
           }
           if (command === 'get_company_logo') return null;
-          assert.equal(command, 'save_pdf');
+          assert.ok(command === 'save_pdf' || command === 'save_comparison_pdf');
           onSave(args);
           return 'synthetic.pdf';
         },

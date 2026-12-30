@@ -5,7 +5,6 @@ import {
   updateClienteEstado,
   syncClientesEstadoAutomatico,
 } from '../db.ts';
-import { generateLopdCertificatePdf } from '../pdf.ts';
 import { showToast, showConfirm } from '../ui.ts';
 import { element, message } from '../utils/forms.ts';
 import { createClientForm } from './clients/form.ts';
@@ -41,7 +40,7 @@ function createView() {
   let revision = 0;
   const filters = createClientFilters(() => load(1));
   const edit = createClientForm(first => load(first ? 1 : page));
-  const block = createBlockDialog(() => load(page));
+  const block = createBlockDialog();
   prev.addEventListener('click', () => load(page - 1));
   next.addEventListener('click', () => load(page + 1));
 
@@ -82,13 +81,6 @@ function createView() {
     };
     buttons('.edit-client-btn', edit);
     buttons('.trigger-lopd-block-btn', block.open);
-    buttons('.download-lopd-btn', async client => {
-      try {
-        await generateLopdCertificatePdf(client);
-      } catch (error) {
-        showToast('Error al generar certificado LOPD. ' + message(error), 'error');
-      }
-    });
     buttons('.set-status-btn', async (client, button) => {
       const target = button.dataset.target;
       if (target !== 'activo' && target !== 'inactivo') return;

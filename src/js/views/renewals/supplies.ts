@@ -170,7 +170,7 @@ export function createSupplySelection(document: Document, energyChanged: () => v
     const input = element<HTMLInputElement>('manual-ren-client-search', document);
     const help = document.getElementById('manual-ren-supply-help');
     input.readOnly = true;
-    input.value = record.cliente_nombre || '';
+    input.value = '';
     const data = tryReadComparison(record.datos_cliente_json ?? {});
     if (!data) {
       const message = 'Los datos de la comparativa no son válidos. No se puede crear la renovación.';

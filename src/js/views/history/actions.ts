@@ -25,19 +25,30 @@ export function createHistoryActions(
   { pending, find, reload, refreshContract }: HistoryState,
 ) {
   const { showToast } = services;
+  async function available(c: Comparativa) {
+    if (pending.has(c.id) || find(c.id) !== c) return false;
+    try {
+      await services.requireComparisonAccess(c);
+      return find(c.id) === c && !pending.has(c.id);
+    } catch {
+      showToast('La comparativa ya no está disponible. Se actualizará el historial.', 'warning');
+      await reload();
+      return false;
+    }
+  }
   const dialogs = createHistoryDialogs(document, {
     pending,
     find,
     savePayment,
     saveContract,
-    recompare: services.relaunchComparisonForScoring,
+    recompare: async c => (await available(c)) && services.relaunchComparisonForScoring(c),
     showToast,
   });
 
   async function remove(c: Comparativa) {
     if (pending.has(c.id) || !isComparisonStatus(c.estado)) return;
     if (c.estado === 'Aceptada') return dialogs.showLegalRetentionCompWarning();
-    if (c.revisar_conservacion) return;
+    if (c.revisar_conservacion || !(await available(c))) return;
     if (
       !(await services.showConfirm(
         `¿Desea eliminar del historial la comparativa de ${c.cliente_nombre}?\nConfirme solo si ha comprobado que no hay obligaciones de conservación ni de bloqueo pendientes. Si tiene dudas, cancele.`,
@@ -122,7 +133,10 @@ export function createHistoryActions(
   }
 
   async function changeContract(c: Comparativa, value: EstadoContrato) {
-    if (value === 'Rechazado por Scoring') return dialogs.openScoring(c);
+    if (value === 'Rechazado por Scoring') {
+      if (await available(c)) dialogs.openScoring(c);
+      return;
+    }
     // La firma habilita el cobro antes de abrir la renovación.
     if (value === 'Firmado y Activado' && !tryReadComparison(c.datos_cliente_json)?.clientId) {
       showToast('No se puede firmar el contrato. Revisa el titular y los datos de la comparativa.', 'error');
@@ -169,7 +183,9 @@ export function createHistoryActions(
     remove,
     changeStatus,
     changeContract,
-    openPayment: dialogs.openPayment,
+    openPayment: async (c: Comparativa) => {
+      if (await available(c)) dialogs.openPayment(c);
+    },
     ...createReportActions(window, services),
   };
 }

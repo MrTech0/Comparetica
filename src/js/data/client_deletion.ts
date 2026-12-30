@@ -1,6 +1,7 @@
 import { comparisonOwner } from './comparison_owner.ts';
 import { comparisonEpoch } from './comparison_dates.ts';
-import { blockAbsentOrExpired, hasSafeguard, proposalEpoch } from './comparison_retention.ts';
+import { ordinaryClient } from './client_access.ts';
+import { hasSafeguard, proposalEpoch } from './comparison_retention.ts';
 import { removableProposal, unknownComparisonStatus } from './comparison_states.ts';
 import { getDb } from './connection.ts';
 import { contractPastMargin } from './contract_dates.ts';
@@ -33,11 +34,10 @@ SELECT id, nombre_empresa, cif,
     WHEN EXISTS (SELECT 1 FROM historial WHERE estado='Aceptada') THEN 'aceptada'
     WHEN EXISTS (SELECT 1 FROM historial WHERE ${unknownComparisonStatus}) THEN 'estado'
     WHEN EXISTS (SELECT 1 FROM historial WHERE inicio IS NULL OR inicio > unixepoch('now','subsec')) THEN 'fecha'
-    WHEN NOT (${blockAbsentOrExpired}) THEN 'bloqueo'
     WHEN NOT (${contractsExpired}) THEN 'contrato'
     WHEN NOT (${inactivityUnchanged}) THEN 'plazos'
   END AS motivo
-FROM clientes WHERE id = ?`;
+FROM clientes WHERE id = ? AND ${ordinaryClient('clientes')}`;
 
 const changed = 'Los datos han cambiado. Revisa la ficha antes de volver a intentarlo.';
 const reasons = new Map([
@@ -45,7 +45,6 @@ const reasons = new Map([
   ['fecha', 'Revisa la fecha, el estado del contrato y el cobro de las comparativas vinculadas.'],
   ['aceptada', 'OBLIGACION_LEGAL_RETENCION'],
   ['estado', 'Hay una comparativa con estado desconocido.'],
-  ['bloqueo', 'Hay un bloqueo activo o no se puede comprobar el estado de la ficha.'],
   ['contrato', 'Hay contratos vigentes, con fechas dudosas o dentro del margen de inactividad.'],
   ['plazos', changed],
 ]);
@@ -70,7 +69,7 @@ export async function deleteCliente(id: number, confirmDeletion?: (summary: Dele
     FROM (${review})`,
     values,
   );
-  if (!row) throw new Error('Cliente no encontrado.');
+  if (!row) throw new Error('Ficha no disponible. No se puede descartar un bloqueo.');
   if (row.motivo === 'contrato' && !params)
     throw new Error('Revisa los plazos de inactividad antes de eliminar contratos.');
   if (row.motivo !== null) throw new Error(reasons.get(String(row.motivo)) ?? changed);

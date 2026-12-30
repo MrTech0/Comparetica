@@ -6,7 +6,7 @@ import type { Comparativa } from '../src/js/comparison_status.ts';
 import type { Report } from '../src/js/pdf/model.ts';
 import type { TauriCommands } from '../src/js/tauri_commands.ts';
 import { generatePDFReport } from '../src/js/pdf.ts';
-import { setupLogoConverter } from '../test-support/pdf_logo.ts';
+import { setupLogoConverter, reportAccess } from '../test-support/pdf_logo.ts';
 
 const registeredCommands = new Map(readCommands().map(cmd => [cmd.name, cmd]));
 const registeredEmail = registeredCommands.get('open_email_with_attachment');
@@ -46,7 +46,7 @@ test('un PDF antiguo con totales parciales omite el desglose y los precios desco
     pngData:
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
-  const result = await generatePDFReport(f.reports[0].data, false, true);
+  const result = await generatePDFReport(f.reports[0].data, false, true, reportAccess);
   assert.ok(typeof result === 'string');
   const pdf = Buffer.from(result, 'base64').toString('latin1');
   assert.match(pdf, /612,00/);
@@ -135,7 +135,11 @@ async function mount({
       calls.push({ command, args: structuredClone(args) });
       if (!registeredCommands.has(command)) throw new Error(`Command ${command} not found`);
       for (const name of emailArguments)
-        assert.equal(typeof Reflect.get(args, name), 'string', `missing native argument: ${name}`);
+        assert.equal(
+          typeof Reflect.get(args, name),
+          name.endsWith('Id') ? 'number' : 'string',
+          `missing native argument: ${name}`,
+        );
       if (failOpening) throw new Error('No hay una aplicación asociada para abrir el correo');
       return 'Correo abierto correctamente';
     },
@@ -182,7 +186,7 @@ test('el adjunto de una factura antigua conserva los totales sin inventar precio
     pngData:
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
-  const result = await generatePDFReport(f.reports[0].data, false, true);
+  const result = await generatePDFReport(f.reports[0].data, false, true, reportAccess);
   assert.ok(typeof result === 'string');
   const pdf = Buffer.from(result, 'base64').toString('latin1');
   assert.match(pdf, /^%PDF/);
@@ -263,6 +267,8 @@ test('history email opens the registered native command with the recipient and g
     {
       command: 'open_email_with_attachment',
       args: {
+        comparisonId: 1,
+        clientId: 1,
         recipient: 'cliente@example.invalid',
         pdfFilename: 'comparativa_cliente_de_prueba.pdf',
         pdfBase64,

@@ -5,6 +5,8 @@ import {
   deleteCliente,
   deleteComparativa,
   getComparativas,
+  requireComparisonAccess,
+  hasUnverifiedComparisons,
   purgeOldData,
   syncClientesEstadoAutomatico,
   updateClienteEstado,
@@ -186,9 +188,11 @@ test('si cambia el rechazo entre los dos borrados se revierte la ficha con todos
 function historyView(confirm: (prompt: string) => Promise<boolean>) {
   const tbody = new HistoryNode();
   const banner = { hidden: true };
+  const ownerNotice = { hidden: true };
   const notices: string[] = [];
   const document = {
-    getElementById: (id: string) => (id === 'history-retention-review' ? banner : null),
+    getElementById: (id: string) =>
+      id === 'history-retention-review' ? banner : id === 'history-owner-review' ? ownerNotice : null,
     createElement: (tag: string) => new HistoryNode(tag),
     addEventListener() {},
     querySelector: (selector: string) => (selector === '#table-history tbody' ? tbody : null),
@@ -199,6 +203,8 @@ function historyView(confirm: (prompt: string) => Promise<boolean>) {
     { addEventListener() {} },
     {
       getComparativas,
+      requireComparisonAccess,
+      hasUnverifiedComparisons,
       deleteComparativa,
       showConfirm: confirm,
       showToast: (message: string) => {
@@ -206,8 +212,25 @@ function historyView(confirm: (prompt: string) => Promise<boolean>) {
       },
     },
   );
-  return { tbody, banner, notices, view };
+  return { tbody, banner, notices, view, ownerNotice };
 }
+
+test('Historial avisa sin filas ni identificadores y retira el aviso al verificar el titular', async t => {
+  const { sql } = setup(t);
+  sql.exec(`UPDATE comparativas SET datos_cliente_json='{}' WHERE id=1;
+    UPDATE clientes SET estado='bloqueado' WHERE id=2`);
+  const { view, ownerNotice, tbody } = historyView(async () => false);
+  await view.init();
+  assert.equal(ownerNotice.hidden, false);
+  assert.doesNotMatch(tbody.innerHTML, /Empresa/);
+  assert.equal(tbody.children.length, 0);
+  sql.exec(
+    `UPDATE comparativas SET datos_cliente_json='{"clientId":1,"companySnapshot":{"config":{},"logo":null}}' WHERE id=1`,
+  );
+  await view.reload();
+  assert.equal(ownerNotice.hidden, true);
+  assert.equal(tbody.children.length, 1);
+});
 
 test('Historial avisa de aceptadas antiguas una sola vez sin incluir datos personales', async t => {
   const { sql } = setup(t);
@@ -248,8 +271,9 @@ test('Historial señala una fecha de rechazo dudosa sin pedir permiso para destr
 
 test('un resguardo prevalece sobre un identificador añadido después de la migración', async t => {
   const { sql, remaining } = setup(t);
-  sql.exec('INSERT INTO resguardos_comparativas(comparativa_id,cliente_id) VALUES (2,1)');
   const [record] = await getComparativas();
+  assert.equal(record.id, 2);
+  sql.exec('INSERT INTO resguardos_comparativas(comparativa_id,cliente_id) VALUES (2,1)');
   await assert.rejects(deleteComparativa(2, record), /COMPARISON_DELETE_LOCKED/);
   await assert.rejects(
     deleteCliente(2, async () => true),

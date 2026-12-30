@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setupLogoConverter } from '../test-support/pdf_logo.ts';
-import { generatePDFReport, generateLopdCertificatePdf } from '../src/js/pdf.ts';
+import { setupLogoConverter, reportAccess } from '../test-support/pdf_logo.ts';
+import { generatePDFReport } from '../src/js/pdf.ts';
+import { generateLopdCertificatePdf } from '../src/js/pdf/certificate.ts';
 
 // Real 8x8 RGBA PNG with a translucent red pixel; only canvas encoding is doubled.
 const translucentLogo =
@@ -38,6 +39,7 @@ test('el encabezado del informe respeta las columnas y los márgenes con nombres
     },
     false,
     true,
+    reportAccess,
   );
   const find = (s: string) => {
     const block = blocks.find(b => b.content.includes(s));
@@ -100,6 +102,7 @@ for (const mode of ['preview', 'download', 'email']) {
         },
         mode === 'preview',
         mode === 'email',
+        reportAccess,
       );
       assert.equal(settingsReads, 0, 'historical reports must not consult mutable branding settings');
       assert.equal(canvases.length, logo ? 0 : 1, 'a captured null logo means the default bulb');
@@ -158,6 +161,7 @@ for (const kind of ['report', 'certificate']) {
           },
           false,
           true,
+          reportAccess,
         );
       } else {
         await generateLopdCertificatePdf({ nombre_empresa: 'Cliente de prueba', cif: 'B12345674' });

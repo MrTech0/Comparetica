@@ -1,3 +1,4 @@
+import { ordinaryComparison } from './client_access.ts';
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
 import { getAjuste, insertSettingIfMissing, setAjuste } from './settings.ts';
@@ -121,14 +122,16 @@ export async function preserveComparisonCompanySnapshots() {
     THEN json_type(datos_cliente_json) = 'object'
       AND json_type(datos_cliente_json, '$.companySnapshot') IS NULL
     ELSE 0 END`;
-  const pending = await db.select(`SELECT id FROM comparativas WHERE ${missingSnapshot} LIMIT 1;`);
+  const pending = await db.select(
+    `SELECT id FROM comparativas WHERE ${ordinaryComparison} AND ${missingSnapshot} LIMIT 1;`,
+  );
   if (!pending.length) return;
   const snapshot = await getCompanySnapshot();
   // Una única escritura conserva los cálculos y nunca reemplaza una identidad ya fijada.
   await db.execute(
     `UPDATE comparativas
     SET datos_cliente_json = json_set(datos_cliente_json, '$.companySnapshot', json($1))
-    WHERE ${missingSnapshot};`,
+    WHERE ${ordinaryComparison} AND ${missingSnapshot};`,
     [JSON.stringify(snapshot)],
   );
 }

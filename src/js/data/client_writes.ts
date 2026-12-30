@@ -2,6 +2,7 @@ import type { EntradaSuministro } from '../domain/supplies.ts';
 import type { SqlStatement } from '../tauri_commands.ts';
 import { normalizeDocument } from '../utils/validators.ts';
 import { getDb } from './connection.ts';
+import { ordinaryClient, requireClientChange } from './client_access.ts';
 import { supplyStatements } from './supplies.ts';
 
 interface FichaCliente {
@@ -44,8 +45,8 @@ function clientStatement(
         params,
       }
     : {
-        query:
-          'UPDATE clientes SET nombre_empresa = ?, cif = ?, representante = ?, cups = ?, email = ?, agente_id = ? WHERE id = ?;',
+        query: `UPDATE clientes SET nombre_empresa = ?, cif = ?, representante = ?, cups = ?, email = ?, agente_id = ? WHERE id = ? AND ${ordinaryClient('clientes')}`,
+        expected_rows: 1,
         params: [...params, id],
       };
 }
@@ -90,7 +91,7 @@ export async function updateCliente(
     email,
     agenteId,
   );
-  return db.execute(query, params);
+  return requireClientChange(await db.execute(query, params));
 }
 
 export async function saveClienteConPuntos({
@@ -113,7 +114,8 @@ export async function saveClienteConPuntos({
   if (id !== undefined && estado !== undefined) {
     if (estado !== 'activo' && estado !== 'inactivo') throw new Error('Estado de cliente inválido.');
     statements.push({
-      query: 'UPDATE clientes SET estado = ?, bloqueado_en = NULL, bloqueado_hasta = NULL WHERE id = ?;',
+      query: `UPDATE clientes SET estado = ? WHERE id = ? AND ${ordinaryClient('clientes')}`,
+      expected_rows: 1,
       params: [estado, id],
     });
   }

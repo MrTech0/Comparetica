@@ -163,7 +163,7 @@ async function mount(
       core: {
         invoke: async (...[command, args]: Invocation<'db_select'>) => {
           assert.equal(command, 'db_select');
-          if (args.query.startsWith('SELECT id FROM comparativas')) return [];
+          if (/^SELECT (id|1) FROM comparativas/.test(args.query)) return [];
           assert.match(args.query, /\bFROM comparativas\b/);
           return typeof records === 'function' ? records() : records;
         },

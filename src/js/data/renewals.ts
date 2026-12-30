@@ -1,4 +1,5 @@
 import { manualContractError } from '../domain/renewals.ts';
+import { ordinaryClient, activeClient, requireClientChange } from './client_access.ts';
 import { getDb } from './connection.ts';
 import { invoke } from '../ipc.ts';
 import type { RenovacionImportRow } from '../tauri_commands.ts';
@@ -39,7 +40,7 @@ export async function getRenovaciones(): Promise<Renovacion[]> {
     SELECT r.*, c.nombre_empresa as cliente_nombre, c.cif as cliente_cif
     FROM renovaciones r
     JOIN clientes c ON r.cliente_id = c.id
-    WHERE (c.estado = 'activo' OR c.estado IS NULL)
+    WHERE ${activeClient}
     ORDER BY r.fecha_vencimiento ASC;
   `);
   const optional = (value: (typeof rows)[number][string]) => (value == null ? null : String(value));
@@ -65,30 +66,32 @@ export async function addRenovacion(input: RenovacionManual) {
   const error = manualContractError(input.fecha_firma, input.fecha_vencimiento, input.duracion_meses);
   if (error) throw new Error(error);
   const db = await getDb();
-  return db.execute(
-    `INSERT INTO renovaciones (
+  return requireClientChange(
+    await db.execute(
+      `INSERT INTO renovaciones (
     cliente_id, tipo_energia, cups, comercializadora_actual, tarifa_actual, fecha_firma,
     duracion_meses, fecha_vencimiento, fecha_aviso_personalizada, notas
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-    [
-      input.cliente_id,
-      input.tipo_energia,
-      input.cups,
-      input.comercializadora_actual,
-      input.tarifa_actual,
-      input.fecha_firma,
-      input.duracion_meses,
-      input.fecha_vencimiento,
-      input.fecha_aviso_personalizada,
-      input.notas,
-    ],
+  ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM clientes WHERE id=$1 AND ${ordinaryClient('clientes')};`,
+      [
+        input.cliente_id,
+        input.tipo_energia,
+        input.cups,
+        input.comercializadora_actual,
+        input.tarifa_actual,
+        input.fecha_firma,
+        input.duracion_meses,
+        input.fecha_vencimiento,
+        input.fecha_aviso_personalizada,
+        input.notas,
+      ],
+    ),
   );
 }
 
 export async function marcarRenovacionCompletada(id: number) {
   const db = await getDb();
   const result = await db.execute(
-    "UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ? AND COALESCE(estado_renovacion, 'Pendiente') = 'Pendiente';",
+    `UPDATE renovaciones SET estado_renovacion = 'Renovado' WHERE id = ? AND EXISTS (SELECT 1 FROM clientes WHERE id=renovaciones.cliente_id AND ${ordinaryClient('clientes')}) AND COALESCE(estado_renovacion, 'Pendiente') = 'Pendiente';`,
     [id],
   );
   if (result.rowsAffected === 0) throw new Error('La renovación no existe o ya no está pendiente.');

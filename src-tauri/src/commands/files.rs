@@ -1,11 +1,35 @@
-use crate::dropped_files;
+use crate::{db, dropped_files};
+
+#[tauri::command]
+pub(crate) fn save_comparison_pdf(
+    state: tauri::State<'_, db::SharedDbState>,
+    filename: String,
+    base64_data: String,
+    comparison_id: i64,
+    client_id: i64,
+) -> Result<String, String> {
+    state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .check_report_access(comparison_id, client_id, None)?;
+    save_document(
+        filename,
+        base64_data,
+        Some((&state, comparison_id, client_id)),
+    )
+}
 
 #[tauri::command]
 pub(crate) fn save_pdf(filename: String, base64_data: String) -> Result<String, String> {
-    use base64::{engine::general_purpose, Engine as _};
-    use std::fs::File;
-    use std::io::Write;
+    save_document(filename, base64_data, None)
+}
 
+fn save_document(
+    filename: String,
+    base64_data: String,
+    report: Option<(&db::SharedDbState, i64, i64)>,
+) -> Result<String, String> {
+    use base64::{engine::general_purpose, Engine as _};
     let bytes = general_purpose::STANDARD
         .decode(&base64_data)
         .map_err(|e| e.to_string())?;
@@ -15,13 +39,64 @@ pub(crate) fn save_pdf(filename: String, base64_data: String) -> Result<String, 
         .add_filter("PDF", &["pdf"])
         .save_file();
 
-    if let Some(path) = path {
-        let mut file = File::create(&path).map_err(|e| e.to_string())?;
-        file.write_all(&bytes).map_err(|e| e.to_string())?;
-        Ok(path.to_string_lossy().to_string())
+    let path = path.ok_or("Cancelado por el usuario")?;
+    write_selected_pdf(&path, &bytes, report)?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+fn write_selected_pdf(
+    path: &std::path::Path,
+    bytes: &[u8],
+    report: Option<(&db::SharedDbState, i64, i64)>,
+) -> Result<(), String> {
+    // No retener la base mientras se elige carpeta. Comprobar de nuevo antes de crear o truncar.
+    let _access = if let Some((state, comparison_id, client_id)) = report {
+        let guard = state.lock().map_err(|e| e.to_string())?;
+        guard.check_report_access(comparison_id, client_id, None)?;
+        Some(guard)
     } else {
-        Err("Cancelado por el usuario".to_string())
+        None
+    };
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+#[test]
+fn late_block_preserves_existing_pdf_and_denies_new_files_after_reopen() {
+    use std::{
+        fs,
+        sync::{Arc, Mutex},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut db = db::DbState::new(dir.path().to_path_buf());
+    let key = rand::random();
+    db.open_db(key).unwrap();
+    db.execute(
+        "INSERT INTO clientes(id,nombre_empresa,cif) VALUES (7,'Demo','F7')",
+        vec![],
+    )
+    .unwrap();
+    db.execute(r#"INSERT INTO comparativas(id,cliente_nombre,tipo_energia,datos_cliente_json) VALUES(3,'Demo','GAS','{"clientId":7}')"#,vec![]).unwrap();
+    let state = Arc::new(Mutex::new(db));
+    let report = Some((&state, 3, 7));
+    let path = dir.path().join("previo.pdf");
+    write_selected_pdf(&path, b"anterior", report).unwrap();
+    {
+        let mut db = state.lock().unwrap();
+        db.check_report_access(3, 7, None).unwrap();
+        db.execute("UPDATE clientes SET estado='bloqueado' WHERE id=7", vec![])
+            .unwrap();
     }
+    assert!(write_selected_pdf(&path, b"cambio", report).is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"anterior");
+    {
+        let mut db = state.lock().unwrap();
+        db.logout().unwrap();
+        db.open_db(key).unwrap();
+    }
+    let new_path = dir.path().join("nuevo.pdf");
+    assert!(write_selected_pdf(&new_path, b"nuevo", report).is_err());
+    assert!(!new_path.exists());
 }
 
 #[tauri::command]
@@ -46,6 +121,9 @@ pub(crate) fn read_dropped_logo_file(
 
 #[tauri::command]
 pub(crate) fn open_email_with_attachment(
+    state: tauri::State<'_, db::SharedDbState>,
+    comparison_id: i64,
+    client_id: i64,
     recipient: String,
     pdf_filename: String,
     pdf_base64: String,
@@ -54,6 +132,9 @@ pub(crate) fn open_email_with_attachment(
     use std::io::Write;
 
     let eml_content = compose_draft(&recipient, &pdf_filename, &pdf_base64)?;
+
+    let guard = state.lock().map_err(|e| e.to_string())?;
+    guard.check_report_access(comparison_id, client_id, Some(&recipient))?;
 
     // Save EML to temporary file
     let temp_dir = std::env::temp_dir();

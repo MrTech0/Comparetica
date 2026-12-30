@@ -1,9 +1,8 @@
-import type { EstadoCliente } from '../../domain/clients.ts';
 import type { Agente } from '../../data/agents.ts';
 import { element, input } from '../../utils/forms.ts';
 
 export function createClientFilters(refresh: () => void) {
-  let status: EstadoCliente | null = null;
+  let status: 'activo' | 'inactivo' | null = null;
   let agentId: number | null = null;
   const search = input('search-clients-input');
   const table = document.querySelector('#section-clients .table-container');
@@ -36,13 +35,13 @@ export function createClientFilters(refresh: () => void) {
     const target = e.target;
     if (target instanceof Node && !kind.some(n => header(n).contains(target))) close();
   });
-  const labels = { activo: 'Activos', inactivo: 'Inactivos', bloqueado: 'Bloqueados' };
+  const labels = { activo: 'Activos', inactivo: 'Inactivos' };
   const items = menu('status').querySelectorAll<HTMLElement>('.status-filter-item');
   for (const item of items) {
     item.addEventListener('click', e => {
       e.stopPropagation();
       const value = item.dataset.status;
-      status = value === 'activo' || value === 'inactivo' || value === 'bloqueado' ? value : null;
+      status = value === 'activo' || value === 'inactivo' ? value : null;
       for (const option of items) {
         const check = option.querySelector<HTMLElement>('.status-filter-check');
         if (check) check.style.display = option === item ? 'inline' : 'none';

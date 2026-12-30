@@ -33,7 +33,7 @@ function setup(t: TestContext, logo: string | null = logoA) {
     CREATE TABLE tarifas_luz (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE tarifas_gas (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE comercializadoras (id INTEGER, nombre TEXT);
-    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, email TEXT);
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, email TEXT,estado TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
   `);
   const local = new Map<string, string>();
   let failPreserving = false;
@@ -73,9 +73,10 @@ function setup(t: TestContext, logo: string | null = logoA) {
     id: number,
     input: SavedComparison = { currentGasCost: 600, proposedTariffSnapshot: { nombre: 'Tarifa original' } },
   ) => {
+    sql.exec("INSERT OR IGNORE INTO clientes(id,nombre_empresa) VALUES (99,'Histórico')");
     sql
       .prepare('INSERT INTO comparativas (id, cliente_nombre, tipo_energia, datos_cliente_json) VALUES (?, ?, ?, ?)')
-      .run(id, 'Cliente de prueba', 'GAS', JSON.stringify(input));
+      .run(id, 'Cliente de prueba', 'GAS', JSON.stringify({ clientId: 99, ...input }));
   };
   const add = (input: SavedComparison = {}) =>
     addComparativa('Cliente de prueba', 'ES0031000000000001AB', 'GAS', input, null, 0, 10, 100, 20);
@@ -197,7 +198,7 @@ test('si falla el borrado nativo del logo, se conserva la configuración y se pe
 
 test('el historial conserva una fila y el destinatario por identificador aunque cambie el nombre', async t => {
   const f = setup(t);
-  f.sql.exec(`INSERT INTO clientes VALUES
+  f.sql.exec(`INSERT INTO clientes(id,nombre_empresa,email) VALUES
     (1,'Cliente de prueba','otro@example.invalid'), (2,'Cliente de prueba','original@example.invalid')`);
   await f.add({ clientId: 2 });
   const recipients = async () => (await getComparativas()).map(row => row.cliente_email);
@@ -205,28 +206,28 @@ test('el historial conserva una fila y el destinatario por identificador aunque 
   f.sql.exec("UPDATE clientes SET nombre_empresa='Nuevo nombre' WHERE id=2");
   assert.deepEqual(await recipients(), ['original@example.invalid']);
   f.sql.exec('DELETE FROM clientes WHERE id=2');
-  assert.deepEqual(await recipients(), [null]);
+  assert.deepEqual(await recipients(), []);
 });
 
 test('una coincidencia solo por nombre no basta para ofrecer un destinatario, aunque la ficha sea única', async t => {
   const f = setup(t);
-  f.legacy(1);
-  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba','unico@example.invalid')");
+  f.legacy(1, { clientId: undefined });
+  f.sql.exec("INSERT INTO clientes(id,nombre_empresa,email) VALUES (1,'Cliente de prueba','unico@example.invalid')");
   assert.deepEqual(
     (await getComparativas()).map(row => row.cliente_email),
-    [null],
+    [],
   );
-  f.sql.exec("INSERT INTO clientes VALUES (2,'Cliente de prueba','otro@example.invalid')");
+  f.sql.exec("INSERT INTO clientes(id,nombre_empresa,email) VALUES (2,'Cliente de prueba','otro@example.invalid')");
   assert.deepEqual(
     (await getComparativas()).map(row => row.cliente_email),
-    [null],
+    [],
   );
 });
 
 for (const logo of [logoA, null]) {
   test(`a saved comparison keeps its ${logo ? 'custom' : 'default'} branding after settings change`, async t => {
     const f = setup(t, logo);
-    f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+    f.sql.exec("INSERT INTO clientes(id,nombre_empresa,email) VALUES (1,'Cliente de prueba',NULL)");
     await f.add({ clientId: 1, currentGasCost: 600 });
     await saveCompanyConfig({ consultora_nombre: 'Consultora nueva' });
     await saveCompanyLogo(logoB);
@@ -239,7 +240,7 @@ for (const logo of [logoA, null]) {
 test('saving an already calculated comparison retains the captured branding', async t => {
   const f = setup(t, logoB);
   const companySnapshot = { config: { consultora_nombre: 'Consultora al calcular' }, logo: logoA };
-  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+  f.sql.exec("INSERT INTO clientes(id,nombre_empresa,email) VALUES (1,'Cliente de prueba',NULL)");
   await f.add({ clientId: 1, companySnapshot });
   assert.deepEqual(f.data(1).companySnapshot, companySnapshot);
 });
@@ -253,6 +254,7 @@ test('loading legacy history freezes its available branding once and preserves t
   await saveCompanyConfig({ consultora_nombre: 'Consultora nueva' });
   await getComparativas();
   assert.deepEqual(f.data(1), {
+    clientId: 99,
     currentGasCost: 600,
     proposedTariffSnapshot: { nombre: 'Tarifa original' },
     companySnapshot: { config: originalConfig, logo: logoA },
@@ -303,13 +305,13 @@ test('legacy preservation skips damaged JSON and leaves existing snapshots intac
     f.sql.prepare('SELECT datos_cliente_json FROM comparativas WHERE id = 1').get()?.datos_cliente_json,
     '{invalid',
   );
-  assert.deepEqual(f.data(2), frozen);
+  assert.deepEqual(f.data(2), { clientId: 99, ...frozen });
   assert.equal(f.data(3).companySnapshot?.logo, logoA);
 });
 
 test('el borrador verifica la ficha y su correo actuales sin reutilizar un registro reasignado', async t => {
   const f = setup(t);
-  f.sql.exec(`INSERT INTO clientes VALUES
+  f.sql.exec(`INSERT INTO clientes(id,nombre_empresa,email) VALUES
     (1,'Cliente de prueba','original@example.invalid'), (2,'Cliente de prueba','otro@example.invalid')`);
   await f.add({ clientId: 1 });
   const [record] = await getComparativas();
@@ -324,7 +326,7 @@ test('el borrador verifica la ficha y su correo actuales sin reutilizar un regis
 
 test('no se guarda una nueva comparativa sin ficha o después de borrar la seleccionada', async t => {
   const f = setup(t);
-  f.sql.exec("INSERT INTO clientes VALUES (1,'Cliente de prueba',NULL)");
+  f.sql.exec("INSERT INTO clientes(id,nombre_empresa,email) VALUES (1,'Cliente de prueba',NULL)");
   await assert.rejects(f.add({}), /cliente|ficha/i);
   f.sql.exec('DELETE FROM clientes WHERE id=1');
   await assert.rejects(f.add({ clientId: 1 }), /cliente|ficha/i);
@@ -381,7 +383,9 @@ for (const [reason, reply] of [
 
 test('mientras no pueda recuperar el logo anterior no se reemplaza la identidad ni se borra el archivo', async t => {
   const f = setup(t);
-  f.sql.exec("DELETE FROM ajustes WHERE clave='company_logo'; INSERT INTO clientes VALUES(1,'Cliente de prueba',NULL)");
+  f.sql.exec(
+    "DELETE FROM ajustes WHERE clave='company_logo'; INSERT INTO clientes(id,nombre_empresa,email) VALUES(1,'Cliente de prueba',NULL)",
+  );
   f.legacy(1);
   const invoke = f.core.invoke;
   f.core.invoke = async (...call) => {

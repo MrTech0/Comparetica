@@ -148,12 +148,16 @@ pub(super) fn import(
     rows: Vec<ClienteImportRow>,
     update_existing: bool,
 ) -> Result<(usize, usize, usize), String> {
-    let mut clients = index(db, "SELECT cif,id,estado,cups FROM clientes", |r| {
+    let query = format!(
+        "SELECT cif,id,NOT ({}) AS restricted,cups FROM clientes",
+        super::queries::ORDINARY_CLIENT
+    );
+    let mut clients = index(db, &query, |r| {
         Ok((
             document(&r.get::<_, String>(0)?),
             Client {
                 id: r.get(1)?,
-                blocked: r.get::<_, Option<String>>(2)?.as_deref() == Some("bloqueado"),
+                blocked: r.get(2)?,
                 cups: r.get(3)?,
             },
         ))

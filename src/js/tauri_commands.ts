@@ -40,6 +40,10 @@ export interface TauriCommands {
   read_dropped_logo_file: Command<{ path: string }, Array<number>>;
   encrypt_pdf: Command<{ base64Data: string; password: string }, string>;
   save_pdf: Command<{ filename: string; base64Data: string }, string>;
+  save_comparison_pdf: Command<
+    { filename: string; base64Data: string; comparisonId: number; clientId: number },
+    string
+  >;
   export_backup: Command<never, string>;
   import_backup: Command<{ password?: string | null }, string>;
   db_import_clientes_batch: Command<
@@ -60,7 +64,10 @@ export interface TauriCommands {
   factory_reset: Command<never, string>;
   restart_app: Command<never, null>;
   log_frontend_error: Command<{ error: string }, null>;
-  open_email_with_attachment: Command<{ recipient: string; pdfFilename: string; pdfBase64: string }, string>;
+  open_email_with_attachment: Command<
+    { comparisonId: number; clientId: number; recipient: string; pdfFilename: string; pdfBase64: string },
+    string
+  >;
   get_about_info: Command<
     never,
     { app_version: string; node_version: string | null; rust_version: string | null; tauri_version: string }

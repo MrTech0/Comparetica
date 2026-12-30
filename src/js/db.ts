@@ -52,7 +52,9 @@ export {
 export {
   addComparativa,
   getComparativas,
+  hasUnverifiedComparisons,
   getComparisonRecipient,
+  requireComparisonAccess,
   deleteComparativa,
   updateComparativaEstado,
   updateComparativaContrato,

@@ -1,7 +1,10 @@
+import { activeClient as active, ordinaryClient, requireClientChange } from './client_access.ts';
 import { comparisonOwner } from './comparison_owner.ts';
+import { hasSafeguard } from './comparison_retention.ts';
 import { comparisonEpoch } from './comparison_dates.ts';
 import { unknownComparisonStatus } from './comparison_states.ts';
-import { getDb } from './connection.ts';
+import { getDb, invalidateClientReads } from './connection.ts';
+import { APP_EVENTS, emitAppEvent } from '../events.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import type { Cliente, ClienteResumen, EstadoCliente, PaginaClientes } from '../domain/clients.ts';
@@ -35,15 +38,15 @@ function client(row: Row): Cliente {
 }
 
 // Calcular una vez los titulares confirmados. Un identificador dudoso no atribuye ventas a otra ficha.
-const accepted = `(c.id IN (SELECT ${comparisonOwner} FROM comparativas WHERE estado='Aceptada')) IS TRUE AS tiene_aceptada`;
-const active = "(c.estado = 'activo' OR c.estado IS NULL)";
+const accepted = `(c.id IN (SELECT ${comparisonOwner} FROM comparativas WHERE estado='Aceptada' AND NOT ${hasSafeguard})) IS TRUE AS tiene_aceptada`;
+const accessible = ordinaryClient('c');
 const byTerm = `(c.nombre_empresa LIKE ? OR c.cif LIKE ? OR c.cups LIKE ? OR EXISTS (
  SELECT 1 FROM puntos_suministro p WHERE p.cliente_id=c.id AND p.cups LIKE ?))`;
 
 export async function getClientes({ soloActivos = false } = {}): Promise<Cliente[]> {
   const db = await getDb();
   const rows = await db.select(
-    `SELECT c.*, ${accepted} FROM clientes c ${soloActivos ? 'WHERE ' + active : ''} ORDER BY c.nombre_empresa,c.id`,
+    `SELECT c.*, ${accepted} FROM clientes c WHERE ${soloActivos ? active : accessible} ORDER BY c.nombre_empresa,c.id`,
   );
   return rows.map(client);
 }
@@ -57,7 +60,7 @@ export async function getClientesPaginated(
 ): Promise<PaginaClientes> {
   const db = await getDb();
   const size = Math.max(1, Math.trunc(pageSize) || 25);
-  const clauses: string[] = [];
+  const clauses: string[] = [accessible];
   const params: (number | string)[] = [];
   if (search.trim()) {
     clauses.push(byTerm);
@@ -96,7 +99,7 @@ const summaryQuery = 'SELECT c.id,c.nombre_empresa,c.cif,c.cups,c.estado FROM cl
 export async function getClienteResumenPorId(id: number, { soloActivos = true } = {}): Promise<ClienteResumen | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const db = await getDb();
-  const [row] = await db.select(`${summaryQuery} WHERE c.id=? ${soloActivos ? 'AND ' + active : ''}`, [id]);
+  const [row] = await db.select(`${summaryQuery} WHERE c.id=? AND ${soloActivos ? active : accessible}`, [id]);
   return row ? summary(row) : null;
 }
 
@@ -111,7 +114,7 @@ export async function searchClientes(term: string, limit = 50, soloActivos = tru
   const params = search ? Array<string>(4).fill('%' + search + '%') : [];
   const rows = await db.select(
     `${summaryQuery}
- WHERE ${search ? byTerm : '1'} ${soloActivos ? 'AND ' + active : ''} ORDER BY nombre_empresa,id LIMIT ?`,
+ WHERE ${search ? byTerm : '1'} AND ${soloActivos ? active : accessible} ORDER BY nombre_empresa,id LIMIT ?`,
     [...params, limit],
   );
   return rows.map(summary);
@@ -147,16 +150,21 @@ export async function updateClienteEstado(
       d.setFullYear(d.getFullYear() + 6);
       bHasta = d.toISOString().split('T')[0];
     }
-    return await db.execute('UPDATE clientes SET estado = ?, bloqueado_en = ?, bloqueado_hasta = ? WHERE id = ?;', [
-      nuevoEstado,
-      bEn,
-      bHasta,
-      id,
-    ]);
+    const result = requireClientChange(
+      await db.execute(
+        `UPDATE clientes SET estado = ?, bloqueado_en = ?, bloqueado_hasta = ? WHERE id = ? AND ${ordinaryClient('clientes')}`,
+        [nuevoEstado, bEn, bHasta, id],
+      ),
+    );
+    invalidateClientReads();
+    emitAppEvent(APP_EVENTS.CLIENT_BLOCKED);
+    return result;
   } else {
-    return await db.execute(
-      'UPDATE clientes SET estado = ?, bloqueado_en = NULL, bloqueado_hasta = NULL WHERE id = ?;',
-      [nuevoEstado, id],
+    return requireClientChange(
+      await db.execute(`UPDATE clientes SET estado = ? WHERE id = ? AND ${ordinaryClient('clientes')}`, [
+        nuevoEstado,
+        id,
+      ]),
     );
   }
 }

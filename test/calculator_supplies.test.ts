@@ -127,7 +127,7 @@ type HistoryRecord = Omit<Partial<Comparativa>, 'datos_cliente_json'> & {
 };
 type Services = {
   addComparativa: (...args: SaveArgs) => Promise<unknown>;
-  generatePDFReport?: (data: Parameters<CalculatorServices['generatePDFReport']>[0]) => Promise<void>;
+  generatePDFReport?: CalculatorServices['generatePDFReport'];
   getCompanySnapshot: () => Promise<Branding>;
   getClientesForSelect: CalculatorServices['getClientesForSelect'];
   getClienteResumenPorId: CalculatorServices['getClienteResumenPorId'];
@@ -612,6 +612,7 @@ test('previewing and saving a calculated comparison keeps the branding captured 
     },
     generatePDFReport: async data => {
       reports.push(JSON.parse(JSON.stringify(data)));
+      return undefined;
     },
   });
   await f.choose('Solo Gas');
@@ -997,10 +998,10 @@ test('un rechazo sin titular confirmado no se relanza con otra ficha del mismo n
 test('la calculadora encuentra la última ficha sin leer comparativas y comprueba de nuevo su estado al enviar', async t => {
   const sql = connectSqlite(t);
   sql.exec(`
-    CREATE TABLE clientes(id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT, cups TEXT, estado TEXT);
+    CREATE TABLE clientes(id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT, cups TEXT, estado TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
     WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<119)
-    INSERT INTO clientes SELECT i,'Anterior'||i,'C'||i,NULL,'activo' FROM n;
-    INSERT INTO clientes VALUES(2,'Águila','C2',NULL,'activo'),(3,'Águila','C3',NULL,NULL),
+    INSERT INTO clientes(id,nombre_empresa,cif,cups,estado) SELECT i,'Anterior'||i,'C'||i,NULL,'activo' FROM n;
+    INSERT INTO clientes(id,nombre_empresa,cif,cups,estado) VALUES(2,'Águila','C2',NULL,'activo'),(3,'Águila','C3',NULL,NULL),
       (4,'Águila','C4',NULL,'inactivo'), (5,'Águila','C5',NULL,'bloqueado');
   `);
   const f = mount({ getClientesForSelect, getClienteResumenPorId });
@@ -1015,7 +1016,7 @@ test('la calculadora encuentra la última ficha sin leer comparativas y comprueb
   for (const status of ['inactivo', 'bloqueado']) {
     sql.prepare('UPDATE clientes SET estado=? WHERE id=3').run(status);
     await f.submit();
-    assert.match(f.toasts.at(-1)?.message ?? '', new RegExp(status));
+    assert.match(f.toasts.at(-1)?.message ?? '', new RegExp(status === 'bloqueado' ? 'disponible' : status));
     assert.notEqual(f.get('calc-results-wrapper').style.display, 'block');
   }
   sql.exec("UPDATE clientes SET estado='activo' WHERE id=3");

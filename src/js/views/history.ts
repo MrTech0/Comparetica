@@ -2,6 +2,8 @@ import type { Comparativa } from '../comparison_status.ts';
 import {
   getComparativas,
   getComparisonRecipient,
+  requireComparisonAccess,
+  hasUnverifiedComparisons,
   deleteComparativa,
   updateComparativaEstado,
   updateComparativaCobro,
@@ -23,6 +25,8 @@ function historyServices() {
   return {
     getComparativas,
     getComparisonRecipient,
+    requireComparisonAccess,
+    hasUnverifiedComparisons,
     deleteComparativa,
     updateComparativaEstado,
     updateComparativaCobro,
@@ -78,8 +82,10 @@ export function createHistoryView(document: Document, window: Window, services: 
     ready = false;
     table.showMessage();
     try {
-      const rows = await services.getComparativas();
+      const [rows, unverified] = await Promise.all([services.getComparativas(), services.hasUnverifiedComparisons()]);
       if (request !== revision) return;
+      const notice = document.getElementById('history-owner-review');
+      if (notice) notice.hidden = !unverified;
       records = rows;
       ready = true;
       table.updateTotals(records);

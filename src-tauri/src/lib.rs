@@ -84,6 +84,7 @@ pub fn run() {
             commands::files::read_dropped_logo_file,
             commands::pdf::encrypt_pdf,
             commands::files::save_pdf,
+            commands::files::save_comparison_pdf,
             commands::backups::export_backup,
             commands::backups::import_backup,
             commands::database::db_import_clientes_batch,

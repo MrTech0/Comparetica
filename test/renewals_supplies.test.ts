@@ -119,7 +119,7 @@ async function mount(
             }
             assert.equal(command, 'db_select');
             // La búsqueda de clientes también consulta sus puntos secundarios.
-            if (args.query.includes('FROM clientes')) {
+            if (args.query.includes('FROM clientes c')) {
               const rows = await getClients();
               const id = args.params?.[0];
               return typeof id === 'number' ? rows.filter(client => client.id === id) : rows;
@@ -699,15 +699,15 @@ test('una firma sin titular confirmado no admite la ficha que reutiliza nombre y
 test('la firma lee solo la ficha activa del identificador sin recorrer la cartera ni las comparativas', async t => {
   const sql = connectSqlite(t);
   sql.exec(`
-    CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT);
-    INSERT INTO clientes VALUES(1,'Veeam','A1',NULL,'activo'),(2,'Veeam','A2',NULL,NULL);
+    CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,cups TEXT,estado TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
+    INSERT INTO clientes(id,nombre_empresa,cif,cups,estado) VALUES(1,'Veeam','A1',NULL,'activo'),(2,'Veeam','A2',NULL,NULL);
   `);
   const sqlite = testCore().invoke;
   const f = await mount(t);
   const invoke = testCore().invoke;
   const returned: number[] = [];
   testCore().invoke = async (...call) => {
-    if (call[0] === 'db_select' && call[1].query.includes('FROM clientes')) {
+    if (call[0] === 'db_select' && call[1].query.includes('FROM clientes c')) {
       const result = await sqlite(...call);
       assert.ok(Array.isArray(result));
       returned.push(result.length);

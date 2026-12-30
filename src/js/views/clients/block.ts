@@ -2,7 +2,18 @@ import { updateClienteEstado } from '../../db.ts';
 import { element, input, message } from '../../utils/forms.ts';
 import { showToast } from '../../ui.ts';
 import type { Cliente } from '../../domain/clients.ts';
-export function createBlockDialog(refresh: () => Promise<void>) {
+import { APP_EVENTS, onAppEvent } from '../../events.ts';
+
+// Vaciar la única ventana antes de recargarla. Las vistas ocultas conservan formularios y selecciones.
+export function initBlockProtection() {
+  return onAppEvent(APP_EVENTS.CLIENT_BLOCKED, () => {
+    document.getElementById('dialog-pdf-preview-close')?.click();
+    document.body.replaceChildren('Bloqueo guardado. Actualizando la aplicación…');
+    window.location.reload();
+  });
+}
+
+export function createBlockDialog() {
   let pendingLopdClient: Cliente | null = null;
   function showLegalRetentionWarning(client?: Cliente) {
     return new Promise<void>(resolve => {
@@ -85,8 +96,7 @@ export function createBlockDialog(refresh: () => Promise<void>) {
         confirmBtn.textContent = 'Bloqueando...';
         await updateClienteEstado(client.id, 'bloqueado');
         dialog.classList.remove('active');
-        showToast(`Cliente "${client.nombre_empresa}" bloqueado correctamente por LOPD/RGPD.`, 'success');
-        await refresh();
+        pendingLopdClient = null;
       } catch (err) {
         showToast(`Error al bloquear cliente: ${message(err)}`, 'error');
       } finally {

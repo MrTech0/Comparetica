@@ -78,6 +78,13 @@ test('el bloqueo protege hasta su último día y mientras sea dudoso', async t =
     assert.deepEqual(counts(), [1, 1, 1, 2]);
   }
   sql.exec("UPDATE clientes SET bloqueado_en='2021-01-01'");
+  // Haber superado el plazo no devuelve el expediente al operador.
+  await assert.rejects(
+    deleteCliente(1, async () => assert.fail('No debe ofrecerse la ficha')),
+    /bloqueo/i,
+  );
+  assert.deepEqual(counts(), [1, 1, 1, 2]);
+  sql.exec("UPDATE clientes SET estado='inactivo',bloqueado_en=NULL,bloqueado_hasta=NULL");
   await deleteCliente(1, async () => true);
   assert.deepEqual(counts(), [0, 0, 0, 0]);
 });

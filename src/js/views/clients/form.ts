@@ -1,4 +1,4 @@
-import { getAgentes, getPuntosSuministroByCliente, saveClienteConPuntos } from '../../db.ts';
+import { getAgentes, getClienteResumenPorId, getPuntosSuministroByCliente, saveClienteConPuntos } from '../../db.ts';
 import { initCustomSelects } from '../../components/custom_select.ts';
 import { showToast } from '../../ui.ts';
 import { isValidSpanishId, normalizeCups, normalizeDocument } from '../../utils/validators.ts';
@@ -108,6 +108,10 @@ export function createClientForm(refresh: (first: boolean) => Promise<void>) {
         getAgentes(),
         client ? getPuntosSuministroByCliente(client.id) : Promise.resolve([]),
       ]);
+      if (revision !== request) return;
+      if (client && !(await getClienteResumenPorId(client.id, { soloActivos: false }))) {
+        throw new Error('La ficha seleccionada ya no está disponible.');
+      }
       if (revision !== request) return;
       editing = client;
       form.reset();

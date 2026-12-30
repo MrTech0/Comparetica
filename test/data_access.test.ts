@@ -63,7 +63,7 @@ test('una renovación fallida se puede reintentar y completar sin alterar otros 
     fecha_aviso_personalizada: null,
     notas: "Prueba ' ?",
   };
-  await assert.rejects(db.addRenovacion({ ...input, cliente_id: 99 }), /FOREIGN KEY/);
+  await assert.rejects(db.addRenovacion({ ...input, cliente_id: 99 }), /disponible/);
   assert.deepEqual(await db.getRenovaciones(), []);
   await db.addRenovacion(input);
   const [row] = await db.getRenovaciones();
@@ -252,7 +252,7 @@ test('la asignación del comercial principal se revierte si falla la escritura d
     sql
       .prepare("SELECT count(*) AS n FROM clientes c JOIN agentes a ON a.id=c.agente_id WHERE a.nombre='Tercero'")
       .get()?.n,
-    2,
+    1,
   );
 });
 
@@ -401,7 +401,7 @@ test('la lista y la página calculan las aceptadas sin volver a leer el historia
     WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
     INSERT INTO clientes(id,cif,nombre_empresa) SELECT i,'DOC'||i,'Igual' FROM n;
     ALTER TABLE comparativas RENAME TO muestras;
-    CREATE VIEW comparativas AS SELECT estado, leer_titular(datos_cliente_json) AS datos_cliente_json FROM muestras;
+    CREATE VIEW comparativas AS SELECT rowid AS rowid, estado, leer_titular(datos_cliente_json) AS datos_cliente_json FROM muestras;
     INSERT INTO muestras (cliente_nombre,fecha,estado,datos_cliente_json) SELECT 'Antes',datetime('now'),'Aceptada',json_object('clientId',id)
       FROM clientes WHERE id>=10 AND id%2=0;
     INSERT INTO muestras (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":"11"}'),
@@ -416,7 +416,7 @@ test('la lista y la página calculan las aceptadas sin volver a leer el historia
     visits = 0;
   };
   const clients = await db.getClientes();
-  assert.equal(clients.length, 104);
+  assert.equal(clients.length, 103);
   verify(clients);
   const page = await db.getClientesPaginated(2, 25, 'Igual');
   assert.equal(page.totalCount, 100);
@@ -438,6 +438,6 @@ test('la selección sin límite conserva el orden y los homónimos sin acceder a
   assert.equal(clients.at(-1)?.id, 109);
   assert.deepEqual(
     (await db.getClientesForSelect(3, false)).map(c => c.id),
-    [2, 3, 4],
+    [2, 3, 1],
   );
 });

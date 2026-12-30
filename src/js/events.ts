@@ -3,6 +3,7 @@
  */
 export const APP_EVENTS = Object.freeze({
   COMPARISON_SAVED: 'comparison-saved',
+  CLIENT_BLOCKED: 'client-blocked',
   CLIENTS_UPDATED: 'clients-updated',
   AGENTS_UPDATED: 'agents-updated',
   TARIFFS_UPDATED: 'tariffs-updated',
@@ -25,8 +26,9 @@ export function emitAppEvent(eventName: AppEvent, detail: unknown = null) {
  */
 export function onAppEvent(eventName: AppEvent, handler: EventListener) {
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener(eventName, handler);
-    return () => window.removeEventListener(eventName, handler);
+    const target = window;
+    target.addEventListener(eventName, handler);
+    return () => target.removeEventListener(eventName, handler);
   }
   return () => {};
 }

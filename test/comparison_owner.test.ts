@@ -87,9 +87,7 @@ test('un nombre reutilizado no revela el correo ni deja desprotegida la ficha an
   proposal(null);
   sql.exec(migration);
   await rename();
-  const [record] = await getComparativas();
-  assert.equal(record.cliente_email, null);
-  assert.equal(await getComparisonRecipient(record), null);
+  assert.deepEqual(await getComparativas(), []);
   assert.deepEqual(
     (await getClientes()).map(c => c.tiene_aceptada),
     [0, 0],
@@ -105,7 +103,8 @@ test('un nombre reutilizado no revela el correo ni deja desprotegida la ficha an
     );
   }
   assert.equal(sql.prepare('SELECT count(*) AS n FROM puntos_suministro').get()?.n, 1);
-  assert.equal((await getComparativas()).length, 1);
+  assert.deepEqual(await getComparativas(), []);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
@@ -114,7 +113,7 @@ test('la incertidumbre impide que la purga retire el resguardo del posible titul
   proposal(cups, '{"clientId":"1","companySnapshot":{}}');
   sql.exec("UPDATE comparativas SET estado='Rechazada'");
   sql.exec(migration);
-  assert.equal((await getComparativas())[0].cliente_email, null);
+  assert.deepEqual(await getComparativas(), []);
   await assert.rejects(deleteComparativa(1), /COMPARISON_DELETE_LOCKED/);
   await assert.rejects(deleteCliente(1), /titular/i);
   sql.exec("UPDATE comparativas SET fecha=datetime('now','-400 days'), estado_cambiado_en=datetime('now','-366 days')");

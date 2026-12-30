@@ -1,4 +1,5 @@
-import { proposalEpoch, retentionReview, verifiedOwner } from './comparison_retention.ts';
+import { hasSafeguard, proposalEpoch, retentionReview } from './comparison_retention.ts';
+import { ordinaryClient, ordinaryComparison } from './client_access.ts';
 import { pendingProposal } from './comparison_states.ts';
 import { tryReadComparison, type SavedComparison } from '../domain/comparisons.ts';
 import { comparisonOwner } from './comparison_owner.ts';
@@ -45,7 +46,7 @@ export async function addComparativa(
       tarifa_luz_propuesta_id, ahorro_luz_anual,
       tarifa_gas_propuesta_id, ahorro_gas_anual,
       comision_total
-    ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9 FROM clientes WHERE id = $10;`,
+    ) SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9 FROM clientes WHERE id = $10 AND ${ordinaryClient('clientes')};`,
     [
       clienteNombre,
       clienteCups,
@@ -79,13 +80,13 @@ export async function getComparativas(): Promise<Comparativa[]> {
     SELECT c.*,
            tl.nombre as tarifa_luz_nombre, cl.nombre as comercializadora_luz_nombre,
            tg.nombre as tarifa_gas_nombre, cg.nombre as comercializadora_gas_nombre,
-           cli.email as cliente_email, (cli.id IS NULL OR c.revisar) AS revisar_conservacion
-    FROM (SELECT *, (${retentionReview}) AS revisar FROM comparativas) c
+           cli.email as cliente_email, c.revisar AS revisar_conservacion
+    FROM (SELECT *, (${retentionReview}) AS revisar FROM comparativas WHERE NOT ${hasSafeguard}) c
     LEFT JOIN tarifas_luz tl ON c.tarifa_luz_propuesta_id = tl.id
     LEFT JOIN comercializadoras cl ON tl.comercializadora_id = cl.id
     LEFT JOIN tarifas_gas tg ON c.tarifa_gas_propuesta_id = tg.id
     LEFT JOIN comercializadoras cg ON tg.comercializadora_id = cg.id
-    LEFT JOIN clientes cli ON cli.id = ${comparisonOwner}
+    JOIN clientes cli ON cli.id = ${comparisonOwner} AND ${ordinaryClient('cli')}
     ORDER BY c.fecha DESC, c.id DESC;
   `);
   type Value = (typeof rows)[number][string];
@@ -126,15 +127,36 @@ export async function getComparativas(): Promise<Comparativa[]> {
   });
 }
 
+export async function hasUnverifiedComparisons() {
+  const db = await getDb();
+  const [row] = await db.select(`SELECT 1 FROM comparativas WHERE ${hasSafeguard} OR NOT EXISTS (
+    SELECT 1 FROM clientes WHERE clientes.id=${comparisonOwner}
+  ) LIMIT 1`);
+  return Boolean(row);
+}
+
+export async function requireComparisonAccess(record: Comparativa) {
+  const clientId = tryReadComparison(record.datos_cliente_json)?.clientId;
+  const denied = 'La comparativa ya no está disponible. Actualiza el historial.';
+  if (!clientId) throw new Error(denied);
+  const db = await getDb();
+  const [row] = await db.select(
+    `SELECT 1 FROM comparativas WHERE id=? AND ${comparisonOwner}=? AND ${ordinaryComparison}`,
+    [record.id, clientId],
+  );
+  if (!row) throw new Error(denied);
+  return { comparisonId: record.id, clientId };
+}
+
 // La tabla puede quedar abierta mientras se modifica el correo o se prepara el PDF.
 export async function getComparisonRecipient(record: Comparativa): Promise<string | null> {
   const clientId = tryReadComparison(record.datos_cliente_json)?.clientId;
   if (clientId === undefined) return null;
   const db = await getDb();
   const [row] = await db.select(
-    `SELECT cli.email FROM comparativas comp
+    `SELECT cli.email FROM comparativas
      JOIN clientes cli ON cli.id = ${comparisonOwner}
-     WHERE comp.id = ? AND cli.id = ?`,
+     WHERE comparativas.id = ? AND cli.id = ? AND ${ordinaryClient('cli')} AND NOT ${hasSafeguard}`,
     [record.id, clientId],
   );
   return typeof row?.email === 'string' ? row.email.trim() || null : null;
@@ -154,7 +176,7 @@ export async function deleteComparativa(id: number, confirmed?: Comparativa) {
     : pendingProposal;
   const result = await db.execute(
     `DELETE FROM comparativas WHERE id = ? AND ${match}
-       AND ${proposalEpoch} <= unixepoch('now','subsec') AND ${verifiedOwner};`,
+       AND ${proposalEpoch} <= unixepoch('now','subsec') AND ${ordinaryComparison};`,
     confirmed ? [id, owner ?? null, confirmed.estado, confirmed.fecha, confirmed.estado_cambiado_en] : [id],
   );
   if (result.rowsAffected === 0) throw new Error('COMPARISON_DELETE_LOCKED');
@@ -172,7 +194,7 @@ export async function updateComparativaEstado(id: number, nuevoEstado: EstadoCom
   // Validar también al guardar: una opción abierta o una vista antigua no puede saltarse el bloqueo.
   const result = await db.execute(
     `UPDATE comparativas SET estado = $1, estado_cambiado_en = $2
-     WHERE id = $3
+     WHERE id = $3 AND ${ordinaryComparison}
        AND (${pendingProposal}
          OR (estado IN ('Aceptada', 'Rechazada') AND julianday(estado_cambiado_en) > julianday($4)))
        AND COALESCE(estado_contrato, 'Pendiente') NOT IN ($5, $6, $7);`,
@@ -197,7 +219,7 @@ export async function updateComparativaContrato(id: number, estadoContrato: Esta
   // Una fila del historial puede haber cambiado mientras el selector o el diálogo estaban abiertos.
   const result = await db.execute(
     `UPDATE comparativas SET estado_contrato = $1, motivo_rechazo_scoring = $2
-     WHERE id = $3 AND estado = 'Aceptada' AND COALESCE(estado_contrato, 'Pendiente') <> 'Firmado y Activado';`,
+     WHERE id = $3 AND ${ordinaryComparison} AND estado = 'Aceptada' AND COALESCE(estado_contrato, 'Pendiente') <> 'Firmado y Activado';`,
     [estadoContrato, motivoRechazoScoring || '', id],
   );
   if (result.rowsAffected === 0) throw new Error('CONTRACT_STATUS_LOCKED');
@@ -211,7 +233,7 @@ export async function cancelarFirmaPorRenovacion(id: number) {
   const db = await getDb();
   const result = await db.execute(
     `UPDATE comparativas SET estado_contrato = 'En trámite', motivo_rechazo_scoring = ''
-     WHERE id = $1 AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
+     WHERE id = $1 AND ${ordinaryComparison} AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
        AND COALESCE(estado_cobro, 'Pendiente') = 'Pendiente';`,
     [id],
   );
@@ -226,7 +248,7 @@ export async function updateComparativaCobro(id: number, estadoCobro: 'Cobrado',
   const db = await getDb();
   const result = await db.execute(
     `UPDATE comparativas SET estado_cobro = $1, fecha_cobro = $2
-     WHERE id = $3 AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
+     WHERE id = $3 AND ${ordinaryComparison} AND estado = 'Aceptada' AND estado_contrato = 'Firmado y Activado'
        AND $1 = 'Cobrado' AND COALESCE(estado_cobro, 'Pendiente') = 'Pendiente';`,
     [estadoCobro, fechaCobro, id],
   );

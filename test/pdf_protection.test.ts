@@ -16,30 +16,44 @@ const record = comparison({
   ahorro_gas_anual: 100,
   datos_cliente_json: JSON.stringify({
     companySnapshot: { config: { consultora_nombre: 'Demo' }, logo: null },
+    clientId: 1,
     currentGasCost: 600,
   }),
 });
 const protectedData = Buffer.from('PDF protegido de prueba').toString('base64');
 
-function history(t: Parameters<typeof setupLogoConverter>[0], password: string | null, fail = false) {
+function history(
+  t: Parameters<typeof setupLogoConverter>[0],
+  password: string | null,
+  fail = false,
+  restrictOnEncryption = false,
+) {
   const { passwordInput, window: host } = setupLogoConverter(t, {
     password,
     pngData:
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGN85WzawIAHMOGTHD4KAPZYAfKVaiJXAAAAAElFTkSuQmCC',
   });
-  type PdfCommand = 'save_pdf' | 'encrypt_pdf' | 'open_email_with_attachment';
+  type PdfCommand = 'save_comparison_pdf' | 'encrypt_pdf' | 'open_email_with_attachment';
   const calls: { command: PdfCommand; args: TauriCommands[PdfCommand]['args'] }[] = [];
   const errors: string[] = [];
+  let restricted = false;
   testCore().invoke = async (...[command, args]) => {
-    assert.ok(command === 'save_pdf' || command === 'encrypt_pdf' || command === 'open_email_with_attachment');
+    assert.ok(
+      command === 'save_comparison_pdf' || command === 'encrypt_pdf' || command === 'open_email_with_attachment',
+    );
     calls.push({ command, args });
     if (command === 'encrypt_pdf') {
       if (fail) throw new Error('Error de prueba');
+      restricted = restrictOnEncryption;
       return protectedData;
     }
     return null;
   };
   const actions = createReportActions(globalThis.window, {
+    requireComparisonAccess: async item => {
+      if (restricted) throw new Error('Bloqueo');
+      return { comparisonId: item.id, clientId: 1 };
+    },
     getComparisonRecipient: async item => item.cliente_email,
     generatePDFReport,
     invoke,
@@ -50,6 +64,16 @@ function history(t: Parameters<typeof setupLogoConverter>[0], password: string |
   return { ...actions, passwordInput, host, calls, errors };
 }
 
+test('el bloqueo durante el cifrado impide guardar el PDF y abrir el correo', async t => {
+  const f = history(t, 'clave de prueba', false, true);
+  await f.reprint(record, false);
+  await f.draft(record);
+  assert.deepEqual(
+    f.calls.map(c => c.command),
+    ['encrypt_pdf'],
+  );
+});
+
 test('descarga y correo reciben exclusivamente el resultado del cifrado nativo', async t => {
   const password = 'Contraseña 2026';
   const f = history(t, password);
@@ -58,7 +82,7 @@ test('descarga y correo reciben exclusivamente el resultado del cifrado nativo',
   assert.deepEqual(f.errors, []);
   assert.deepEqual(
     f.calls.map(c => c.command),
-    ['encrypt_pdf', 'save_pdf', 'encrypt_pdf', 'open_email_with_attachment'],
+    ['encrypt_pdf', 'save_comparison_pdf', 'encrypt_pdf', 'open_email_with_attachment'],
   );
   for (const { args } of [f.calls[0], f.calls[2]]) {
     assert.ok('password' in args);
@@ -67,8 +91,15 @@ test('descarga y correo reciben exclusivamente el resultado del cifrado nativo',
     assert.match(input, /^%PDF-/);
     assert.doesNotMatch(input, /\/Encrypt\b/);
   }
-  assert.deepEqual(f.calls[1].args, { filename: 'comparativa_demo.pdf', base64Data: protectedData });
+  assert.deepEqual(f.calls[1].args, {
+    comparisonId: 101,
+    clientId: 1,
+    filename: 'comparativa_demo.pdf',
+    base64Data: protectedData,
+  });
   assert.deepEqual(f.calls[3].args, {
+    comparisonId: 101,
+    clientId: 1,
     recipient: record.cliente_email,
     pdfFilename: 'comparativa_demo.pdf',
     pdfBase64: protectedData,
@@ -128,7 +159,7 @@ test('la vista previa no pide contraseña y solo una elección en blanco exporta
   await f.draft(record);
   assert.deepEqual(
     f.calls.map(c => c.command),
-    ['save_pdf', 'open_email_with_attachment'],
+    ['save_comparison_pdf', 'open_email_with_attachment'],
   );
   assert.ok('base64Data' in f.calls[0].args && 'pdfBase64' in f.calls[1].args);
   for (const data of [f.calls[0].args.base64Data, f.calls[1].args.pdfBase64]) {

@@ -117,6 +117,14 @@ export function createCalculatorView(document: Document, services: CalculatorSer
       }
       const companySnapshot = await getCompanySnapshot();
       if (!current()) return false;
+      const verified = await services.getClienteResumenPorId(client.id);
+      if (!current()) return false;
+      if (!verified || verified.estado === 'inactivo' || verified.estado === 'bloqueado') {
+        supplies.reset();
+        element<HTMLInputElement>('calc-client-name', document).value = '';
+        showToast('La ficha seleccionada ya no está disponible.', 'warning');
+        return false;
+      }
       const { current: cost, results: offers } =
         proposal.energyType === 'LUZ'
           ? compareLight(proposal.input, proposal.tariffs)

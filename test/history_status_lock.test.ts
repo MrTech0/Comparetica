@@ -161,7 +161,7 @@ for (const contract of ['Pendiente', 'En trámite', 'Rechazado por Scoring'] as 
       const f = await mount(t, { estado: 'Aceptada', estado_contrato: contract, estado_cobro: payment });
       const control = f.row().required('.btn-manage-cobro');
       assert.equal(control.disabled, true);
-      control.onclick(); // Un evento antiguo tampoco debe permitir abrir el formulario.
+      await control.onclick(); // Un evento antiguo tampoco debe permitir abrir el formulario.
       assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
     });
   }
@@ -198,12 +198,12 @@ test('signing enables commission collection in place and cancelling the renewal 
   assert.equal(f.row(), row);
   assert.equal(f.row().required('.btn-manage-cobro'), control);
   assert.equal(control.disabled, false);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), true);
   f.get('btn-close-cobro-dialog-x').onclick();
   await f.renewals[0].onCancelled();
   assert.equal(control.disabled, true);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
 });
 
@@ -211,7 +211,7 @@ test('a stored signed contract permits recording a pending commission', async t 
   const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado', estado_cobro: 'Pendiente' });
   const control = f.row().required('.btn-manage-cobro');
   assert.equal(control.disabled, false);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), true);
 });
 
@@ -224,20 +224,20 @@ test('a collected commission stays disabled even with a signed contract and cann
   });
   const control = f.row().required('.btn-manage-cobro');
   assert.equal(control.disabled, true);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
 });
 
 test('recording a pending commission closes the form and locks the collected value permanently', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado', estado_cobro: 'Pendiente' });
-  f.row().required('.btn-manage-cobro').onclick();
+  await f.row().required('.btn-manage-cobro').onclick();
   f.get('dialog-cobro-date').value = '2026-10-03';
   await f.get('form-mark-cobro').onsubmit(f.event);
   assert.deepEqual(f.collectionChanges, [{ id: 1, value: 'Cobrado', date: '2026-10-03' }]);
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
   const control = f.row().required('.btn-manage-cobro');
   assert.equal(control.disabled, true);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
   await f.get('form-mark-cobro').onsubmit(f.event);
   assert.equal(f.collectionChanges.length, 1, 'a stale form cannot change a recorded collection');
@@ -256,7 +256,7 @@ test('a failed signature does not enable commission collection', async t => {
   const control = f.row().required('.btn-manage-cobro');
   await f.choose('contract', 'Firmado y Activado');
   assert.equal(control.disabled, true);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
 });
 
@@ -336,13 +336,13 @@ test('a failed renewal cancellation reloads the stored signature and reports the
 
 test('reloading a recorded payment keeps the date and disables the collection action', async t => {
   const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado', estado_cobro: 'Pendiente' });
-  f.row().required('.btn-manage-cobro').onclick();
+  await f.row().required('.btn-manage-cobro').onclick();
   f.get('dialog-cobro-date').value = '2026-10-03';
   await f.get('form-mark-cobro').onsubmit(f.event);
   await f.reload();
   const control = f.row().required('.btn-manage-cobro');
   assert.equal(control.disabled, true);
-  control.onclick();
+  await control.onclick();
   assert.equal(f.get('dialog-mark-cobro').classList.contains('active'), false);
   assert.equal(f.record.fecha_cobro, '2026-10-03');
   assert.equal(f.collectionChanges.length, 1);
@@ -550,7 +550,7 @@ test('una lectura iniciada antes de guardar el contrato no deshace su estado vis
 test('si el cobro ya se registró al abrir el diálogo se recupera su fecha sin volver a habilitarlo', async t => {
   t.mock.method(console, 'error', () => {});
   const f = await mount(t, { estado: 'Aceptada', estado_contrato: 'Firmado y Activado' });
-  f.row().required('.btn-manage-cobro').onclick();
+  await f.row().required('.btn-manage-cobro').onclick();
   f.services.updateComparativaCobro = async () => {
     f.record.estado_cobro = 'Cobrado';
     f.record.fecha_cobro = '2026-10-02';

@@ -41,6 +41,8 @@ export function mountHistory(
     invoke?: (...call: Invocation<'open_email_with_attachment'>) => Promise<string>;
   },
 ) {
+  services.hasUnverifiedComparisons ??= async () => false;
+  services.requireComparisonAccess ??= async record => ({ comparisonId: record.id, clientId: 1 });
   return createHistoryView(document as Document, window as Window, services as HistoryServices);
 }
 

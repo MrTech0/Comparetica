@@ -313,6 +313,10 @@ export function createSupplySelection(
           c => c.nombre_empresa.toLowerCase() === clientName.toLowerCase(),
         );
     if (!isCurrent()) return false;
+    if (!match && client) {
+      showToast('La ficha seleccionada ya no está disponible. Revisa la selección.', 'warning');
+      return false;
+    }
     if (!match) {
       if ((await showNoClientAlert()) === 'redirect' && isCurrent()) document.getElementById('nav-clients')?.click();
       return false;
@@ -368,13 +372,13 @@ export function createSupplySelection(
     const sameClient =
       previous && (cliente_id != null ? cliente_id === previous.id : cliente_nombre === previous.nombre_empresa);
     reset('Cargando los suministros del cliente…', Boolean(sameClient));
-    nameInput.value = cliente_nombre || '';
+    nameInput.value = '';
     const pending = current();
     let client: ClienteResumen | null;
     if (cliente_id != null) {
       client = await getClienteResumenPorId(cliente_id, { soloActivos: false });
     } else {
-      const name = nameInput.value.toLowerCase();
+      const name = cliente_nombre.toLowerCase();
       const clients = await getClientesForSelect('all', false);
       const candidates = clients.filter(c => c.nombre_empresa.toLowerCase() === name);
       client = candidates.length === 1 ? candidates[0] : null;

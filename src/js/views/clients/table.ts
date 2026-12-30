@@ -3,12 +3,13 @@ import { escapeHtml } from '../../utils/forms.ts';
 
 export function renderRows(tbody: HTMLElement, clients: PaginaClientes['clients'], query: string) {
   tbody.innerHTML = '';
+  clients = clients.filter(c => c.estado !== 'bloqueado' && c.bloqueado_en == null && c.bloqueado_hasta == null);
 
-  if (!clients || clients.length === 0) {
+  if (clients.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="10" style="text-align: center; color: var(--color-outline); padding: 32px 16px;">
-          ${query ? 'No se encontraron clientes que coincidan con la búsqueda.' : "No hay clientes registrados en la base de datos. Haga clic en 'Nuevo Cliente' para empezar."}
+          ${query ? 'No se encontraron clientes que coincidan con la búsqueda.' : 'No hay clientes disponibles en esta vista.'}
         </td>
       </tr>
     `;
@@ -32,12 +33,7 @@ export function renderRows(tbody: HTMLElement, clients: PaginaClientes['clients'
 
     const clientEstado = client.estado || 'activo';
     let statusBadgeHtml;
-    if (clientEstado === 'bloqueado') {
-      const bloqTitle = client.bloqueado_hasta
-        ? `Bloqueado LOPD hasta ${client.bloqueado_hasta}`
-        : 'Bloqueado conforme a Art. 32 LOPDGDD';
-      statusBadgeHtml = `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #fee2e2 !important; color: #991b1b !important; border: 1px solid #fca5a5 !important; font-weight: 600;" title="${escapeHtml(bloqTitle)}">Bloqueado LOPD</span>`;
-    } else if (clientEstado === 'inactivo') {
+    if (clientEstado === 'inactivo') {
       statusBadgeHtml = `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #fef9c3 !important; color: #854d0e !important; border: 1px solid #fde047 !important; font-weight: 600;" title="Cliente inactivo por cese o vencimiento de suministros">Inactivo</span>`;
     } else {
       statusBadgeHtml = `<span class="m3-chip" style="font-size:11px; height:24px; padding:0 8px; background-color: #dcfce7 !important; color: #166534 !important; border: 1px solid #86efac !important; font-weight: 600;" title="Cliente activo">Activo</span>`;
@@ -53,16 +49,7 @@ export function renderRows(tbody: HTMLElement, clients: PaginaClientes['clients'
       </button>
     `;
 
-    if (clientEstado === 'bloqueado') {
-      actionsHtml += `
-        <button type="button" class="m3-btn-icon download-lopd-btn" data-id="${client.id}" title="Descargar Certificado Oficial LOPD de Bloqueo" style="color: var(--color-primary);">
-          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-        </button>
-        <button type="button" class="m3-btn-icon set-status-btn" data-id="${client.id}" data-target="activo" data-name="${escapeHtml(client.nombre_empresa)}" title="Reactivar Cliente (Levantar Bloqueo LOPD)" style="color: #166534;">
-          <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
-        </button>
-      `;
-    } else if (clientEstado === 'inactivo') {
+    if (clientEstado === 'inactivo') {
       actionsHtml += `
         <button type="button" class="m3-btn-icon set-status-btn" data-id="${client.id}" data-target="activo" data-name="${escapeHtml(client.nombre_empresa)}" title="Reactivar Cliente como Activo" style="color: #166534;">
           <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
