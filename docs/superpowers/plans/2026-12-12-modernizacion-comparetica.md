@@ -13,7 +13,7 @@
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
 | Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
-| Siguiente acción | Pregunta 25 sobre dónde queda el IBAN tras tramitar el contrato. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
+| Siguiente acción | Pregunta 33 sobre quién necesitará acceder a Comparetica al poner en marcha la versión local. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
 | Autorización | Subido el avance de 15.3.4 en `73a61b9`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
@@ -1502,9 +1502,19 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Pregunta 22. La consultora suele pedir únicamente los datos. Algunos clientes envían una copia del documento por comodidad. Se propuso un aviso para evitar envíos innecesarios.
 - [x] Pregunta 23. Tras extraer los datos, la copia de identidad suele quedar en el correo o WhatsApp y en una carpeta del ordenador. Se propone revisar ambas ubicaciones por separado de las facturas.
 - [x] Pregunta 24. Los clientes suelen facilitar el IBAN por escrito mediante WhatsApp o correo electrónico.
-- [ ] Pregunta 25. Identificar dónde queda el IBAN tras tramitar el contrato, sin registrar números de cuenta reales.
+- [x] Pregunta 25. El IBAN suele quedar en el mensaje de WhatsApp o correo recibido y en el correo enviado a la comercializadora. En ocasiones puede figurar en su portal de contratación.
+- [x] Pregunta 26. Para un cambio de titular, la consultora suele recibir del cliente el contrato de alquiler o compraventa completo.
+- [x] Pregunta 27. Tras confirmar la operativa con el equipo de tramitación, se corrige el alcance del envío. La consultora suele enviar únicamente la página necesaria del contrato de alquiler o compraventa.
+- [x] Pregunta 28. Normalmente basta con esa página para tramitar el cambio de titular.
+- [ ] Verificar posibles excepciones por comercializadora antes de fijar requisitos comunes.
+- [x] Pregunta 29. El contrato completo suele quedar en el correo o WhatsApp de recepción y en una carpeta del ordenador, aunque solo se envíe una página.
+- [x] Pregunta 30. Solo el administrativo y el responsable de la empresa acceden al ordenador que guarda los documentos. Se verificó que el filtro actual por comercial no constituye un control de acceso individual.
+- [x] Pregunta 31. El administrativo es el usuario habitual del equipo y el responsable lo revisa ocasionalmente con la misma cuenta y contraseña de Windows. La base local se abre desde el perfil de Windows activo.
+- [x] Pregunta 32. La consultora aún no utiliza Comparetica en producción. El acceso actual al equipo no define los permisos futuros de la aplicación.
+- [ ] Pregunta 33. Determinar quién necesitará abrir la primera versión local y si dirección podrá supervisar la actividad mediante informes.
+- [ ] Tras completar las funciones locales, estudiar en una fase independiente el [acceso multiusuario](../../validacion-proteccion-datos-15-3-4.md#acceso-multiusuario-tras-completar-la-versión-local). Limitar cada comercial a su cartera y reservar la tramitación al personal administrativo. Definir los permisos de dirección y probar la separación entre usuarios. Esta fase queda fuera de 15.3.4.
 
-**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 25. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 33. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 
