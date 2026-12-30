@@ -2,7 +2,7 @@
 
 **30 de diciembre de 2026 · España · [Código examinado](https://github.com/MrTech0/Comparetica/tree/46ae62806f3e47e3cd6b27b615b5fbcf2e86c949) · [Checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) · [Análisis inicial](proteccion-datos-15-3-1.md)**
 
-**Estado** — Contraste técnico y normativo documentado. Falta validar el ámbito y las decisiones aplicables con quien determine los fines y medios del tratamiento. Este documento no modifica la aplicación ni acredita el cumplimiento de una consultora.
+**Estado** — Confirmado el objetivo de gestionar la captación, el estudio comparativo, la contratación y la renovación de luz y gas. Falta validar el modelo de trabajo y las decisiones aplicables con quien determine los fines y medios del tratamiento. Este documento no modifica la aplicación ni acredita el cumplimiento de una consultora.
 
 ## 1. Qué requiere una decisión
 
@@ -15,6 +15,24 @@ Una persona puede solicitar una comparativa, contratar el servicio y oponerse de
 | Mantener las comparativas sin titular verificable fuera de las vistas ordinarias, con aviso general. Proteger los resguardos. | Determinar quién puede revisar la procedencia y resolver la duda sin revelar datos a un homónimo. No sustituir el identificador por una coincidencia de nombre. |
 | Mantener la regla comercial de inactividad y proteger contratos en vigor, dudosos o dentro del margen, tanto al borrar una ficha como al purgar. | Decidir el destino de cada dato cuando termina la relación. Inactividad, autorización de contacto y plazos de conservación son decisiones independientes. |
 | Aplicar el bloqueo a las operaciones ordinarias, incluidos lotes e informes. | Definir un procedimiento separado de atención a la autoridad. No habilitar un botón general para levantar el bloqueo o expedir un certificado. |
+
+### Del primer contacto a la renovación
+
+Recorrido propuesto para validar con un caso ficticio. Una misma persona puede encargar el seguimiento de la luz y pedir solo un estudio puntual de gas. La app debería respetar esa diferencia incluso si los dos suministros comparten ficha.
+
+| Etapa | Qué necesita saber la consultora | Qué debería comprobar Comparetica |
+|---|---|---|
+| Captación | Quién inició el contacto, por qué canal, para qué servicio, qué información recibió y si actúa por otra persona. | Distinguir una petición propia de una referencia de un tercero. Si falta constancia de la procedencia, impedir que una importación habilite campañas. |
+| Estudio | Qué consumos, potencias, precios y condiciones bastan para calcular la oferta. Si es necesario identificar al titular, explicar el motivo. | Valorar una simulación sin crear ficha. Hoy el [alta](../src/html/views/clients.html) exige el identificador fiscal. Evitar conservar facturas completas cuando basten algunos importes. |
+| Contratación | Quién recibe los datos, quién tramita y en qué calidad, qué acepta el titular o su representante, quién conserva el justificante. | Distinguir propuesta aceptada, autorización del trámite, contrato y activación. El [estado del historial](../src/js/views/history/actions.ts) no acredita la voluntad del cliente. Si la prueba está fuera, identificar el custodio y cómo localizarla sin duplicarla innecesariamente. |
+| Renovación | Para qué suministro se encargó el seguimiento, hasta cuándo, por qué canal y si comprende revisar alternativas. | Separar [alerta interna](../src/js/views/renewals.ts), aviso pactado, promoción y cambio de proveedor. Comprobar la finalidad y las restricciones antes de contactar. Una prórroga del suministro no extiende por sí sola el servicio de asesoría. |
+| Cierre | Quién da por finalizado el servicio, quién responde a los derechos y quién confirma el fin de cobros, reclamaciones u obligaciones. | Cesar cada uso al terminar su finalidad y resolver el destino de sus datos. Si falta evidencia, asignar una revisión con fecha. Evitar tanto la destrucción prematura como la conservación indefinida por defecto. |
+
+#### Qué cambia según la actividad
+
+- **Electricidad.** En el cambio de compañía, la comercializadora entrante debe acreditar el consentimiento expreso en soporte duradero y conservarlo al menos cinco años. Si la consultora tramita en su nombre, comprobar las instrucciones, el canal y el acceso a la prueba. Para contratar con personas físicas hay requisitos adicionales de documentación y, en su caso, de grabación. Distinguir la prórroga del contrato existente y el cambio de proveedor. [Reglamento aprobado por RD 88/2026, arts. 13, 18.5 y 28](https://www.boe.es/buscar/act.php?id=BOE-A-2026-3212#a1-10).
+- **Gas natural.** La solicitud de cambio debe incluir la conformidad del cliente. Para suministros a presión igual o inferior a 4 bares, el comercializador debe disponer de documentación que acredite la voluntad del cliente. No deducir de la regla eléctrica un plazo general para el gas o la ficha de asesoría. [RD 1434/2002, art. 44.2.d y 44.6](https://www.boe.es/buscar/act.php?id=BOE-A-2002-25421#a44).
+- **Organización.** La distribución y la comercialización de electricidad y gas natural figuran entre las actividades que obligan a designar un delegado de protección de datos. Para una consultora independiente, comprobar el papel efectivo y los demás supuestos aplicables. [LOPDGDD, art. 34.1.i](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-6) y [RGPD, art. 37](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
 
 ### Responsable y alcance
 

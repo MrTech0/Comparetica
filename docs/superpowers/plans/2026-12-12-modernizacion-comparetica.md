@@ -12,9 +12,9 @@
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
-| Paso en curso | 15.3.4 · [Contraste técnico y normativo documentado](../../validacion-proteccion-datos-15-3-4.md). Falta la validación del ámbito y de las reglas aplicables. |
-| Siguiente acción | Recoger la respuesta sobre el papel de la consultora, los usos y la acreditación de obligaciones externas. Completar las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) antes de cerrar 15.3.4. |
-| Autorización | Subido 15.3.3. Autorizado 15.3.4. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
+| Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
+| Siguiente acción | Concretar el papel de la consultora, el origen de los contactos y el seguimiento acordado por suministro. Completar las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) antes de cerrar 15.3.4. |
+| Autorización | Subido el primer avance de 15.3.4 en `694d57a`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1467,7 +1467,14 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] `node --test` superó las 744 pruebas en 35 suites. Se comprobaron los enlaces locales, las ocho tablas del documento, las nueve categorías, los cuatro escenarios y `git diff --check`. Solo se actualizaron la documentación y la checklist.
 - [ ] Confirmar ámbito, orígenes, usos, evidencias para plazos y excepciones, procedimiento de derechos y requerimientos, y quién custodia las copias externas. No se ha recibido validación para convertir los valores de la aplicación en plazos legales.
 
-**Punto de reanudación de 15.3.4** — Commit local `docs: map privacy obligations and record pending decisions (step 15.3.4)`. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+### 30 de diciembre de 2026 · Paso 15.3.4 · Recorrido de luz y gas
+
+- [x] Se subió [`694d57a`](https://github.com/MrTech0/Comparetica/commit/694d57a49c18442b632290f8a17afa0534d8a292) a la rama de trabajo. Se verificó el identificador remoto y `main` siguió en `f60313a`.
+- [x] Se confirmó el objetivo de gestionar captación, estudio, contratación y renovación. El [recorrido propuesto](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación) distingue entre suministro de luz y de gas, las instrucciones del titular y el papel de cada empresa. Se contrastaron los requisitos de cambio de compañía con el BOE. Sin cambios en la aplicación.
+- [x] La [CI de `694d57a`](https://github.com/MrTech0/Comparetica/actions/runs/52794387784) pasó en JavaScript y Rust. En la ampliación local se comprobaron los enlaces relativos, los dos apartados enlazados para reanudar, las nueve tablas, las nueve categorías, los cuatro escenarios y `git diff --check`.
+- [ ] Validar un caso ficticio por modalidad de trabajo. Identificar quién pidió el estudio, cómo se formaliza el contrato, qué seguimiento se acordó y quién custodia las pruebas y verifica el cierre.
+
+**Punto de reanudación de 15.3.4** — `docs: clarify the electricity and gas client journey (step 15.3.4)`. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 
