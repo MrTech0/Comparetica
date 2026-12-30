@@ -13,7 +13,7 @@
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
 | Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
-| Siguiente acción | Pregunta 9 sobre la confirmación del permiso cuando un cliente facilita el teléfono de otra persona. Continuar con el seguimiento y las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
+| Siguiente acción | Pregunta 17 sobre los usos de la factura completa después de preparar la comparativa. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
 | Autorización | Subido el avance de 15.3.4 en `73a61b9`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
@@ -1486,9 +1486,17 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Pregunta 6. Predominan las recomendaciones de clientes y las visitas presenciales de captación propia. Se contrastaron las reglas para visitas domiciliarias de luz y gas con el BOE.
 - [x] Pregunta 7. Las visitas presenciales se realizan exclusivamente a empresas. Se excluyen las visitas a particulares de la operativa actual, sin extender esa conclusión a las recomendaciones.
 - [x] Pregunta 8. Lo habitual es que la persona recomendada contacte directamente con la consultora. En ocasiones un cliente facilita el teléfono con permiso previo. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
-- [ ] Pregunta 9. Aclarar cómo se comunica el permiso a la consultora cuando el teléfono procede de un tercero.
+- [x] Pregunta 9. Quien recomienda suele indicar de palabra o por WhatsApp que se puede contactar con la persona recomendada. Distinguir esa indicación de una confirmación directa y del canal de contacto solicitado.
+- [x] Pregunta 10. Al contratar, la consultora suele anunciar verbalmente que contactará antes del vencimiento para revisar las condiciones y buscar una oferta mejor.
+- [x] Pregunta 11. El cliente suele aceptar expresamente de palabra el aviso y la revisión de condiciones antes del vencimiento. Evitar presumir esa respuesta para todos los contratos.
+- [x] Pregunta 12. El acuerdo queda de palabra y actualmente la consultora no guarda constancia de la aceptación. Se propone distinguir el vencimiento de la respuesta del cliente.
+- [x] Pregunta 13. Antes del vencimiento, la consultora suele pedir al cliente una factura actualizada para preparar una nueva comparativa.
+- [x] Pregunta 14. La factura se solicita por teléfono, WhatsApp o correo electrónico y se recibe por WhatsApp o correo electrónico.
+- [x] Pregunta 15. La factura suele permanecer en el correo o WhatsApp de recepción y en una carpeta del ordenador. Se incluyeron ambas ubicaciones en la revisión de documentos externos.
+- [x] Pregunta 16. Se conservan las facturas sin plazo definido en el correo o WhatsApp y en el ordenador. Cuando falta espacio se eliminan facturas antiguas. Se propuso revisar cada copia según su finalidad al cerrar el estudio.
+- [ ] Pregunta 17. Precisar en qué situaciones se vuelve a utilizar la factura completa tras preparar la comparativa.
 
-**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 9. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 17. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 

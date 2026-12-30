@@ -52,7 +52,33 @@ El CUPS identifica el punto de suministro. Cuando los datos permiten identificar
 
 **Pregunta 7 · Visitas presenciales.** La consultora visita exclusivamente a empresas y nunca a particulares. Esta precisión se limita a las visitas.
 
-**Pregunta 8 · Recomendaciones.** Habitualmente el cliente facilita los datos de la consultora a la persona interesada y esta inicia el contacto. En ocasiones el cliente pide permiso a la persona recomendada y facilita su teléfono a la consultora para que la contacte. Los canales utilizados son teléfono, WhatsApp y correo electrónico. Falta precisar cómo llega a la consultora la confirmación en este segundo supuesto.
+**Pregunta 8 · Recomendaciones.** Habitualmente el cliente facilita los datos de la consultora a la persona interesada y esta inicia el contacto. En ocasiones el cliente pide permiso a la persona recomendada y facilita su teléfono a la consultora para que la contacte. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
+
+**Pregunta 9 · Permiso comunicado por un tercero.** Cuando el cliente facilita el teléfono de otra persona, normalmente indica de palabra o por WhatsApp que se puede contactar con ella. En ambos casos la indicación procede de quien recomienda. No consta una confirmación directa de la persona recomendada en esta etapa.
+
+**Pregunta 10 · Seguimiento antes del vencimiento.** Al contratar, la consultora suele explicar verbalmente al cliente que se pondrá en contacto con él antes de que venza el contrato para revisar las condiciones y buscar una oferta mejor.
+
+**Pregunta 11 · Respuesta del cliente.** Habitualmente el cliente acepta expresamente de palabra que se le avise antes del vencimiento y se revisen sus condiciones.
+
+**Pregunta 12 · Constancia del acuerdo.** Actualmente el acuerdo queda de palabra. La consultora no guarda un registro de la aceptación.
+
+**Pregunta 13 · Inicio de la revisión.** Al acercarse el vencimiento, la consultora suele contactar primero con el cliente para solicitarle una factura actualizada con la que preparar una nueva comparativa.
+
+**Pregunta 14 · Canales de solicitud y recepción.** Según el cliente, la consultora solicita la factura actualizada por teléfono, WhatsApp o correo electrónico. El documento llega por WhatsApp o correo electrónico. Los canales de solicitud y recepción pueden ser distintos.
+
+**Pregunta 15 · Copias de la factura.** Tras preparar la comparativa, la factura suele permanecer en el correo o la conversación de WhatsApp por la que llegó. La consultora también descarga una copia y la guarda en una carpeta del ordenador.
+
+**Pregunta 16 · Conservación actual.** La consultora conserva las facturas sin plazo definido, tanto en el canal de recepción como en el ordenador. Cuando falta espacio, elimina facturas antiguas. Queda por precisar para qué vuelve a necesitar el documento completo después de la comparativa.
+
+**Propuesta para revisar las copias.** Al cerrar el estudio, revisar qué datos siguen siendo necesarios y si se justifica conservar la factura completa en cada ubicación. El espacio disponible no permite determinar ese plazo. Distinguir la factura de suministro que aporta el cliente de los justificantes contables propios de la consultora. Antes de retirar documentos, comprobar las obligaciones concretas, las reclamaciones y el bloqueo aplicable. [RGPD, arts. 5.1.c, 5.1.e y 17](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y [LOPDGDD, art. 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
+
+Como ayuda, Comparetica podría recordar la revisión de ambas ubicaciones. Si se conserva alguna copia, anotar el motivo y la próxima revisión. Si se retira, registrar la actuación por ubicación sin adjuntar otra copia. Evitar que cerrar una comparativa marque automáticamente como eliminados archivos externos.
+
+**Propuesta para la solicitud de factura.** Permitir registrar por separado la fecha y el canal de cada paso sin adjuntar el documento. Por ejemplo, el agente podría anotar que pidió la factura por teléfono y que la recibió después por correo electrónico. Mantener el cálculo de la nueva comparativa como una acción separada.
+
+**Propuesta para el radar de renovaciones.** Distinguir por suministro el aviso interno, la propuesta de seguimiento y la respuesta del cliente. Para nuevos acuerdos verbales, permitir que el agente anote la fecha, el alcance acordado y el vencimiento correspondiente. Distinguir la anotación del agente de una confirmación recibida del cliente por escrito. Si solo consta el vencimiento o la propuesta, dejar la respuesta sin registrar. Evitar que el aviso interno active por sí solo un contacto comercial o que la aceptación se dé por supuesta en fichas antiguas o en otros suministros.
+
+**Registro propuesto para recomendaciones.** Anotar el origen de la indicación, la fecha, el medio y el alcance comunicado, sin copiar conversaciones completas. Distinguir el medio por el que llegó la recomendación del canal solicitado para contactar. Un WhatsApp de quien recomienda no debe activar por defecto el envío de mensajes a la persona recomendada. Si el alcance es dudoso, proponer que el cliente le facilite los datos de la consultora para que ella inicie el contacto.
 
 **Propuesta para las recomendaciones.** Distinguir quién inició el contacto, de quién proceden los datos y qué canal se utilizó. Si el interesado se pone en contacto directamente, evitar pedir por defecto la identidad de quien recomendó el servicio. Si un tercero facilita el teléfono, prever el aviso de privacidad con el origen de los datos en la primera comunicación cuando proceda, respetando cualquier vencimiento anterior. Registrar por separado el alcance de la petición sin extenderlo automáticamente a otros canales o campañas. [RGPD, arts. 13 y 14](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
 
@@ -172,6 +198,7 @@ Se ejecutaron cuatro ensayos de diagnóstico sobre el código de la rama. Para r
 |---|---|---|
 | Solicitud original, formularios, consentimiento, encargo y avisos | Conservar la versión informada, origen, fecha, finalidad, destinatarios e instrucciones que correspondan. Una importación no acredita la licitud de la fuente. | Verificar antes de usar la ficha y ante cambios de finalidad. |
 | Contabilidad, gestoría, comercializadora y reclamaciones | Identificar depósito del original, norma o finalidad, responsable, fecha que inicia el cómputo, incidencias y cierre. Guardar una referencia acotada en vez de copiar el expediente a notas. | Revisión al inicio, modificación y cierre de cada obligación. |
+| Facturas de suministro aportadas por el cliente | Revisar por separado el adjunto del correo o de WhatsApp y la copia descargada en el ordenador. El borrado de la comparativa en Comparetica no acredita que se hayan retirado estos archivos. | Actualmente se limpia por falta de espacio. Validar el uso posterior, el plazo o criterio de cierre y quién revisa cada copia. |
 | [Importación](../src/js/csv_importer.ts), [informes](../src/js/views/history/reports.ts), descargas y correo | Revisar CSV originales, exportaciones, destinatarios, buzones y carpetas sincronizadas. El [borrador nativo](../src-tauri/src/commands/files.rs) genera un archivo temporal con adjunto. Comprobar su retirada sin interferir con el cliente de correo. | Inventariar responsables y ciclos. Verificar cancelación y salida en 15.3.6. |
 | [Copias automáticas](../src-tauri/src/commands/backups.rs), manuales, carpetas anteriores, soportes externos y archivos del sistema | La [rotación configurable](../src-tauri/src/commands/backup_config.rs) admite de 1 a 365 días, con 7 por defecto. Se aplica a las automáticas reconocidas tras una copia correcta en la carpeta activa. Revisar por separado las demás. | Antes de devolver acceso tras restaurar, conciliar los cambios posteriores a la copia. Si no pueden verificarse, aislar la recuperación hasta revisarla. Ensayo pendiente en 15.3.6. |
 | Servicios externos | La [consulta a REE](../src/js/views/home.ts) usa fechas. El [actualizador](../src/js/views/updates.ts) consulta el [catálogo de GitHub](../src-tauri/tauri.conf.json). Además, la [hoja de estilos](../src/styles/main.css) importa dos familias de Google Fonts. Se comprobó que la referencia remota permanece en el CSS compilado. | La revisión estática no acredita qué peticiones se realizaron en un equipo concreto ni cuánto conserva cada proveedor. Valorar servir las fuentes localmente. Si siguen siendo externas, verificar metadatos, destinatarios y condiciones antes de informar. |
