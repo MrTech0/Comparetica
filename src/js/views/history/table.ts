@@ -14,6 +14,13 @@ export function createHistoryTable(
   const tbody = document.querySelector('#table-history tbody');
   const money = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function updateTotals(records: readonly Comparativa[]) {
+    const notice = document.getElementById('history-retention-review');
+    if (notice) {
+      const needsReview = records.some(row => row.revisar_conservacion);
+      if (notice.hidden && needsReview)
+        showToast('Hay comparativas cuya conservación debe revisarse en Historial.', 'warning');
+      notice.hidden = !needsReview;
+    }
     const { total, accepted, pending, collected } = summarizeHistory(records);
     const fields = {
       total,
@@ -82,8 +89,10 @@ export function createHistoryTable(
       statusLock.reason === 'unknown'
         ? `disabled title="${lockTitle}"`
         : isAceptada
-          ? 'style="opacity: 0.5;" title="Ver restricción legal de eliminación"'
-          : 'title="Eliminar del historial"';
+          ? 'style="opacity: 0.5;" title="Ver motivo de conservación"'
+          : c.revisar_conservacion
+            ? 'disabled title="Revise la conservación de esta comparativa antes de eliminarla"'
+            : 'title="Eliminar del historial"';
 
     const isCobrado = c.estado_cobro === 'Cobrado';
     let cobroCellHtml;
@@ -144,7 +153,7 @@ export function createHistoryTable(
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${dateStr}</td>
+      <td>${dateStr}${c.revisar_conservacion ? '<br><small>Revisar conservación</small>' : ''}</td>
       <td><strong>${escapeHtml(c.cliente_nombre)}</strong></td>
       <td><small class="text-muted">${escapeHtml(c.cliente_cups || '-')}</small></td>
       <td>

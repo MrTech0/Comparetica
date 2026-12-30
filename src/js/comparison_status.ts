@@ -30,6 +30,7 @@ export interface Comparativa {
   comision_total: number | null;
   estado: EstadoComparativa | typeof UNKNOWN_COMPARISON_STATUS;
   estado_cambiado_en: string | null;
+  revisar_conservacion?: boolean;
   estado_contrato: EstadoContrato;
   motivo_rechazo_scoring: string | null;
   estado_cobro: EstadoCobro;

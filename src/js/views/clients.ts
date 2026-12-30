@@ -124,6 +124,7 @@ function createView() {
             propuestas === 1
               ? '1 comparativa pendiente, rechazada o sin estado'
               : `${propuestas} comparativas pendientes, rechazadas o sin estado`,
+            'Confirme solo si ha comprobado que no hay obligaciones de conservación ni de bloqueo pendientes. Si tiene dudas, cancele.',
             'Esta acción no se puede deshacer.',
           ];
           return showConfirm(details.join('\n'), 'Eliminar Cliente');

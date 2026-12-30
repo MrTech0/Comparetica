@@ -11,10 +11,10 @@
 | Campo | Estado |
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
-| Último paso completado | 15.3.1 · [Revisión de protección de datos, decisiones pendientes y pruebas](../../proteccion-datos-15-3-1.md). |
-| Paso en curso | Ninguno. Las incidencias detectadas siguen presentes en el código de `f60313a`. |
-| Siguiente paso propuesto | 15.3.2 · Evitar pérdidas prematuras y comparativas sin titular al purgar o eliminar. Reproducir primero los casos 01 a 03 del informe. |
-| Autorización | Se subieron 14.19 y 14.20. El análisis 15.3.1 se guarda en local. Esperar autorización para corregir. Al final se actualizarán la wiki y «Información legal». |
+| Último paso completado | 15.3.2 · Protección del historial y de sus titulares ante la limpieza automática y el borrado manual. |
+| Paso en curso | Ninguno. 15.3.1 está en GitHub y 15.3.2 está guardado en la rama local, pendiente de subir. |
+| Siguiente acción | 15.3.3 · Impedir el uso ordinario de datos bloqueados en consultas, acciones, documentos y operaciones por lotes, incluso si cambia el bloqueo con una vista o un PDF abiertos. |
+| Autorización | Esperar autorización para 15.3.3. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1400,7 +1400,7 @@ Se conservan los números de la propuesta inicial. Se adelanta 15.3 por la posib
 ### 15.3 · Protección de datos
 
 - [x] **15.3.1** Revisar finalidades, accesos, conservación, bloqueo, inactividad y supresión. Identificar decisiones del responsable y pruebas de aceptación. [Informe](../../proteccion-datos-15-3-1.md).
-- [ ] **15.3.2** Proteger las comparativas frente a la purga y al borrado prematuros, y evitar dejar aceptadas sin titular o perder resguardos por cascada. Empezar por las pruebas que reproducen la incidencia. No fijar plazos legales por inferencia. Dar una vía de revisión a los expedientes dudosos.
+- [x] **15.3.2** Proteger las comparativas frente a la purga y al borrado prematuros, y evitar dejar aceptadas sin titular o perder resguardos por cascada. Empezar por las pruebas que reproducen la incidencia. No fijar plazos legales por inferencia. Dar una vía de revisión a los expedientes dudosos.
 - [ ] **15.3.3** Impedir el uso ordinario de datos bloqueados en lecturas, acciones, documentos y operaciones por lotes. Comprobar cambios mientras la vista o el PDF están abiertos, sin perder los casos válidos.
 - [ ] **15.3.4** Validar con el responsable los datos y fines, las bases, los plazos, las excepciones, los procedimientos de derechos y los accesos extraordinarios. Documentar lo que quede fuera de la aplicación.
 - [ ] **15.3.5** Unificar las decisiones validadas de actividad, conservación, oposición, limitación, rectificación, supresión, bloqueo y destrucción. Verificar transacciones, migración y compatibilidad con bases anteriores.
@@ -1420,6 +1420,23 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Se especificaron once grupos de pruebas y se revisaron la wiki en `fb45a9d` y la pestaña «Información legal». Quedan pendientes de actualización en 15.3.7, después de las correcciones.
 
 **Cierre de 15.3.1** — Commit local `docs: define data protection rules and regression scenarios (step 15.3.1)`. Solo se modifican la checklist y el informe. No se cambiaron plazos, reglas, datos del usuario ni la wiki. La revisión no certifica el cumplimiento jurídico.
+
+### 29 y 30 de diciembre de 2026 · Paso 15.3.2 · Protección del historial al borrar
+
+- [x] Se subió [`6893e2c`](https://github.com/MrTech0/Comparetica/commit/6893e2c659e4bcc5c45645d8de210d9a1a812acd) a la rama de trabajo y se comprobó que `main` sigue en `f60313a`.
+- [x] Las 25 pruebas iniciales de `test/comparison_retention.test.ts` fallaron con el código anterior en SQLite en memoria con el esquema de la aplicación.
+- [x] El usuario eligió conservar las aceptadas junto a sus fichas y avisar de las antiguas. Se admite borrar manualmente una rechazada antes de 365 días tras confirmar que no quedan obligaciones de conservación o bloqueo.
+- [x] La [CI de GitHub](https://github.com/MrTech0/Comparetica/actions/runs/52631796594) de `6893e2c` pasó en JavaScript y Rust. Este resultado corresponde al informe de 15.3.1.
+- [x] Se compartieron las comprobaciones de [titularidad, bloqueo, contrato, cobro y fechas](../../../src/js/data/comparison_retention.ts) entre la [purga](../../../src/js/data/maintenance.ts), el [borrado de cliente](../../../src/js/data/client_deletion.ts) y [Historial](../../../src/js/data/comparisons.ts). Se retiró `clearAllTables`, una operación sin usos en la aplicación que eliminaba todas las fichas y comparativas sin esas comprobaciones. El restablecimiento de fábrica es independiente y queda para 15.3.6.
+- [x] Ninguna aceptada se elimina por antigüedad. Se mantiene la ficha del titular. Los seis años desde la emisión son solo una señal de revisión. [Historial](../../../src/js/views/history/table.ts) muestra un aviso sin identificadores y marca las filas que requieren revisión. Los diálogos de borrado ya no presentan la aceptación como prueba de vencimiento legal.
+- [x] En la purga, los 365 días se cuentan desde el rechazo acreditado o desde la emisión para pendientes y nulos antiguos. Las fechas dudosas, los titulares sin verificar, los resguardos, los indicios de contrato o cobro y los bloqueos activos o dudosos impiden borrar. Se comparan de nuevo el titular, los estados y las fechas al confirmar. Si el lote no afecta a las filas revisadas, se revierte la operación.
+- [x] Se repitieron cinco escenarios del [informe](../../proteccion-datos-15-3-1.md#1-qué-puede-pasar-con-una-misma-comparativa) con datos ficticios. La aceptada del 20/11/2020, confirmada el 18/02/2021, se conservó con su ficha y suministro, también con contrato vigente y bloqueo. La propuesta emitida hace 380 días y rechazada hace 290 sobrevivió a dos purgas y pudo eliminarse mediante confirmación manual en una base independiente.
+- [x] Se añadieron [29 pruebas de regresión](../../../test/comparison_retention.test.ts) y se adaptaron los esquemas reducidos de prueba a las columnas que ahora se comprueban. Se corrigieron dos casos adicionales, la pérdida de un día de actividad con fechas ISO fraccionarias y el cambio de la fecha de rechazo entre las dos eliminaciones de una transacción.
+- [x] El 30 de diciembre se retomó el trabajo con los dos archivos nuevos y los 22 modificados en la rama prevista. Al no conservarse la salida de la última ejecución se repitió la verificación completa.
+- [x] Se ajustó el simulador de búsqueda de Historial para reconocer la consulta con subconsulta. Las 15 pruebas que fallaron al cambiar la consulta quedaron resueltas. Pasaron `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build:frontend`, `pnpm test` (727 pruebas) y `cargo +stable test --offline --locked --manifest-path src-tauri/Cargo.toml` (109 pruebas). Sin fallos ni omisiones. Se comprobó el cambio con `git diff --check`.
+- [x] Se probaron las reglas con datos ficticios en SQLite y las vistas con simulaciones. No se usaron datos personales ni se ensayó la interfaz de escritorio con un perfil real. La aplicación comprueba lo que consta en la base. Antes del borrado manual desde Historial o Clientes, quien confirma debe comprobar también las obligaciones externas. Ante la duda, debe cancelar. La validación de fines, bases y plazos sigue pendiente en 15.3.4.
+
+**Cierre de 15.3.2** — Commit local `fix: protect retained comparisons across cleanup and manual deletion (step 15.3.2)`. Pendiente de subir. La restricción de usos ordinarios de datos bloqueados corresponde a 15.3.3 y requiere autorización.
 
 ### Plantilla para la siguiente entrada
 

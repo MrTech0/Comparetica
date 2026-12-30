@@ -37,9 +37,10 @@ export function createHistoryActions(
   async function remove(c: Comparativa) {
     if (pending.has(c.id) || !isComparisonStatus(c.estado)) return;
     if (c.estado === 'Aceptada') return dialogs.showLegalRetentionCompWarning();
+    if (c.revisar_conservacion) return;
     if (
       !(await services.showConfirm(
-        `¿Está seguro de eliminar del historial la comparativa de ${c.cliente_nombre}?`,
+        `¿Desea eliminar del historial la comparativa de ${c.cliente_nombre}?\nConfirme solo si ha comprobado que no hay obligaciones de conservación ni de bloqueo pendientes. Si tiene dudas, cancele.`,
         'Eliminar Comparativa',
       ))
     )
@@ -47,7 +48,7 @@ export function createHistoryActions(
     if (pending.has(c.id)) return;
     pending.add(c.id);
     try {
-      await services.deleteComparativa(c.id);
+      await services.deleteComparativa(c.id, c);
     } catch (error) {
       if (message(error) === 'COMPARISON_DELETE_LOCKED')
         showToast('La comparativa ya no se puede eliminar. Revisa el historial.', 'error');

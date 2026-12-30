@@ -1,45 +1,38 @@
 import { comparisonOwner } from './comparison_owner.ts';
-import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
+import { comparisonEpoch } from './comparison_dates.ts';
+import { blockAbsentOrExpired, hasSafeguard, proposalEpoch } from './comparison_retention.ts';
 import { removableProposal, unknownComparisonStatus } from './comparison_states.ts';
 import { getDb } from './connection.ts';
 import { contractPastMargin } from './contract_dates.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
-
-// La purga y el borrado manual comparten los límites. Una fecha ilegible no acredita el fin del bloqueo.
-export const blockAbsentOrExpired = `(
-  (estado IS NULL OR estado IN ('activo','inactivo','bloqueado')) AND (
-    (estado IS NOT 'bloqueado' AND bloqueado_en IS NULL AND bloqueado_hasta IS NULL)
-    OR (
-      bloqueado_hasta >= '0001-01-01' AND bloqueado_hasta = date(bloqueado_hasta, '+0 days')
-      AND bloqueado_hasta < date('now', 'localtime')
-      AND (bloqueado_en IS NULL OR (
-        bloqueado_en >= '0001-01-01' AND date(bloqueado_en, '+0 days') = substr(bloqueado_en, 1, 10)
-        AND date(bloqueado_en) <= bloqueado_hasta
-      ))
-    )
-  )
-) IS TRUE`;
 
 export const contractsExpired = `NOT EXISTS (
   SELECT 1 FROM renovaciones r
   WHERE r.cliente_id = clientes.id AND NOT (${contractPastMargin})
 )`;
 
-// rowid es el id entero de cada tabla. Comparar las listas ordenadas detecta sustituciones
-// aunque no cambie el total. La consulta se repite en el DELETE tras cerrar el diálogo.
+// Incluir estado y fechas para detectar también cambios sin sustitución de la fila.
+const proposalSnapshot = 'json_array(rowid,estado,fecha,estado_cambiado_en)';
+
+// Comparar las listas ordenadas de nuevo en el DELETE tras cerrar el diálogo.
 const review = `WITH historial AS MATERIALIZED (
-  SELECT rowid AS clave, estado, ${comparisonEpoch} AS instante
+  SELECT rowid AS clave, estado, ${proposalSnapshot} AS propuesta, ${comparisonEpoch} AS instante,
+    ${proposalEpoch} AS inicio, ${hasSafeguard} AS resguardo
   FROM comparativas WHERE ${comparisonOwner} = ?
 )
 SELECT id, nombre_empresa, cif,
   (SELECT json_group_array(rowid ORDER BY rowid) FROM puntos_suministro WHERE cliente_id=clientes.id) AS puntos,
   (SELECT json_group_array(rowid ORDER BY rowid) FROM renovaciones WHERE cliente_id=clientes.id) AS contratos,
-  (SELECT json_group_array(clave ORDER BY clave) FROM historial WHERE ${removableProposal}) AS propuestas,
+  (SELECT json_group_array(json(propuesta) ORDER BY clave)
+    FROM historial WHERE ${removableProposal}) AS propuestas,
+  EXISTS (SELECT 1 FROM historial WHERE estado='Rechazada') AS requiere_confirmacion,
   CASE
-    WHEN EXISTS (SELECT 1 FROM resguardos_comparativas WHERE cliente_id=clientes.id) THEN 'titular'
+    WHEN EXISTS (SELECT 1 FROM resguardos_comparativas WHERE cliente_id=clientes.id)
+      OR EXISTS (SELECT 1 FROM historial WHERE resguardo) THEN 'titular'
     WHEN EXISTS (SELECT 1 FROM historial WHERE instante IS NULL) THEN 'fecha'
-    WHEN EXISTS (SELECT 1 FROM historial WHERE estado='Aceptada' AND instante >= ${acceptedCutoff}) THEN 'aceptada'
+    WHEN EXISTS (SELECT 1 FROM historial WHERE estado='Aceptada') THEN 'aceptada'
     WHEN EXISTS (SELECT 1 FROM historial WHERE ${unknownComparisonStatus}) THEN 'estado'
+    WHEN EXISTS (SELECT 1 FROM historial WHERE inicio IS NULL OR inicio > unixepoch('now','subsec')) THEN 'fecha'
     WHEN NOT (${blockAbsentOrExpired}) THEN 'bloqueo'
     WHEN NOT (${contractsExpired}) THEN 'contrato'
     WHEN NOT (${inactivityUnchanged}) THEN 'plazos'
@@ -49,7 +42,7 @@ FROM clientes WHERE id = ?`;
 const changed = 'Los datos han cambiado. Revisa la ficha antes de volver a intentarlo.';
 const reasons = new Map([
   ['titular', 'No se puede confirmar la titularidad de una comparativa anterior.'],
-  ['fecha', 'No se puede verificar la fecha de una comparativa vinculada.'],
+  ['fecha', 'Revisa la fecha, el estado del contrato y el cobro de las comparativas vinculadas.'],
   ['aceptada', 'OBLIGACION_LEGAL_RETENCION'],
   ['estado', 'Hay una comparativa con estado desconocido.'],
   ['bloqueo', 'Hay un bloqueo activo o no se puede comprobar el estado de la ficha.'],
@@ -81,6 +74,8 @@ export async function deleteCliente(id: number, confirmDeletion?: (summary: Dele
   if (row.motivo === 'contrato' && !params)
     throw new Error('Revisa los plazos de inactividad antes de eliminar contratos.');
   if (row.motivo !== null) throw new Error(reasons.get(String(row.motivo)) ?? changed);
+  if (row.requiere_confirmacion && !confirmDeletion)
+    throw new Error('Confirma que no hay obligaciones de conservación ni bloqueo pendientes.');
   const count = Number(row.n_propuestas);
   if (
     confirmDeletion &&
@@ -105,8 +100,11 @@ export async function deleteCliente(id: number, confirmDeletion?: (summary: Dele
         expected_rows: 1,
       },
       {
-        query: `DELETE FROM comparativas WHERE rowid IN (SELECT value FROM json_each(?))
-          AND ${removableProposal} AND ${comparisonOwner}=? AND ${comparisonEpoch} IS NOT NULL`,
+        query: `WITH revisadas AS MATERIALIZED (SELECT value FROM json_each(?))
+          DELETE FROM comparativas
+          WHERE rowid IN (SELECT json_extract(value,'$[0]') FROM revisadas)
+          AND ${proposalSnapshot} IN (SELECT value FROM revisadas)
+          AND ${comparisonOwner}=? AND NOT ${hasSafeguard} AND ${proposalEpoch} <= unixepoch('now','subsec')`,
         params: [row.propuestas, id],
         expected_rows: count,
       },

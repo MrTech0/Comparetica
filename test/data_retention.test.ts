@@ -15,7 +15,8 @@ function database(t: TestContext) {
   sql.exec(`
     PRAGMA foreign_keys = ON;
     CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT);
-    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT);
+    CREATE TABLE comparativas (cliente_nombre TEXT, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT,
+      estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
     CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
     CREATE TABLE clientes (id INTEGER PRIMARY KEY, nombre_empresa TEXT, cif TEXT, creado_en TEXT, estado TEXT DEFAULT 'activo',
       bloqueado_en TEXT, bloqueado_hasta DATE);
@@ -41,7 +42,8 @@ test('dos purgas conservan el suministro y todos los contratos si alguno sigue v
     INSERT INTO renovaciones VALUES
       (1, date('now','-2 years'), date('now','-1 year')),
       (1, date('now','-15 days'), date('now','+350 days'));
-    INSERT INTO comparativas VALUES ('Con contrato', 'Rechazada', datetime('now','-380 days'), '{"clientId":1}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Con contrato', 'Rechazada', datetime('now','-380 days'), '{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha;
   `);
 
   await purgeOldData();
@@ -111,7 +113,8 @@ test('la purga se adapta si se amplía el margen antes de borrar las fichas', as
   sql.exec(`
     INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('En el nuevo margen', datetime('now','-400 days'));
     INSERT INTO renovaciones VALUES (1, '', date('now','localtime','-40 days'));
-    INSERT INTO comparativas VALUES ('En el nuevo margen', 'Rechazada', datetime('now','-380 days'), '{}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('En el nuevo margen', 'Rechazada', datetime('now','-380 days'), '{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha;
     CREATE TRIGGER ampliar AFTER DELETE ON comparativas BEGIN
       UPDATE ajustes SET valor='{"mesesNuevo":3,"diasVencimiento":60}' WHERE clave='client_inactivity_params';
     END;
@@ -138,8 +141,9 @@ test('si los plazos son ilegibles no se purgan ni las fichas sin contratos ni el
   const sql = database(t);
   sql.exec(`
     INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Antigua', datetime('now','-400 days'));
-    INSERT INTO comparativas VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{}'),
-      ('Aceptación','Aceptada',datetime('now','-7 years'),'{}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{"clientId":1}'),
+      ('Propuesta','Pendiente de aceptación',datetime('now','-7 years'),'{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada';
     INSERT INTO ajustes (clave, valor) VALUES ('client_inactivity_params','{');
   `);
   await purgeOldData();
@@ -155,8 +159,10 @@ test('si los plazos son ilegibles no se purgan ni las fichas sin contratos ni el
 test('la purga vuelve a comprobar los plazos dentro del lote antes de borrar el historial', async t => {
   const sql = database(t);
   sql.exec(`
-    INSERT INTO comparativas VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{}'),
-      ('Aceptación','Aceptada',datetime('now','-7 years'),'{}');
+    INSERT INTO clientes (nombre_empresa, creado_en) VALUES ('Antigua', datetime('now','-400 days'));
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Rechazo','Rechazada',datetime('now','-2 years'),'{"clientId":1}'),
+      ('Propuesta','Pendiente de aceptación',datetime('now','-7 years'),'{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada';
   `);
   const core = testCore();
   const invoke = core.invoke;
@@ -234,7 +240,9 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
       ('Sin estado reciente', NULL, datetime('now', '-365 days', '+1 hour')),
       ('Aceptada antigua', 'Aceptada', datetime('now', '-6 years', '-1 hour')),
       ('Aceptada vigente', 'Aceptada', datetime('now', '-6 years', '+1 hour'));
-    UPDATE comparativas SET datos_cliente_json='{"clientId":1}' WHERE cliente_nombre='Aceptada vigente';
+    UPDATE comparativas SET datos_cliente_json='{"clientId":1}';
+    UPDATE comparativas SET datos_cliente_json='{"clientId":2}' WHERE cliente_nombre='Aceptada antigua';
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada';
 
     INSERT INTO clientes (nombre_empresa,creado_en) VALUES
       ('Aceptada vigente', datetime('now', '-7 years')),
@@ -248,12 +256,12 @@ test('la purga respeta los plazos por estado y conserva clientes con comparativa
   const comparisons = sql.prepare('SELECT cliente_nombre FROM comparativas ORDER BY cliente_nombre').all();
   assert.deepEqual(
     comparisons.map(row => row.cliente_nombre),
-    ['Aceptada vigente', 'Pendiente reciente', 'Rechazada reciente', 'Sin estado reciente'],
+    ['Aceptada antigua', 'Aceptada vigente', 'Pendiente reciente', 'Rechazada reciente', 'Sin estado reciente'],
   );
   const clients = sql.prepare('SELECT nombre_empresa FROM clientes ORDER BY nombre_empresa').all();
   assert.deepEqual(
     clients.map(row => row.nombre_empresa),
-    ['Aceptada vigente', 'Sin historial reciente'],
+    ['Aceptada antigua', 'Aceptada vigente', 'Sin historial reciente'],
   );
 });
 
@@ -267,7 +275,7 @@ test('dos arranques conservan la ficha activa ante cualquier contrato dudoso has
     INSERT INTO renovaciones VALUES
       (1,'',''),(1,'','2020-01-01'),(2,'',NULL),(3,'','2020-02-31'),
       (4,'2020-05-01','2020-01-01'),(5,'2020-02-31','2020-05-01');
-    INSERT INTO comparativas VALUES ('Con propuesta','Rechazada',datetime('now'),'{"clientId":6}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Con propuesta','Rechazada',datetime('now'),'{"clientId":6}');
   `);
   for (let i = 0; i < 2; i++) {
     await purgeOldData();
@@ -294,7 +302,7 @@ test('la revisión respeta el margen por día local, la firma vacía del CSV y l
     INSERT INTO renovaciones (cliente_id,fecha_vencimiento) VALUES
       (1,date('now','localtime','-45 days')), (2,date('now','localtime','-46 days')),
       (3,date('now','localtime','-60 days')), (4,date('now','localtime','-60 days'));
-    INSERT INTO comparativas VALUES
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES
       ('Actividad','Rechazada',datetime('now','-40 days'),'{"clientId":3}'),
       ('Antigua','Pendiente de aceptación',datetime('now','-46 days'),'{"clientId":4}');
   `);
@@ -327,7 +335,9 @@ test('dos arranques conservan las fechas dudosas, sus fichas y suministros sin f
     '2018-01-01 00:00:00 extra',
     2451545,
   ];
-  const insert = sql.prepare('INSERT INTO comparativas VALUES (?, ?, ?, ?)');
+  const insert = sql.prepare(
+    'INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES (?, ?, ?, ?)',
+  );
   const states = ['Aceptada', 'Pendiente de aceptación', 'Rechazada', null];
   for (const [i, date] of dates.entries()) {
     sql
@@ -340,9 +350,10 @@ test('dos arranques conservan las fechas dudosas, sus fichas y suministros sin f
   const read = () => sql.prepare('SELECT * FROM comparativas ORDER BY rowid').all();
   const original = read();
   sql.exec(`
-    INSERT INTO comparativas VALUES ('Antigua','Rechazada','2000-02-29','{}'),
-      ('Antigua','Aceptada','2000-02-29 23:59:59','{}'),
-      ('Antigua',NULL,'2000-02-29T23:59:59.999Z','{}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Antigua','Rechazada','2000-02-29','{"clientId":1}'),
+      ('Antigua','Pendiente de aceptación','2000-02-29 23:59:59','{"clientId":1}'),
+      ('Antigua',NULL,'2000-02-29T23:59:59.999Z','{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE cliente_nombre='Antigua' AND estado='Rechazada';
   `);
   for (let i = 0; i < 2; i++) {
     await purgeOldData();
@@ -360,7 +371,7 @@ test('la actividad de una ficha no se descarta al ignorar o normalizar una fecha
       ('Pendiente',datetime('now','-400 days')), ('Rechazo',datetime('now','-400 days')),
       ('Aceptada',datetime('now','-400 days')), ('Control',datetime('now','-400 days'));
     INSERT INTO renovaciones VALUES (2,'',date('now','-90 days'));
-    INSERT INTO comparativas VALUES
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES
       ('Pendiente','Pendiente de aceptación',NULL,'{"clientId":1}'),
       ('Pendiente','Rechazada',datetime('now','-200 days'),'{"clientId":1}'),
       ('Rechazo','Rechazada','01/12/2026','{"clientId":2}'),
@@ -384,7 +395,8 @@ test('el borrado de la ficha se detiene antes de eliminar historial si alguna fe
   sql.exec(`
     INSERT INTO clientes (nombre_empresa,creado_en) VALUES ('Nueva',datetime('now','-400 days'));
     INSERT INTO puntos_suministro VALUES (1,'ES01');
-    INSERT INTO comparativas VALUES ('Nueva','Rechazada',datetime('now'),'{"clientId":1}');
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Nueva','Rechazada',datetime('now'),'{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha;
   `);
   for (const [state, date] of [
     ['Aceptada', '01/12/2026'],
@@ -393,14 +405,18 @@ test('el borrado de la ficha se detiene antes de eliminar historial si alguna fe
     ['Pendiente de aceptación', '2020-02-31'],
     [null, 'ilegible'],
   ] as const) {
-    sql.prepare("INSERT INTO comparativas VALUES ('Anterior', ?, ?, '{\"clientId\":1}')").run(state, date);
+    sql
+      .prepare(
+        "INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES ('Anterior', ?, ?, '{\"clientId\":1}')",
+      )
+      .run(state, date);
     await assert.rejects(deleteCliente(1), /fecha/i);
     assert.deepEqual(clients(sql), ['Nueva']);
     assert.equal(sql.prepare('SELECT cups FROM puntos_suministro').get()?.cups, 'ES01');
     assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
     sql.exec("DELETE FROM comparativas WHERE cliente_nombre='Anterior'");
   }
-  await deleteCliente(1);
+  await deleteCliente(1, async () => true);
   assert.deepEqual(clients(sql), []);
 });
 
@@ -411,15 +427,16 @@ test('en el segundo exacto de vencimiento se mantiene la protección y solo se p
     ALTER TABLE comparativas RENAME TO muestras;
     CREATE VIEW comparativas AS
       SELECT rowid AS rowid, cliente_nombre, estado, datetime('now', CASE WHEN estado='Aceptada' THEN '-6 years' ELSE '-365 days' END, fecha) AS fecha,
-        datos_cliente_json FROM muestras;
+        datos_cliente_json, CASE WHEN estado='Rechazada' THEN datetime('now','-365 days',fecha) END AS estado_cambiado_en,
+        estado_contrato,estado_cobro,fecha_cobro FROM muestras;
     CREATE TRIGGER borrar INSTEAD OF DELETE ON comparativas BEGIN
       DELETE FROM muestras WHERE cliente_nombre=OLD.cliente_nombre;
     END;
     INSERT INTO clientes (nombre_empresa) VALUES ('En el límite');
-    INSERT INTO muestras VALUES
+    INSERT INTO muestras (cliente_nombre,estado,fecha,datos_cliente_json) VALUES
       ('En el límite','Aceptada','0 seconds','{"clientId":1}'),('Anterior','Aceptada','-1 second','{"clientId":1}'),
-      ('Posterior','Aceptada','+1 second','{}'),('Hoy','Rechazada','0 seconds','{}'),
-      ('Antes','Rechazada','-1 second','{}'),('Después','Rechazada','+1 second','{}');
+      ('Posterior','Aceptada','+1 second','{"clientId":1}'),('Hoy','Rechazada','0 seconds','{"clientId":1}'),
+      ('Antes','Rechazada','-1 second','{"clientId":1}'),('Después','Rechazada','+1 second','{"clientId":1}');
   `);
   await assert.rejects(deleteCliente(1), /OBLIGACION_LEGAL_RETENCION/);
   await purgeOldData();
@@ -428,25 +445,26 @@ test('en el segundo exacto de vencimiento se mantiene la protección y solo se p
       .prepare('SELECT cliente_nombre FROM muestras ORDER BY rowid')
       .all()
       .map(row => row.cliente_nombre),
-    ['En el límite', 'Posterior', 'Hoy', 'Después'],
+    ['En el límite', 'Anterior', 'Posterior', 'Hoy', 'Después'],
   );
   sql.exec(`
     DROP VIEW comparativas;
     ALTER TABLE muestras RENAME TO comparativas;
     UPDATE comparativas SET fecha=datetime('now','-6 years','-1 second');
   `);
-  await deleteCliente(1);
-  assert.deepEqual(clients(sql), []);
+  await assert.rejects(deleteCliente(1), /OBLIGACION_LEGAL_RETENCION/);
+  assert.deepEqual(clients(sql), ['En el límite']);
 });
 
 test('una fecha sin hora se conserva hasta que haya transcurrido su último día completo', async t => {
   const sql = database(t);
   sql.exec(`
     INSERT INTO clientes (nombre_empresa) VALUES ('Día límite');
-    INSERT INTO comparativas VALUES
+    INSERT INTO comparativas (cliente_nombre,estado,fecha,datos_cliente_json) VALUES
       ('Día límite','Aceptada',date('now','-6 years'),'{"clientId":1}'),
-      ('Propuesta','Rechazada',date('now','-365 days'),'{}'),
-      ('Anterior','Aceptada',date('now','-6 years','-1 day'),'{}');
+      ('Propuesta','Rechazada',date('now','-365 days'),'{"clientId":1}'),
+      ('Anterior','Rechazada',date('now','-366 days'),'{"clientId":1}');
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada';
   `);
   await purgeOldData();
   assert.deepEqual(

@@ -25,7 +25,7 @@ function database(t: TestContext) {
     CREATE TABLE puntos_suministro (id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE,
       cups TEXT NOT NULL, direccion_alias TEXT, tipo_energia TEXT, notas TEXT, UNIQUE(cliente_id, cups));
     INSERT INTO puntos_suministro (cliente_id, cups) VALUES (1,'ORIGINAL');
-    CREATE TABLE comparativas (cliente_nombre TEXT, fecha TEXT, estado TEXT, datos_cliente_json TEXT);
+    CREATE TABLE comparativas (cliente_nombre TEXT, fecha TEXT, estado TEXT, datos_cliente_json TEXT,estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
     CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
     CREATE TABLE renovaciones (id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id),
       tipo_energia TEXT, cups TEXT, comercializadora_actual TEXT, tarifa_actual TEXT, fecha_firma TEXT,
@@ -136,7 +136,8 @@ test('si no se puede borrar un cliente, se conserva su historial y se mantiene e
 
 test('si falla la última fase de la purga, se puede reintentar sin perder el historial', async t => {
   const sql = database(t);
-  sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now','-2 years'),'Rechazada');
+  sql.exec(`INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json,estado_cambiado_en)
+    VALUES ('Empresa Á',datetime('now','-2 years'),'Rechazada','{"clientId":1}',datetime('now','-400 days'));
     UPDATE clientes SET creado_en=datetime('now','-2 years') WHERE id=1;
     CREATE TRIGGER espera BEFORE DELETE ON clientes BEGIN SELECT RAISE(ABORT,'fallo al borrar'); END`);
   await assert.rejects(db.purgeOldData(), /fallo al borrar/);
@@ -147,21 +148,24 @@ test('si falla la última fase de la purga, se puede reintentar sin perder el hi
   assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=1').get()?.n, 0);
 });
 
-test('vaciar las tablas conserva todos los datos si una tabla no admite el borrado', async t => {
+test('el borrado de la ficha revierte la cascada si falla el último paso y conserva las aceptadas ajenas', async t => {
   const sql = database(t);
-  sql.exec(`CREATE TABLE comercializadoras(id INTEGER PRIMARY KEY AUTOINCREMENT);
-    CREATE TABLE tarifas_luz(id INTEGER);
-    CREATE TABLE tarifas_gas(id INTEGER);
-    INSERT INTO comercializadoras DEFAULT VALUES;
-    INSERT INTO comparativas (cliente_nombre,fecha,estado) VALUES ('Empresa Á',datetime('now'),'Aceptada');
-    CREATE TRIGGER espera BEFORE DELETE ON comercializadoras BEGIN SELECT RAISE(ABORT,'fallo al vaciar'); END`);
-  await assert.rejects(db.clearAllTables(), /fallo al vaciar/);
+  sql.exec(`PRAGMA foreign_keys=ON;
+    INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES
+      ('Empresa Á',datetime('now'),'Pendiente de aceptación','{"clientId":1}'),
+      ('Anterior',datetime('now','-7 years'),'Aceptada','{"clientId":2}');
+    CREATE TRIGGER espera BEFORE DELETE ON comparativas BEGIN SELECT RAISE(ABORT,'fallo al borrar'); END`);
+  await assert.rejects(
+    db.deleteCliente(1, async () => true),
+    /fallo al borrar/,
+  );
   assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 4);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 1);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 2);
+  assert.equal(sql.prepare('SELECT cliente_id FROM puntos_suministro').get()?.cliente_id, 1);
   sql.exec('DROP TRIGGER espera');
-  await db.clearAllTables();
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 0);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM comparativas').get()?.n, 0);
+  await db.deleteCliente(1, async () => true);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes').get()?.n, 3);
+  assert.equal(sql.prepare('SELECT estado FROM comparativas').get()?.estado, 'Aceptada');
 });
 
 test('la transición automática a inactivo se puede reintentar sin dejar clientes a medias', async t => {
@@ -285,9 +289,10 @@ test('no se duplica un documento antiguo con minúsculas, guiones o espacios', a
 test('el borrado de un homónimo conserva las comparativas ajenas y las antiguas ambiguas', async t => {
   const sql = cartera(t);
   sql.exec(`UPDATE clientes SET nombre_empresa='Igual' WHERE id IN (1,2);
- INSERT INTO comparativas VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":2}'),
+ INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":2}'),
  ('Igual',datetime('now'),'Rechazada','{"clientId":2}'),('Igual',datetime('now'),'Rechazada',NULL),
- ('Antes',datetime('now'),'Rechazada','{"clientId":1}')`);
+ ('Antes',datetime('now'),'Rechazada','{"clientId":1}');
+ UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada'`);
   const { clients } = await db.getClientesPaginated(1, 25, 'Igual');
   assert.deepEqual(
     clients.map(c => [c.id, c.tiene_aceptada]),
@@ -296,7 +301,7 @@ test('el borrado de un homónimo conserva las comparativas ajenas y las antiguas
       [2, 1],
     ],
   );
-  await db.deleteCliente(1);
+  await db.deleteCliente(1, async () => true);
   assert.deepEqual(
     sql
       .prepare('SELECT cliente_nombre FROM comparativas')
@@ -308,7 +313,9 @@ test('el borrado de un homónimo conserva las comparativas ajenas y las antiguas
 
 test('el cambio de nombre no elimina la protección de una aceptación reciente por identificador', async t => {
   const sql = cartera(t);
-  sql.exec(`INSERT INTO comparativas VALUES ('Antes',datetime('now'),'Aceptada','{"clientId":1}')`);
+  sql.exec(
+    `INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Antes',datetime('now'),'Aceptada','{"clientId":1}')`,
+  );
   await assert.rejects(db.deleteCliente(1), /OBLIGACION_LEGAL_RETENCION/);
 });
 
@@ -323,7 +330,7 @@ test('el filtro encuentra puntos secundarios y corrige una página fuera de rang
 test('la purga mantiene una ficha renombrada con una comparativa vigente identificada', async t => {
   const sql = cartera(t);
   sql.exec(`UPDATE clientes SET creado_en=datetime('now','-2 years') WHERE id=2;
- INSERT INTO comparativas VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":2}')`);
+ INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":2}')`);
   await db.purgeOldData();
   assert.equal(sql.prepare('SELECT count(*) AS n FROM clientes WHERE id=2').get()?.n, 1);
 });
@@ -334,7 +341,7 @@ test('la revisión de inactividad limita las lecturas aunque crezca la cartera y
  WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i<109)
  INSERT INTO clientes(id,cif,nombre_empresa,creado_en) SELECT i,'DOC'||i,'Nombre'||i,datetime('now','-150 days') FROM n;
  INSERT INTO renovaciones(cliente_id,fecha_firma,fecha_vencimiento) SELECT id,'',date('now','-90 days') FROM clientes WHERE id>11;
- INSERT INTO comparativas VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":10}'),
+ INSERT INTO comparativas (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Nombre anterior',datetime('now'),'Aceptada','{"clientId":10}'),
  ('Nombre11',datetime('now','-430 days'),'Aceptada','{"clientId":11}'),
  ('Nombre12',datetime('now'),'Rechazada','{"clientId":12}'),
  ('Nombre13',datetime('now','-45 days'),'Rechazada','{"clientId":13}');`);
@@ -395,9 +402,9 @@ test('la lista y la página calculan las aceptadas sin volver a leer el historia
     INSERT INTO clientes(id,cif,nombre_empresa) SELECT i,'DOC'||i,'Igual' FROM n;
     ALTER TABLE comparativas RENAME TO muestras;
     CREATE VIEW comparativas AS SELECT estado, leer_titular(datos_cliente_json) AS datos_cliente_json FROM muestras;
-    INSERT INTO muestras SELECT 'Antes',datetime('now'),'Aceptada',json_object('clientId',id)
+    INSERT INTO muestras (cliente_nombre,fecha,estado,datos_cliente_json) SELECT 'Antes',datetime('now'),'Aceptada',json_object('clientId',id)
       FROM clientes WHERE id>=10 AND id%2=0;
-    INSERT INTO muestras VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":"11"}'),
+    INSERT INTO muestras (cliente_nombre,fecha,estado,datos_cliente_json) VALUES ('Igual',datetime('now'),'Aceptada','{"clientId":"11"}'),
       ('Igual',datetime('now'),'Aceptada','{}'), ('Igual',datetime('now'),'Aceptada','{'),
       ('Igual',datetime('now'),'Rechazada','{"clientId":11}'),
       ('Igual',datetime('now'),'Aceptada','{"clientId":10}');

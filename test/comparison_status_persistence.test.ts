@@ -1,4 +1,4 @@
-import { connectSqlite, prepareSql } from '../test-support/sqlite.ts';
+import { connectSqlite, connectWithSchema, prepareSql } from '../test-support/sqlite.ts';
 import { mockGlobals, type Invocation } from '../test-support/environment.ts';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
@@ -17,6 +17,7 @@ import {
 import {
   cancelarFirmaPorRenovacion,
   deleteComparativa,
+  getComparativas,
   updateComparativaEstado,
   updateComparativaContrato,
   updateComparativaCobro,
@@ -47,7 +48,10 @@ for (const state of [null, 'Pendiente de aceptación']) {
   test(`el estado ${state} sigue permitiendo aceptar o eliminar una propuesta`, async t => {
     const sql = connectSqlite(t);
     sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, estado_cambiado_en TEXT,
-      estado_contrato TEXT, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP, datos_cliente_json TEXT DEFAULT '{"clientId":1}');`);
+      estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP, datos_cliente_json TEXT DEFAULT '{"clientId":1}');
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, estado TEXT, bloqueado_en TEXT, bloqueado_hasta TEXT);
+    INSERT INTO clientes (id,estado) VALUES (1,'activo');
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);`);
     sql.prepare('INSERT INTO comparativas(id,estado) VALUES (1,?),(2,?)').run(state, state);
     await deleteComparativa(1);
     await updateComparativaEstado(2, 'Aceptada');
@@ -61,17 +65,24 @@ for (const state of [null, 'Pendiente de aceptación']) {
   });
 }
 
-test('una comparativa rechazada sí se puede eliminar del historial', async t => {
-  const f = setup(t, 'Rechazada');
-  await deleteComparativa(1);
-  assert.equal(f.find(), undefined);
+test('una comparativa rechazada sin constancia del rechazo se preserva incluso con confirmación', async t => {
+  const sql = connectWithSchema(t);
+  sql.exec(`INSERT INTO clientes (id,nombre_empresa,cif) VALUES (1,'Ficticia','C1');
+    INSERT INTO comparativas (id,cliente_nombre,tipo_energia,datos_cliente_json,estado)
+    VALUES (1,'Ficticia','GAS','{"clientId":1,"currentGasCost":600}','Rechazada');`);
+  const [record] = await getComparativas();
+  await assert.rejects(deleteComparativa(1, record), /COMPARISON_DELETE_LOCKED/);
+  assert.equal(sql.prepare('SELECT estado FROM comparativas').get()?.estado, 'Rechazada');
 });
 
-test('el borrado individual conserva una rechazada si no se puede determinar su fecha', async t => {
+test('el borrado individual conserva una pendiente si no se puede determinar su fecha', async t => {
   const sql = connectSqlite(t);
   sql.exec(`
-    CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT);
-    INSERT INTO comparativas VALUES (1,'Rechazada','2019-02-29 12:00:00','{"clientId":1}');
+    CREATE TABLE comparativas (id INTEGER PRIMARY KEY, estado TEXT, fecha TIMESTAMP, datos_cliente_json TEXT,estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, estado TEXT, bloqueado_en TEXT, bloqueado_hasta TEXT);
+    INSERT INTO clientes (id,estado) VALUES (1,'activo');
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
+    INSERT INTO comparativas (id,estado,fecha,datos_cliente_json) VALUES (1,'Pendiente de aceptación','2019-02-29 12:00:00','{"clientId":1}');
   `);
   await assert.rejects(deleteComparativa(1), /COMPARISON_DELETE_LOCKED/);
   assert.equal(sql.prepare('SELECT fecha FROM comparativas WHERE id=1').get()?.fecha, '2019-02-29 12:00:00');
@@ -93,7 +104,10 @@ function setup(
   const filename = folder ? join(folder, 'history.sqlite') : ':memory:';
   let sql = new DatabaseSync(filename);
   sql.exec(`CREATE TABLE comparativas (id INTEGER PRIMARY KEY, fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP, datos_cliente_json TEXT DEFAULT '{"clientId":1}', estado TEXT, estado_cambiado_en TEXT,
-    estado_contrato TEXT, motivo_rechazo_scoring TEXT, estado_cobro TEXT DEFAULT 'Pendiente', fecha_cobro TEXT);`);
+    estado_contrato TEXT, motivo_rechazo_scoring TEXT, estado_cobro TEXT DEFAULT 'Pendiente', fecha_cobro TEXT);
+    CREATE TABLE clientes (id INTEGER PRIMARY KEY, estado TEXT, bloqueado_en TEXT, bloqueado_hasta TEXT);
+    INSERT INTO clientes (id,estado) VALUES (1,'activo');
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);`);
   sql
     .prepare(
       `INSERT INTO comparativas (id, estado, estado_cambiado_en, estado_contrato, motivo_rechazo_scoring, estado_cobro, fecha_cobro)

@@ -168,7 +168,7 @@ const inactiveClients = `
     SELECT r.cliente_id, MIN(${contractPastMargin}) AS todos_vencidos
     FROM renovaciones r GROUP BY r.cliente_id
   ), fechas AS MATERIALIZED (
-    SELECT ${comparisonOwner} AS cliente_id, estado, ${comparisonEpoch} AS instante
+    SELECT ${comparisonOwner} AS cliente_id, estado, CAST(${comparisonEpoch} AS INTEGER) AS instante
     FROM comparativas
   ), historial AS (
     SELECT cliente_id,

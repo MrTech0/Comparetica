@@ -1,5 +1,5 @@
-import { comparisonEpoch } from './comparison_dates.ts';
-import { pendingProposal, removableProposal } from './comparison_states.ts';
+import { proposalEpoch, retentionReview, verifiedOwner } from './comparison_retention.ts';
+import { pendingProposal } from './comparison_states.ts';
 import { tryReadComparison, type SavedComparison } from '../domain/comparisons.ts';
 import { comparisonOwner } from './comparison_owner.ts';
 import { CompanySettingsError } from '../domain/company.ts';
@@ -79,8 +79,8 @@ export async function getComparativas(): Promise<Comparativa[]> {
     SELECT c.*,
            tl.nombre as tarifa_luz_nombre, cl.nombre as comercializadora_luz_nombre,
            tg.nombre as tarifa_gas_nombre, cg.nombre as comercializadora_gas_nombre,
-           cli.email as cliente_email
-    FROM comparativas c
+           cli.email as cliente_email, (cli.id IS NULL OR c.revisar) AS revisar_conservacion
+    FROM (SELECT *, (${retentionReview}) AS revisar FROM comparativas) c
     LEFT JOIN tarifas_luz tl ON c.tarifa_luz_propuesta_id = tl.id
     LEFT JOIN comercializadoras cl ON tl.comercializadora_id = cl.id
     LEFT JOIN tarifas_gas tg ON c.tarifa_gas_propuesta_id = tg.id
@@ -102,6 +102,7 @@ export async function getComparativas(): Promise<Comparativa[]> {
       tipo_energia,
       datos_cliente_json: String(row.datos_cliente_json ?? '{}'),
       estado: readComparisonStatus(estado),
+      revisar_conservacion: row.revisar_conservacion === 1,
       estado_contrato: isContractStatus(estado_contrato) ? estado_contrato : 'Pendiente',
       estado_cobro: estado_cobro === 'Cobrado' ? 'Cobrado' : 'Pendiente',
       cliente_cups: text(row.cliente_cups),
@@ -142,12 +143,19 @@ export async function getComparisonRecipient(record: Comparativa): Promise<strin
 /**
  * Elimina un registro del historial de comparativas por su ID.
  */
-export async function deleteComparativa(id: number) {
+export async function deleteComparativa(id: number, confirmed?: Comparativa) {
+  const owner = confirmed && tryReadComparison(confirmed.datos_cliente_json)?.clientId;
+  if (confirmed && (confirmed.id !== id || !owner)) throw new Error('COMPARISON_DELETE_LOCKED');
   const db = await getDb();
+  // La confirmación de una fila antigua no autoriza a eliminar su sustituta.
+  const match = confirmed
+    ? `${comparisonOwner} = ? AND COALESCE(estado,'Pendiente de aceptación') = ?
+      AND fecha IS ? AND estado_cambiado_en IS ?`
+    : pendingProposal;
   const result = await db.execute(
-    `DELETE FROM comparativas WHERE id = $1 AND ${removableProposal}
-       AND ${comparisonEpoch} IS NOT NULL AND ${comparisonOwner} IS NOT NULL;`,
-    [id],
+    `DELETE FROM comparativas WHERE id = ? AND ${match}
+       AND ${proposalEpoch} <= unixepoch('now','subsec') AND ${verifiedOwner};`,
+    confirmed ? [id, owner ?? null, confirmed.estado, confirmed.fecha, confirmed.estado_cambiado_en] : [id],
   );
   if (result.rowsAffected === 0) throw new Error('COMPARISON_DELETE_LOCKED');
   return result;

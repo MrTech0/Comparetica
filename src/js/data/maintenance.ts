@@ -1,24 +1,10 @@
 import { comparisonOwner } from './comparison_owner.ts';
-import { acceptedCutoff, comparisonEpoch } from './comparison_dates.ts';
-import { removableProposal } from './comparison_states.ts';
-import { blockAbsentOrExpired, contractsExpired } from './client_deletion.ts';
+import { blockAbsentOrExpired, proposalEpoch, verifiedOwner } from './comparison_retention.ts';
+import { contractsExpired } from './client_deletion.ts';
 import { getDb } from './connection.ts';
 import { inactivityUnchanged, readInactivitySettings } from './settings.ts';
 
-// El esquema nativo crea las tablas con AUTOINCREMENT, incluida sqlite_sequence.
-export async function clearAllTables() {
-  const db = await getDb();
-  await db.executeBatch([
-    { query: 'DELETE FROM comparativas;', params: [] },
-    { query: 'DELETE FROM clientes;', params: [] },
-    { query: 'DELETE FROM tarifas_luz;', params: [] },
-    { query: 'DELETE FROM tarifas_gas;', params: [] },
-    { query: 'DELETE FROM comercializadoras;', params: [] },
-    { query: 'DELETE FROM sqlite_sequence;', params: [] },
-  ]);
-}
-
-// Conservar los plazos del historial y evaluar los clientes huérfanos dentro de la misma transacción.
+// Solo se purgan propuestas verificadas. Evaluar las fichas sin historial en la misma transacción.
 export async function purgeOldData() {
   const db = await getDb();
   const { raw, params } = await readInactivitySettings();
@@ -27,15 +13,8 @@ export async function purgeOldData() {
   await db.executeBatch([
     {
       query: `DELETE FROM comparativas
-      WHERE ${removableProposal}
-        AND ${comparisonEpoch} < unixepoch('now', '-365 days')
-        AND ${inactivityUnchanged};`,
-      params: [raw],
-    },
-    {
-      query: `DELETE FROM comparativas
-      WHERE estado = 'Aceptada'
-        AND ${comparisonEpoch} < ${acceptedCutoff}
+      WHERE ${proposalEpoch} < unixepoch('now', '-365 days')
+        AND ${verifiedOwner}
         AND ${inactivityUnchanged};`,
       params: [raw],
     },

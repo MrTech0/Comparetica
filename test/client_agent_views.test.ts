@@ -10,7 +10,7 @@ function setup(t: Parameters<typeof connectSqlite>[0]) {
   sql.exec(`CREATE TABLE agentes(id INTEGER PRIMARY KEY,nombre TEXT,telefono TEXT,email TEXT,activo INTEGER);
  CREATE TABLE clientes(id INTEGER PRIMARY KEY,nombre_empresa TEXT,cif TEXT,agente_id INTEGER,estado TEXT,creado_en TEXT,cups TEXT,bloqueado_en TEXT,bloqueado_hasta TEXT);
  CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
- CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT);
+ CREATE TABLE comparativas(cliente_nombre TEXT,datos_cliente_json TEXT,estado TEXT,fecha TEXT,estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
  CREATE TABLE renovaciones(cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE,fecha_firma TEXT DEFAULT '',fecha_vencimiento TEXT);
  CREATE TABLE ajustes(clave TEXT PRIMARY KEY,valor TEXT);
  INSERT INTO ajustes VALUES ('client_inactivity_params','{"mesesNuevo":3,"diasVencimiento":30}');
@@ -99,9 +99,10 @@ function deletionView(t: Parameters<typeof setup>[0]) {
     CREATE TABLE puntos_suministro(cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE);
     INSERT INTO puntos_suministro VALUES (1),(1);
     INSERT INTO renovaciones VALUES (1,'','2020-01-01');
-    INSERT INTO comparativas VALUES ('Casa','{"clientId":1}','Rechazada',datetime('now')),
+    INSERT INTO comparativas (cliente_nombre,datos_cliente_json,estado,fecha) VALUES ('Casa','{"clientId":1}','Rechazada',datetime('now')),
       ('Casa','{"clientId":1}','Pendiente de aceptación',datetime('now')),
       ('Casa','{"clientId":1}',NULL,datetime('now'));
+    UPDATE comparativas SET estado_cambiado_en=fecha WHERE estado='Rechazada';
   `);
   const remove = () => get('delete').fire('click');
   const message = () => get('toast-container').children.at(-1)?.innerText ?? '';
@@ -120,6 +121,7 @@ test('la confirmación del borrado detalla el alcance y permite cancelar antes d
     /2 puntos de suministro.*1 contrato vencido.*3 comparativas.*pendientes.*rechazadas.*sin estado/s,
   );
   assert.match(prompts[0], /no se puede deshacer/i);
+  assert.match(prompts[0], /conservación.*bloqueo/i);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM comparativas').get()?.n, 3);
   assert.ok(sql.prepare('SELECT id FROM clientes').get());
   await remove();

@@ -28,7 +28,8 @@ function setup(t: TestContext, logo: string | null = logoA) {
     CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT, actualizado_en TEXT);
     CREATE TABLE comparativas (id INTEGER PRIMARY KEY, cliente_nombre TEXT, cliente_cups TEXT,
       tipo_energia TEXT, datos_cliente_json TEXT, tarifa_luz_propuesta_id INTEGER, ahorro_luz_anual REAL,
-      tarifa_gas_propuesta_id INTEGER, ahorro_gas_anual REAL, comision_total REAL, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
+      tarifa_gas_propuesta_id INTEGER, ahorro_gas_anual REAL, comision_total REAL, fecha TEXT DEFAULT CURRENT_TIMESTAMP, estado TEXT,estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
+    CREATE TABLE resguardos_comparativas(comparativa_id INTEGER,cliente_id INTEGER);
     CREATE TABLE tarifas_luz (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE tarifas_gas (id INTEGER, nombre TEXT, comercializadora_id INTEGER);
     CREATE TABLE comercializadoras (id INTEGER, nombre TEXT);

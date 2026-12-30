@@ -27,7 +27,7 @@ function setup(t: TestContext) {
       cups TEXT,tipo_energia TEXT,direccion_alias TEXT,notas TEXT);
     CREATE TABLE comparativas(id INTEGER PRIMARY KEY,cliente_nombre TEXT,cliente_cups TEXT,tipo_energia TEXT,
       datos_cliente_json TEXT,estado TEXT DEFAULT 'Aceptada',fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      tarifa_luz_propuesta_id INTEGER,tarifa_gas_propuesta_id INTEGER,ahorro_gas_anual REAL DEFAULT 80);
+      tarifa_luz_propuesta_id INTEGER,tarifa_gas_propuesta_id INTEGER,ahorro_gas_anual REAL DEFAULT 80,estado_cambiado_en TEXT, estado_contrato TEXT, estado_cobro TEXT, fecha_cobro TEXT);
     CREATE TABLE renovaciones(cliente_id INTEGER,fecha_firma TEXT,fecha_vencimiento TEXT);
     CREATE TABLE tarifas_luz (id INTEGER,nombre TEXT,comercializadora_id INTEGER);
     CREATE TABLE tarifas_gas (id INTEGER,nombre TEXT,comercializadora_id INTEGER);
@@ -109,7 +109,7 @@ test('un nombre reutilizado no revela el correo ni deja desprotegida la ficha an
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
-test('la incertidumbre bloquea el borrado manual mientras se conserva el historial', async t => {
+test('la incertidumbre impide que la purga retire el resguardo del posible titular', async t => {
   const { sql, proposal } = setup(t);
   proposal(cups, '{"clientId":"1","companySnapshot":{}}');
   sql.exec("UPDATE comparativas SET estado='Rechazada'");
@@ -117,10 +117,13 @@ test('la incertidumbre bloquea el borrado manual mientras se conserva el histori
   assert.equal((await getComparativas())[0].cliente_email, null);
   await assert.rejects(deleteComparativa(1), /COMPARISON_DELETE_LOCKED/);
   await assert.rejects(deleteCliente(1), /titular/i);
-  sql.exec("UPDATE comparativas SET fecha=datetime('now','-366 days')");
+  sql.exec("UPDATE comparativas SET fecha=datetime('now','-400 days'), estado_cambiado_en=datetime('now','-366 days')");
   await purgeOldData();
-  assert.deepEqual(await getClientes(), []);
-  assert.equal(sql.prepare('SELECT count(*) AS n FROM resguardos_comparativas').get()?.n, 0);
+  assert.deepEqual(
+    (await getClientes()).map(row => row.id),
+    [1],
+  );
+  assert.equal(sql.prepare('SELECT cliente_id FROM resguardos_comparativas').get()?.cliente_id, 1);
 });
 
 test('se exige una única ficha compatible, ya existente en la fecha de la propuesta', async t => {

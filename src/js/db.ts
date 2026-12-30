@@ -78,4 +78,4 @@ export {
   marcarRenovacionCompletada,
   importRenovacionesBatch,
 } from './data/renewals.ts';
-export { clearAllTables, purgeOldData, getSqliteVersion } from './data/maintenance.ts';
+export { purgeOldData, getSqliteVersion } from './data/maintenance.ts';
