@@ -12,8 +12,8 @@
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
-| Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
-| Siguiente acción | Pregunta 33 sobre quién necesitará acceder a Comparetica al poner en marcha la versión local. Continuar con las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
+| Paso en curso | 15.3.4 · [Criterios generales para consultoras de luz y gas](../../validacion-proteccion-datos-15-3-4.md#criterios-generales-del-producto). Entrevista cerrada. La operativa de un caso concreto se conserva como referencia. |
+| Siguiente acción | Validar la [propuesta para los escenarios A a D](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) y solicitar autorización para 15.3.5. Preguntar solo por decisiones de producto pendientes, una cada vez. |
 | Autorización | Subido el avance de 15.3.4 en `73a61b9`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
@@ -1402,7 +1402,7 @@ Se conservan los números de la propuesta inicial. Se adelanta 15.3 por la posib
 - [x] **15.3.1** Revisar finalidades, accesos, conservación, bloqueo, inactividad y supresión. Identificar decisiones del responsable y pruebas de aceptación. [Informe](../../proteccion-datos-15-3-1.md).
 - [x] **15.3.2** Proteger las comparativas frente a la purga y al borrado prematuros, y evitar dejar aceptadas sin titular o perder resguardos por cascada. Empezar por las pruebas que reproducen la incidencia. No fijar plazos legales por inferencia. Dar una vía de revisión a los expedientes dudosos.
 - [x] **15.3.3** Impedir el uso ordinario de datos bloqueados en lecturas, acciones, documentos y operaciones por lotes. Comprobar cambios mientras la vista o el PDF están abiertos, sin perder los casos válidos.
-- [ ] **15.3.4** Validar con el responsable los datos y fines, las bases, los plazos, las excepciones, los procedimientos de derechos y los accesos extraordinarios. Documentar lo que quede fuera de la aplicación.
+- [ ] **15.3.4** Validar las protecciones comunes del producto y documentar qué debe determinar cada organización para los fines, bases, plazos, excepciones, derechos, accesos extraordinarios y soportes externos. Distinguir la aprobación del diseño de la validación jurídica de cada tratamiento.
 - [ ] **15.3.5** Unificar las decisiones validadas de actividad, conservación, oposición, limitación, rectificación, supresión, bloqueo y destrucción. Verificar transacciones, migración y compatibilidad con bases anteriores.
 - [ ] **15.3.6** Verificar copias y restauración sin reactivar datos restringidos. Cubrir archivos temporales, exportaciones, cambios de carpeta y restablecimiento con perfiles ficticios.
 - [ ] **15.3.7** Al terminar las correcciones, actualizar **la wiki y la pestaña «Información legal» de la aplicación**. Revisar también diálogos, certificados y PDF. Contrastar ambos canales con los casos corregidos, verificar enlaces y registrar la versión y revisión de la wiki. [Páginas y textos identificados](../../proteccion-datos-15-3-1.md#6-documentación-al-terminar-las-correcciones).
@@ -1465,24 +1465,29 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Cuatro ensayos con SQLite en memoria reprodujeron los [escenarios A a D](../../validacion-proteccion-datos-15-3-4.md#4-diferencias-comprobadas-y-pruebas-para-la-siguiente-fase). Con 24 meses de inactividad configurados, la limpieza borró una ficha activa de 400 días sin historial. La retirada manual confirmada de una rechazada la eliminó físicamente sin reserva separada. También se verificaron el fin de bloqueo predeterminado y el efecto de una aceptada en la purga tras el vencimiento. Resolver en 15.3.5 tras validar criterios.
 - [x] Se identificó la referencia externa a Google Fonts en la hoja de estilos y en el CSS compilado. Revisar la necesidad de esta conexión y reflejar su situación real junto a REE y GitHub en 15.3.7.
 - [x] `node --test` superó las 744 pruebas en 35 suites. Se comprobaron los enlaces locales, las ocho tablas del documento, las nueve categorías, los cuatro escenarios y `git diff --check`. Solo se actualizaron la documentación y la checklist.
-- [ ] Confirmar ámbito, orígenes, usos, evidencias para plazos y excepciones, procedimiento de derechos y requerimientos, y quién custodia las copias externas. No se ha recibido validación para convertir los valores de la aplicación en plazos legales.
+- [x] Se delimitó qué debe validar cada organización en privado sobre orígenes, usos, plazos, excepciones, derechos, requerimientos y custodia externa. Los valores actuales de la aplicación no se consideran plazos legales universales.
 
 ### 30 de diciembre de 2026 · Paso 15.3.4 · Recorrido de luz y gas
 
 - [x] Se subió [`694d57a`](https://github.com/MrTech0/Comparetica/commit/694d57a49c18442b632290f8a17afa0534d8a292) a la rama de trabajo. Se verificó el identificador remoto y `main` siguió en `f60313a`.
 - [x] Se confirmó el objetivo de gestionar captación, estudio, contratación y renovación. El [recorrido propuesto](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación) distingue entre suministro de luz y de gas, las instrucciones del titular y el papel de cada empresa. Se contrastaron los requisitos de cambio de compañía con el BOE. Sin cambios en la aplicación.
 - [x] La [CI de `694d57a`](https://github.com/MrTech0/Comparetica/actions/runs/52794387784) pasó en JavaScript y Rust. En la ampliación local se comprobaron los enlaces relativos, los dos apartados enlazados para reanudar, las nueve tablas, las nueve categorías, los cuatro escenarios y `git diff --check`.
-- [ ] Validar un caso ficticio por modalidad de trabajo. Identificar quién pidió el estudio, cómo se formaliza el contrato, qué seguimiento se acordó y quién custodia las pruebas y verifica el cierre.
+- [x] Se definieron casos ficticios para asesoría propia, tramitación por cuenta ajena y actividad mixta. Las comprobaciones de funcionamiento quedan previstas para 15.3.5 y 15.3.6.
 
-### 30 de diciembre de 2026 · Paso 15.3.4 · Validación por preguntas
+### 30 de diciembre de 2026 · Paso 15.3.4 · Entrevista de referencia
+
+Las respuestas describen un ejemplo de uso. La [propuesta general](../../validacion-proteccion-datos-15-3-4.md#criterios-generales-del-producto) recoge las decisiones aplicables al producto. Las comprobaciones sobre una comercializadora concreta corresponden a su relación con cada consultora.
+
+<details>
+<summary>Ver las 34 respuestas del caso de referencia</summary>
 
 - [x] Se subió [`73a61b9`](https://github.com/MrTech0/Comparetica/commit/73a61b9b80117e339ae09a43c67468d099a96ecb) a la rama de trabajo. La [CI](https://github.com/MrTech0/Comparetica/actions/runs/52848937952) pasó en JavaScript y Rust.
-- [x] Pregunta 1. Confirmado el [modelo de agencia para varias comercializadoras](../../validacion-proteccion-datos-15-3-4.md#responsable-y-alcance). La consultora valora el ahorro y la comisión. Esta corresponde a contratos formalizados y activados.
+- [x] Pregunta 1. La consultora del ejemplo actúa para varias comercializadoras. Valora el ahorro y la comisión, que corresponde a contratos formalizados y activados. El [papel de cada entidad](../../validacion-proteccion-datos-15-3-4.md#responsable-y-alcance) se determina por actividad.
 - [x] Pregunta 2. El cálculo habitual es interno. Para una oferta personalizada se pueden facilitar consumos, potencia y CUPS a las comercializadoras consultadas.
 - [x] Pregunta 3. La consultora entiende que la petición y la entrega de la factura cubren estas gestiones. Se documentó un [procedimiento propuesto](../../validacion-proteccion-datos-15-3-4.md#propuesta-para-solicitar-ofertas-personalizadas) para comprobar el alcance, la base aplicable, los destinatarios y los datos necesarios. Pendiente de validar antes de implementar.
 - [x] Pregunta 4. Algunas comercializadoras piden el CUPS y a otras les bastan los consumos y las potencias contratadas. Se propuso probar dos solicitudes con requisitos distintos para un mismo suministro.
 - [x] Pregunta 5. La consultora desconoce el uso concreto del CUPS por parte de las comercializadoras que lo piden para cotizar.
-- [ ] Verificar por compañía la finalidad y necesidad del CUPS antes de dar por justificada su comunicación.
+- La consultora debe verificar por compañía la finalidad y necesidad del CUPS antes de dar por justificada su comunicación.
 - [x] Pregunta 6. Predominan las recomendaciones de clientes y las visitas presenciales de captación propia. Se contrastaron las reglas para visitas domiciliarias de luz y gas con el BOE.
 - [x] Pregunta 7. Las visitas presenciales se realizan exclusivamente a empresas. Se excluyen las visitas a particulares de la operativa actual, sin extender esa conclusión a las recomendaciones.
 - [x] Pregunta 8. Lo habitual es que la persona recomendada contacte directamente con la consultora. En ocasiones un cliente facilita el teléfono con permiso previo. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
@@ -1506,15 +1511,25 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Pregunta 26. Para un cambio de titular, la consultora suele recibir del cliente el contrato de alquiler o compraventa completo.
 - [x] Pregunta 27. Tras confirmar la operativa con el equipo de tramitación, se corrige el alcance del envío. La consultora suele enviar únicamente la página necesaria del contrato de alquiler o compraventa.
 - [x] Pregunta 28. Normalmente basta con esa página para tramitar el cambio de titular.
-- [ ] Verificar posibles excepciones por comercializadora antes de fijar requisitos comunes.
+- Las posibles excepciones se comprueban con cada comercializadora al definir la documentación de un trámite.
 - [x] Pregunta 29. El contrato completo suele quedar en el correo o WhatsApp de recepción y en una carpeta del ordenador, aunque solo se envíe una página.
 - [x] Pregunta 30. Solo el administrativo y el responsable de la empresa acceden al ordenador que guarda los documentos. Se verificó que el filtro actual por comercial no constituye un control de acceso individual.
 - [x] Pregunta 31. El administrativo es el usuario habitual del equipo y el responsable lo revisa ocasionalmente con la misma cuenta y contraseña de Windows. La base local se abre desde el perfil de Windows activo.
 - [x] Pregunta 32. La consultora aún no utiliza Comparetica en producción. El acceso actual al equipo no define los permisos futuros de la aplicación.
-- [ ] Pregunta 33. Determinar quién necesitará abrir la primera versión local y si dirección podrá supervisar la actividad mediante informes.
-- [ ] Tras completar las funciones locales, estudiar en una fase independiente el [acceso multiusuario](../../validacion-proteccion-datos-15-3-4.md#acceso-multiusuario-tras-completar-la-versión-local). Limitar cada comercial a su cartera y reservar la tramitación al personal administrativo. Definir los permisos de dirección y probar la separación entre usuarios. Esta fase queda fuera de 15.3.4.
+- [x] Pregunta 33. Hasta la versión multiusuario, solo el administrativo utilizará Comparetica y facilitará a dirección los informes necesarios.
+- [x] Pregunta 34. En este ejemplo, dirección necesita informes con información completa de cada cliente y sus contratos. Esta preferencia no atribuye acceso general a toda persona con ese cargo.
 
-**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 33. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+</details>
+
+### Paso 15.3.4 · Diseño para distintas consultoras energéticas
+
+- [x] Se separó el [caso de referencia](../../validacion-proteccion-datos-15-3-4.md#anexo-de-referencia) de las reglas del producto. Se mantienen los acuerdos de conservación y la protección de datos bloqueados.
+- [x] Se propusieron límites comunes, decisiones por organización y casos de prueba para distintas modalidades. El nivel de detalle de los informes dependerá de la finalidad y del alcance autorizado.
+- [x] Se contrastaron los criterios con el RGPD y la LOPDGDD. Se comprobaron las 34 respuestas en ambos documentos, los enlaces locales, las nueve tablas, los cuatro escenarios y `git diff --check`. El cambio es documental.
+- [ ] Aprobar las respuestas propuestas para los escenarios A a D antes de unificar el comportamiento en 15.3.5.
+- [ ] Tras completar las funciones locales, estudiar en una fase independiente el [acceso multiusuario](../../validacion-proteccion-datos-15-3-4.md#acceso-multiusuario-tras-completar-la-versión-local). Mantener la separación por cartera y por tareas, con funciones adaptables a cada organización. Esta fase queda fuera de 15.3.4.
+
+**Punto de reanudación de 15.3.4** — La entrevista ha terminado. Revisar la [propuesta de conservación y borrado](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) como decisión de producto. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 

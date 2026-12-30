@@ -2,7 +2,18 @@
 
 **30 de diciembre de 2026 · España · [Código examinado](https://github.com/MrTech0/Comparetica/tree/46ae62806f3e47e3cd6b27b615b5fbcf2e86c949) · [Checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) · [Análisis inicial](proteccion-datos-15-3-1.md)**
 
-**Estado** — Comparetica aún no se utiliza en producción en la consultora. Las respuestas describen cómo trabaja hoy la empresa y orientan el diseño de la versión local. Queda por precisar el uso de los datos en cada etapa. Este documento no modifica la aplicación ni acredita el cumplimiento de una consultora.
+**Alcance** — Comparetica se diseña para consultoras energéticas de España que gestionan luz y gas, tanto si asesoran por cuenta propia como si tramitan contratos por cuenta de otras entidades o combinan ambas actividades. Las 34 respuestas de una consultora se conservan como [caso de referencia](#anexo-de-referencia). La propuesta está pendiente de aprobación. No modifica la aplicación ni certifica el cumplimiento de cada instalación.
+
+## Criterios generales del producto
+
+El diseño debe funcionar para un profesional independiente, una agencia que trabaja con varias comercializadoras y una consultora con equipos separados. El objetivo es que dos organizaciones puedan seguir procedimientos distintos sin perder las protecciones comunes. [RGPD, arts. 5, 24 y 25](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y [LOPDGDD, art. 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
+
+- **Protecciones comunes.** Separar la simulación, la petición de oferta, la contratación, la renovación y la promoción. Solicitar en cada paso solo lo necesario. Respetar bloqueos y restricciones en vistas, búsquedas, informes, exportaciones y restauraciones. El alta, la importación, la inactividad y el vencimiento de un contrato no acreditan por sí solos permiso para contactar o destruir datos.
+- **Decisiones de cada consultora.** Documentar por actividad quién decide, quién tramita, la finalidad, la base aplicable, los destinatarios, la evidencia y el criterio de conservación. Adaptar los canales, el seguimiento por suministro, la documentación exigida por destinatario y los perfiles autorizados. Los ajustes comerciales no pueden desactivar las protecciones comunes.
+- **Información incompleta.** Ante una duda, detener la actuación afectada, explicar el motivo y fijar una revisión con responsable y fecha. No inferir autorizaciones históricas, ampliar el uso ordinario ni conservar indefinidamente por falta de decisión. Mantener disponibles las operaciones independientes que sigan justificadas.
+- **Límite de la aplicación.** Facilitar la revisión de copias externas sin exigir que se dupliquen en Comparetica. La organización verifica lo ocurrido en sus cuentas, dispositivos y servicios externos. La aplicación debe distinguir lo que ha ejecutado de lo que una persona declara haber hecho.
+
+**Ejemplo de informes.** Proponer un resumen agregado para supervisar resultados. Si una tarea requiere el expediente completo de un cliente y sus contratos, permitir seleccionar expresamente ese alcance, revisar destinatario, finalidad y campos antes de generar el documento y excluir datos bloqueados del uso ordinario. La función de dirección por sí sola no concede acceso global. El [PDF de la comparativa actual](../src/js/pdf/report.ts) incluye nombre y CUPS cuando constan y sirve para una propuesta individual. Los informes de gestión y los permisos multiusuario son funcionalidades posteriores.
 
 ## 1. Qué requiere una decisión
 
@@ -36,77 +47,13 @@ Recorrido propuesto para validar con un caso ficticio. Una misma persona puede e
 
 ### Responsable y alcance
 
-**Pregunta 1 · Modelo de actividad confirmado.** La consultora actúa como agente de varias comercializadoras y tramita contratos en su nombre. Revisa la factura del cliente y compara las ofertas de esas compañías. Al recomendar una oferta valora el ahorro para el cliente y la comisión para la consultora. La comercializadora paga la comisión por cada contrato formalizado y activado.
+- Para cada servicio, identificar quién decide para qué y cómo se tratan los datos. Si la consultora decide sobre la cartera propia, documentar su condición de responsable. Si actúa por instrucciones de otra empresa, identificarla, comprobar el encargo y su alcance, incluida la devolución o supresión al terminar. Si deciden conjuntamente, examinar la corresponsabilidad. La etiqueta de agente en la aplicación no resuelve estas relaciones. [AEPD sobre responsables y encargados](https://www.aepd.es/preguntas-frecuentes/2-tus-obligaciones-como-responsable-del-tratamiento/8-responsable-y-encargado-del-tratamiento/FAQ-0251-como-se-si-soy-responsable-o-encargado) y [RGPD, arts. 4, 24, 26 y 28](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+- Distinguir al titular persona física, autónomo, representante de sociedad y persona de contacto. Confirmar el origen, el servicio solicitado, los destinatarios y el canal de información. En la recogida directa informar al obtener los datos. Si proceden de terceros, comprobar las excepciones y, cuando corresponda, informar en un plazo razonable máximo de un mes, antes si se comunica con la persona o se revelan los datos por primera vez. [RGPD, arts. 13 y 14](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+- El [formulario del comparador](../src/html/views/calculator.html) pide consentimiento explícito. El [control de cálculo](../src/js/views/calculator_view.ts) comprueba una casilla. El [esquema de la base](../src-tauri/src/db/schema.rs) no registra por finalidad quién consintió, el texto comunicado, la fecha y una retirada posterior. No asignar una autorización retroactiva a fichas antiguas ni a importaciones. Cuando se use consentimiento, debe poder acreditarse y retirarse con facilidad. [RGPD, arts. 6 y 7](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
 
-**Pregunta 2 · Uso de la factura antes de elegir una oferta.** Habitualmente la consultora calcula la comparativa en Comparetica con las tarifas ya cargadas, sin facilitar datos del cliente a las comercializadoras. Para solicitar una oferta personalizada puede comunicar consumos, potencia y CUPS a las comercializadoras consultadas. No se ha indicado que se envíe la factura completa.
+#### Propuestas por tipo de trámite
 
-El CUPS identifica el punto de suministro. Cuando los datos permiten identificar a una persona física, incluso indirectamente, tratarlos como datos personales aunque se omita el nombre. [RGPD, art. 4.1 y considerando 26](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
-
-**Pregunta 3 · Práctica actual y objetivo.** La consultora interpreta la petición de una comparativa y la entrega de la factura como autorización para gestionar ofertas personalizadas. Quiere que Comparetica le ayude a cumplir las obligaciones aplicables. Esta respuesta describe la práctica actual. Por sí sola no acredita qué se explicó o solicitó en un caso concreto.
-
-**Pregunta 4 · Datos solicitados por cada comercializadora.** Algunas comercializadoras solicitan el CUPS para preparar una oferta personalizada. A otras les bastan los consumos y las potencias contratadas.
-
-**Pregunta 5 · Uso del CUPS pendiente de verificar.** La consultora conoce los datos que le pide cada compañía para preparar la oferta. Desconoce para qué utiliza el CUPS cada una de las que lo solicitan. No se ha confirmado que consulten el SIPS, el historial de consumo ni ninguna otra fuente.
-
-**Pregunta 6 · Captación.** Las dos vías principales son las recomendaciones de clientes y las visitas presenciales del equipo comercial.
-
-**Pregunta 7 · Visitas presenciales.** La consultora visita exclusivamente a empresas y nunca a particulares. Esta precisión se limita a las visitas.
-
-**Pregunta 8 · Recomendaciones.** Habitualmente el cliente facilita los datos de la consultora a la persona interesada y esta inicia el contacto. En ocasiones el cliente pide permiso a la persona recomendada y facilita su teléfono a la consultora para que la contacte. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
-
-**Pregunta 9 · Permiso comunicado por un tercero.** Cuando el cliente facilita el teléfono de otra persona, normalmente indica de palabra o por WhatsApp que se puede contactar con ella. En ambos casos la indicación procede de quien recomienda. No consta una confirmación directa de la persona recomendada en esta etapa.
-
-**Pregunta 10 · Seguimiento antes del vencimiento.** Al contratar, la consultora suele explicar verbalmente al cliente que se pondrá en contacto con él antes de que venza el contrato para revisar las condiciones y buscar una oferta mejor.
-
-**Pregunta 11 · Respuesta del cliente.** Habitualmente el cliente acepta expresamente de palabra que se le avise antes del vencimiento y se revisen sus condiciones.
-
-**Pregunta 12 · Constancia del acuerdo.** Actualmente el acuerdo queda de palabra. La consultora no guarda un registro de la aceptación.
-
-**Pregunta 13 · Inicio de la revisión.** Al acercarse el vencimiento, la consultora suele contactar primero con el cliente para solicitarle una factura actualizada con la que preparar una nueva comparativa.
-
-**Pregunta 14 · Canales de solicitud y recepción.** Según el cliente, la consultora solicita la factura actualizada por teléfono, WhatsApp o correo electrónico. El documento llega por WhatsApp o correo electrónico. Los canales de solicitud y recepción pueden ser distintos.
-
-**Pregunta 15 · Copias de la factura.** Tras preparar la comparativa, la factura suele permanecer en el correo o la conversación de WhatsApp por la que llegó. La consultora también descarga una copia y la guarda en una carpeta del ordenador.
-
-**Pregunta 16 · Conservación actual.** La consultora conserva las facturas sin plazo definido, tanto en el canal de recepción como en el ordenador. Cuando falta espacio, elimina facturas antiguas.
-
-**Pregunta 17 · Uso después de la comparativa.** Si el cliente acepta la oferta, la consultora utiliza la factura para formalizar el contrato. Después suele conservarla por precaución, aunque normalmente no vuelve a utilizarla.
-
-**Pregunta 18 · Entrega para la contratación.** Al formalizar el contrato, la consultora suele enviar la factura completa a la comercializadora elegida. Distinguir esta entrega de la solicitud previa de precios personalizados descrita en la pregunta 2.
-
-**Pregunta 19 · Canal de entrega.** La consultora suele enviar la factura por correo electrónico corporativo. Algunas comercializadoras pueden solicitar que se suba a su portal de contratación.
-
-**Pregunta 20 · Datos y documentos para contratar.** Además de la factura, la consultora identifica como datos habituales el identificador fiscal de la empresa (CIF), el NIF o NIE, el IBAN, el correo electrónico y el teléfono móvil. En caso de cambio de titular se solicita además el contrato de alquiler o el de compraventa, según corresponda.
-
-**Pregunta 21 · Identificación.** El formato varía según el cliente. Algunos comunican los datos de identificación por escrito y otros envían una fotocopia o un escaneo de ambas caras del documento.
-
-**Pregunta 22 · Origen de la copia.** La consultora suele pedir únicamente los datos de identificación. Algunos clientes envían por comodidad una copia del documento por iniciativa propia.
-
-**Pregunta 23 · Destino de la copia de identidad.** Tras extraer los datos, la consultora suele conservar la copia en el correo electrónico o la conversación de WhatsApp de recepción. También la descarga y guarda en una carpeta del ordenador.
-
-**Pregunta 24 · Recepción del IBAN.** Para tramitar el contrato, el cliente suele facilitar el IBAN por escrito en un mensaje de WhatsApp o en un correo electrónico.
-
-**Pregunta 25 · Ubicaciones del IBAN tras la contratación.** El IBAN suele quedar en el mensaje de WhatsApp o correo recibido del cliente y en el correo enviado a la comercializadora. En algunos casos también puede figurar en el portal de contratación de la comercializadora.
-
-**Pregunta 26 · Cambio de titular.** El cliente suele entregar a la consultora el contrato de alquiler o compraventa completo.
-
-**Pregunta 27 · Envío del justificante.** Según la aclaración del equipo que tramita los cambios de titular, la consultora suele enviar a la comercializadora únicamente la página del contrato de alquiler o compraventa necesaria para el trámite.
-
-**Pregunta 28 · Alcance del requisito.** Una página suele bastar en la práctica. Quedan por verificar las posibles excepciones de cada comercializadora antes de establecer una regla común.
-
-**Pregunta 29 · Copias del contrato completo.** Tras enviar la página necesaria, el contrato de alquiler o compraventa completo suele permanecer en el correo electrónico o la conversación de WhatsApp por la que llegó. La consultora también guarda una copia completa en una carpeta del ordenador.
-
-**Pregunta 30 · Acceso actual al equipo.** Solo el administrativo y el responsable de la empresa tienen acceso al ordenador donde se guardan los documentos de clientes. Revisar por separado el acceso a Comparetica, al correo, a WhatsApp, a las copias de seguridad y a los portales externos.
-
-**Pregunta 31 · Sesión de Windows.** El administrativo trabaja habitualmente en el ordenador. El responsable de la empresa lo revisa de forma ocasional. Ambos usan la misma cuenta y contraseña de Windows.
-
-**Pregunta 32 · Situación de la aplicación.** La consultora todavía no utiliza Comparetica en producción. Está definiendo cómo trabajará con la aplicación. Antes de la puesta en marcha local, concretar quién necesitará abrirla y qué tareas realizará. El uso compartido del equipo no determina los futuros permisos de la aplicación.
-
-**Recomendación para el equipo actual.** La cuenta compartida dificulta atribuir las actuaciones a cada persona. Si el responsable necesita acceder por su cuenta, valorar una cuenta individual con permisos limitados a su función. [Guía del Comité Europeo de Protección de Datos sobre identificación y permisos](https://www.edpb.europa.eu/sme/be-compliant/secure-personal-data_es).
-
-La aplicación instalada [abre la base local](../src-tauri/src/lib.rs) en la [carpeta de datos del perfil de Windows](../README.md#datos-de-desarrollo-en-windows). Una cuenta nueva no accede automáticamente a la cartera del perfil actual. Si solo se necesita supervisar resultados, valorar un informe limitado a esa finalidad. Evitar duplicar la base o compartir su carpeta para habilitar la consulta.
-
-**Objetivo posterior a la versión local.** Una vez terminadas las funciones locales, se quiere instalar Comparetica en los equipos de los comerciales. Cada comercial accedería únicamente a sus clientes. El personal administrativo tramitaría las contrataciones con las comercializadoras. La [propuesta de acceso multiusuario](#acceso-multiusuario-tras-completar-la-versión-local) queda para una fase propia.
+Los ejemplos siguientes se aplican cuando la organización realiza esa actividad. El conjunto de datos de una fase no se exige para iniciar las demás.
 
 **Texto propuesto para los trámites en los que bastan los datos.** «Por favor, indica únicamente los datos solicitados por escrito. Para este trámite no necesitamos una foto ni un escaneo de tu documento de identidad».
 
@@ -133,7 +80,7 @@ Comprobar si algún trámite de activación o incidencia pendiente requiere aún
 
 **Propuesta para la captación empresarial.** Distinguir la empresa de la persona de contacto. Si se aplica la presunción de interés legítimo del [art. 19.1 LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a1-11), limitar los datos de la persona a los necesarios para localizarla profesionalmente y utilizarlos exclusivamente para relacionarse con la entidad en la que trabaja.
 
-**Referencia para visitas domiciliarias.** La operativa descrita excluye las visitas a particulares. Si se planteara una visita domiciliaria, revisar las condiciones específicas antes de habilitarla. La publicidad de las comercializadoras requiere que el destinatario haya pedido por iniciativa propia recibir información por esa vía. La contratación directa en el domicilio exige que el cliente haya solicitado expresamente la cita por iniciativa propia. [Ley 24/2013, art. 46.1.s y t](https://www.boe.es/buscar/act.php?id=BOE-A-2013-13645#a46) y [Ley 34/1998, art. 81.2.r y s](https://www.boe.es/buscar/act.php?id=BOE-A-1998-23284#a81).
+**Visitas domiciliarias.** Si una consultora contempla este canal, comprobar las condiciones aplicables a su actuación. La publicidad de las comercializadoras requiere que el destinatario haya pedido por iniciativa propia recibir información por esa vía. La contratación directa en el domicilio exige que el cliente haya solicitado expresamente la cita por iniciativa propia. [Ley 24/2013, art. 46.1.s y t](https://www.boe.es/buscar/act.php?id=BOE-A-2013-13645#a46) y [Ley 34/1998, art. 81.2.r y s](https://www.boe.es/buscar/act.php?id=BOE-A-1998-23284#a81).
 
 #### Propuesta para solicitar ofertas personalizadas
 
@@ -147,21 +94,17 @@ Comprobar si algún trámite de activación o incidencia pendiente requiere aún
 
 **Pendiente de validar.** Revisar las instrucciones de cada comercializadora o solicitarle que precise para qué requiere el CUPS, si consulta otras fuentes y si puede cotizar sin ese dato. Registrar la referencia y fecha de la respuesta en privado. Distinguir el estudio previo, la tramitación con la compañía elegida y la liquidación de comisiones. Identificar quién decide el uso de los datos en cada etapa. Al describir una recomendación, diferenciar el ahorro máximo entre las tarifas estudiadas del ahorro de la oferta propuesta si difieren.
 
-- Para cada servicio, identificar quién decide para qué y cómo se tratan los datos. Si la consultora decide sobre la cartera propia, documentar su condición de responsable. Si actúa por instrucciones de otra empresa, identificarla, comprobar el encargo y su alcance, incluida la devolución o supresión al terminar. Si deciden conjuntamente, examinar la corresponsabilidad. La etiqueta de agente en la aplicación no resuelve estas relaciones. [AEPD sobre responsables y encargados](https://www.aepd.es/preguntas-frecuentes/2-tus-obligaciones-como-responsable-del-tratamiento/8-responsable-y-encargado-del-tratamiento/FAQ-0251-como-se-si-soy-responsable-o-encargado) y [RGPD, arts. 4, 24, 26 y 28](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
-- Distinguir al titular persona física, autónomo, representante de sociedad y persona de contacto. Confirmar el origen, el servicio solicitado, los destinatarios y el canal de información. En la recogida directa informar al obtener los datos. Si proceden de terceros, comprobar las excepciones y, cuando corresponda, informar en un plazo razonable máximo de un mes, antes si se comunica con la persona o se revelan los datos por primera vez. [RGPD, arts. 13 y 14](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
-- El [formulario del comparador](../src/html/views/calculator.html) pide consentimiento explícito. El [control de cálculo](../src/js/views/calculator_view.ts) comprueba una casilla. El [esquema de la base](../src-tauri/src/db/schema.rs) no registra por finalidad quién consintió, el texto comunicado, la fecha y una retirada posterior. No asignar una autorización retroactiva a fichas antiguas ni a importaciones. Cuando se use consentimiento, debe poder acreditarse y retirarse con facilidad. [RGPD, arts. 6 y 7](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
-
 ### Acceso multiusuario tras completar la versión local
 
 **Estado actual verificado.** La [sesión local](../src-tauri/src/db/session.rs) desbloquea la base mediante una contraseña. El [listado de clientes](../src/js/data/clients.ts) admite filtrar por comercial de forma opcional. Los [comandos de base de datos](../src-tauri/src/commands/database.rs) operan sobre la sesión local. La asignación de una ficha a un agente no impone permisos individuales.
 
 **Criterio de diseño.** Limitar los datos y las acciones a lo necesario para cada función, documentar las instrucciones de acceso y comprobar que las medidas funcionan. La organización debe evaluar los riesgos y mantener la confidencialidad. [RGPD, arts. 25, 29 y 32](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y [LOPDGDD, art. 5](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a5).
 
-**Propuesta para validar en esa fase**
+**Ejemplo de distribución de funciones para validar en esa fase.** Una empresa pequeña puede reunir varias tareas en una persona. Definir los permisos por operación y por cartera, con independencia del nombre del puesto.
 
 - **Comercial.** Consultar y gestionar exclusivamente la cartera asignada. Al derivar una contratación, compartir con el personal administrativo los datos necesarios para tramitarla. Permitir al comercial consultar el estado sin exponer por defecto el IBAN o las copias de identidad.
 - **Personal administrativo.** Acceder a los expedientes que deba tramitar y actualizar su estado. Separar estas funciones de la gestión de usuarios, permisos, copias de seguridad y exportaciones generales.
-- **Dirección.** Definir qué información necesita para supervisar la actividad. El acceso actual al ordenador no determina los futuros permisos sobre todas las fichas.
+- **Dirección.** Configurar por tarea el alcance de la consulta y la exportación. Probar tanto la supervisión agregada como un expediente completo autorizado. Denegar el acceso a expedientes ajenos al ámbito autorizado.
 - **Aplicación.** Usar cuentas individuales y un servicio central que compruebe en cada operación la identidad, la acción, la asignación del expediente y sus restricciones. Evitar distribuir la base completa entre los equipos. Registrar las acciones relevantes sin copiar documentos ni datos bancarios en los registros. Revisar permisos al reasignar una cartera o dar de baja a una persona. [Guía de seguridad del Comité Europeo de Protección de Datos](https://www.edpb.europa.eu/sme/be-compliant/secure-personal-data_es) y [guía de autorización de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 - **Prueba de aceptación.** Con datos ficticios, verificar que dos comerciales no puedan consultar ni modificar la cartera del otro mediante búsquedas, acceso directo, renovaciones, informes, adjuntos o exportaciones. Comprobar el traspaso a tramitación, la retirada de acceso con una sesión abierta, el tratamiento de posibles copias locales y la protección de los datos bloqueados en todos los perfiles.
 
@@ -257,15 +200,17 @@ Se ejecutaron cuatro ensayos de diagnóstico sobre el código de la rama. Para r
 
 ## 5. Qué queda fuera de Comparetica
 
+Aplicar este inventario a los soportes y canales que realmente use cada organización. Cuando el cliente entregue un documento directamente a otra entidad, evitar pedir una segunda copia para completar una ficha.
+
 | Ubicación | Control a cargo de la organización | Seguimiento |
 |---|---|---|
 | Solicitud original, formularios, consentimiento, encargo y avisos | Conservar la versión informada, origen, fecha, finalidad, destinatarios e instrucciones que correspondan. Una importación no acredita la licitud de la fuente. | Verificar antes de usar la ficha y ante cambios de finalidad. |
 | Contabilidad, gestoría, comercializadora y reclamaciones | Identificar depósito del original, norma o finalidad, responsable, fecha que inicia el cómputo, incidencias y cierre. Guardar una referencia acotada en vez de copiar el expediente a notas. | Revisión al inicio, modificación y cierre de cada obligación. |
-| Facturas de suministro aportadas por el cliente | Revisar por separado el adjunto del correo o de WhatsApp y la copia descargada en el ordenador. El borrado de la comparativa en Comparetica no acredita que se hayan retirado estos archivos. | Se utilizan para formalizar el contrato si se acepta la oferta. Validar los trámites pendientes, el criterio de cierre y quién revisa cada copia. |
-| Copias de documentos de identidad | Revisar el adjunto del correo o WhatsApp y la copia descargada en el ordenador. Evitar duplicar la imagen al registrar la revisión. | Evaluar cada ubicación tras extraer los datos y comprobar si el trámite requiere conservar la copia. |
-| IBAN para la contratación | Revisar el mensaje de WhatsApp o correo recibido y el correo enviado. Si se usa el portal de la comercializadora, verificar por separado quién conserva los datos y quién mantiene acceso. Documentar las ubicaciones sin reproducir el número. | Definir el criterio de conservación y quién revisa cada ubicación. |
+| Facturas de suministro aportadas por el cliente | Revisar el canal de recepción, las descargas y los envíos si los hubo. El borrado de la comparativa en Comparetica no acredita que se hayan retirado estos archivos. | Verificar si hacen falta para tramitar el contrato y quién revisa cada copia. |
+| Copias de documentos de identidad | Comprobar si se obtuvo una imagen y dónde se conserva. Evitar duplicarla al registrar la revisión. | Evaluar cada ubicación tras extraer los datos y comprobar si el trámite requiere conservar la copia. |
+| IBAN para la contratación | Identificar si la consultora interviene en la recogida o transmisión y qué entidades conservan acceso. Documentar las ubicaciones sin reproducir el número. | Definir el criterio de conservación y quién revisa cada ubicación. |
 | Identificadores y datos de contacto para la contratación | Verificar qué datos recibe y conserva cada entidad. | Identificar el canal y las copias que quedan al terminar el trámite. |
-| Contrato de alquiler o compraventa en cambios de titular | Revisar las copias completas del correo o WhatsApp y de la carpeta del ordenador. Comprobar si contienen datos de otras personas. | Tras extraer la página necesaria, revisar si hace falta conservar cada copia completa. Evaluar por separado la página enviada. |
+| Justificante de cambio de titular | Comprobar qué documento o extracto se necesita, a quién se entrega y si contiene datos de otras personas. | Revisar por separado los originales, extractos y copias enviadas. |
 | [Importación](../src/js/csv_importer.ts), [informes](../src/js/views/history/reports.ts), descargas y correo | Revisar CSV originales, exportaciones, destinatarios, buzones y carpetas sincronizadas. El [borrador nativo](../src-tauri/src/commands/files.rs) genera un archivo temporal con adjunto. Comprobar su retirada sin interferir con el cliente de correo. | Inventariar responsables y ciclos. Verificar cancelación y salida en 15.3.6. |
 | [Copias automáticas](../src-tauri/src/commands/backups.rs), manuales, carpetas anteriores, soportes externos y archivos del sistema | La [rotación configurable](../src-tauri/src/commands/backup_config.rs) admite de 1 a 365 días, con 7 por defecto. Se aplica a las automáticas reconocidas tras una copia correcta en la carpeta activa. Revisar por separado las demás. | Antes de devolver acceso tras restaurar, conciliar los cambios posteriores a la copia. Si no pueden verificarse, aislar la recuperación hasta revisarla. Ensayo pendiente en 15.3.6. |
 | Servicios externos | La [consulta a REE](../src/js/views/home.ts) usa fechas. El [actualizador](../src/js/views/updates.ts) consulta el [catálogo de GitHub](../src-tauri/tauri.conf.json). Además, la [hoja de estilos](../src/styles/main.css) importa dos familias de Google Fonts. Se comprobó que la referencia remota permanece en el CSS compilado. | La revisión estática no acredita qué peticiones se realizaron en un equipo concreto ni cuánto conserva cada proveedor. Valorar servir las fuentes localmente. Si siguen siendo externas, verificar metadatos, destinatarios y condiciones antes de informar. |
@@ -286,10 +231,108 @@ Completar una copia privada por finalidad y por contexto de servicio. Registrar 
 
 ## 6. Condiciones para cerrar la validación
 
-- [ ] Delimitar si las reglas se definen para un producto utilizado por distintas organizaciones, para cartera propia o para actuaciones por cuenta ajena. Separar los usos que puedan coexistir.
-- [ ] Confirmar orígenes, tipos de personas y comunicaciones cubiertas. Documentar la base y los datos necesarios por fin, incluida cualquier acción promocional.
-- [ ] Confirmar quién verifica la finalización de obligaciones y cómo se acredita. Resolver los escenarios A a D sin dar valor jurídico a una preferencia de interfaz.
-- [ ] Asignar canal y roles de atención de derechos, revisión de incidencias y validación de requerimientos. Acordar qué constancia mínima se conserva y durante cuánto tiempo.
-- [ ] Delimitar custodia y revisión de documentos y soportes externos. Registrar qué reglas debe validar cada organización y cuáles son invariantes técnicos del producto.
+**Diseño del producto en 15.3.4**
+
+- [x] Definir el alcance general y distinguir las garantías comunes de los criterios que valida cada organización.
+- [x] Documentar las nueve categorías, las operaciones sujetas a restricciones, la gestión de derechos y los límites sobre copias externas.
+- [x] Proponer la respuesta ante los [cuatro escenarios reproducidos](#4-diferencias-comprobadas-y-pruebas-para-la-siguiente-fase) y los casos ficticios que se indican a continuación. Pendiente de implementación y pruebas.
+- [ ] Validar la propuesta de conservación y borrado antes de iniciar 15.3.5. La aprobación del diseño no sustituye la validación jurídica de la actividad concreta.
+
+**Propuesta para los escenarios A a D**
+
+- **A · Ficha sin historial.** La antigüedad puede iniciar una revisión. Antes de destruir, comprobar la finalidad vigente, la inactividad y las obligaciones pendientes. Si las reglas discrepan, suspender la purga de esa ficha y explicar la discrepancia.
+- **B · Rechazo reciente.** Permitir solicitar la retirada anticipada. Evaluar los datos afectados y distinguir el fin de uso, la conservación justificada, el bloqueo cuando proceda y la destrucción al finalizar las responsabilidades. La confirmación del usuario no basta para destruir.
+- **C · Bloqueo con fecha automática.** Exigir una causa y un criterio de vencimiento verificables. Mantener la restricción de los registros antiguos dudosos y revisar su fecha. No aplicar seis años a todos por defecto.
+- **D · Bloqueo vencido con o sin aceptación.** Revisar por separado las obligaciones vigentes y los datos que cubren. Proteger las aceptadas y su titular durante la revisión. Al terminar el último plazo aplicable, ejecutar la destrucción que corresponda sin reactivar la ficha ni mantenerla indefinidamente por la mera aceptación.
+
+**Pruebas propuestas con organizaciones ficticias**
+
+1. Un asesor prepara una simulación con precios y consumo. Debe poder hacerlo sin iniciar una contratación, pedir datos bancarios o habilitar publicidad.
+2. Una agencia tramita un contrato por encargo. Debe limitar los datos a la compañía elegida y distinguir la custodia externa de la local. Una autorización para luz no se extiende a gas.
+3. Una consultora combina ambas actividades. Un cliente se opone a publicidad y mantiene un servicio contratado. La revisión pactada sigue su propio criterio. Comprobar que los informes y la restauración respetan las restricciones de cada finalidad.
+
+**Validación de cada organización antes de utilizar las funciones afectadas**
+
+La [ficha de validación privada](#ficha-para-validar-una-decisión-fuera-del-repositorio) permite documentar bases, origen, canales, datos necesarios, destinatarios, plazos, excepciones, atención de derechos, accesos extraordinarios y custodia de copias. Cada organización determina las personas responsables y las pruebas de cierre de sus obligaciones. Estas decisiones se validan en su contexto y no obligan a conocer los procedimientos de todas las consultoras para diseñar el producto.
 
 **Después de la validación.** En 15.3.5 trasladar a código solo las decisiones aprobadas, con pruebas sobre bases antiguas y cambios concurrentes. En 15.3.6 ensayar la recuperación y la retirada de archivos con datos ficticios. En 15.3.7 cotejar la wiki, [Información legal](../src/html/views/settings/legal.html), el [README](../README.md), los diálogos y los documentos con el comportamiento final. Corregir particularmente las afirmaciones de plazos fijos, garantías universales, certificado disponible y lista de conexiones externas. En esta fase ninguno de esos textos se ha publicado ni modificado.
+
+## Anexo de referencia
+
+Estas respuestas documentan un ejemplo de trabajo y preferencias de una organización. Sirven para detectar riesgos y preparar pruebas. No establecen requisitos de acceso, canales, datos obligatorios ni plazos de conservación para las demás consultoras. La validación del producto se rige por los [criterios generales](#criterios-generales-del-producto).
+
+**Pregunta 1 · Modelo de actividad confirmado.** La consultora actúa como agente de varias comercializadoras y tramita contratos en su nombre. Revisa la factura del cliente y compara las ofertas de esas compañías. Al recomendar una oferta valora el ahorro para el cliente y la comisión para la consultora. La comercializadora paga la comisión por cada contrato formalizado y activado.
+
+**Pregunta 2 · Uso de la factura antes de elegir una oferta.** Habitualmente la consultora calcula la comparativa en Comparetica con las tarifas ya cargadas, sin facilitar datos del cliente a las comercializadoras. Para solicitar una oferta personalizada puede comunicar consumos, potencia y CUPS a las comercializadoras consultadas. No se ha indicado que se envíe la factura completa.
+
+El CUPS identifica el punto de suministro. Cuando los datos permiten identificar a una persona física, incluso indirectamente, tratarlos como datos personales aunque se omita el nombre. [RGPD, art. 4.1 y considerando 26](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+
+**Pregunta 3 · Práctica actual y objetivo.** La consultora interpreta la petición de una comparativa y la entrega de la factura como autorización para gestionar ofertas personalizadas. Quiere que Comparetica le ayude a cumplir las obligaciones aplicables. Esta respuesta describe la práctica actual. Por sí sola no acredita qué se explicó o solicitó en un caso concreto.
+
+**Pregunta 4 · Datos solicitados por cada comercializadora.** Algunas comercializadoras solicitan el CUPS para preparar una oferta personalizada. A otras les bastan los consumos y las potencias contratadas.
+
+**Pregunta 5 · Uso del CUPS pendiente de verificar.** La consultora conoce los datos que le pide cada compañía para preparar la oferta. Desconoce para qué utiliza el CUPS cada una de las que lo solicitan. No se ha confirmado que consulten el SIPS, el historial de consumo ni ninguna otra fuente.
+
+**Pregunta 6 · Captación.** Las dos vías principales son las recomendaciones de clientes y las visitas presenciales del equipo comercial.
+
+**Pregunta 7 · Visitas presenciales.** La consultora visita exclusivamente a empresas y nunca a particulares. Esta precisión se limita a las visitas.
+
+**Pregunta 8 · Recomendaciones.** Habitualmente el cliente facilita los datos de la consultora a la persona interesada y esta inicia el contacto. En ocasiones el cliente pide permiso a la persona recomendada y facilita su teléfono a la consultora para que la contacte. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
+
+**Pregunta 9 · Permiso comunicado por un tercero.** Cuando el cliente facilita el teléfono de otra persona, normalmente indica de palabra o por WhatsApp que se puede contactar con ella. En ambos casos la indicación procede de quien recomienda. No consta una confirmación directa de la persona recomendada en esta etapa.
+
+**Pregunta 10 · Seguimiento antes del vencimiento.** Al contratar, la consultora suele explicar verbalmente al cliente que se pondrá en contacto con él antes de que venza el contrato para revisar las condiciones y buscar una oferta mejor.
+
+**Pregunta 11 · Respuesta del cliente.** Habitualmente el cliente acepta expresamente de palabra que se le avise antes del vencimiento y se revisen sus condiciones.
+
+**Pregunta 12 · Constancia del acuerdo.** Actualmente el acuerdo queda de palabra. La consultora no guarda un registro de la aceptación.
+
+**Pregunta 13 · Inicio de la revisión.** Al acercarse el vencimiento, la consultora suele contactar primero con el cliente para solicitarle una factura actualizada con la que preparar una nueva comparativa.
+
+**Pregunta 14 · Canales de solicitud y recepción.** Según el cliente, la consultora solicita la factura actualizada por teléfono, WhatsApp o correo electrónico. El documento llega por WhatsApp o correo electrónico. Los canales de solicitud y recepción pueden ser distintos.
+
+**Pregunta 15 · Copias de la factura.** Tras preparar la comparativa, la factura suele permanecer en el correo o la conversación de WhatsApp por la que llegó. La consultora también descarga una copia y la guarda en una carpeta del ordenador.
+
+**Pregunta 16 · Conservación actual.** La consultora conserva las facturas sin plazo definido, tanto en el canal de recepción como en el ordenador. Cuando falta espacio, elimina facturas antiguas.
+
+**Pregunta 17 · Uso después de la comparativa.** Si el cliente acepta la oferta, la consultora utiliza la factura para formalizar el contrato. Después suele conservarla por precaución, aunque normalmente no vuelve a utilizarla.
+
+**Pregunta 18 · Entrega para la contratación.** Al formalizar el contrato, la consultora suele enviar la factura completa a la comercializadora elegida. Distinguir esta entrega de la solicitud previa de precios personalizados descrita en la pregunta 2.
+
+**Pregunta 19 · Canal de entrega.** La consultora suele enviar la factura por correo electrónico corporativo. Algunas comercializadoras pueden solicitar que se suba a su portal de contratación.
+
+**Pregunta 20 · Datos y documentos para contratar.** Además de la factura, la consultora identifica como datos habituales el identificador fiscal de la empresa (CIF), el NIF o NIE, el IBAN, el correo electrónico y el teléfono móvil. En caso de cambio de titular se solicita además el contrato de alquiler o el de compraventa, según corresponda.
+
+**Pregunta 21 · Identificación.** El formato varía según el cliente. Algunos comunican los datos de identificación por escrito y otros envían una fotocopia o un escaneo de ambas caras del documento.
+
+**Pregunta 22 · Origen de la copia.** La consultora suele pedir únicamente los datos de identificación. Algunos clientes envían por comodidad una copia del documento por iniciativa propia.
+
+**Pregunta 23 · Destino de la copia de identidad.** Tras extraer los datos, la consultora suele conservar la copia en el correo electrónico o la conversación de WhatsApp de recepción. También la descarga y guarda en una carpeta del ordenador.
+
+**Pregunta 24 · Recepción del IBAN.** Para tramitar el contrato, el cliente suele facilitar el IBAN por escrito en un mensaje de WhatsApp o en un correo electrónico.
+
+**Pregunta 25 · Ubicaciones del IBAN tras la contratación.** El IBAN suele quedar en el mensaje de WhatsApp o correo recibido del cliente y en el correo enviado a la comercializadora. En algunos casos también puede figurar en el portal de contratación de la comercializadora.
+
+**Pregunta 26 · Cambio de titular.** El cliente suele entregar a la consultora el contrato de alquiler o compraventa completo.
+
+**Pregunta 27 · Envío del justificante.** Según la aclaración del equipo que tramita los cambios de titular, la consultora suele enviar a la comercializadora únicamente la página del contrato de alquiler o compraventa necesaria para el trámite.
+
+**Pregunta 28 · Alcance del requisito.** Una página suele bastar en la práctica. Quedan por verificar las posibles excepciones de cada comercializadora antes de establecer una regla común.
+
+**Pregunta 29 · Copias del contrato completo.** Tras enviar la página necesaria, el contrato de alquiler o compraventa completo suele permanecer en el correo electrónico o la conversación de WhatsApp por la que llegó. La consultora también guarda una copia completa en una carpeta del ordenador.
+
+**Pregunta 30 · Acceso actual al equipo.** Solo el administrativo y el responsable de la empresa tienen acceso al ordenador donde se guardan los documentos de clientes. Revisar por separado el acceso a Comparetica, al correo, a WhatsApp, a las copias de seguridad y a los portales externos.
+
+**Pregunta 31 · Sesión de Windows.** El administrativo trabaja habitualmente en el ordenador. El responsable de la empresa lo revisa de forma ocasional. Ambos usan la misma cuenta y contraseña de Windows.
+
+**Pregunta 32 · Situación de la aplicación.** La consultora todavía no utiliza Comparetica en producción. Está definiendo cómo trabajará con la aplicación. El uso compartido del equipo no determina los futuros permisos de la aplicación.
+
+**Pregunta 33 · Primera etapa en producción.** Hasta disponer de la versión multiusuario, solo el administrativo utilizará Comparetica. Facilitará a dirección los informes que necesite. El acuerdo se refiere al uso de la aplicación y no modifica por sí mismo el acceso a los archivos externos.
+
+**Pregunta 34 · Informes.** Para este caso se solicita un informe con la información completa de cada cliente y sus contratos (opción F). El administrativo lo prepararía para dirección. Este caso sirve para probar el máximo nivel de detalle con los controles de finalidad, destinatario y restricciones del expediente. Otras consultoras pueden necesitar únicamente cifras agregadas.
+
+**Recomendación para el equipo actual.** La cuenta compartida dificulta atribuir las actuaciones a cada persona. Si el responsable necesita acceder por su cuenta, valorar una cuenta individual con permisos limitados a su función. [Guía del Comité Europeo de Protección de Datos sobre identificación y permisos](https://www.edpb.europa.eu/sme/be-compliant/secure-personal-data_es).
+
+La aplicación instalada [abre la base local](../src-tauri/src/lib.rs) en la [carpeta de datos del perfil de Windows](../README.md#datos-de-desarrollo-en-windows). Una cuenta nueva no accede automáticamente a la cartera del perfil actual. Evitar duplicar la base o compartir su carpeta para facilitar informes.
+
+**Objetivo posterior a la versión local.** Una vez terminadas las funciones locales, se quiere instalar Comparetica en los equipos de los comerciales. Cada comercial accedería únicamente a sus clientes. El personal administrativo tramitaría las contrataciones con las comercializadoras. La [propuesta de acceso multiusuario](#acceso-multiusuario-tras-completar-la-versión-local) queda para una fase propia.
