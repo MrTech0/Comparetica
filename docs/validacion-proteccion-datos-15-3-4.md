@@ -1,0 +1,147 @@
+# Comparetica · Decisiones de protección de datos para el paso 15.3.4
+
+**30 de diciembre de 2026 · España · [Código examinado](https://github.com/MrTech0/Comparetica/tree/46ae62806f3e47e3cd6b27b615b5fbcf2e86c949) · [Checklist](superpowers/plans/2026-12-12-modernizacion-comparetica.md) · [Análisis inicial](proteccion-datos-15-3-1.md)**
+
+**Estado** — Contraste técnico y normativo documentado. Falta validar el ámbito y las decisiones aplicables con quien determine los fines y medios del tratamiento. Este documento no modifica la aplicación ni acredita el cumplimiento de una consultora.
+
+## 1. Qué requiere una decisión
+
+Una persona puede solicitar una comparativa, contratar el servicio y oponerse después a recibir publicidad. La oposición debe detener la publicidad. Una factura puede seguir sujeta a conservación y la oferta descartada puede haber perdido su finalidad. Resolver por separado el uso de cada dato, su conservación restringida y su destrucción.
+
+| Decisión ya acordada para el producto | Límite que sigue abierto |
+|---|---|
+| Conservar las aceptadas con su titular y avisar de las antiguas. | Establecer qué documentos sirven de justificante, la obligación concreta y cómo se acredita su final. Separar conservación de acceso comercial. |
+| Admitir el borrado manual anticipado de rechazadas solo si se respetan las obligaciones de conservación y bloqueo. | Una confirmación en pantalla no demuestra que esas obligaciones hayan terminado. Hay que separar retirar de la vista, bloquear y destruir. |
+| Mantener las comparativas sin titular verificable fuera de las vistas ordinarias, con aviso general. Proteger los resguardos. | Determinar quién puede revisar la procedencia y resolver la duda sin revelar datos a un homónimo. No sustituir el identificador por una coincidencia de nombre. |
+| Mantener la regla comercial de inactividad y proteger contratos en vigor, dudosos o dentro del margen, tanto al borrar una ficha como al purgar. | Decidir el destino de cada dato cuando termina la relación. Inactividad, autorización de contacto y plazos de conservación son decisiones independientes. |
+| Aplicar el bloqueo a las operaciones ordinarias, incluidos lotes e informes. | Definir un procedimiento separado de atención a la autoridad. No habilitar un botón general para levantar el bloqueo o expedir un certificado. |
+
+### Responsable y alcance
+
+- Para cada servicio, identificar quién decide para qué y cómo se tratan los datos. Si la consultora decide sobre la cartera propia, documentar su condición de responsable. Si actúa por instrucciones de otra empresa, identificarla, comprobar el encargo y su alcance, incluida la devolución o supresión al terminar. Si deciden conjuntamente, examinar la corresponsabilidad. La etiqueta de agente en la aplicación no resuelve estas relaciones. [AEPD sobre responsables y encargados](https://www.aepd.es/preguntas-frecuentes/2-tus-obligaciones-como-responsable-del-tratamiento/8-responsable-y-encargado-del-tratamiento/FAQ-0251-como-se-si-soy-responsable-o-encargado) y [RGPD, arts. 4, 24, 26 y 28](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+- Distinguir al titular persona física, autónomo, representante de sociedad y persona de contacto. Confirmar el origen, el servicio solicitado, los destinatarios y el canal de información. En la recogida directa informar al obtener los datos. Si proceden de terceros, comprobar las excepciones y, cuando corresponda, informar en un plazo razonable máximo de un mes, antes si se comunica con la persona o se revelan los datos por primera vez. [RGPD, arts. 13 y 14](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+- El [formulario del comparador](../src/html/views/calculator.html) pide consentimiento explícito. El [control de cálculo](../src/js/views/calculator_view.ts) comprueba una casilla. El [esquema de la base](../src-tauri/src/db/schema.rs) no registra por finalidad quién consintió, el texto comunicado, la fecha y una retirada posterior. No asignar una autorización retroactiva a fichas antiguas ni a importaciones. Cuando se use consentimiento, debe poder acreditarse y retirarse con facilidad. [RGPD, arts. 6 y 7](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+
+## 2. Matriz de tratamiento
+
+Las bases de esta tabla son condicionales. Para cada fin se debe poder identificar la necesidad, la base aplicable y la evidencia. La existencia de un campo en el programa no justifica recogerlo. Los controles de acceso indicados son objetivos para la organización. Asignar un comercial a una ficha no crea credenciales o permisos individuales. [RGPD, arts. 5, 6, 25 y 32](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+
+| Datos y finalidad | Base y destinatarios que deben confirmarse | Inicio y criterio de cierre | Evidencia y excepción |
+|---|---|---|---|
+| 1. Oferta solicitada. Identificación, CUPS, dirección, consumo y contacto estrictamente necesarios. | Art. 6.1.b si la persona es parte y pide las medidas precontractuales. Para un contacto profesional, examinar art. 6.1.f y los límites del [art. 19 LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a1-11). Equipo asignado. | Solicitud acreditada hasta la respuesta o cierre. Definir cuándo se considera abandonada. | Petición, origen y aviso entregado. Revisar la necesidad de exigir CIF o DNI para una mera simulación. No reutilizar la factura entera por conveniencia. |
+| 2. Propuesta pendiente o rechazada. Resultado, fecha y motivo mínimo. | Necesidad para responder a la solicitud mientras siga abierta. Para seguimiento posterior, acreditar otro fin y su base. Evitar texto libre innecesario. | Separar emisión, respuesta y cierre real. Justificar cualquier periodo adicional. | Registrar si se conserva un justificante, existe reclamación o procede bloqueo. No mantener todo el expediente para estadísticas si bastan datos anónimos. |
+| 3. Suministro, contratación y renovación. Fechas de servicio, condiciones y notas pertinentes. | Art. 6.1.b si es necesario para prestar el servicio al interesado. Si interviene la comercializadora, distinguir su papel del de la consultora. | Encargo o contrato hasta fin efectivo y liquidación de prestaciones. Registrar prórrogas. | Contrato e instrucciones sobre avisos. Un vencimiento previsto o una alerta del radar no prueban autorización para una nueva oferta. |
+| 4. Aceptación, comisión, cobro y justificantes contables. | Art. 6.1.c solo para obligaciones identificadas. Delimitar lo imprescindible para reclamaciones y acreditar su base. Acceso contable o jurídico según finalidad. | Hecho inicial y vencimiento de cada obligación, con incidencias y revisión. | Referencia privada a factura, asiento, expediente o resolución. Delimitar qué parte de la propuesta forma parte de la prueba. |
+| 5. Agentes, consultora, contactos y logotipos incluidos en informes. | Determinar relación laboral o profesional, obligación o interés legítimo ponderado. Acceso de administración y emisión. | Alta hasta fin de relación, sustitución o cambio de datos. Tratar el histórico por separado. | Conservar en el documento anterior solo lo exigible para acreditar su emisión. Revisar también ajustes y archivos heredados. |
+| 6. Derechos, bloqueos y resguardos de titularidad. | Obligación jurídica concreta y responsabilidad demostrable. Personal autorizado para tramitar solicitudes. La reserva legal tiene acceso excepcional. | Desde la solicitud o incidencia. Revisar al resolverla y al terminar cada responsabilidad. | Constancia mínima de alcance, actuación y respuesta. Justificar el destino y el plazo de cualquier referencia destinada a evitar reintroducciones. |
+| 7. CSV, PDF, borradores, adjuntos y temporales. | Finalidad y base del expediente original. Comprobar origen, destinatario y canal. Evaluar encargos con proveedores. | Desde la importación o generación hasta cancelación, entrega o cierre del proceso. | Retirada comprobable de temporales propios. Separar originales externos, buzones y copias en poder de destinatarios. Mantener solo las copias con finalidad vigente. |
+| 8. Base, copias, claves de recuperación y soportes. | Continuidad del tratamiento autorizado y seguridad. Custodia limitada al personal de recuperación. | Creación y rotación documentadas por soporte. Revisar también al retirar equipos y cambiar de carpeta. | Inventario, prueba de restauración y conciliación de restricciones antes de volver al uso. Mantener las claves separadas del inventario y de las copias. |
+| 9. Consultas de precios, actualización y fuentes tipográficas. | Identificar prestadores, metadatos técnicos necesarios, base, información al usuario y posibles transferencias internacionales. | En cada solicitud. Analizar por separado el registro del proveedor. | Verificar configuración, solicitudes reales y condiciones de cada servicio. No extrapolar los plazos locales al prestador. |
+
+### Límites por finalidad y canal
+
+- Una propuesta solicitada, un aviso pactado y la promoción de otras ofertas deben distinguirse. Para publicidad por correo u otro medio electrónico equivalente, comprobar solicitud o autorización previa, o todos los requisitos de la excepción para clientes previos. Ofrecer oposición sencilla y gratuita. La oposición a mercadotecnia directa detiene ese uso, incluidos los perfiles relacionados. [LSSI, art. 21](https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758#a21) y [RGPD, art. 21](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+- Si se realizan llamadas comerciales, revisar la [Ley General de Telecomunicaciones, art. 66](https://www.boe.es/buscar/act.php?id=BOE-A-2022-10757). En electricidad, comprobar si se actúa como comercializador o en su nombre, el tipo de consumidor y las exigencias de llamada y prueba contractual que correspondan. Una comparación de precios por sí sola no acredita ese papel. No trasladar las obligaciones de electricidad al gas sin verificar la norma y el servicio. [Reglamento aprobado por RD 88/2026, art. 13, letras y y ah](https://www.boe.es/buscar/act.php?id=BOE-A-2026-3212#a1-5).
+- Para documentación empresarial comprendida en el [art. 30 del Código de Comercio](https://www.boe.es/buscar/act.php?id=BOE-A-1885-6627#art30), los seis años se cuentan desde el último asiento en los libros, con las salvedades de la normativa aplicable. La [Ley General Tributaria, arts. 66 a 70](https://www.boe.es/buscar/act.php?id=BOE-A-2003-23186) distingue derechos sujetos a prescripción, reglas de cómputo, interrupciones y obligaciones formales. Evitar una caducidad general de cuatro o seis años para toda la cartera. Identificar con asesoría los documentos y las fechas que corresponden a cada caso.
+
+## 3. Procedimiento propuesto para derechos y accesos extraordinarios
+
+**Para validar con el responsable.** No se ha identificado en la aplicación un expediente completo de derechos. Usar un registro privado con control de acceso y una referencia interna. En este repositorio público solo deben figurar criterios generales y ejemplos ficticios. El canal de atención, el responsable de cada fase, su sustituto, los destinatarios y el plazo de conservación de la prueba deben definirse para cada organización.
+
+1. **Recibir y registrar.** Anotar fecha, canal, alcance, responsable y fecha límite. Facilitar un canal accesible sin rechazar una petición solo por el medio utilizado. Si se actúa por encargo, remitirla al responsable y asistirle de acuerdo con las instrucciones. Comprobar la identidad y, si procede, la representación. Ante dudas razonables, pedir solo la información adicional necesaria. Evitar adjuntar copias completas de identificaciones por rutina. [AEPD, ejercicio de derechos](https://www.aepd.es/derechos-y-deberes/ejerce-tus-derechos) y [RGPD, arts. 12 y 28](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+2. **Localizar y delimitar.** Utilizar los identificadores verificados de titular, contrato y estudio. Revisar resguardos, cambios de titular, homónimos, contactos anteriores y documentos que mencionen a terceros. Incluir CRM, gestoría, distribuidora o comercializadora, CSV, PDF, buzones, soportes y copias cuando correspondan. Una búsqueda ordinaria vacía no demuestra que los datos hayan desaparecido.
+3. **Resolver por finalidad.** Aplicar la tabla siguiente a cada dato. Registrar base, excepciones, motivo de la actuación, destino y fecha de revisión. Si falta evidencia, impedir el uso afectado y la destrucción irreversible mientras se resuelve. Asignar revisión con fecha, persona responsable y escalado. El plazo de respuesta sigue corriendo.
+4. **Comunicar y responder.** Notificar rectificación, supresión o limitación a los destinatarios cuando corresponda, salvo imposibilidad o esfuerzo desproporcionado documentado. Informar al interesado de esos destinatarios si lo solicita. Responder por canal seguro, sin dilación y en general dentro de un mes desde la recepción. Si la complejidad o el número de solicitudes lo hacen necesario, se puede ampliar hasta dos meses adicionales informando dentro del primer mes y explicando el motivo. Si no se atiende, comunicar las razones y vías de reclamación y recurso en plazo. [RGPD, arts. 12 y 19](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807).
+5. **Comprobar el resultado.** Registrar fecha y evidencia mínima de ejecución y comunicación. Comprobar que una importación o restauración no repone el dato antiguo ni reactiva el contacto. Concretar qué hace el encargado al concluir su prestación y cómo lo acredita. Eliminar las evidencias auxiliares cuando dejen de ser necesarias.
+
+| Petición o incidencia | Acción y comprobación |
+|---|---|
+| Acceso | Confirmar tratamiento, entregar la información exigible y copia de los datos de la persona de forma inteligible. Revisar los derechos de terceros. Evitar entregar una base completa o abrir el acceso comercial a datos reservados. |
+| Portabilidad | Comprobar que se trata de datos facilitados por la persona en un tratamiento automatizado basado en contrato o consentimiento. Entregar formato estructurado, usual y legible por máquina, o transmitir si procede y es técnicamente posible. |
+| Rectificación | Corregir el dato operativo, controlar los documentos derivados y delimitar el dato anterior sujeto a bloqueo. Evitar que una importación o copia lo reintroduzca. |
+| Retirada de consentimiento | Interrumpir el fin sustentado en ese consentimiento. Registrar la retirada y examinar qué dato sigue siendo necesario para otra finalidad acreditada. |
+| Oposición | Para promoción directa detener ese uso. Si la oposición se refiere a interés legítimo u otra base sujeta a oposición, evaluar los motivos y excepciones del artículo 21. Conservar únicamente la referencia de exclusión que se justifique por separado. |
+| Limitación | Marcar el alcance, reservar los datos y permitir solo los usos excepcionales del artículo 18. Comprobar la causa de levantamiento e informar a la persona antes de levantarla. |
+| Supresión | Evaluar el motivo y las excepciones del artículo 17, incluidas obligaciones concretas o reclamaciones. Retirar el uso que haya terminado. Distinguir conservación necesaria, bloqueo legal y destrucción final. Verificar los efectos sobre contratos y puntos vinculados antes de actuar. |
+| Decisión automatizada | Determinar si hay una decisión exclusivamente automatizada con efectos jurídicos o similares significativos. La etiqueta de rechazo por scoring en el historial no acredita por sí sola quién decide ni cómo. Identificar la entidad decisora y comprobar la aplicación del artículo 22 y sus garantías. |
+
+Criterios de la tabla basados en el [RGPD, arts. 7 y 15 a 22](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807) y la [LOPDGDD, arts. 12 a 18 y 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673).
+
+### Cauce reservado para un dato bloqueado
+
+Cuando procede la rectificación o supresión, el artículo 32 impone el bloqueo en los términos que establece. El acceso ordinario, incluida la visualización, debe quedar impedido. La reserva dura el plazo de prescripción de las posibles responsabilidades derivadas del tratamiento. Al concluirlo procede la destrucción. Revisar por separado los supuestos de copia segura y las excepciones que puedan fijar las autoridades competentes. Una copia de seguridad rutinaria no acredita por sí sola los requisitos de una copia de bloqueo. [LOPDGDD, art. 32](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a3-4).
+
+| Fase | Comprobación exigida en el procedimiento propuesto |
+|---|---|
+| Entrada | Autenticar el requerimiento por un canal independiente. Verificar competencia, causa, alcance, expediente, plazo y destinatario. Revisar si lo solicita un juez, tribunal, Ministerio Fiscal o administración competente, incluida la autoridad de protección de datos, para la exigencia de responsabilidades del tratamiento. |
+| Decisión | Ante solicitud comercial, petición informal, competencia dudosa o finalidad incompatible, no abrir la reserva. Escalar al responsable y documentar la resolución. Una persona administradora o un agente no adquieren acceso por su cargo. |
+| Entrega | Solo ante habilitación acreditada, preparar los datos estrictamente requeridos por una vía restringida, preservar la integridad y comprobar el receptor y el canal. No devolver la ficha a activa ni habilitar una descarga general del certificado. |
+| Cierre | Registrar referencia, alcance, fundamento, autorizante, fecha, destino y resultado sin copiar el contenido al registro de control. Retirar los temporales y revisar vencimientos e incidencias. Comprobar la destrucción por soporte y evitar reapariciones en restauraciones. |
+
+La cuenta de acceso a Comparetica y el [bloqueo de vistas](../src/js/views/clients/block.ts) no constituyen por sí solos este procedimiento. Hasta definirlo, cualquier petición excepcional requiere gestión del responsable por una vía autorizada fuera de la operativa comercial.
+
+## 4. Diferencias comprobadas y pruebas para la siguiente fase
+
+En el código actual, [el arranque](../src/js/app.ts) ejecuta la [limpieza](../src/js/data/maintenance.ts) antes de que [Clientes](../src/js/views/clients.ts) revise la inactividad. Son dos decisiones independientes. Cambiar su orden no basta para resolver sus discrepancias.
+
+Se ejecutaron cuatro ensayos de diagnóstico sobre el código de la rama. Para reproducirlos, iniciar cada caso con [SQLite en memoria y el esquema nativo](../test-support/sqlite.ts), una ficha ficticia activa sin marcas ni contratos salvo indicación y las operaciones de [acceso a datos](../src/js/db.ts). Los resultados describen la versión examinada. No fijan por sí mismos la política futura.
+
+| Escenario | Resultado reproducido | Decisión o prueba de aceptación para 15.3.5 |
+|---|---|---|
+| A. Ficha de 400 días sin historial. Establecer `mesesNuevo=24` y `diasVencimiento=30`. Evaluar actividad y purga en esa ficha. | La revisión de actividad dejó la ficha activa. La purga la borró pese a que no habían pasado los 720 días configurados. | Resolver la contradicción sin convertir la configuración comercial en base de conservación. No destruir solo por antigüedad ni prolongar un uso sin fin vigente. Probar los dos lados de 365 y 720 días. |
+| B. Estudio emitido hace 380 días y rechazado ayer. Purgar y después confirmar la eliminación manual en Historial. | La limpieza lo conservó y la operación manual lo retiró físicamente sin crear una reserva separada. La ficha permaneció activa. | Mantener la posibilidad de retirada manual antes de 365 días. Distinguir retirada, bloqueo y destrucción también al borrar la ficha completa. Exigir una decisión acreditada por cada dato afectado. |
+| C. Bloquear con fecha 15/01/2025 y sin fecha final expresa. | Se calculó el 15/01/2031 sin consultar el último asiento ni la causa de responsabilidad. La ficha quedó oculta. | No usar el aniversario como autorización para destruir. Mantener la restricción y revisar los registros antiguos sin deducir una causa o un vencimiento que no consten. |
+| D. Dos fichas de ocho años con bloqueo registrado hace siete y finalizado hace uno. Solo una tiene una comparativa aceptada. | La purga borró la primera y mantuvo la segunda con su aceptada. Ambas quedaron fuera de las consultas ordinarias. | Exigir evidencia antes de destruir y programar la revisión de las aceptadas. Verificar varias obligaciones, prórrogas, incidencias, comprobantes fuera de la aplicación y ausencia de reactivación automática. |
+
+### Cómo interpretar los plazos del código actual
+
+- [Actividad comercial](../src/js/data/clients.ts). Sin contrato ni aceptada, se cuentan meses de 30 días desde el alta o la emisión más reciente, incluida una rechazada. Con aceptada y sin contrato se consideran 365 días más margen desde la última emisión aceptada. Con contratos, se comprueban vencimientos y actividad reciente. Los valores iniciales son tres meses y 30 días de margen. Fechas de contrato dudosas y resguardos impiden desactivar automáticamente. [Ajustes](../src/js/domain/settings.ts) y [fechas de contratos](../src/js/data/contract_dates.ts).
+- [Propuestas](../src/js/data/comparison_retention.ts). La purga exige más de 365 días desde la emisión para pendientes y antiguos estados nulos compatibles, o desde el rechazo acreditado. Hay comprobaciones adicionales de fechas, indicios contractuales o de cobro, titular y bloqueo. Las aceptadas tienen una señal de revisión a los seis años de la emisión. No se eliminan por edad. El aviso no restringe por sí mismo el acceso a una aceptada antigua.
+- [Ficha y vínculos](../src/js/data/client_deletion.ts). Al purgar se exige más de 365 días desde el alta y ausencia de historial conservado, con protección de contratos, resguardos y bloqueos según sus reglas. En un borrado manual la confirmación comprueba otra vez los vínculos. La aplicación no conoce causas externas. No confundir la supresión de un interesado con vaciar la instalación.
+- [Uso ordinario](../src/js/data/client_access.ts). Un bloqueo, un estado dudoso o marcas de bloqueo residuales impiden el acceso habitual. Una fecha de fin vencida no habilita por sí misma la reactivación. Esta protección no sustituye un registro de derechos ni la revisión por finalidad de una ficha activa.
+
+### Casos adicionales que debe poder resolver el diseño
+
+| Situación | Resultado esperado antes de permitir el uso o la destrucción |
+|---|---|
+| Se solicita una simulación sin aceptar promociones. | Resolver la petición bajo la base acreditada. No heredar autorización de marketing ni exigirla para el servicio. |
+| Una persona se opone a publicidad y mantiene un contrato. | Detener publicidad por los canales afectados, preservar la atención necesaria y comprobar que el CSV o la restauración no revierten la oposición. |
+| Se rectifica el correo mientras se genera un informe. | Invalidar el borrador anterior, resolver el destino del dato corregido y documentar las comunicaciones aplicables. Impedir que el dato antiguo se copie a otra ficha. |
+| Hay una factura y una reclamación con cierres distintos. | Retirar usos innecesarios. Evaluar por separado obligación y prueba mínima. Si una causa sigue vigente, preservar solo la parte afectada. |
+| Se solicita levantar una limitación o consultar una reserva. | Verificar causa, autoridad, alcance y constancia. Probar una solicitud válida y otra improcedente. No reactivar comercialmente por pasar la fecha. |
+| El sistema solo dispone de una fecha de bloqueo histórica. | No inventar el fundamento ni una autorización de destrucción. Asignar revisión con vencimiento y seguimiento. |
+| El sistema solo dispone del nombre comercial de una empresa. | Evitar asociar por nombre los representantes o titulares y evitar divulgar información de terceros en la respuesta. |
+
+## 5. Qué queda fuera de Comparetica
+
+| Ubicación | Control a cargo de la organización | Seguimiento |
+|---|---|---|
+| Solicitud original, formularios, consentimiento, encargo y avisos | Conservar la versión informada, origen, fecha, finalidad, destinatarios e instrucciones que correspondan. Una importación no acredita la licitud de la fuente. | Verificar antes de usar la ficha y ante cambios de finalidad. |
+| Contabilidad, gestoría, comercializadora y reclamaciones | Identificar depósito del original, norma o finalidad, responsable, fecha que inicia el cómputo, incidencias y cierre. Guardar una referencia acotada en vez de copiar el expediente a notas. | Revisión al inicio, modificación y cierre de cada obligación. |
+| [Importación](../src/js/csv_importer.ts), [informes](../src/js/views/history/reports.ts), descargas y correo | Revisar CSV originales, exportaciones, destinatarios, buzones y carpetas sincronizadas. El [borrador nativo](../src-tauri/src/commands/files.rs) genera un archivo temporal con adjunto. Comprobar su retirada sin interferir con el cliente de correo. | Inventariar responsables y ciclos. Verificar cancelación y salida en 15.3.6. |
+| [Copias automáticas](../src-tauri/src/commands/backups.rs), manuales, carpetas anteriores, soportes externos y archivos del sistema | La [rotación configurable](../src-tauri/src/commands/backup_config.rs) admite de 1 a 365 días, con 7 por defecto. Se aplica a las automáticas reconocidas tras una copia correcta en la carpeta activa. Revisar por separado las demás. | Antes de devolver acceso tras restaurar, conciliar los cambios posteriores a la copia. Si no pueden verificarse, aislar la recuperación hasta revisarla. Ensayo pendiente en 15.3.6. |
+| Servicios externos | La [consulta a REE](../src/js/views/home.ts) usa fechas. El [actualizador](../src/js/views/updates.ts) consulta el [catálogo de GitHub](../src-tauri/tauri.conf.json). Además, la [hoja de estilos](../src/styles/main.css) importa dos familias de Google Fonts. Se comprobó que la referencia remota permanece en el CSS compilado. | La revisión estática no acredita qué peticiones se realizaron en un equipo concreto ni cuánto conserva cada proveedor. Valorar servir las fuentes localmente. Si siguen siendo externas, verificar metadatos, destinatarios y condiciones antes de informar. |
+
+### Ficha para validar una decisión fuera del repositorio
+
+Completar una copia privada por finalidad y por contexto de servicio. Registrar referencias y roles donde basten. Mantener fuera de GitHub datos personales, contratos, pruebas, identificadores de clientes, contraseñas y ubicaciones internas.
+
+| Campo que debe quedar documentado | Comprobación antes de cerrar |
+|---|---|
+| Servicio, ámbito y responsable | Quién decide, quién ejecuta, destinatarios, encargos y funciones autorizadas. |
+| Datos, origen y fin | Qué se necesita, para qué, de dónde procede, cuándo se informó y qué datos se descartan. |
+| Base y evidencia | Norma y supuesto concretos, solicitud, contrato, consentimiento o ponderación según proceda. Referencia privada a la prueba. |
+| Ciclo | Hecho inicial y prueba de su fecha, fin del uso, plazo o criterio justificable, calendario, revisiones y persona encargada de resolver faltas de evidencia. |
+| Excepciones y derechos | Qué impide usar o destruir, alcance, comunicaciones, autorizante, incidencias, levantamiento y nuevo vencimiento cuando proceda. |
+| Destino final | Acción por dato y soporte, tratamiento de copias, prueba de ejecución y prevención de reapariciones. |
+| Aprobación | Decisión, fecha, alcance, función autorizante, revisión siguiente y motivo para reabrirla. Dejar expresamente pendiente cualquier extremo no acreditado. |
+
+## 6. Condiciones para cerrar la validación
+
+- [ ] Delimitar si las reglas se definen para un producto utilizado por distintas organizaciones, para cartera propia o para actuaciones por cuenta ajena. Separar los usos que puedan coexistir.
+- [ ] Confirmar orígenes, tipos de personas y comunicaciones cubiertas. Documentar la base y los datos necesarios por fin, incluida cualquier acción promocional.
+- [ ] Confirmar quién verifica la finalización de obligaciones y cómo se acredita. Resolver los escenarios A a D sin dar valor jurídico a una preferencia de interfaz.
+- [ ] Asignar canal y roles de atención de derechos, revisión de incidencias y validación de requerimientos. Acordar qué constancia mínima se conserva y durante cuánto tiempo.
+- [ ] Delimitar custodia y revisión de documentos y soportes externos. Registrar qué reglas debe validar cada organización y cuáles son invariantes técnicos del producto.
+
+**Después de la validación.** En 15.3.5 trasladar a código solo las decisiones aprobadas, con pruebas sobre bases antiguas y cambios concurrentes. En 15.3.6 ensayar la recuperación y la retirada de archivos con datos ficticios. En 15.3.7 cotejar la wiki, [Información legal](../src/html/views/settings/legal.html), el [README](../README.md), los diálogos y los documentos con el comportamiento final. Corregir particularmente las afirmaciones de plazos fijos, garantías universales, certificado disponible y lista de conexiones externas. En esta fase ninguno de esos textos se ha publicado ni modificado.

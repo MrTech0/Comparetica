@@ -12,9 +12,9 @@
 |---|---|
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
-| Paso en curso | Ninguno. 15.3.2 está en GitHub. 15.3.3 está en la rama local, pendiente de subir. |
-| Siguiente acción | 15.3.4 · Validar con el responsable del tratamiento los fines, bases, plazos, excepciones, derechos y accesos extraordinarios. Partir de la [matriz de decisiones](../../proteccion-datos-15-3-1.md#matriz-para-validar-con-el-responsable-del-tratamiento). |
-| Autorización | Esperar autorización para 15.3.4. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
+| Paso en curso | 15.3.4 · [Contraste técnico y normativo documentado](../../validacion-proteccion-datos-15-3-4.md). Falta la validación del ámbito y de las reglas aplicables. |
+| Siguiente acción | Recoger la respuesta sobre el papel de la consultora, los usos y la acreditación de obligaciones externas. Completar las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) antes de cerrar 15.3.4. |
+| Autorización | Subido 15.3.3. Autorizado 15.3.4. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1455,6 +1455,19 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] Se comprobaron los controles presentes y ausentes en el frontend compilado. Los datos eran ficticios. El diálogo de Windows, la interfaz y la entrega al cliente de correo se probaron mediante simulaciones o en sus funciones internas. No se abrió Outlook ni se utilizaron perfiles personales. Para un ensayo manual futuro, usar una base desechable y comprobar que el bloqueo retira resultados, selección y vista previa sin exponer nombres al recargar.
 
 **Cierre de 15.3.3** — Commit local `fix: restrict everyday access to blocked client data (step 15.3.3)`. Pendiente de subir. Solicitar autorización antes de iniciar 15.3.4.
+
+### 30 de diciembre de 2026 · Paso 15.3.4 · Validación de reglas y responsabilidades
+
+- [x] Se subió [`46ae628`](https://github.com/MrTech0/Comparetica/commit/46ae62806f3e47e3cd6b27b615b5fbcf2e86c949) a la rama de trabajo y se comprobó que `main` sigue en `f60313a`.
+- [x] Se revisaron las nueve categorías de 15.3.1 y los cambios de 15.3.2 y 15.3.3. Se consultaron las fuentes oficiales del BOE y de la AEPD.
+- [x] La [CI de 15.3.3](https://github.com/MrTech0/Comparetica/actions/runs/52785478561) terminó correctamente en JavaScript y Rust.
+- [x] Se preparó el [documento de validación](../../validacion-proteccion-datos-15-3-4.md). Distingue acuerdos anteriores, supuestos jurídicos por finalidad, evidencias, derechos, acceso excepcional y tareas externas. La ficha de validación se rellena en privado. No añadir al repositorio expedientes ni datos personales.
+- [x] Cuatro ensayos con SQLite en memoria reprodujeron los [escenarios A a D](../../validacion-proteccion-datos-15-3-4.md#4-diferencias-comprobadas-y-pruebas-para-la-siguiente-fase). Con 24 meses de inactividad configurados, la limpieza borró una ficha activa de 400 días sin historial. La retirada manual confirmada de una rechazada la eliminó físicamente sin reserva separada. También se verificaron el fin de bloqueo predeterminado y el efecto de una aceptada en la purga tras el vencimiento. Resolver en 15.3.5 tras validar criterios.
+- [x] Se identificó la referencia externa a Google Fonts en la hoja de estilos y en el CSS compilado. Revisar la necesidad de esta conexión y reflejar su situación real junto a REE y GitHub en 15.3.7.
+- [x] `node --test` superó las 744 pruebas en 35 suites. Se comprobaron los enlaces locales, las ocho tablas del documento, las nueve categorías, los cuatro escenarios y `git diff --check`. Solo se actualizaron la documentación y la checklist.
+- [ ] Confirmar ámbito, orígenes, usos, evidencias para plazos y excepciones, procedimiento de derechos y requerimientos, y quién custodia las copias externas. No se ha recibido validación para convertir los valores de la aplicación en plazos legales.
+
+**Punto de reanudación de 15.3.4** — Commit local `docs: map privacy obligations and record pending decisions (step 15.3.4)`. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 
