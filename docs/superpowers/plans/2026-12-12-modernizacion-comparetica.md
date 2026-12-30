@@ -13,8 +13,8 @@
 | Rama de trabajo | `codex/verificar-escritorio-14-19` desde `main` en [`f60313a`](https://github.com/MrTech0/Comparetica/commit/f60313aadadf00e062fcfd6ce6c7a0e9d53db29d). |
 | Último paso completado | 15.3.3 · Restringir el uso ordinario de datos bloqueados en consultas, acciones, documentos y lotes. |
 | Paso en curso | 15.3.4 · [Gestión de luz y gas desde la captación hasta la renovación](../../validacion-proteccion-datos-15-3-4.md#del-primer-contacto-a-la-renovación). Objetivo confirmado. Falta validar la operativa y las reglas aplicables. |
-| Siguiente acción | Concretar el papel de la consultora, el origen de los contactos y el seguimiento acordado por suministro. Completar las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación) antes de cerrar 15.3.4. |
-| Autorización | Subido el primer avance de 15.3.4 en `694d57a`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
+| Siguiente acción | Pregunta 9 sobre la confirmación del permiso cuando un cliente facilita el teléfono de otra persona. Continuar con el seguimiento y las [decisiones pendientes](../../validacion-proteccion-datos-15-3-4.md#6-condiciones-para-cerrar-la-validación), una pregunta cada vez. |
+| Autorización | Subido el avance de 15.3.4 en `73a61b9`. La wiki y «Información legal» se actualizarán al terminar las correcciones en 15.3.7. |
 | Antes de distribuir | Verificar los archivos y las firmas de la versión real cuando exista una candidata autorizada. El ensayo se hizo con una clave desechable y un catálogo local. |
 
 **Regla de avance acordada con el usuario** — Cada casilla numerada es una mejora independiente. Al terminarla, actualizar este documento, indicar los resultados y preguntar si se puede pasar a la siguiente. Esperar una respuesta afirmativa. La aprobación de una casilla solo cubre esa casilla. Mantener el trabajo en la rama indicada. La integración en `main` y la publicación de versiones quedan fuera de este plan.
@@ -1474,7 +1474,21 @@ Distinguir inactividad comercial, limitación del tratamiento, supresión, bloqu
 - [x] La [CI de `694d57a`](https://github.com/MrTech0/Comparetica/actions/runs/52794387784) pasó en JavaScript y Rust. En la ampliación local se comprobaron los enlaces relativos, los dos apartados enlazados para reanudar, las nueve tablas, las nueve categorías, los cuatro escenarios y `git diff --check`.
 - [ ] Validar un caso ficticio por modalidad de trabajo. Identificar quién pidió el estudio, cómo se formaliza el contrato, qué seguimiento se acordó y quién custodia las pruebas y verifica el cierre.
 
-**Punto de reanudación de 15.3.4** — `docs: clarify the electricity and gas client journey (step 15.3.4)`. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
+### 30 de diciembre de 2026 · Paso 15.3.4 · Validación por preguntas
+
+- [x] Se subió [`73a61b9`](https://github.com/MrTech0/Comparetica/commit/73a61b9b80117e339ae09a43c67468d099a96ecb) a la rama de trabajo. La [CI](https://github.com/MrTech0/Comparetica/actions/runs/52848937952) pasó en JavaScript y Rust.
+- [x] Pregunta 1. Confirmado el [modelo de agencia para varias comercializadoras](../../validacion-proteccion-datos-15-3-4.md#responsable-y-alcance). La consultora valora el ahorro y la comisión. Esta corresponde a contratos formalizados y activados.
+- [x] Pregunta 2. El cálculo habitual es interno. Para una oferta personalizada se pueden facilitar consumos, potencia y CUPS a las comercializadoras consultadas.
+- [x] Pregunta 3. La consultora entiende que la petición y la entrega de la factura cubren estas gestiones. Se documentó un [procedimiento propuesto](../../validacion-proteccion-datos-15-3-4.md#propuesta-para-solicitar-ofertas-personalizadas) para comprobar el alcance, la base aplicable, los destinatarios y los datos necesarios. Pendiente de validar antes de implementar.
+- [x] Pregunta 4. Algunas comercializadoras piden el CUPS y a otras les bastan los consumos y las potencias contratadas. Se propuso probar dos solicitudes con requisitos distintos para un mismo suministro.
+- [x] Pregunta 5. La consultora desconoce el uso concreto del CUPS por parte de las comercializadoras que lo piden para cotizar.
+- [ ] Verificar por compañía la finalidad y necesidad del CUPS antes de dar por justificada su comunicación.
+- [x] Pregunta 6. Predominan las recomendaciones de clientes y las visitas presenciales de captación propia. Se contrastaron las reglas para visitas domiciliarias de luz y gas con el BOE.
+- [x] Pregunta 7. Las visitas presenciales se realizan exclusivamente a empresas. Se excluyen las visitas a particulares de la operativa actual, sin extender esa conclusión a las recomendaciones.
+- [x] Pregunta 8. Lo habitual es que la persona recomendada contacte directamente con la consultora. En ocasiones un cliente facilita el teléfono con permiso previo. Los canales utilizados son teléfono, WhatsApp y correo electrónico.
+- [ ] Pregunta 9. Aclarar cómo se comunica el permiso a la consultora cuando el teléfono procede de un tercero.
+
+**Punto de reanudación de 15.3.4** — Recoger la respuesta a la pregunta 9. Registrar las respuestas sin información identificable. Mantener el paso abierto y no iniciar 15.3.5 hasta acordar los criterios y recibir autorización.
 
 ### Plantilla para la siguiente entrada
 
